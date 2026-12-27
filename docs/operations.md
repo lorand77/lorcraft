@@ -39,10 +39,13 @@ Memory, swap, updating Node and pm2, rebooting the machine: LorSpeed's `docs/ope
 On 4 January 2027, once, and only after the list in [plan.md](plan.md) ("4 January 2027") is done:
 
 ```sh
-pm2 stop lorcraft
+pm2 delete lorcraft                              # saves and stops. Not `pm2 stop`: pm2 remembers `--test` and would start with it again
 mv data/online data/online-test-$(date +%F)      # keeps the test world; the next start makes a new, empty one
+nano .env                                        # LORCRAFT_WORLD: a new name, not the test world's, or the same land grows again
 ls data/designs                                  # exactly the houses, wells and stalls that villages should have
-pm2 start lorcraft && pm2 logs lorcraft --lines 20      # a NEW invite code; no "TEST COMMANDS ON"
+pm2 start node --name lorcraft --kill-timeout 10000 -- --env-file-if-exists=.env server/main.ts      # without --test
+pm2 save                                         # or a reboot brings back the old command with --test
+pm2 logs lorcraft --lines 20                     # a NEW invite code, the new name; no "TEST COMMANDS ON"
 ```
 
 Everybody makes a new account; the owner first. The world's name and its houses are fixed at that first start: later changes to a design don't touch it.

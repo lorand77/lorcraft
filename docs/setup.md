@@ -119,7 +119,10 @@ mkdir -p data && cp -r designs data/designs            # the players' designs li
 ```
 PORT=3004
 LORCRAFT_DESIGNS=data/designs
+LORCRAFT_WORLD=test1
 ```
+
+The name decides the land, so the test world gets its own: the real one then has land nobody has seen.
 
 Try it: `npm start`; in a second terminal `curl localhost:3004/api/health` answers `{"ok":true,"players":0}`; Ctrl+C. **This first start already begins a
 world** in `data/online` (see operations.md, "Starting the real world"). Port 3004 must stay **closed** in the EC2 firewall.
@@ -128,7 +131,8 @@ world** in `data/online` (see operations.md, "Starting the real world"). Port 30
 
 ```sh
 # node directly: `npm start` would keep npm in memory. When "start" in package.json changes: pm2 delete, start with the new command, pm2 save.
-pm2 start node --name lorcraft --kill-timeout 10000 -- --env-file-if-exists=.env server/main.ts      # 10 s to save when it stops
+# --test: test commands for the admin, only for the test world. The real one starts without it (operations.md, "Starting the real world").
+pm2 start node --name lorcraft --kill-timeout 10000 -- --env-file-if-exists=.env server/main.ts --test      # 10 s to save when it stops
 pm2 save
 pm2 startup      # prints a `sudo env PATH=... pm2 startup ... -u lorcraft --hp /home/lorcraft` line: run that as ubuntu
 systemctl is-enabled pm2-lorcraft     # "enabled", or the game won't come back after a reboot
