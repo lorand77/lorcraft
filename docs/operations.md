@@ -1,0 +1,77 @@
+# LorCraft: Operations
+
+Everything done again and again on the live server (installing it: [setup.md](setup.md), "Putting it online"). `sudo` commands run as `ubuntu`,
+everything else as `lorcraft`, after `sudo -u lorcraft -i`, in `~/lorcraft`. **LorCraft is not online yet (27 December 2026)**, so none of this has been used there.
+
+## Deploying new code
+
+```sh
+cd ~/lorcraft && git pull && npm ci --ignore-scripts && npm run build && pm2 restart lorcraft
+```
+
+A restart takes a few seconds. Open pages come back by themselves, load the new version, and send the blocks built in that moment afterwards. Still,
+better not in the middle of a fight. If the build fails, `dist/` may be half empty: go back with `git checkout <last good commit>` and the same
+command without `git pull`; later `git checkout main`.
+
+**Before a deploy that changes `src/gen/` once the real world exists: stop.** The land must never change (`npm test` checks the fingerprints).
+
+## pm2
+
+```sh
+pm2 list                          # "online"
+pm2 logs lorcraft --lines 100      # also shows the invite code after each start
+pm2 restart lorcraft               # saves first
+pm2 monit
+```
+
+Memory, swap, updating Node and pm2, rebooting the machine: LorSpeed's `docs/operations.md`; add `lorcraft` to its lists of games.
+
+## Players
+
+- **A new player** opens the address, "I am new here", chooses a name and a password and types the **invite code** (needed once).
+  At most 6 new accounts an hour from one internet address. A login lasts 60 days. After 10 wrong passwords: 15 minutes' wait.
+- **The first player to join is the admin** (may replace anybody's design, use test commands on a `--test` server).
+- **Forgotten password:** `npm run password -- NAME NEWPASSWORD`. Works while the server runs. A password typed like this stays in the
+  shell's history, so give a simple one for the moment.
+
+## Starting the real world
+
+On 4 January 2027, once, and only after the list in [plan.md](plan.md) ("4 January 2027") is done:
+
+```sh
+pm2 stop lorcraft
+mv data/online data/online-test-$(date +%F)      # keeps the test world; the next start makes a new, empty one
+ls data/designs                                  # exactly the houses, wells and stalls that villages should have
+pm2 start lorcraft && pm2 logs lorcraft --lines 20      # a NEW invite code; no "TEST COMMANDS ON"
+```
+
+Everybody makes a new account; the owner first. The world's name and its houses are fixed at that first start: later changes to a design don't touch it.
+
+## Test commands
+
+Only when the server was started with `--test`, and only for the admin, in the chat: `/give iron_ingot 10`, `/time night`, `/time day`, `/heal`, `/hurt 5`,
+`/animal cow`, `/village` (takes everybody to the first village). Never in the real world.
+
+## Backups and going back
+
+By hand, any time: `scripts/backup.sh`, or only here: `node --env-file-if-exists=.env tools/backup.ts ~/backups`.
+
+```sh
+ls data/online/backups ~/backups                 # hourly ones; nightly ones (or: rclone ls b2:lorcraft-backups/)
+pm2 stop lorcraft
+mkdir -p data/broken && mv data/online/lorcraft.db* data/broken/          # all three files; never delete them right away
+cp ~/backups/lorcraft-backup-DATE/lorcraft.db data/online/lorcraft.db       # or one from data/online/backups/
+pm2 start lorcraft
+```
+
+Everything since that copy is lost, for everybody. From B2: `rclone copy b2:lorcraft-backups/lorcraft-backup-DATE ~/backups/lorcraft-backup-DATE`.
+
+## Something is wrong
+
+| | |
+|---|---|
+| The page doesn't open | `pm2 list`, `pm2 logs lorcraft`, `systemctl is-active caddy` |
+| Holes or cracks in the land that others don't see | A browser and the server make different land: old page open? Reload. Else the generator changed: go back to the last version |
+| Somebody destroyed something | The table `log` in `lorcraft.db` has who changed which block, when |
+| A phone is slow | Settings: "Low". Less far to see and fewer pixels |
+| "The server put you back: that was too far, too fast" | A bad connection, or somebody cheating |

@@ -1,0 +1,127 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { test } from 'node:test';
+import { WorldMaker } from '../src/gen/generate.ts';
+import { MIN_Y, MAX_Y, SEA } from '../src/gen/land.ts';
+import { layers2, noise2, noise3, seedOf } from '../src/gen/noise.ts';
+import { RULES, type SiteKind } from '../src/gen/sites.ts';
+import { BLOCKS, blockId, defOf, OPAQUE } from '../src/world/blocks.ts';
+import { fileToDesign } from '../src/world/design.ts';
+
+const sum = (cells: Uint16Array): number => { let h = 0; for (const c of cells) h = Math.imul(h ^ c, 16777619) + 1 | 0; return h >>> 0; };
+const house = fileToDesign(JSON.parse(readFileSync(new URL('../designs/placeholder-house.json', import.meta.url), 'utf8')));
+
+test('noise: right size, smooth, never repeating, no grid to see', () => {
+  for (const f of [(x: number, y: number) => noise2(5, x, y), (x: number, y: number) => noise3(5, x, y, x * .3 - y * .7), (x: number, y: number) => layers2(5, x, y, 4)]) {
+    let lo = 9, hi = -9, all = 0, step = 0; const n = 200000;
+    for (let i = 0; i < n; i++) { const x = i * .137 - 9000, y = (i * 7919 % 10007) * .31, v = f(x, y); lo = Math.min(lo, v); hi = Math.max(hi, v); all += v; step = Math.max(step, Math.abs(f(x + .001, y) - v)); }
+    assert.ok(lo > -1.05 && hi < 1.05 && lo < -.6 && hi > .6, `${lo} ${hi}`); assert.ok(Math.abs(all / n) < .02); assert.ok(step < .02, `jump ${step}`);
+  }
+  // A grid would show as places on whole numbers behaving differently, or as one direction being smoother than another.
+  const rough = (dx: number, dy: number): number => { let s = 0; for (let i = 0; i < 40000; i++) { const x = i * .731, y = (i * 131 % 997) * .57; s += Math.abs(noise2(9, x + dx, y + dy) - noise2(9, x, y)); } return s; };
+  const r = [0, 1, 2, 3, 4, 5, 6, 7].map(k => rough(.2 * Math.cos(k * Math.PI / 8), .2 * Math.sin(k * Math.PI / 8)));
+  assert.ok(Math.max(...r) / Math.min(...r) < 1.12, r.join(' '));
+});
+
+test('the same seed gives the same world, whatever is made first', () => {
+  const a = new WorldMaker(seedOf('a')), b = new WorldMaker(seedOf('a')), other = new WorldMaker(seedOf('b')); a.setHouses([house]); b.setHouses([house]);
+  const v = a.sites.spawn(), at: [number, number][] = []; for (let i = -3; i < 3; i++) for (let j = -3; j < 3; j++) at.push([(v.x >> 4) + i, (v.z >> 4) + j]);
+  const one = at.map(p => sum(a.column(...p).cells)), two = [...at].reverse().map(p => sum(b.column(...p).cells)).reverse();
+  assert.deepEqual(one, two); assert.notDeepEqual(one, at.map(p => sum(other.column(...p).cells)));
+});
+
+test('this exact world must never change once it is real', () => {
+  // Fingerprints. Until Jan 4 they may change on purpose: put the new numbers here. After that: never.
+  const m = new WorldMaker(seedOf('lorcraft')), got = [[0, 0], [-9, -43], [100, 7], [-300, 250]].map(([x, z]) => sum(m.column(x, z).cells));
+  assert.deepEqual(got, FINGERPRINTS, got.join(', '));
+});
+const FINGERPRINTS = [655108556, 1212083732, 1508870254, 1130010819];
+
+test('no water hangs over caves, trees stand on ground, no holes in the bottom', () => {
+  const WATER = blockId('water'), air = (c: number): boolean => c === 0; let water = 0, leaks = 0, logs = 0, floating = 0;
+  for (const name of ['lorcraft', 'second']) {
+    const m = new WorldMaker(seedOf(name)), v = m.sites.spawn();
+    for (let i = 0; i < 90; i++) {
+      const { cells } = m.column((v.x >> 4) + i * 5 % 61 - 30, (v.z >> 4) + i * 11 % 59 - 30), get = (x: number, y: number, z: number): number => cells[x | z << 4 | (y - MIN_Y) << 8] ?? 0;
+      assert.equal(cells.length % 4096, 0); for (let k = cells.length - 4096; k < cells.length; k++) assert.equal(cells[k], 0);
+      for (let z = 0; z < 16; z++) for (let x = 0; x < 16; x++) {
+        assert.equal(defOf(get(x, MIN_Y, z)).name, 'deep_rock');
+        for (let y = MIN_Y + 1; y < MAX_Y - 1; y++) {
+          const c = get(x, y, z);
+          if (c === WATER) { water++; assert.ok(y <= SEA); if (air(get(x, y - 1, z)) || (x > 0 && air(get(x - 1, y, z))) || (x < 15 && air(get(x + 1, y, z))) || (z > 0 && air(get(x, y, z - 1))) || (z < 15 && air(get(x, y, z + 1)))) leaks++; }
+          if (/_log$/.test(defOf(c).name) && c < 1024 && y > 64) { logs++; let held = !air(get(x, y - 1, z)) || x < 1 || z < 1 || x > 14 || z > 14; for (let a = -1; a < 2 && !held; a++) for (let b = -1; b < 2; b++) for (const u of [-1, 0]) if ((a || b) && /_log$/.test(defOf(get(x + a, y + u, z + b)).name)) held = true; if (!held) floating++; }
+        }
+      }
+    }
+  }
+  console.log(`water ${water}, open to air ${leaks}; logs ${logs}, floating ${floating}`);
+  assert.ok(water > 1000 && leaks / water < .002); assert.ok(logs > 200 && floating < 4);
+});
+
+test('sites: everything is found, reserved rock is whole, and a good start in many worlds', () => {
+  let ok = 0; const per: Partial<Record<SiteKind, number>> = {};
+  for (let k = 0; k < 12; k++) {
+    const m = new WorldMaker(seedOf(`w${k}`)), v = m.sites.spawn();
+    if (v.r && (['mine', 'crater', 'vault'] as const).every(q => m.sites.closest(q, v.x, v.z, 1000))) ok++;
+    for (const q of Object.keys(RULES) as SiteKind[]) per[q] = (per[q] ?? 0) + m.sites.near(q, v.x - 1500, v.z - 1500, v.x + 1500, v.z + 1500).length / 9 / 12;
+  }
+  console.log('per km2:', Object.entries(per).map(([a, b]) => `${a} ${b.toFixed(1)}`).join(', ')); assert.equal(ok, 12); for (const q of Object.keys(RULES)) assert.ok(per[q as SiteKind]! > 0, `no ${q}`);
+  const m = new WorldMaker(seedOf('lorcraft')), v = m.sites.spawn(), s = m.sites.closest('vault', v.x, v.z, 1500)!, b = s.box!;
+  assert.deepEqual([b[3] - b[0] + 1, b[4] - b[1] + 1, b[5] - b[2] + 1], [100, 30, 100]);
+  for (const [cx, cz] of [[s.x >> 4, s.z >> 4], [(b[0] >> 4) + 1, (b[2] >> 4) + 1], [(b[3] >> 4) - 1, s.z >> 4]]) {
+    const { cells } = m.column(cx, cz); for (let y = b[1]; y <= b[4]; y++) for (let i = 0; i < 256; i++) assert.ok(defOf(cells[i | (y - MIN_Y) << 8]).opaque, 'a hole in reserved rock');
+  }
+});
+
+test('ores: all nine, the common ones common, the rare ones deep', () => {
+  const n = new Map<string, number>(), deep = new Map<string, number>(); const m = new WorldMaker(seedOf('lorcraft')), v = m.sites.spawn(); const K = 220;
+  for (let i = 0; i < K; i++) { const { cells } = m.column((v.x >> 4) + i * 37 % 211 - 105, (v.z >> 4) + i * 53 % 199 - 99); for (let k = 0; k < cells.length; k++) { const q = defOf(cells[k]).name; if (q.endsWith('_ore')) { n.set(q, (n.get(q) ?? 0) + 1); deep.set(q, (deep.get(q) ?? 0) + (k >> 8) + MIN_Y); } } }
+  console.log([...n].sort((a, b) => b[1] - a[1]).map(([q, c]) => `${q} ${(c / K).toFixed(1)} per column, about y ${Math.round(deep.get(q)! / c)}`).join('\n'));
+  assert.equal(n.size, 9); const c = (q: string): number => n.get(`${q}_ore`)!; assert.ok(c('coal') > c('iron') && c('iron') > c('silver') && c('gold') > c('diamond') && deep.get('diamond_ore')! / c('diamond') < -30);
+});
+
+test('no pieces of land hang in the air where caves open', () => {
+  // Some were found on 25 Dec. Looks at 7 x 7 columns around cave entrances, from y 55 up: everything must hang on to something bigger.
+  const N = 7, W = N * 16, LOW = 55, T = 130; let places = 0; const loose: string[] = [];
+  for (const name of ['lorcraft', 'second', 'third']) {
+    const m = new WorldMaker(seedOf(name));
+    for (let k = 0, n = 0; k < 4000 && n < 3; k++) {
+      const cx = k * 37 % 401 - 200, cz = k * 91 % 397 - 198; if (noise2(m.seed + 31, cx * 16 / 85, cz * 16 / 85) < 0.5 || m.ground(cx * 16, cz * 16) < 74) continue;
+      n++; places++; const w = new Uint8Array(W * W * T);
+      for (let a = 0; a < N; a++) for (let b = 0; b < N; b++) { const { cells } = m.column(cx - 3 + a, cz - 3 + b); for (let i = (LOW - MIN_Y) << 8; i < cells.length && (i >> 8) + MIN_Y < LOW + T; i++) if (/^(grass|dirt|stone|granite|limestone|basalt|gravel|sand|sandstone|snow|clay|fossil|quartz|amethyst|.*_ore)$/.test(NAMES[cells[i] & 1023])) w[a * 16 + (i & 15) + (b * 16 + (i >> 4 & 15)) * W + ((i >> 8) + MIN_Y - LOW) * W * W] = 1; }
+      for (let i = 0; i < w.length; i++) if (w[i] === 1) {
+        const p = [i]; w[i] = 2; let edge = false;
+        for (let q = 0; q < p.length; q++) { const j = p[q], x = j % W, z = Math.floor(j / W) % W, y = Math.floor(j / W / W); if (!x || !z || !y || x === W - 1 || z === W - 1) edge = true; for (const [d, ok] of [[1, x < W - 1], [-1, x > 0], [W, z < W - 1], [-W, z > 0], [W * W, y < T - 1], [-W * W, y > 0]] as const) if (ok && w[j + d] === 1) { w[j + d] = 2; p.push(j + d); } }
+        if (!edge && p.length < 40) loose.push(`${name} ${(cx - 3) * 16 + i % W} ${Math.floor(i / W / W) + LOW} ${(cz - 3) * 16 + Math.floor(i / W) % W}: ${p.length}`);
+      }
+    }
+  }
+  assert.equal(places, 9); assert.deepEqual(loose, []);
+});
+const NAMES = BLOCKS.map(b => b.name);
+
+test('players start about 200 blocks from the first village, together, on open ground, in 12 worlds', () => {
+  const far: number[] = [];
+  for (let k = 0; k < 12; k++) {
+    const m = new WorldMaker(seedOf(k ? `w${k}` : 'lorcraft')), v = m.sites.spawn(), all = [0, 1, 2, 3, 4].map(n => m.start(n)), [x, y, z] = all[0]; far.push(Math.round(Math.hypot(x - v.x, z - v.z)));
+    assert.ok(far[k] >= 140 && far[k] <= 260, `${k}: ${far[k]}`); assert.equal(new Set(all.join(';').split(';')).size, 5); assert.deepEqual(new WorldMaker(m.seed).start(0), all[0], 'the server and the browser agree');
+    for (const [a, b, c] of all) {
+      const { cells } = m.column(a >> 4, c >> 4), at = (u: number): number => cells[(a & 15) | (c & 15) << 4 | (u - MIN_Y) << 8] ?? 0;
+      assert.ok(Math.abs(a - x) < 3 && Math.abs(b - y) < 4 && c === z); assert.ok(b > SEA + 2); assert.equal(defOf(at(b - 1)).kind, 'cube'); for (const u of [0, 1]) assert.ok(at(b + u) === 0 || defOf(at(b + u)).kind === 'plant');
+    }
+  }
+  console.log(`from the village: ${far.join(' ')}`);
+});
+test('one mine in three has a way in: a single hole over a ladder that goes all the way down', () => {
+  let open = 0, all = 0, looked = 0, floor = 0, rough = 0;
+  for (const name of ['lorcraft', 'second', 'third']) {
+    const m = new WorldMaker(seedOf(name)), l = m.sites.near('mine', -1500, -1500, 1500, 1500), v = m.sites.spawn(); all += l.length; open += l.filter(s => s.r).length; assert.ok(m.sites.openMine(v.x, v.z, 1000));
+    for (const s of l.filter(q => q.r).slice(0, 12)) {
+      const made = new Map<string, Uint16Array>(), get = (x: number, y: number, z: number): number => { const k = `${x >> 4},${z >> 4}`; let c = made.get(k); if (!c) made.set(k, c = m.column(x >> 4, z >> 4).cells); return c[(x & 15) | (z & 15) << 4 | (y - MIN_Y) << 8] ?? 0; };
+      const g = m.ground(s.x, s.z); looked++; for (let x = s.x - 2; x <= s.x + 3; x++) for (let z = s.z - 2; z <= s.z + 3; z++) { floor++; if (defOf(get(x, g, z)).name === 'cobblestone') rough++; }
+      for (let y = s.y; y <= g; y++) { assert.equal(defOf(get(s.x, y, s.z)).name, 'ladder', `${name} ${s.x} ${y} ${s.z}`); assert.equal(OPAQUE[get(s.x, y, s.z - 1)], 1, 'something behind the ladder'); }
+      assert.equal(get(s.x, g + 1, s.z), 0); for (let x = s.x - 2; x <= s.x + 3; x++) for (let z = s.z - 2; z <= s.z + 3; z++) if (x !== s.x || z !== s.z) assert.equal(OPAQUE[get(x, g, z)], 1, `no other hole: ${name} ${x} ${g} ${z}`);
+    }
+  }
+  console.log(`${all} mines, ${open} open (${Math.round(open / all * 100)} %), looked at ${looked}`); assert.ok(open / all > .2 && open / all < .36); assert.ok(rough / floor < .25, `mostly the ground that was there, not ${Math.round(rough / floor * 100)} % cobblestone`);
+});

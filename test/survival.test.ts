@@ -1,0 +1,126 @@
+// Survival on the real server: bags, digging, crates, furnace, dying, sleeping, chat. Time runs by hand where it can.
+import assert from 'node:assert/strict';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { after, before, test } from 'node:test';
+import { WebSocket } from 'ws';
+import { startServer, type Running } from '../server/server.ts';
+import { DAY_SECONDS, isNight, type ToBrowser } from '../src/net/protocol.ts';
+import { CRATE, GRID, HAND } from '../src/sim/bag.ts';
+import { RECIPES } from '../src/sim/craft.ts';
+import type { Slot } from '../src/sim/items.ts';
+import { AIR, idOf, textToCell } from '../src/world/blocks.ts';
+import { bucketEdits, placeEdits, useEdits, breakEdits } from '../src/world/placement.ts';
+import type { Hit } from '../src/world/raycast.ts';
+import type { World } from '../src/world/world.ts';
+
+const dir = mkdtempSync(join(tmpdir(), 'lorcraft-life-')), opt = { data: join(dir, 'data'), designs: join(dir, 'designs'), dist: join(dir, 'dist'), port: 0, host: '127.0.0.1', quiet: true, world: 'testland', mode: 'survival' as const, test: true };
+mkdirSync(opt.dist); writeFileSync(join(opt.dist, 'index.html'), 'x');
+let s: Running, base = '', ann = '', bob = '', A: Client, B: Client, X = 0, Y = 0, Z = 0;
+const join1 = async (name: string): Promise<string> => { const r = await fetch(`${base}/api/join`, { method: 'POST', body: JSON.stringify({ name, password: 'secret1', invite: s.invite }), headers: { 'content-type': 'application/json', origin: base } }); assert.equal(r.status, 200); return r.headers.get('set-cookie')!.split(';')[0]; };
+class Client {
+  got: ToBrowser[] = []; n = 0; seq = 0; bag: Slot[] = []; crate: Slot[] | null = null; readonly ws: WebSocket; closed = false;
+  constructor(cookie: string) { this.ws = new WebSocket(`${base.replace('http', 'ws')}/live`, { headers: { cookie, origin: base } }); this.ws.on('message', d => { const m = JSON.parse(d.toString()) as ToBrowser; this.got.push(m); if (m.t === 'bag') { this.bag = m.s; this.crate = m.crate; } if (m.t === 'welcome') this.bag = m.life!.s; }); this.ws.on('close', () => { this.closed = true; }); }
+  async next<T extends ToBrowser['t']>(t: T, ok: (m: Extract<ToBrowser, { t: T }>) => boolean = () => true, ms = 3000): Promise<Extract<ToBrowser, { t: T }>> {
+    for (const end = Date.now() + ms; Date.now() < end;) { const i = this.got.findIndex(m => m.t === t && ok(m as Extract<ToBrowser, { t: T }>)); if (i >= 0) return this.got.splice(i, 1)[0] as Extract<ToBrowser, { t: T }>; await new Promise(r => setTimeout(r, 15)); }
+    throw new Error(`no ${t}; got ${this.got.map(m => m.t).join()}`);
+  }
+  say(m: unknown): void { this.ws.send(JSON.stringify(m)); }
+  /** Something that changes the bag; waits for the answer. */
+  async move(m: object): Promise<void> { this.n++; this.say({ ...m, n: this.n }); await this.next('bag', b => b.n === this.n); }
+  op = (...op: unknown[]): Promise<void> => this.move({ t: 'op', op });
+  async give(id: string, n = 1): Promise<void> { this.got = this.got.filter(m => m.t !== 'bag'); this.say({ t: 'say', text: `/give ${id} ${n}` }); await this.next('bag'); }
+  count = (id: string): number => this.bag.reduce((k, q) => k + (q?.[0] === id ? q[1] : 0), 0);
+  slot = (id: string): number => this.bag.findIndex(q => q?.[0] === id);
+  /** Walks to a place and back, and picks up what lies there. */
+  async fetch(x: number, z: number, y = Y): Promise<void> {
+    const id = this === A ? 1 : 2, at = life()['host'].place(id)!; await new Promise(r => setTimeout(r, 400)); this.say({ t: 'at', p: [x + .5, y, z + .5, 0, 0, 0] }); await new Promise(r => setTimeout(r, 450)); this.say({ t: 'at', p: at }); await new Promise(r => setTimeout(r, 60));
+  }
+  async act(what: 'dig' | 'put' | 'use', x: number, y: number, z: number, id = '', more: object = {}): Promise<void> {
+    const w = world(), h: Hit = { x, y, z, cell: w.get(x, y, z), nx: 0, ny: 1, nz: 0, fx: .5, fy: 1, fz: .5, dist: 1 }, far = { x: 0, y: -999, z: 0, half: .3, tall: 1.8 };
+    const e = what === 'dig' ? breakEdits(w, h) : what === 'use' ? useEdits(w, h) : placeEdits(w, h, textToCell(id), 0, far);
+    await this.move({ t: 'act', seq: ++this.seq, what, h: [x, y, z, 0, 1, 0], fy: 1, yaw: 0, slot: Math.max(0, this.slot(id)), e: e.flatMap(q => [q.x, q.y, q.z, q.from, q.to]), ...more });
+  }
+}
+const world = (): World => s.world as unknown as World, life = (): NonNullable<Running['live']['life']> => s.live.life!;
+const boot = async (): Promise<void> => { s = await startServer(opt); base = `http://127.0.0.1:${s.port}`; };
+const enter = async (c: string, dx: number): Promise<Client> => { const q = new Client(c); await q.next('welcome'); q.say({ t: 'at', p: [X + dx + .5, Y, Z + .5, 0, 0, 0] }); return q; };
+before(async () => {
+  await boot(); ann = await join1('Ann'); bob = await join1('Bob'); const p = s.world.maker.sites.spawn(); X = p.x; Z = p.z + 60; Y = 200;       // a stone floor in the air
+  const e: number[] = []; for (let x = -7; x <= 7; x++) for (let z = -7; z <= 7; z++) e.push(X + x, Y - 1, Z + z, AIR, textToCell('stone')); assert.equal(s.world.change(e, 0), null);
+  A = await enter(ann, 0); B = await enter(bob, 1); await new Promise(r => setTimeout(r, 100));
+});
+after(async () => { await s.stop(); rmSync(dir, { recursive: true }); });
+
+test('you start with nothing; blocks come out of your bag and go back into it', async () => {
+  assert.ok(A.bag.every(q => !q)); await A.give('dirt', 2); await A.act('put', X - 3, Y - 1, Z, 'dirt'); assert.equal(idOf(world().get(X - 3, Y, Z)), textToCell('dirt')); assert.equal(A.count('dirt'), 1);
+  await B.next('edit', m => m.e[1] === Y); await A.act('dig', X - 3, Y, Z); assert.equal(world().get(X - 3, Y, Z), AIR);
+  assert.equal(A.count('dirt'), 1, 'it lies on the ground first'); assert.equal(life().ground.size, 1); await A.fetch(X - 3, Z); assert.equal(A.count('dirt'), 2); assert.equal(life().ground.size, 0);
+});
+test('a full bag says so, once for each thing, and takes it when there is room', async () => {
+  const b = life().bodies.get(1)!, had = b.bag.s.slice(), at = life()['host'].place(1)!, told = (): number => A.got.filter(m => m.t === 'tell' && m.text.startsWith('Your bag is full')).length;
+  const bob = life()['host'].place(2)!; B.say({ t: 'at', p: [X + 5.5, Y, Z + 5.5, 0, 0, 0] }); await new Promise(r => setTimeout(r, 450));      // Bob is out of reach
+  for (let i = 0; i < GRID; i++) b.bag.s[i] = ['cobblestone', 64]; A.got = []; life().drop(at[0], at[1] + .2, at[2], ['emerald', 1], 0, 0);
+  await new Promise(r => setTimeout(r, 700)); assert.equal(told(), 1); assert.equal(life().ground.size, 1); assert.ok(!b.bag.s.some(q => q?.[0] === 'emerald'));
+  b.bag.s[5] = null; await new Promise(r => setTimeout(r, 300)); assert.equal(life().ground.size, 0); assert.equal(b.bag.s[5]?.[0], 'emerald'); assert.equal(told(), 1);
+  b.bag.s = had; B.say({ t: 'at', p: bob }); await new Promise(r => setTimeout(r, 100));
+});
+test('cheating doesn\'t work: things you don\'t have, too far, too fast, other blocks, commands', async () => {
+  await A.act('put', X + 2, Y - 1, Z + 1, 'diamond_block', { slot: 5 }); assert.equal(world().get(X + 2, Y, Z + 1), AIR);
+  await B.act('put', X + 2, Y - 1, Z + 1, 'dirt'); assert.equal(world().get(X + 2, Y, Z + 1), AIR); await A.next('no'); A.got = []; A.say({ t: 'edit', seq: 99, e: [X, Y, Z + 3, 0, 5] }); await A.next('no');
+  await A.act('put', X, Y - 1, Z - 7 - 0, 'dirt', { h: [X + 40, Y, Z, 0, 1, 0] }); await A.next('no');
+  await A.act('put', X + 3, Y - 1, Z, 'dirt', { e: [X + 3, Y, Z, 0, textToCell('gold_block')] }); assert.equal(world().get(X + 3, Y, Z), AIR);
+  let gone = 0; for (let i = 0; i < 6; i++) { await A.act('dig', X - 6 + i, Y - 1, Z + 5); if (world().get(X - 6 + i, Y - 1, Z + 5) === AIR) gone++; } assert.ok(gone <= 1, `stone by hand takes seconds, ${gone} dug at once`);
+  B.say({ t: 'say', text: '/give diamond 64' }); await B.next('tell', m => /no commands/.test(m.text)); assert.equal(B.count('diamond'), 0);
+  const c = new Client(bob); await c.next('welcome'); c.say({ t: 'op', n: 1, op: ['give', 5] }); for (let i = 0; i < 100 && !c.closed; i++) await new Promise(r => setTimeout(r, 20)); assert.ok(c.closed, 'nonsense closes the connection'); B = await enter(bob, 1);
+});
+test('from a log to a pickaxe at the workbench', async () => {
+  await A.op('close'); await A.give('oak_log', 3); await A.op('click', A.slot('oak_log'), false); await A.op('click', GRID, false); await A.op('make', true); assert.equal(A.count('oak_planks'), 12);
+  await A.op('click', A.slot('oak_planks'), false); for (const g of [0, 1, 3, 4]) await A.op('click', GRID + g, true); await A.op('close'); assert.equal(A.count('oak_planks'), 12);
+  await A.op('click', A.slot('oak_planks'), false); for (const g of [0, 1, 3, 4]) await A.op('click', GRID + g, true); await A.op('click', 20, false); await A.op('make', false); await A.op('click', 0 + 8, false); await A.op('close'); assert.equal(A.count('workbench'), 1);
+  await A.act('put', X - 2, Y - 1, Z, 'workbench'); await A.op('click', A.slot('oak_planks'), false); await A.op('click', GRID + 2, true); assert.equal(A.bag[GRID + 2], null, 'the third column only at a workbench'); await A.op('close');
+  await A.move({ t: 'touch', x: X - 2, y: Y, z: Z, slot: 0 }); await A.next('open', m => m.what === 'bench'); await A.give('stick', 2);
+  await A.op('click', A.slot('oak_planks'), false); for (const g of [0, 1, 2]) await A.op('click', GRID + g, true); await A.op('click', 21, false); await A.op('click', A.slot('stick'), false); for (const g of [4, 7]) await A.op('click', GRID + g, true); await A.op('make', true); assert.equal(A.count('wooden_pickaxe'), 1); await A.op('close');
+});
+test('a crate is shared, and gives everything back when it is broken', async () => {
+  await A.give('crate'); await A.act('put', X + 4, Y - 1, Z - 3, 'crate'); await A.move({ t: 'touch', x: X + 4, y: Y, z: Z - 3, slot: 0 }); assert.ok(A.crate?.every(q => !q)); await B.move({ t: 'touch', x: X + 4, y: Y, z: Z - 3, slot: 0 });
+  await A.give('emerald', 9); B.got = []; await A.op('quick', A.slot('emerald')); assert.deepEqual(A.crate![0], ['emerald', 9]); await B.next('bag'); assert.deepEqual(B.crate![0], ['emerald', 9]);
+  await B.op('click', CRATE, true); await B.op('close'); assert.equal(B.count('emerald'), 5); await A.op('close'); await new Promise(r => setTimeout(r, 900));
+  await B.act('dig', X + 4, Y, Z - 3); await new Promise(r => setTimeout(r, 1200)); if (world().get(X + 4, Y, Z - 3) !== AIR) await B.act('dig', X + 4, Y, Z - 3); await B.fetch(X + 4, Z - 3); assert.equal(B.count('emerald'), 9); assert.equal(B.count('crate'), 1);
+});
+test('the furnace: ore and coal in, metal out', async () => {
+  await A.give('furnace'); await A.act('put', X, Y - 1, Z + 2, 'furnace'); await A.give('iron_ore', 3); await A.give('coal', 1); const f = { t: 'touch', x: X, y: Y, z: Z + 2 };
+  for (const id of ['iron_ore', 'coal']) { let i = A.slot(id); if (i > 8) { await A.op('click', i, false); await A.op('click', 7, false); await A.op('click', i, false); i = 7; } await A.move({ ...f, slot: i }); } assert.equal(A.count('iron_ore'), 0);
+  const m = await A.next('fire', q => q.fuel === 8); assert.deepEqual(m.in, ['iron_ore', 3]); life().time += 9; await A.next('fire', q => q.out?.[1] === 2); await A.move({ ...f, slot: 6 }); assert.equal(A.count('iron_ingot'), 2);
+});
+test('the recipe book lays things out; buckets fill and pour, water runs and lava turns to stone', async () => {
+  await A.op('close'); const w = world(), wait = async (ok: () => boolean, ms = 6000): Promise<void> => { for (const end = Date.now() + ms; !ok() && Date.now() < end;) await new Promise(r => setTimeout(r, 30)); };
+  await A.give('iron_ingot', 4); const i = RECIPES.findIndex(r => r.out[0] === 'bucket'); await A.op('lay', i); assert.equal(A.count('bucket'), 0); assert.ok(A.bag.slice(GRID, HAND).every(q => !q), 'not without a workbench');
+  await A.move({ t: 'touch', x: X - 2, y: Y, z: Z, slot: 0 }); const iron = A.count('iron_ingot'); await A.op('lay', i); await A.op('make', true); await A.op('close'); assert.equal(A.count('bucket'), 1); assert.equal(A.count('iron_ingot'), iron - 3);
+  const hold = async (id: string): Promise<void> => { const k = A.slot(id); if (k > 8) { await A.op('click', k, false); await A.op('click', 6, false); await A.op('click', k, false); await A.op('close'); } };
+  s.world.change([X + 3, Y - 1, Z - 3, w.get(X + 3, Y - 1, Z - 3), textToCell('water')], 0); await hold('bucket'); const put = async (id: string, x: number, y: number, z: number): Promise<void> => { const h: Hit = { x, y, z, cell: w.get(x, y, z), nx: 0, ny: 1, nz: 0, fx: .5, fy: 1, fz: .5, dist: 1 }; await A.move({ t: 'act', seq: ++A.seq, what: 'put', h: [x, y, z, 0, 1, 0], fy: 1, yaw: 0, slot: A.slot(id), e: bucketEdits(w, h, id).flatMap(q => [q.x, q.y, q.z, q.from, q.to]) }); };
+  await put('bucket', X + 3, Y - 1, Z - 3); assert.equal(w.get(X + 3, Y - 1, Z - 3), AIR); assert.equal(A.count('water_bucket'), 1); assert.equal(A.count('bucket'), 0);
+  s.world.change([X - 3, Y - 1, Z - 4, textToCell('stone'), textToCell('lava')], 0); await hold('water_bucket'); await put('water_bucket', X - 3, Y - 1, Z - 4); assert.equal(A.count('bucket'), 1); assert.equal(A.count('water_bucket'), 0);
+  await wait(() => idOf(w.get(X - 3, Y - 1, Z - 4)) === textToCell('obsidian')); assert.equal(w.get(X - 3, Y - 1, Z - 4), textToCell('obsidian')); await wait(() => idOf(w.get(X - 3, Y, Z - 6)) === textToCell('water')); assert.equal(idOf(w.get(X - 3, Y, Z - 6)), textToCell('water')); assert.equal((await B.next('edit', m => m.by === 0 && idOf(m.e[3]) === textToCell('water'))).by, 0);
+  await put('bucket', X - 3, Y, Z - 4); const wet = (): boolean => { for (let x = -7; x < 8; x++) for (let z = -7; z < 8; z++) if (idOf(w.get(X + x, Y, Z + z)) === textToCell('water')) return true; return false; }; await wait(() => !wet()); assert.ok(!wet(), 'it dries up'); assert.equal(A.count('water_bucket'), 1);
+});
+test('hurt, hungry, eating, dying: a grave keeps your things', async () => {
+  A.got = []; A.say({ t: 'fall', h: 8.5 }); assert.equal((await A.next('me')).me.hp, 15); await A.give('apple', 2); let i = A.slot('apple'); if (i > 8) { await A.op('click', i, false); await A.op('click', 0, false); await A.op('close'); i = 0; } life().bodies.get(1)!.me.food = 10; await A.move({ t: 'eat', slot: i }); assert.equal(life().bodies.get(1)!.me.food, 14); assert.equal(A.count('apple'), 1);
+  A.got = []; A.say({ t: 'fall', h: 90 }); const d = await A.next('me', q => !!q.me.dead); assert.equal(d.me.hp, 0); assert.ok(A.bag.every(q => !q)); await B.next('said', q => /Ann fell/.test(q.text)); const g = /X (-?\d+), Y (-?\d+), Z (-?\d+)/.exec((await A.next('tell', q => /grave/.test(q.text))).text)!.slice(1).map(Number); assert.equal(idOf(world().get(g[0], g[1], g[2])), textToCell('grave'));
+  await A.act('dig', X, Y - 1, Z + 1); assert.equal(idOf(world().get(X, Y - 1, Z + 1)), textToCell('stone'), 'the dead don\'t dig');
+  A.say({ t: 'respawn' }); const p = await A.next('go'); assert.equal((await A.next('me', q => !q.me.dead)).me.hp, 20); assert.deepEqual([p.p[0] - .5, p.p[1], p.p[2] - .5], s.world.maker.start(1), 'without a bed: where everybody starts'); await B.move({ t: 'touch', x: g[0], y: g[1], z: g[2], slot: 0 }); assert.equal(B.count('apple'), 1); assert.equal(world().get(g[0], g[1], g[2]), AIR);
+});
+test('two of two asleep: morning; and you come back at your bed', async () => {
+  life().time = DAY_SECONDS * 3 + DAY_SECONDS * .8; assert.ok(isNight(life().time)); await B.op('close'); A.say({ t: 'at', p: [...(A.got.find(m => m.t === 'go') as { p: number[] } | undefined)?.p ?? life()['host'].place(1)!] });
+  await B.give('bed').catch(() => {}); s.live['life']!.bodies.get(2)!.bag.add(['bed', 1]); await B.op('close'); let i = B.slot('bed'); if (i > 8) { await B.op('click', i, false); await B.op('click', 0, false); await B.op('close'); } assert.ok(B.slot('bed') < 9);
+  await B.act('put', X + 4, Y - 1, Z + 1, 'bed'); assert.equal(idOf(world().get(X + 4, Y, Z + 1)), textToCell('bed')); await B.move({ t: 'touch', x: X + 4, y: Y, z: Z + 1, slot: 0 }); assert.ok((await B.next('me', q => q.me.asleep)).me.asleep);
+  const c = await B.next('clock', () => true, 6000); assert.ok(!isNight(c.at) && c.at > DAY_SECONDS * 4 - 1); await B.next('me', q => !q.me.asleep);
+  B.say({ t: 'fall', h: 99 }); await B.next('me', q => !!q.me.dead); B.say({ t: 'respawn' }); const p = await B.next('go', q => q.p[1] > Y - 1 && q.why === ''); assert.ok(Math.hypot(p.p[0] - X - 4.5, p.p[2] - Z) < 2.5, String(p.p));
+});
+test('chat reaches everybody, animals can be hit, a restart keeps everything', async () => {
+  B.got = []; A.say({ t: 'say', text: ' Hello <b>\n you ' }); assert.equal((await B.next('said')).text, 'Hello <b>  you');
+  A.say({ t: 'at', p: life()['host'].place(1)! }); A.say({ t: 'say', text: '/animal chicken' }); const at = life()['host'].place(1)!, here = (l: number[]): boolean => l[1] === 2 && Math.hypot(l[2] - at[0], l[4] - at[2]) < 4.5, m = await A.next('mobs', q => q.l.some(here)), id = m.l.find(here)![0];
+  life().bodies.get(1)!.bag.s[0] = ['iron_sword', 1]; A.say({ t: 'hit', id, slot: 0 }); await new Promise(r => setTimeout(r, 150)); assert.ok(!life().animals.all.has(id)); 
+  await A.give('gold_ingot', 7); const time = life().time, animals = life().animals.all.size; await s.stop(); await boot(); A = await enter(ann, 0); assert.equal(A.count('gold_ingot'), 7); assert.ok(Math.abs(life().time - time) < 5); assert.ok(life().animals.all.size >= animals - 1); assert.equal(idOf(world().get(X, Y, Z + 2)), textToCell('furnace'));
+});

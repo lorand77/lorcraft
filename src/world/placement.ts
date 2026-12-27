@@ -1,0 +1,146 @@
+// What breaking, placing and using do to the blocks. Every function returns the edits; the caller applies them.
+import { AIR, blockId, defOf, DX, DZ, idOf, makeCell, OPAQUE, prop, withProp } from './blocks.ts';
+import type { Hit } from './raycast.ts';
+import { solidBoxesOf } from './shapes.ts';
+import type { Edit } from './world.ts';
+
+/** The blocks, in the browser or on the server. */
+export interface Cells { get(x: number, y: number, z: number): number; inside(x: number, y: number, z: number): boolean }
+export interface Body { x: number; y: number; z: number; half: number; tall: number }      // feet in the middle of the bottom
+
+const CACTUS = blockId('cactus'), WORMS = blockId('glow_worms');
+const edit = (w: Cells, x: number, y: number, z: number, to: number): Edit => ({ x, y, z, from: w.get(x, y, z), to });
+/** The compass side the player looks towards: 0 north, 1 east, 2 south, 3 west. */
+export const facingOf = (yaw: number): number => ((Math.round(yaw / (Math.PI / 2)) % 4) + 4) % 4;
+const free = (w: Cells, x: number, y: number, z: number): boolean => { const c = w.get(x, y, z); return c === AIR || defOf(c).kind === 'liquid' || defOf(c).kind === 'plant' || defOf(c).kind === 'moss'; };
+
+/** The other half of a door, if it is there. */
+function doorOther(w: Cells, x: number, y: number, z: number): number | null {
+  const c = w.get(x, y, z), y2 = prop(c, 'part') ? y - 1 : y + 1, o = w.get(x, y2, z);
+  return idOf(o) === idOf(c) && prop(o, 'part') !== prop(c, 'part') ? y2 : null;
+}
+
+/** The other half of a bed, if it is there. */
+function bedOther(w: Cells, x: number, y: number, z: number): [number, number] | null {
+  const c = w.get(x, y, z), f = prop(c, 'facing'), way = prop(c, 'part') ? -1 : 1, a = x + DX[f] * way, b = z + DZ[f] * way, o = w.get(a, y, b);
+  return idOf(o) === idOf(c) && prop(o, 'facing') === f && prop(o, 'part') !== prop(c, 'part') ? [a, b] : null;
+}
+
+export function breakEdits(w: Cells, h: Hit): Edit[] {
+  if (!defOf(h.cell).breakable) return [];
+  const out = [edit(w, h.x, h.y, h.z, AIR)];
+  if (defOf(h.cell).kind === 'door') { const y2 = doorOther(w, h.x, h.y, h.z); if (y2 !== null) out.push(edit(w, h.x, y2, h.z, AIR)); }
+  if (defOf(h.cell).kind === 'bed') { const o = bedOther(w, h.x, h.y, h.z); if (o) out.push(edit(w, o[0], h.y, o[1], AIR)); }
+  if (OPAQUE[h.cell]) {                                                     // whatever stood or hung on it comes down too
+    const above = w.get(h.x, h.y + 1, h.z), k = defOf(above).kind, below = w.get(h.x, h.y - 1, h.z);
+    if (k === 'plant' || k === 'rail' || (k === 'torch' && prop(above, 'wall') === 0) || (k === 'moss' && prop(above, 'on') === 0)) out.push(edit(w, h.x, h.y + 1, h.z, AIR));
+    if (defOf(below).kind === 'moss' && prop(below, 'on') === 1) out.push(edit(w, h.x, h.y - 1, h.z, AIR));
+    for (let q = 0; q < 4; q++) {                                           // q: the side of the neighbour where the broken block was
+      const x = h.x - DX[q], z = h.z - DZ[q], c = w.get(x, h.y, z), kind = defOf(c).kind;
+      if ((kind === 'torch' && prop(c, 'wall') === q + 1) || (kind === 'ladder' && prop(c, 'wall') === q) || (kind === 'moss' && prop(c, 'on') === q + 2)) out.push(edit(w, x, h.y, z, AIR));
+    }
+  } else if (idOf(h.cell) === CACTUS) for (let y = h.y + 1; idOf(w.get(h.x, y, h.z)) === CACTUS; y++) out.push(edit(w, h.x, y, h.z, AIR));
+  return out;
+}
+
+/** Right-click on something that reacts (doors, gates). Empty if it doesn't. */
+export function useEdits(w: Cells, h: Hit): Edit[] {
+  const kind = defOf(h.cell).kind;
+  if (kind !== 'door' && kind !== 'gate') return [];
+  const open = prop(h.cell, 'open') ? 0 : 1, out = [edit(w, h.x, h.y, h.z, withProp(h.cell, 'open', open))];
+  if (kind === 'door') {
+    const y2 = doorOther(w, h.x, h.y, h.z);
+    if (y2 !== null) out.push(edit(w, h.x, y2, h.z, withProp(w.get(h.x, y2, h.z), 'open', open)));
+  }
+  return out;
+}
+
+// ---------- rails: they join up by themselves ----------
+const isRail = (w: Cells, x: number, y: number, z: number): boolean => defOf(w.get(x, y, z)).kind === 'rail';
+/** Which sides a shape leads to: ns, ew, ne, se, sw, nw. */
+const ENDS = [[0, 2], [1, 3], [0, 1], [1, 2], [2, 3], [3, 0]];
+function railEdits(w: Cells, x: number, y: number, z: number, id: number, face: number): Edit[] {
+  const sides = (a: number, c: number): number[] => [0, 1, 2, 3].filter(q => isRail(w, a + DX[q], y, c + DZ[q]) || (a + DX[q] === x && c + DZ[q] === z));
+  const shape = (s: number[], usual: number): number => { const i = s.length === 2 ? ENDS.findIndex(e => s.includes(e[0]) && s.includes(e[1])) : -1; return i >= 0 ? i : s.length ? (s.includes(0) || s.includes(2) ? 0 : 1) : usual; };
+  const open = sides(x, z).filter(q => {                                    // a neighbour that already joins two others stays as it is
+    const a = x + DX[q], c = z + DZ[q], e = ENDS[prop(w.get(a, y, c), 'shape')]; return e.includes((q + 2) & 3) || !e.every(k => isRail(w, a + DX[k], y, c + DZ[k]));
+  });
+  const out = [edit(w, x, y, z, withProp(makeCell(id), 'shape', shape(open.slice(0, 2), face & 1)))];
+  for (const q of open.slice(0, 2)) {
+    const a = x + DX[q], c = z + DZ[q], old = w.get(a, y, c), back = (q + 2) & 3, e = ENDS[prop(old, 'shape')];
+    if (e.includes(back)) continue;
+    const kept = e.find(k => isRail(w, a + DX[k], y, c + DZ[k]));
+    const to = withProp(old, 'shape', shape(kept === undefined ? [back] : [back, kept], 0)); if (to !== old) out.push(edit(w, a, y, c, to));
+  }
+  return out;
+}
+
+function hitsBody(w: Cells, x: number, y: number, z: number, cell: number, b: Body): boolean {
+  for (const q of solidBoxesOf(cell, (dx, dy, dz) => w.get(x + dx, y + dy, z + dz)))
+    if (x + q[0] / 16 < b.x + b.half && x + q[3] / 16 > b.x - b.half && y + q[1] / 16 < b.y + b.tall && y + q[4] / 16 > b.y &&
+        z + q[2] / 16 < b.z + b.half && z + q[5] / 16 > b.z - b.half) return true;
+  return false;
+}
+
+export function placeEdits(w: Cells, h: Hit, id: number, yaw: number, body: Body): Edit[] {
+  const kind = defOf(id).kind, face = facingOf(yaw);
+  const isHalf = (c: number, part: number): boolean => idOf(c) === id && prop(c, 'part') === part;
+  const double = withProp(makeCell(id), 'part', 2);
+  // A slab clicked with the same slab on its open side becomes a full block.
+  if (kind === 'slab' && ((h.ny === 1 && isHalf(h.cell, 0)) || (h.ny === -1 && isHalf(h.cell, 1))))
+    return hitsBody(w, h.x, h.y, h.z, double, body) ? [] : [edit(w, h.x, h.y, h.z, double)];
+
+  const onMoss = defOf(h.cell).kind === 'moss', inPlant = defOf(h.cell).kind === 'plant' || onMoss;       // clicked on grass: build in its place
+  const behind = onMoss ? w.get(h.x - h.nx, h.y - h.ny, h.z - h.nz) : h.cell;
+  const x = inPlant ? h.x : h.x + h.nx, y = inPlant ? h.y : h.y + h.ny, z = inPlant ? h.z : h.z + h.nz, there = w.get(x, y, z);
+  if (!w.inside(x, y, z)) return [];
+  const upper = h.ny === -1 || (h.ny === 0 && h.fy > 0.5) ? 1 : 0;
+  if (kind === 'slab' && (isHalf(there, 0) || isHalf(there, 1))) return hitsBody(w, x, y, z, double, body) ? [] : [edit(w, x, y, z, double)];
+  if (!free(w, x, y, z)) return [];
+
+  if ((kind === 'plant' || kind === 'rail') && !OPAQUE[w.get(x, y - 1, z)]) return [];
+  if (kind === 'rail') return railEdits(w, x, y, z, id, face);
+  let cell = makeCell(id);
+  const ground = (inPlant && !onMoss) || h.ny !== 0;
+  const wall = h.nz === 1 ? 0 : h.nx === -1 ? 1 : h.nz === -1 ? 2 : 3;       // the side of the new cell where the clicked block is
+  switch (kind) {
+    case 'log': cell = withProp(cell, 'axis', ground ? 0 : h.nx ? 1 : 2); break;
+    case 'slab': cell = withProp(cell, 'part', upper); break;
+    case 'stairs': cell = withProp(withProp(cell, 'facing', face), 'half', upper); break;
+    case 'gate': cell = withProp(cell, 'facing', face); break;
+    case 'furnace': cell = withProp(cell, 'facing', (face + 2) & 3); break;
+    case 'torch': if (h.ny === -1 && (!inPlant || onMoss)) return []; cell = withProp(cell, 'wall', ground ? 0 : wall + 1); break;
+    case 'ladder': if (h.ny || !OPAQUE[behind]) return []; cell = withProp(cell, 'wall', wall); break;
+    case 'moss': if (!OPAQUE[behind] || (id === WORMS && h.ny !== -1)) return []; cell = withProp(cell, 'on', h.ny === 1 ? 0 : h.ny === -1 ? 1 : 2 + wall); if (cell === there) return []; break;
+    case 'bed': {                                                          // its foot is where you click, the head behind it
+      const a = x + DX[face], b = z + DZ[face], head = withProp(cell = withProp(cell, 'facing', face), 'part', 1);
+      if (!w.inside(a, y, b) || !free(w, a, y, b) || hitsBody(w, x, y, z, cell, body) || hitsBody(w, a, y, b, head, body)) return [];
+      return [edit(w, x, y, z, cell), edit(w, a, y, b, head)];
+    }
+    case 'door': {
+      if (!w.inside(x, y + 1, z) || !free(w, x, y + 1, z)) return [];
+      const left = (face + 3) & 3, beside = w.get(x + DX[left], y, z + DZ[left]);
+      cell = withProp(cell, 'facing', face);
+      if (idOf(beside) === id && prop(beside, 'hinge') === 0 && prop(beside, 'facing') === face) cell = withProp(cell, 'hinge', 1);  // double doors
+      const top = withProp(cell, 'part', 1);
+      return hitsBody(w, x, y, z, cell, body) || hitsBody(w, x, y + 1, z, top, body) ? [] : [edit(w, x, y, z, cell), edit(w, x, y + 1, z, top)];
+    }
+  }
+  return hitsBody(w, x, y, z, cell, body) ? [] : [edit(w, x, y, z, cell)];
+}
+
+// ---------- buckets ----------
+const WATER = blockId('water'), LAVA = blockId('lava');
+/** What a bucket turns into when it is used, and what it pours (nothing: it scoops). */
+export const BUCKETS: Record<string, { pours: number; becomes: (scooped: number) => string }> = {
+  bucket: { pours: AIR, becomes: c => idOf(c) === LAVA ? 'lava_bucket' : 'water_bucket' },
+  water_bucket: { pours: WATER, becomes: () => 'bucket' }, lava_bucket: { pours: LAVA, becomes: () => 'bucket' },
+};
+/** What a bucket reacts to when you aim: an empty one to springs, a full one to the other liquid. It looks through the rest. */
+export const bucketSees = (item: string) => (cell: number): boolean => { const p = BUCKETS[item].pours; return p === AIR ? prop(cell, 'level') === 0 : idOf(cell) !== p; };
+export function bucketEdits(w: Cells, h: Hit, item: string): Edit[] {
+  const { pours } = BUCKETS[item], k = defOf(h.cell).kind;
+  if (pours === AIR) return k === 'liquid' && prop(h.cell, 'level') === 0 ? [edit(w, h.x, h.y, h.z, AIR)] : [];
+  const here = k === 'plant' || k === 'moss', x = here ? h.x : h.x + h.nx, y = here ? h.y : h.y + h.ny, z = here ? h.z : h.z + h.nz;
+  return w.inside(x, y, z) && free(w, x, y, z) && w.get(x, y, z) !== pours ? [edit(w, x, y, z, pours)] : [];
+}

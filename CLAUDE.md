@@ -1,0 +1,113 @@
+# LorCraft
+
+A browser block-building game for three friends: TypeScript + Vite and our own WebGL2 renderer in the browser, Node 24 + `ws` +
+`node:sqlite` on the server. Milestones 1 (engine, structure designer), 2 (generated world, light, structures), 3 (online, phone controls) and 4
+(survival) are built. LorSpeed, LorConquest, LorCiv and LorChess (folders beside this one, github.com/lorand77) are the models for conventions.
+
+## Read first
+
+- [docs/plan.md](docs/plan.md): the milestones, **what comes next**, and the list for 4 January 2027, when the kept world begins.
+- [TODO.md](TODO.md): open fixes and wishes, numbered for good. Finishing one deletes it; a new one takes the next free number.
+- [docs/design.md](docs/design.md): every decision and why. When one changes, change it there at the same time.
+- [docs/setup.md](docs/setup.md) and [docs/operations.md](docs/operations.md): running it, putting it online, the live server.
+
+## Working with the owner
+
+"The owner" is whoever you are talking to: the one who plans, tests and decides. The other two players are "the builder" and "the fighter" (docs/design.md).
+**This repo is public or may become so: never write anybody's real name, email or other personal details in it**, not in docs, comments, tests or commit messages.
+
+- Short answers in plain words. Say what was tested and what wasn't.
+- Choices come as a table of options with a recommendation; choices about looks come with pictures.
+- **Ask before:** adding any package or system software, setting up git, committing, pushing, touching the live server. Git: "not yet" on 25 December 2026.
+- The owner plays in a **Windows browser** against servers in this VM (`-- --host`, http://192.168.250.128:5180 and :5175) and may have one running: never stop a
+  server you didn't start. New code needs a restart of that server, so say so.
+- The owner designs the houses and structures while Claude codes. LorSpeed is developed at the same time.
+- **The game must be original:** no code, textures, names or look from Minecraft. Mechanics are free to use.
+- Say so when something is simplified. That trees never grow back only came out when the owner asked.
+
+## Rules
+
+- Stack: TypeScript + Vite, plain HTML/CSS, our own WebGL2 renderer. Same conventions as LorSpeed.
+- **Never add or download a package without the owner's yes**; nothing younger than 7 days; exact versions; install with
+  `socket npm install`. No `npx` (shared folder without symlinks, `bin-links=false`): use the npm scripts.
+- `src/world/` and `src/sim/` never touch the browser: the server runs the same files in Node.
+- Only erasable TypeScript (no enum, no constructor parameter properties); imports name the real `.ts` file.
+- Block ids follow the list in `src/world/blocks.ts`. Once a real world is stored, only add at the end.
+- Textures are drawn by `src/render/textures.ts` (style E). No image from Minecraft, ever.
+- `src/gen/`: only `+ - * /`, `Math.sqrt`, `floor`, `imul`. Never `sin`, `pow`, `exp`, `hypot`: browsers round them differently
+  and the world would crack. The fingerprints in `test/gen.test.ts` may change on purpose until Jan 4 2027, then never.
+- Never sample a depth texture in a shader: it crashes the VM's graphics driver (tested 2026-12-24).
+- **The builder and the fighter only have phones**: a feature is done when it works well by touch (`src/input/touch.ts`), and is tested that way.
+- Online, the server decides. When building freely, every change of blocks goes through `History.do` (it tells the server); in survival
+  through `Life.act` in `src/survival.ts`. Never `world.set` alone. The server does the same move again with the same shared files
+  (`src/sim/`, `src/world/placement.ts`) and refuses it if the result differs. Never trust what the browser says it has.
+- Every message that changes the bag carries `n` (one more each time), and the server must answer each with a `bag` message: the browser
+  ignores answers with an older `n`.
+- Water and lava (`src/sim/flow.ts`) run only in survival, only on the server and only next to changed blocks. In `server/survival.ts` change blocks with
+  `this.commit`, never `host.commit`: it wakes the water. State `level` 0 is a spring; anything that asks "is this water" compares `idOf(cell)`.
+- What is dug lies on the ground (`pop`); a test must walk there before it is in the bag.
+- Items are stored by name (`src/sim/items.ts`): never rename one once a real world is stored. After changing recipes: `npm run recipes`.
+- Change `src/net/protocol.ts` in a way old pages don't understand: raise `VERSION`.
+- `data/online/` is the shared world: never delete it or test on it. Look at a copy in `/tmp`. Everything in `data/` is git-ignored: it has passwords in it.
+- `designs/` holds the owner's work: never overwrite or delete anything there. `data/` is the autosaved building ground.
+
+## Commands
+
+```sh
+npm run design      # for designing: a finished copy on http://localhost:5175 that doesn't reload while code changes
+npm run dev         # for coding: http://localhost:5174, reloads on every change
+npm run online      # builds and starts the game server on http://localhost:5180 (-- --host: also from other machines)
+npm start           # the same without building; docs/setup.md has the real server
+                    # -- --build: no survival, everybody builds freely   -- --test: test commands in the chat (/give /time /heal /hurt /animal /village)
+npm test            # rules, physics, faces, server (node --test)
+npm run typecheck
+npm run playtest    # real browser, real keys, about 30 s; pictures in shots/; never touches designs/ or data/
+npm run playtest:world  # the same for the generated world, about a minute; pictures shots/w-*.png
+npm run playtest:online # a PC and a phone (real touches) on the real server, temporary data, about 40 s; pictures shots/o-*.png
+npm run playtest:survival # survival: a PC and a phone, about a minute; pictures shots/s-*.png. The online and survival tests one after the other.
+npm run playtest:water  # water, lava, buckets, recipe book, things on the ground, glow moss and glow-worms; about a minute and a quarter; pictures shots/f-*.png
+npm run load -- 3 20    # processor, memory and data for 3 simulated players, 20 s, temporary data
+npm run map -- NAME 4000  # a world from above and a cut through it, in shots/ (for judging the generator; never in the game)
+npm run land        # how steep the land is, how wide the rivers are
+npm run ores        # how many ores there are, and how many you see on cave walls
+npm run floaters    # pieces of land that hang in the air (only village roof parts should be near the surface)
+npm run recipes     # writes docs/recipes.md from the real recipes
+npm run placeholders  # stand-in designs (never overwrites)
+npm run password -- NAME NEW  # for a player who forgot theirs
+scripts/backup.sh     # only on the live server: the nightly copy to B2 (tools/backup.ts makes it)
+```
+
+`npm test`, `npm run typecheck` and all five play tests pass before anything is called done. Look at the pictures.
+At most two play tests at once: with three, clicks time out and tests fail for no reason (tried 2026-12-26). Start them a few seconds
+apart: Vite refuses two builds at the same moment.
+Run the play test in its own scope: `systemd-run --user --scope -q -p MemoryMax=2500M -p MemorySwapMax=0 nice -n 10 npm run playtest`. The VM has
+10 cores and 7.9 GB: at most 8 processes, about 4 heavy ones; Linux once killed VS Code because tests took too much memory. Leave no browser or server running.
+
+Headless Chromium reaches the graphics card only with the switches in `GPU` in `tools/playtest_online.py`; without them it draws in software, at a few fps.
+In survival the server puts you back after a jump of more than about 40 blocks: tests go to the village with `/village` (needs `--test`) and wait between jumps.
+
+## Layout
+
+```
+src/world/    blocks.ts (list, states), shapes.ts (boxes of stairs, fences...), world.ts (sections, undo),
+              light.ts (daylight and lamps), raycast.ts (aiming), placement.ts (break, place, open), design.ts (design files, turning, pasting)
+src/gen/      noise.ts, land.ts (heights, climate, biomes), sites.ts (where structures go, also later ones, the first village),
+              structures.ts (mines, geodes, craters, fossils), village.ts (villages and who lives there), generate.ts (makes one 16x16 column; `start`: where players begin)
+src/sim/      player.ts (walk, jump, swim, climb, fly; 60 steps a second), items.ts (items, tools, digging, furnace), craft.ts (recipes),
+              bag.ts (every move in the bag), animals.ts (kinds),
+              flow.ts (running water and lava)
+src/render/   textures.ts, mesher.ts (visible faces per 16x16x16 section), renderer.ts (WebGL2), math.ts
+              people.ts (players, villagers, animals), itemMesh.ts (things in the hand and on the ground), sky.ts (day and night)
+src/input/    controls.ts (keyboard, mouse), touch.ts (phones)
+src/ui/       ui.ts, bagWindow.ts (bag, workbench, crate, recipe book), hud.ts (health, chat, dying), sound.ts, login.ts, labels.ts (names over heads), icons.ts, style.css       src/settings.ts  presets
+src/net/      protocol.ts (every message, both sides), net.ts (the browser's side: own changes at once, reconnecting)
+server/       main.ts, server.ts (pages, accounts, designs), live.ts (who is where, who changes what), survival.ts (bags, health, crates, night...), animals.ts, world.ts, store.ts (SQLite, backups), accounts.ts
+src/worker.ts makes columns and faces beside the game   src/stream.ts  loads and forgets columns around the player
+src/survival.ts  survival in the browser: digging, building, bag, animals, villagers (only online)
+src/game.ts   the frame loop, the designer, autosave   src/store.ts  talks to the design store or the server
+tools/        designStore.ts (saving, inside Vite's servers), playtest*.py, makePlaceholders.ts, backup.ts, and the measuring tools above
+scripts/      backup.sh      docs/  design, plan, setup, operations, recipes      prototype/  the texture samples the owner chose from
+designs/      the owner's saved designs      data/  worlds (git-ignored)      shots/  pictures of the play tests (git-ignored)
+```
+
+Design files: lowest layer = floor level. Its empty cells never dig; higher empty cells clear the land (switchable).

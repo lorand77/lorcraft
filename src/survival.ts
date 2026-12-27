@@ -1,0 +1,280 @@
+// Survival in the browser: shows your own moves at once and tells the server, which decides (server/survival.ts).
+// Digging, building, bag, health, animals, villagers and day and night all come together here.
+import type { Game } from './game.ts';
+import type { Site, SiteKind } from './gen/sites.ts';
+import { villagersOf, type Villager } from './gen/village.ts';
+import { DAY_PART, DAY_SECONDS, FULL, isNight, type Health, type Survival as Start, type ToBrowser, type ToServer } from './net/protocol.ts';
+import { shirtOf, type Beast, type Person } from './render/people.ts';
+import type { Extras, Lying } from './render/renderer.ts';
+import { ANIMALS } from './sim/animals.ts';
+import { Bag, HAND, type Op } from './sim/bag.ts';
+import { digTime, gives, itemOf, labelOf, type Slot } from './sim/items.ts';
+import type { Intent } from './sim/player.ts';
+import { TUNE } from './sim/player.ts';
+import { BagWindow } from './ui/bagWindow.ts';
+import { Hud } from './ui/hud.ts';
+import type { Label } from './ui/labels.ts';
+import { play, type Sound } from './ui/sound.ts';
+import { defOf, idOf } from './world/blocks.ts';
+import { breakEdits, bucketEdits, BUCKETS, bucketSees, placeEdits, useEdits } from './world/placement.ts';
+import type { Hit } from './world/raycast.ts';
+import { boxesOf } from './world/shapes.ts';
+import type { Edit } from './world/world.ts';
+
+type Ray = readonly number[];
+type Act = Extract<ToServer, { t: 'act' }>;
+interface Mob { kind: number; from: number[]; to: number[]; when: number; step: number; hurt: number; x: number; z: number; walked: number; swing: number }
+interface Aim { hit: Hit | null; mob: number; who: Villager | null }
+export const REACH = 5;
+const ARM = 4.2, EAT = 1.1, SWING = 0.28;
+/** Blocks that do something when you use them; the server knows what. */
+const USABLE = new Set(['crate', 'workbench', 'furnace', 'bed', 'berry_bush', 'grave']);
+const WAYS = ['north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west'];
+const CHAT = ['Nice weather for building.', 'Mind the wells, they are deep.', 'Lock your door? We only have the one road.', 'Iron needs a stone pickaxe, at least.', 'Put ore in a furnace, then coal. Not the other way round. Well, that works too.',
+  'You can sleep the night away, if half of you do.', 'My back hurts from all this standing.', 'Good apples in those oaks.', 'Take torches if you go down there.', 'Cows, sheep, chickens. That is the whole news.'];
+const TRADE = ['Not open yet. Come back later.', 'I am still counting my stock.', 'Soon you can buy things here.'];
+
+/** Where a ray meets a standing box, or Infinity. */
+function reachBox(e: Ray, d: Ray, x: number, y: number, z: number, half: number, tall: number): number {
+  const lo = [x - half, y, z - half], hi = [x + half, y + tall, z + half]; let a = 0, b = Infinity;
+  for (let i = 0; i < 3; i++) { const p = (lo[i] - e[i]) / d[i], q = (hi[i] - e[i]) / d[i]; if (d[i] === 0) { if (e[i] < lo[i] || e[i] > hi[i]) return Infinity; continue; } a = Math.max(a, Math.min(p, q)); b = Math.min(b, Math.max(p, q)); }
+  return a <= b ? a : Infinity;
+}
+
+export class Life {
+  readonly bag = new Bag(); me: Health; readonly hud: Hud; readonly window: BagWindow;
+  private readonly g: Game; private readonly grave: boolean;
+  /** Goes up with everything that changes the bag; an answer with an older number is out of date. */
+  private n = 0;
+  private clockAt: number; private clockWhen = performance.now();
+  private readonly mobs = new Map<number, Mob>(); private readonly things = new Map<number, Lying & { n: number; from: number; born: number }>(); private caught: (Lying & { when: number })[] = []; private readonly fires = new Map<string, Extract<ToBrowser, { t: 'fire' }>>();
+  private wasOpen = false; private askedUp = 0; private askedLife = 0; private named = false;
+  // digging, building, eating
+  private at = ''; private done = 0; private knock = 0; private rest = 0; private swing = 1; private eating = 0; private wait = 0; private told = 0;
+  private peak = -Infinity; private aim: Aim = { hit: null, mob: 0, who: null };
+  // villagers
+  private villagers: Villager[] = []; private looked = -1e9; private readonly heads = new Map<Villager, number>(); private readonly talk = new Map<Villager, { text: string; until: number }>();
+
+  constructor(g: Game, start: Start) {
+    this.g = g; this.grave = start.grave; this.me = start.me; this.clockAt = start.clock; this.bag.s = start.s;
+    this.hud = new Hud(t => g.net!.say({ t: 'say', text: t }), () => g.back(), () => { this.askedLife = performance.now(); g.net!.say({ t: 'respawn' }); g.back(); });
+    this.window = new BagWindow(() => this.bag, o => this.op(o), () => g.back(), () => g.phone);
+    g.ui.addScreen('bag', this.window.root); g.ui.addScreen('chat', this.hud.chat); g.ui.addScreen('dead', this.hud.dead);
+    for (const [name, text] of start.said) this.hud.say(name, text, name ? shirtOf(name) : '');
+    this.hud.health(this.me, g.net!.world.name, this.grave); g.touch.mining = true; g.controls.runKey = 'KeyR';
+  }
+  get held(): Slot { return this.bag.s[this.g.slot]; }
+  get clock(): number { return this.clockAt + (performance.now() - this.clockWhen) / 1000; }
+  private get online(): boolean { return this.g.net!.connected; }
+  private sound(s: Sound, x?: number, y = 0, z = 0): void { const p = this.g.player; play(s, this.g.settings.volume, x === undefined ? 0 : Math.hypot(x - p.x, y - p.y, z - p.z)); }
+
+  // ---------- from the server ----------
+  hear(m: ToBrowser): void {
+    if (m.t === 'resume') {
+      const l = m.life; if (!l) return;
+      this.n = 0; this.bag.s = l.s; this.bag.crate = null; this.bag.wide = false; this.me = l.me; this.setClock(l.clock); this.mobs.clear(); this.things.clear(); this.fires.clear();
+      this.wasOpen = false; if (this.g.ui.screen === 'bag') this.g.back();                      // the server has closed it too
+      this.health(); this.redraw();
+    } else if (m.t === 'bag') { if (m.n !== this.n) return; this.bag.s = m.s; this.bag.crate = m.crate; this.redraw(); }
+    else if (m.t === 'open') { if (m.what === 'none') { if (this.g.ui.screen === 'bag') this.g.back(); return; } this.bag.wide = m.what === 'bench'; this.openBag(); }
+    else if (m.t === 'me') {
+      const was = this.me; this.me = m.me; this.health();
+      if (m.hurt && !m.me.dead) { this.hud.hurt(); this.sound('hurt'); } if (m.me.dead && !was.dead) this.sound('death');
+      if (was.dead && !m.me.dead) this.peak = -Infinity;
+      if (was.asleep && !m.me.asleep) this.hud.sleeping(false, 0, 0);
+    } else if (m.t === 'clock') this.setClock(m.at);
+    else if (m.t === 'sleep') this.hud.sleeping(this.me.asleep, m.n, m.of);
+    else if (m.t === 'mobs') {
+      const now = performance.now();
+      for (const [id, kind, x, y, z, yaw, hurt] of m.l) {
+        let o = this.mobs.get(id); if (!o) this.mobs.set(id, o = { kind, from: [x, y, z, yaw], to: [x, y, z, yaw], when: now, step: 200, hurt: 0, x, z, walked: 0, swing: 0 });
+        o.from = this.where(o, now); o.to = [x, y, z, yaw]; o.step = Math.max(150, Math.min(400, now - o.when)); o.when = now; if (hurt) o.hurt = now;
+      }
+      for (const id of m.gone) this.mobs.delete(id);
+    } else if (m.t === 'things') {
+      const p = this.g.player, now = performance.now();
+      for (const [id, x, y, z, item, n, from] of m.l) this.things.set(id, { item, x, y, z, yaw: 0, size: itemOf(item)?.tex ? 0.42 : 0.28, light: 1, n, from, born: now });
+      let near = false; for (const id of m.gone) { const t = this.things.get(id); if (t && Math.hypot(t.x - p.x, t.z - p.z) < 2.6 && Math.abs(t.y - p.y) < 3 && !m.l.some(q => q[4] === t.item)) { near = true; this.caught.push({ ...t, y: t.y + .24, when: now }); } this.things.delete(id); } if (near) this.sound('pick');
+    } else if (m.t === 'fire') { const k = `${m.x},${m.y},${m.z}`; if (m.in || m.out || m.fuel) this.fires.set(k, m); else this.fires.delete(k); }
+    else if (m.t === 'said') this.hud.say(m.name, m.text, m.name ? shirtOf(m.name) : '');
+  }
+  private setClock(at: number): void { this.clockAt = at; this.clockWhen = performance.now(); }
+  private health(): void { this.hud.health(this.me, this.g.net!.world.name, this.grave); }
+  /** Blocks somebody else changed near you make a sound. */
+  others(e: number[]): void { if (e.length > 12) return; const w = this.g.world; for (let i = 0; i < e.length; i += 4) if (w.ready(e[i], e[i + 2])) { const was = w.get(e[i], e[i + 1], e[i + 2]); if (defOf(was).kind === 'liquid' || defOf(e[i + 3]).kind === 'liquid') continue; if (idOf(was) !== idOf(e[i + 3])) { this.sound(e[i + 3] ? 'put' : 'dig', e[i], e[i + 1], e[i + 2]); return; } } }
+
+  // ---------- the bag ----------
+  redraw(): void { this.window.show(this.g.ui.screen === 'bag'); this.g.ui.slots(this.bag.s.slice(0, 9), this.g.slot, this.named); this.named = false; }
+  select(): void { this.named = true; this.redraw(); }
+  private op(o: Op): void {
+    if (!this.online) return; this.n++; const r = o[0] === 'make' ? this.bag.result : null; this.bag.do(o); this.g.net!.say({ t: 'op', n: this.n, op: o }); if (r) this.sound('put'); this.redraw();
+  }
+  private openBag(): void { this.wasOpen = true; this.g.openScreen('bag'); this.redraw(); }
+  private openChat(): void { this.g.openScreen('chat'); this.hud.focusChat(); }
+  /** A key while playing. */
+  key(code: string): void {
+    if (this.me.dead) return;
+    if (code === 'KeyE') { this.bag.wide = false; this.openBag(); } else if (code === 'KeyT' || code === 'Enter') this.openChat(); else if (code === 'KeyQ') { if (this.held && this.free) this.op(['throw', this.g.slot, false]); }
+  }
+  /** A key while a window is open. */
+  menuKey(code: string, e: KeyboardEvent): boolean {
+    const s = this.g.ui.screen;
+    if (s === 'bag') {
+      const o = this.window.over;
+      if (code === 'Escape' || code === 'KeyE') { e.preventDefault(); this.g.back(); } else if (code === 'KeyQ' && o >= 0 && this.bag.get(o)) this.op(['throw', o, false]);
+      else if (/^Digit[1-9]$/.test(code) && o >= 0 && !this.bag.s[HAND]) { this.op(['click', o, false]); this.op(['click', +code[5] - 1, false]); if (this.bag.s[HAND]) this.op(['click', o, false]); }
+      return true;
+    }
+    return s === 'chat' || s === 'dead';
+  }
+  press(w: string): void { if (w === 'bag') this.key('KeyE'); else if (w === 'chat') this.key('KeyT'); }
+  /** The middle mouse button: hold what you look at, if it is in the hotbar. */
+  pick(): void { const h = this.aim.hit, n = h && defOf(h.cell).name, i = this.bag.s.findIndex((s, k) => k < 9 && s?.[0] === n); if (i >= 0) this.g.select(i); }
+
+  // ---------- hands ----------
+  private get free(): boolean { return this.online && !this.me.dead && !this.me.asleep; }
+  private act(what: Act['what'], h: Hit, edits: Edit[]): void {
+    this.n++; this.g.world.apply(edits);
+    this.g.net!.send(edits, { n: this.n, what, h: [h.x, h.y, h.z, h.nx, h.ny, h.nz], fy: h.fy, yaw: this.g.controls.yaw, slot: this.g.slot });
+  }
+  private note(t: string): void { const now = performance.now(); if (now - this.told > 2500) { this.told = now; this.g.ui.note(t); } }
+  /** What is in the way of a look: an animal, somebody from the village, or a block. */
+  private seen(d: Ray): Aim {
+    const e = this.g.eyeAt, hit = this.g.cast(d), now = performance.now(); let best = Math.min(ARM, hit?.dist ?? Infinity), mob = 0, who: Villager | null = null;
+    for (const [id, m] of this.mobs) { const [x, y, z] = this.where(m, now), k = ANIMALS[m.kind], t = reachBox(e, d, x, y, z, k.half + 0.12, k.tall); if (t < best) { best = t; mob = id; } }
+    for (const v of this.villagers) { const t = reachBox(e, d, v.x, v.y, v.z, 0.35, v.sitting ? 1.5 : 1.85); if (t < best) { best = t; mob = 0; who = v; } }
+    return { hit: mob || who ? null : hit, mob, who };
+  }
+  private wave(): void { if (this.swing >= 1) this.swing = 0; }
+  /** Left button or finger held down: dig, or hit an animal. */
+  private strike(a: Aim, dt: number, first: boolean): number | null {
+    if (a.mob) { this.at = ''; if (this.rest <= 0) { this.rest = 0.42; this.swing = 0; this.sound('hit'); this.g.net!.say({ t: 'hit', id: a.mob, slot: this.g.slot }); } return null; }
+    if (a.who) { if (first) this.note(`${a.who.name} doesn't like that`); return null; }
+    const h = a.hit; if (!h) { if (first) this.wave(); this.at = ''; return null; }
+    if (this.rest > 0) return null;
+    const held = this.held, k = `${h.x},${h.y},${h.z},${idOf(h.cell)},${held?.[0]}`; if (k !== this.at) { this.at = k; this.done = 0; this.knock = 0; }
+    const e = breakEdits(this.g.world, h); if (!e.length) { this.at = ''; if (first) this.wave(); return null; }
+    if (!gives(h.cell, held) && this.done === 0 && defOf(h.cell).kind !== 'liquid') this.note(`${defOf(h.cell).label}: you need a better tool to get something out of it`);
+    const time = digTime(h.cell, held); this.wave(); this.done += time ? dt / time : 1; this.knock -= dt;
+    if (this.done < 1) { if (this.knock <= 0) { this.knock = 0.26; this.sound('tap'); } return this.done; }
+    this.act('dig', h, e); this.sound(defOf(h.cell).label.startsWith('Glass') ? 'break' : 'dig'); this.at = ''; this.done = 0; this.rest = time ? 0.08 : 0.2; return null;
+  }
+  /** Right button or a tap. first: just pressed, not held on. finger: a tap, which also eats at once. */
+  private use(a: Aim, first: boolean, finger: boolean, d: Ray): void {
+    const g = this.g, held = this.held, item = held && itemOf(held[0]);
+    if (a.who) { if (first) this.speak(a.who); return; }
+    if (a.mob && finger) { this.strike(a, 0, true); return; }
+    const h = a.hit;
+    if (h && !g.player.sneaking) {
+      const e = useEdits(g.world, h);
+      if (e.length) { if (first) { this.wave(); this.act('use', h, e); this.sound('tap'); } return; }
+      if (USABLE.has(defOf(h.cell).name)) { if (first) { this.wave(); this.n++; g.net!.say({ t: 'touch', n: this.n, x: h.x, y: h.y, z: h.z, slot: g.slot }); } return; }
+    }
+    if (item?.food) { if (finger) this.eat(); return; }
+    if (held && BUCKETS[held[0]]) { if (first) this.pour(held[0], d); return; }
+    if (h && item?.block) {
+      const p = g.player, e = placeEdits(g.world, h, item.block, g.controls.yaw, { x: p.x, y: p.y, z: p.z, half: TUNE.half, tall: TUNE.tall });
+      if (e.length) { this.swing = 0; this.act('put', h, e); this.bag.take(g.slot); this.sound('put'); this.redraw(); }
+    } else if (h && finger) this.note('Hold your finger still to dig');
+  }
+  /** Fill a bucket or pour it out. It is aimed at water and lava, which hands otherwise reach through. */
+  private pour(item: string, d: Ray): void {
+    const h = this.g.cast(d, bucketSees(item)), e = h ? bucketEdits(this.g.world, h, item) : []; this.wave();
+    if (!h || !e.length) { if (item === 'bucket') this.note(this.g.cast(d, true) && defOf(this.g.cast(d, true)!.cell).kind === 'liquid' ? 'This only runs past: fill the bucket at the spring' : 'Aim at water or lava to fill it'); return; }
+    this.act('put', h, e); this.bag.turn(this.g.slot, BUCKETS[item].becomes(h.cell)); this.sound('put'); this.redraw();
+  }
+  private eat(): void {
+    if (this.me.food >= FULL && this.me.hp >= FULL) { this.note('You are not hungry'); return; }
+    this.n++; this.bag.take(this.g.slot); this.g.net!.say({ t: 'eat', n: this.n, slot: this.g.slot }); this.sound('eat'); this.redraw();
+  }
+  tap(d: Ray, long: boolean): void { if (!long && this.free) this.use(this.seen(d), true, true, d); }
+  private hands(dt: number, playing: boolean): number | null {
+    const c = this.g.controls, T = this.g.touch, left = c.pressed.left > 0, right = c.pressed.right > 0; c.pressed.left = c.pressed.right = 0;
+    this.rest -= dt; this.wait -= dt; this.swing = Math.min(1, this.swing + dt / SWING);
+    const finger = c.touching ? T.dig : null; let done: number | null = null;
+    if (!playing || !this.free) { this.at = ''; this.eating = 0; this.hud.progress(null); if ((left || right) && playing && !this.online) this.note('No connection'); return null; }
+    this.aim = this.seen(finger ? this.g.ray(...finger) : this.g.ray(0, 0));
+    if (c.held.left || left || finger) done = this.strike(this.aim, dt, left); else this.at = '';
+    if (!c.held.left && (right || c.held.right)) {
+      const food = this.held && itemOf(this.held[0])?.food;
+      if (right || this.wait <= 0) { this.wait = right ? 0.3 : 0.2; this.use(this.aim, right, false, this.g.ray(0, 0)); }
+      const eats = c.held.right && food && !this.aim.who && !(this.aim.hit && !this.g.player.sneaking && (USABLE.has(defOf(this.aim.hit.cell).name) || useEdits(this.g.world, this.aim.hit).length));
+      if (eats) { if (this.me.food >= FULL && this.me.hp >= FULL) { this.note('You are not hungry'); this.eating = 0; } else if ((this.eating += dt) > EAT) { this.eating = 0; this.eat(); } } else this.eating = 0;
+    } else this.eating = 0;
+    if (finger && done !== null) this.hud.progress(done, (finger[0] + 1) / 2 * innerWidth, (1 - finger[1]) / 2 * innerHeight, true); else this.hud.progress(done ?? (this.eating ? this.eating / EAT : null));
+    return done;
+  }
+
+  /** The first words to somebody new, when they press Play: before that the menu hides them. */
+  welcome(): void { this.fresh = true; }
+  private fresh = false;
+
+  // ---------- villagers ----------
+  private meet(t: number): void {
+    if (this.fresh && this.g.controls.locked) { this.fresh = false; this.hud.say('', 'Welcome! There is a village about 200 steps from here. Find it!', ''); }
+    if (t - this.looked < 2000) return; this.looked = t;
+    const p = this.g.player, m = this.g.maker!, all: Villager[] = [];
+    for (const s of m.sites.near('village', p.x - 130, p.z - 130, p.x + 130, p.z + 130)) { let l = this.known.get(s.seed); if (!l) this.known.set(s.seed, l = villagersOf(s, m.buildings)); all.push(...l); }
+    this.villagers = all.filter(v => Math.hypot(v.x - p.x, v.z - p.z) < 72);
+  }
+  private readonly known = new Map<number, Villager[]>();
+  private speak(v: Villager): void {
+    const said = Math.floor(performance.now() / 4000) + v.seed; let text = (v.trader ? TRADE : CHAT)[Math.abs(said) % (v.trader ? TRADE : CHAT).length];
+    if (!v.trader && Math.abs(said) % 3 === 0) text = this.tip(Math.abs(said) % 2 ? 'mine' : 'crater', v) ?? text;
+    this.talk.set(v, { text, until: performance.now() + 5000 });
+  }
+  /** Which way to the nearest mine or crater. */
+  private tip(kind: SiteKind, v: Villager): string | null {
+    const far = 900, d = (s: Site): number => Math.hypot(s.x - v.x, s.z - v.z), l = this.g.maker!.sites.near(kind, v.x - far, v.z - far, v.x + far, v.z + far).filter(s => kind !== 'mine' || s.r).sort((a, b) => d(a) - d(b))[0]; if (!l) return null;             // only mines with a way in
+    const way = WAYS[Math.round(Math.atan2(l.x - v.x, -(l.z - v.z)) / (Math.PI / 4) + 8) % 8], n = Math.max(50, Math.round(d(l) / 50) * 50);
+    return kind === 'mine' ? `There is an old mine to the ${way}, about ${n} steps.` : `Something fell from the sky, ${n} steps ${way}.`;
+  }
+
+  // ---------- every picture ----------
+  private where(m: Mob, now: number): number[] {
+    const f = Math.min(1, (now - m.when) / m.step), [a, b] = [m.from, m.to]; let turn = b[3] - a[3]; turn -= Math.round(turn / (2 * Math.PI)) * 2 * Math.PI;
+    return [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f, a[3] + turn * f];
+  }
+  /** What the keys may do to your body right now. */
+  intent(i: Intent): Intent {
+    if (this.me.dead || this.me.asleep) { if (this.me.asleep && (i.forward || i.side || i.jump) && performance.now() - this.askedUp > 500) { this.askedUp = performance.now(); this.g.net!.say({ t: 'up' }); } return { forward: 0, side: 0, jump: false, down: false, sprint: false, yaw: i.yaw }; }
+    return this.me.food === 0 && i.sprint ? { ...i, sprint: false } : i;
+  }
+  /** After every step of the body: how deep did you fall? */
+  stepped(): void {
+    const p = this.g.player; if (p.inWater || p.onLadder || this.me.dead) { this.peak = p.y; return; }
+    if (p.onGround) { const h = this.peak - p.y; this.peak = p.y; if (h > 3.05 && this.online) this.g.net!.say({ t: 'fall', h: Math.round(h * 100) / 100 }); } else this.peak = Math.max(this.peak, p.y);
+  }
+  landed(): void { this.peak = -Infinity; }
+  frame(t: number, dt: number, playing: boolean): { extras: Extras; people: Person[]; labels: Label[] } {
+    const g = this.g, p = g.player, now = performance.now(), s = g.ui.screen;
+    if (this.wasOpen && s !== 'bag') { this.wasOpen = false; this.op(['close']); }
+    if (this.me.dead && s !== 'dead' && s !== 'start' && s !== 'settings' && now - this.askedLife > 1500) g.openScreen('dead');
+    if (!this.me.dead && s === 'dead') g.back();
+    g.renderer.clock = this.clock; this.meet(t);
+    const done = this.hands(dt, playing), a = this.aim.hit, labels: Label[] = [], people: Person[] = [], beasts: Beast[] = [], things: Lying[] = [];
+    for (const [id, m] of this.mobs) {
+      const [x, y, z, yaw] = this.where(m, now), d = Math.hypot(x - m.x, z - m.z); m.x = x; m.z = z; if (d < 2) m.walked += d;
+      m.swing += ((dt > 0 && d / dt > 0.2 ? 1 : 0) - m.swing) * Math.min(1, dt * 8);
+      beasts.push({ kind: m.kind, x, y, z, yaw, stride: Math.sin(m.walked * (m.kind === 2 ? 9 : 4)) * m.swing, light: g.lightAt(x, y + 0.6, z), hurt: now - m.hurt < 300, seed: id });
+    }
+    for (const q of this.things.values()) { const a = (now - q.born) / 1000; things.push({ ...q, y: Math.max(q.y, q.from + 2.4 * a - 9 * a * a) + 0.24 + Math.sin(t / 400 + q.x * 7) * 0.05, yaw: t / 900 + q.x * 5, light: g.lightAt(q.x, q.y + 0.4, q.z) }); }
+    this.caught = this.caught.filter(q => now - q.when < 160); for (const q of this.caught) { const f = (now - q.when) / 160, m = (a: number, b: number): number => a + (b - a) * f * f; things.push({ ...q, x: m(q.x, p.x), y: m(q.y, p.y + .9), z: m(q.z, p.z), size: q.size * (1 - f * .5), light: g.lightAt(p.x, p.y + 1, p.z) }); }
+    for (const v of this.villagers) {
+      const dx = p.x - v.x, dz = p.z - v.z, d = Math.hypot(dx, dz), talk = this.talk.get(v); let want = Math.sin(t / 2600 + v.seed % 100) > 0.4 ? Math.sin(v.seed + Math.floor(t / 9000) * 2.4) * 0.8 : 0;
+      if (d < 9) { want = Math.atan2(dx, -dz) - v.yaw; want -= Math.round(want / (2 * Math.PI)) * 2 * Math.PI; if (Math.abs(want) > 2) want = 0; want = Math.max(-1.2, Math.min(1.2, want)); }
+      const was = this.heads.get(v) ?? 0, look = was + (want - was) * Math.min(1, dt * 4); this.heads.set(v, look);
+      people.push({ x: v.x, y: v.y, z: v.z, yaw: v.yaw, pitch: d < 9 && Math.abs(want) < 1.2 ? Math.max(-0.4, Math.min(0.4, Math.atan2(p.y - v.y, d))) : 0, stride: 0, sneaking: false, light: g.lightAt(v.x, v.y + 1, v.z), name: v.name, sitting: v.sitting, hat: v.trader, look });
+      if (talk && now > talk.until) this.talk.delete(v);
+      if (d < 7 || (talk && d < 16)) labels.push({ key: `v${v.x},${v.z}`, x: v.x, y: v.y + (v.sitting ? 1.75 : 2.15), z: v.z, text: talk ? `${v.name}: ${talk.text}` : v.trader ? `${v.name}, trader` : v.name, color: '#8a7a5a' });
+    }
+    for (const [k, f] of this.fires) if (Math.hypot(f.x + .5 - p.x, f.y - p.y, f.z + .5 - p.z) < 5) labels.push({ key: `f${k}`, x: f.x + .5, y: f.y + 1.2, z: f.z + .5, color: '#c8752a',
+      text: [f.in && `${f.in[1]} ${labelOf(f.in)}`, f.out && `${f.out[1]} ${labelOf(f.out)} ready`, f.fuel ? `fire for ${f.fuel} more` : 'no fuel'].filter(Boolean).join(' · ') });
+    let crack: Extras['crack'] = null;
+    if (a && done !== null) { const b = boxesOf(a.cell, (x, y, z) => g.world.get(a.x + x, a.y + y, a.z + z)), o = [a.x, a.y, a.z]; if (b.length) crack = { lo: o.map((v, i) => v + Math.min(...b.map(q => q[i])) / 16), hi: o.map((v, i) => v + Math.max(...b.map(q => q[i + 3])) / 16), done }; }
+    const h = this.held;
+    return { extras: { beasts, things, crack, hand: h && !this.me.dead && !this.me.asleep ? { item: h[0], swing: this.swing, light: g.lightAt(p.x, p.y + 1.5, p.z) } : null }, people, labels };
+  }
+  /** For the line on top: which day it is, and the time. */
+  get time(): string { const c = this.clock, f = c / DAY_SECONDS % 1, h = f < DAY_PART ? 6 + 14 * f / DAY_PART : (20 + 10 * (f - DAY_PART) / (1 - DAY_PART)) % 24; return `Day ${Math.floor(c / DAY_SECONDS) + 1}  ${String(Math.floor(h)).padStart(2, '0')}:${String(Math.floor(h * 6 % 6) * 10).padStart(2, '0')}${isNight(c) ? ' (night)' : ''}`; }
+}

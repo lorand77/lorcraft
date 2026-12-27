@@ -1,0 +1,425 @@
+// All block textures, 16 x 16, drawn by this file (no image files). Style E of the plan: flat speckles in one
+// colour family per block, with small clusters of darker and lighter pixels. Same result on every computer.
+type RGB = readonly [number, number, number];
+type Img = Uint8ClampedArray;                       // 16 * 16 * RGBA, first row = top
+export const TS = 16;
+
+class Rng {
+  private s: number;
+  constructor(name: string) { let h = 2166136261; for (const c of name) h = Math.imul(h ^ c.charCodeAt(0), 16777619); this.s = h >>> 0; }
+  next(): number { let t = this.s = (this.s + 0x6D2B79F5) >>> 0; t = Math.imul(t ^ t >>> 15, t | 1); t ^= t + Math.imul(t ^ t >>> 7, t | 61); return ((t ^ t >>> 14) >>> 0) / 4294967296; }
+  int(n: number): number { return Math.floor(this.next() * n); }
+  between(a: number, b: number): number { return a + this.next() * (b - a); }
+  normal(): number { return Math.sqrt(-2 * Math.log(1 - this.next())) * Math.cos(2 * Math.PI * this.next()); }
+}
+const px = (x: number, y: number): number => ((y & 15) * TS + (x & 15)) * 4;
+function put(i: Img, x: number, y: number, c: RGB, a = 255): void { const o = px(x, y); i[o] = c[0]; i[o + 1] = c[1]; i[o + 2] = c[2]; i[o + 3] = a; }
+const get = (i: Img, x: number, y: number): RGB => { const o = px(x, y); return [i[o], i[o + 1], i[o + 2]]; };
+const shade = (c: RGB, f: number): RGB => [c[0] * f, c[1] * f, c[2] * f];
+const mix = (a: RGB, b: RGB, t: number): RGB => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+const blank = (): Img => new Uint8ClampedArray(TS * TS * 4);
+function each(i: Img, f: (x: number, y: number) => RGB | null): Img {
+  for (let y = 0; y < TS; y++) for (let x = 0; x < TS; x++) { const c = f(x, y); if (c) put(i, x, y, c); }
+  return i;
+}
+/** Six shades around one colour. */
+const family = (c: RGB, spread = 1): RGB[] => [0.68, 0.84, 0.95, 1.05, 1.16, 1.3].map(f => shade(c, 1 + (f - 1) * spread));
+
+/** Soft tileable noise, 0..1. */
+function soft(r: Rng, n: number): (x: number, y: number) => number {
+  const g = Array.from({ length: n * n }, () => r.next()), s = (t: number): number => t * t * (3 - 2 * t);
+  return (x, y) => {
+    const u = (x + .5) * n / TS, v = (y + .5) * n / TS, i = Math.floor(u), j = Math.floor(v), a = s(u - i), b = s(v - j);
+    const at = (p: number, q: number): number => g[(q % n) * n + p % n];
+    return (at(i, j) * (1 - a) + at(i + 1, j) * a) * (1 - b) + (at(i, j + 1) * (1 - a) + at(i + 1, j + 1) * a) * b;
+  };
+}
+/** The heart of style E: mostly middle shades in soft patches, plus clusters of 1-3 dark or light pixels. */
+function speckle(name: string, pal: readonly RGB[], base = 2.45, patch = 1.3, clusters = 20, grain = 0.55): Img {
+  const r = new Rng(name), n = soft(r, 4), last = pal.length - 1;
+  const idx = Array.from({ length: 256 }, (_, i) => Math.max(1, Math.min(last - 1, Math.round(base + (n(i & 15, i >> 4) - .5) * patch + r.normal() * grain))));
+  for (let k = 0; k < clusters; k++) {
+    let x = r.int(16), y = r.int(16); const c = r.next() < .55 ? 0 : last;
+    for (let m = 1 + r.int(3); m > 0; m--) { idx[(y & 15) * 16 + (x & 15)] = c; x += r.int(3) - 1; y += r.int(2); }
+  }
+  return each(blank(), (x, y) => pal[idx[y * 16 + x]]);
+}
+/** Rows of bricks with darker joints. */
+function bricks(name: string, c: RGB, joint: RGB, bw: number, bh: number, cracks = 0): Img {
+  const r = new Rng(name), tone = Array.from({ length: 64 }, () => r.between(.92, 1.08));
+  const img = each(blank(), (x, y) => {
+    const row = Math.floor(y / bh), xo = (x + (row & 1 ? bw >> 1 : 0)) & 15;
+    if (y % bh === bh - 1 || xo % bw === bw - 1) return shade(joint, r.between(.94, 1.06));
+    const lit = y % bh === 0 || xo % bw === 0 ? 1.09 : 1;
+    return shade(c, tone[(row * 4 + Math.floor(xo / bw)) & 63] * lit * r.between(.95, 1.05));
+  });
+  for (let k = 0; k < cracks; k++) { let x = r.int(16), y = r.int(16); for (let m = 0; m < 6; m++) { put(img, x, y, shade(joint, .8)); x += r.int(3) - 1; y += 1; } }
+  return img;
+}
+/** Rounded stones (cobblestone, gravel): the nearest of a few random points. */
+function stones(name: string, c: RGB, count: number, gap: number, tones: number[]): Img {
+  const r = new Rng(name), pts = Array.from({ length: count }, () => [r.next() * 16, r.next() * 16, tones[r.int(tones.length)]]);
+  return each(blank(), (x, y) => {
+    const d = pts.map(p => { const a = Math.abs(x + .5 - p[0]), b = Math.abs(y + .5 - p[1]); return [Math.hypot(Math.min(a, 16 - a), Math.min(b, 16 - b)), p[2], p[1]]; }).sort((a, b) => a[0] - b[0]);
+    const edge = d[1][0] - d[0][0] < gap;
+    return shade(c, (edge ? .62 : d[0][1] * (((y + .5 - d[0][2] + 24) % 16) - 8 < -1 ? 1.08 : 1)) * r.between(.96, 1.04));
+  });
+}
+function planks(name: string, c: RGB): Img {
+  const r = new Rng(name), cut = [r.int(16), r.int(16), r.int(16), r.int(16)], tone = cut.map(() => r.between(.93, 1.07));
+  const grain = Array.from({ length: 16 }, () => r.between(.95, 1.05));
+  return each(blank(), (x, y) => {
+    const b = y >> 2;
+    if ((y & 3) === 3) return shade(c, .7);
+    if (x === cut[b]) return shade(c, .76);
+    return shade(c, tone[b] * grain[y] * (r.next() < .12 ? .9 : 1) * r.between(.98, 1.02));
+  });
+}
+function logSide(name: string, c: RGB, marks?: RGB): Img {
+  const r = new Rng(name), col = Array.from({ length: 16 }, () => [.76, .9, 1, 1.08][r.int(4)]);
+  const img = each(blank(), (x) => shade(c, col[x] * r.between(.93, 1.07)));
+  for (let k = 0; k < 9; k++) { const x = r.int(16), y = r.int(16), n = 2 + r.int(3); for (let m = 0; m < n; m++) marks ? put(img, x + m, y, marks) : put(img, x, y + m, shade(c, .66)); }
+  return img;
+}
+function logTop(name: string, inside: RGB, bark: RGB): Img {
+  const r = new Rng(name);
+  return each(blank(), (x, y) => {
+    const d = Math.max(Math.abs(x - 7.5), Math.abs(y - 7.5));
+    return d > 7 ? shade(bark, r.between(.85, 1.05)) : shade(inside, (Math.floor(d) & 1 ? .84 : 1.03) * r.between(.96, 1.04));
+  });
+}
+function leaves(name: string, c: RGB): Img {
+  const img = speckle(name, family(c, 1.25), 2.4, 2, 34, .8), r = new Rng(name + '-holes');
+  for (let k = 0; k < 30; k++) { let x = r.int(16), y = r.int(16); for (let m = 1 + r.int(3); m > 0; m--) { put(img, x, y, shade(c, .7), 0); x += r.int(3) - 1; y += r.int(3) - 1; } }
+  return img;
+}
+function ore(name: string, c: RGB): Img {
+  const img = drawn(STONE_ART, STONE), r = new Rng(name), spots: [number, number][] = [];
+  for (let tries = 0; spots.length < 4 && tries < 500; tries++) {
+    const p: [number, number] = [r.int(16), r.int(16)];
+    if (spots.every(q => { const a = Math.abs(p[0] - q[0]), b = Math.abs(p[1] - q[1]); return Math.hypot(Math.min(a, 16 - a), Math.min(b, 16 - b)) > 6; })) spots.push(p);
+  }
+  for (const [x, y] of spots) {
+    const shape = [[0, 0], [1, 0], [0, 1], [1, 1], [-1, 1], [2, 0], [1, -1], [0, 2], [2, 1], [-1, 0]].filter((_, k) => k < 4 || r.next() < .55);
+    for (const [a, b] of shape) put(img, x + a + 1, y + b + 1, shade(STONE[0], .85));
+    for (const [a, b] of shape) put(img, x + a, y + b, shade(c, a + b <= 0 ? 1.22 : a + b >= 2 ? .74 : 1));
+  }
+  return img;
+}
+function metal(name: string, c: RGB): Img {
+  const r = new Rng(name);
+  return each(blank(), (x, y) => {
+    if (x === 0 || y === 0) return shade(c, 1.18);
+    if (x === 15 || y === 15) return shade(c, .68);
+    if (((x === 3 || x === 12) && (y === 3 || y === 12))) return shade(c, .72);
+    return shade(c, (y === 5 || y === 10 ? .92 : 1) * r.between(.97, 1.03));
+  });
+}
+function door(name: string, c: RGB, upper: boolean): Img {
+  const img = planks(name, c), dark = shade(c, .62), iron: RGB = [70, 70, 74];
+  each(img, (x, y) => {
+    if (x === 0 || x === 15 || (upper ? y === 0 : y === 15)) return dark;
+    if (x % 5 === 0) return shade(c, .78);
+    return shade(get(img, x, y - (y & 3) === y - 3 ? y - 1 : y), 1);
+  });
+  if (upper) for (let y = 3; y < 9; y++) for (let x = 5; x < 11; x++) put(img, x, y, x === 5 || x === 10 || y === 3 || y === 8 || x === 7 ? dark : [0, 0, 0], x === 5 || x === 10 || y === 3 || y === 8 || x === 7 ? 255 : 0);
+  for (const y of upper ? [12] : [3, 12]) for (let x = 1; x < 9; x++) put(img, x, y, iron);
+  if (!upper) { put(img, 12, 1, iron); put(img, 13, 1, iron); put(img, 13, 2, iron); }
+  return img;
+}
+
+const DIRT: RGB[] = [[84, 57, 38], [106, 73, 49], [128, 90, 62], [146, 105, 73], [166, 121, 85], [186, 138, 98]];
+const GRASS: RGB[] = [[64, 112, 40], [82, 134, 50], [98, 152, 58], [114, 168, 66], [132, 184, 78], [152, 200, 94]];
+const STONE: RGB[] = [[96, 96, 98], [110, 110, 112], [122, 122, 124], [134, 134, 136], [146, 146, 148], [160, 160, 162]];
+
+// The exact speckles of the chosen style E sample (../texture-ideas): one digit per pixel = which shade of the block's six.
+const drawn = (rows: string, pal: readonly RGB[]): Img => { const d = rows.replace(/\s/g, ''); return each(blank(), (x, y) => pal[+d[y * TS + x]]); };
+const DIRT_ART = `
+  2003223255001220 2232335522312112 2235333122102222 0253323222030220
+  2523422123012232 2333232221232133 4322342222222330 3312320333002200
+  3332122332203402 3333055222230333 2222231552223022 3222131221335333
+  3232321233235331 2221123323213323 2012223323333233 2033323232132102`;
+const GRASS_TOP_ART = `
+  2330132303400333 3200322000002303 2303222213403233 2432322312203023
+  3334323120432213 4333233320223233 2323232333333243 3322230343355355
+  3242323440235250 3322235340332003 3325534333333320 3525252343432323
+  2531332423232134 2322002300442433 4333332232003245 3332223320033335`;
+const STONE_ART = `
+  3232230002222202 0422332223223300 2453331322023332 3052124333030332
+  0533334334330333 2032232232320333 2223233334253332 3122322543532122
+  3324333502323222 2303232352233212 2223332330330333 3322323343323323
+  3232323222433323 2325322233321222 3322333423223333 3214332231233330`;
+const FRINGE = [4, 3, 4, 4, 4, 5, 3, 4, 3, 5, 4, 3, 3, 3, 6, 4];                // how far the green hangs down a grass block's side
+
+function makeAll(): Map<string, Img> {
+  const T = new Map<string, Img>();
+  T.set('dirt', drawn(DIRT_ART, DIRT));
+  T.set('grass_top', drawn(GRASS_TOP_ART, GRASS));
+  T.set('stone', drawn(STONE_ART, STONE));
+  { // grass side: dirt with an uneven green edge, a few strands hanging lower
+    const img = T.get('dirt')!.slice(), top = T.get('grass_top')!;
+    for (let x = 0; x < 16; x++) { const d = FRINGE[x]; for (let y = 0; y < d; y++) put(img, x, y, y === d - 1 ? GRASS[0] : get(top, x, y)); }
+    T.set('grass_side', img);
+  }
+  T.set('path', speckle('path', family([160, 134, 88]), 2.5, 1, 16));
+  T.set('sand', speckle('sand', family([219, 205, 156], .42), 2.6, 1.2, 14));
+  T.set('sandstone_top', speckle('sandstone_top', family([216, 200, 150], .35), 2.6, .9, 8));
+  T.set('clay', speckle('clay', family([158, 164, 176], .5), 2.5, 1.5, 8, .4));
+  T.set('snow', speckle('snow', family([238, 243, 248], .2), 2.7, 1.2, 8));
+  T.set('ice', speckle('ice', family([150, 188, 232], .35), 2.7, 2.4, 9, .35));
+  T.set('deep_rock', speckle('deep_rock', family([58, 58, 66], 1.3), 2.5, 2.4, 26, .8));
+  T.set('obsidian', speckle('obsidian', family([44, 36, 62], 1.5), 2.2, 2.2, 14));
+  T.set('marble', speckle('marble', family([226, 224, 220], .28), 2.8, 2.6, 6, .3));
+  T.set('plaster', speckle('plaster', family([232, 226, 210], .2), 2.6, 1, 8, .5));
+  T.set('plaster_ochre', speckle('plaster_ochre', family([214, 170, 104], .3), 2.6, 1, 8, .5));
+  T.set('water', speckle('water', family([52, 104, 190], .4), 2.5, 2.2, 8, .3));
+  T.set('lava', speckle('lava', [[170, 48, 12], [206, 76, 16], [228, 104, 22], [240, 134, 32], [250, 170, 56], [255, 214, 110]], 2.5, 2.8, 16));
+  T.set('gravel', stones('gravel', [136, 130, 127], 20, .55, [.78, .9, 1, 1.12]));
+  T.set('cobblestone', stones('cobblestone', [132, 132, 134], 10, 1, [.88, 1, 1.1]));
+  {
+    const img = T.get('cobblestone')!.slice(), r = new Rng('moss');
+    for (let k = 0; k < 9; k++) { let x = r.int(16), y = r.int(16); for (let m = 0; m < 9; m++) { put(img, x, y, shade(GRASS[1], r.between(.8, 1.05))); x += r.int(3) - 1; y += r.int(3) - 1; } }
+    T.set('mossy_cobblestone', img);
+  }
+  T.set('stone_bricks', bricks('stone_bricks', [128, 128, 130], [86, 86, 88], 8, 8));
+  T.set('cracked_stone_bricks', bricks('cracked_stone_bricks', [122, 122, 124], [82, 82, 84], 8, 8, 5));
+  T.set('sandstone_bricks', bricks('sandstone_bricks', [217, 200, 150], [168, 150, 104], 8, 4));
+  T.set('bricks', bricks('bricks', [156, 82, 64], [186, 174, 162], 8, 4));
+  {
+    const r = new Rng('sandstone'), c: RGB = [216, 200, 150];
+    T.set('sandstone', each(blank(), (_, y) => shade(c, (y < 2 ? 1.05 : y === 2 || y === 11 ? .82 : y > 13 ? .9 : y > 6 && y < 9 ? .95 : 1) * r.between(.97, 1.03))));
+  }
+  const wood: [string, RGB, RGB, RGB, RGB?][] = [
+    ['oak', [172, 136, 84], [104, 80, 50], [78, 122, 44]],
+    ['birch', [206, 188, 138], [216, 214, 204], [116, 150, 66], [62, 60, 56]],
+    ['spruce', [118, 84, 52], [70, 50, 34], [48, 86, 58]]];
+  for (const [w, plank, bark, leaf, marks] of wood) {
+    T.set(`${w}_planks`, planks(`${w}_planks`, plank));
+    T.set(`${w}_log`, logSide(`${w}_log`, bark, marks));
+    T.set(`${w}_log_top`, logTop(`${w}_log_top`, plank, bark));
+    T.set(`${w}_leaves`, leaves(`${w}_leaves`, leaf));
+    T.set(`${w}_door_upper`, door(`${w}_door`, plank, true));
+    T.set(`${w}_door_lower`, door(`${w}_door`, plank, false));
+  }
+  {
+    const r = new Rng('roof_tiles'), c: RGB = [172, 78, 56], tone = Array.from({ length: 16 }, () => r.between(.88, 1.1));
+    T.set('roof_tiles', each(blank(), (x, y) => {
+      const row = y >> 2, xo = (x + (row & 1) * 2) & 15, t = tone[(row * 4 + (xo >> 2)) & 15], e = y & 3;
+      return shade(c, t * (e === 3 ? ((xo & 3) === 0 ? .55 : .7) : (xo & 3) === 0 ? .74 : e === 0 ? 1.1 : 1) * r.between(.97, 1.03));
+    }));
+    const s = new Rng('thatch'), straw: RGB = [196, 164, 88];
+    T.set('thatch', each(blank(), (x, y) => shade(straw, ((y + (x * 7 % 3)) % 6 === 5 ? .72 : 1) * [.84, .94, 1.02, 1.12][s.int(4)])));
+    const b = new Rng('bookshelf'), books: RGB[] = [[150, 50, 44], [52, 88, 142], [66, 118, 62], [178, 142, 60], [104, 66, 122]], shelf: RGB = [172, 136, 84];
+    const pick = Array.from({ length: 32 }, () => books[b.int(5)]), high = Array.from({ length: 32 }, () => b.int(2));
+    T.set('bookshelf', each(blank(), (x, y) => {
+      const v = y & 7, i = (y >> 3) * 16 + (x >> 1);
+      if (v === 0 || v === 7 || x === 0 || x === 15) return shade(shelf, v === 7 ? .74 : .95);
+      return v <= high[i] ? [56, 40, 26] : shade(pick[i], x & 1 ? .8 : 1.05);
+    }));
+    const pl = planks('crate', [160, 122, 74]);
+    T.set('crate', each(blank(), (x, y) => {
+      const e = Math.min(x, y, 15 - x, 15 - y), g = get(pl, x, y);
+      return e === 0 ? [92, 66, 38] : e === 1 ? [142, 106, 64] : e === 2 ? [100, 74, 44] : Math.abs(x - y) < 2 ? shade(g, 1.14) : Math.abs(x - y) === 2 ? shade(g, .7) : shade(g, .9);
+    }));
+  }
+  { // see-through ones: alpha 0 = hole
+    const g = blank(), edge: RGB = [196, 220, 228], shine: RGB = [226, 240, 244];
+    for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+      const rim = x === 0 || y === 0 || x === 15 || y === 15, s = (x + y === 9 && x > 2 && y > 2) || (x + y === 21 && x > 8 && y > 8 && x < 13);
+      put(g, x, y, rim ? edge : shine, rim || s ? 255 : 0);
+    }
+    T.set('glass', g);
+    const b = blank();
+    for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) { const bar = (x + 2) % 5 < 2, rail = y === 1 || y === 14; put(b, x, y, bar && (x + 2) % 5 === 0 ? [128, 128, 132] : [92, 92, 96], bar || rail ? 255 : 0); }
+    T.set('iron_bars', b);
+    const l = blank(), w: RGB = [158, 120, 72];
+    for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) { const side = x === 2 || x === 3 || x === 12 || x === 13, rung = (y & 3) === 1 && x > 1 && x < 14; put(l, x, y, shade(w, side ? (x & 1 ? .8 : 1) : 1.12), side || rung ? 255 : 0); }
+    T.set('ladder', l);
+    const t = blank();
+    each(t, (x, y) => y < 6 ? [255, 210, 90] : y < 7 ? [236, 134, 40] : shade([124, 90, 54], x & 1 ? .85 : 1));
+    for (let x = 0; x < 16; x++) { put(t, x, 7, [255, 236, 150]); put(t, x, 8, [252, 190, 70]); put(t, x, 6, [255, 226, 130]); }
+    T.set('torch', t);
+  }
+  // ---------- milestone 2: the wild world ----------
+  T.set('granite', speckle('granite', [[104, 78, 70], [128, 96, 86], [146, 112, 100], [160, 126, 113], [178, 146, 132], [204, 180, 168]], 2.5, 1.2, 26, .8));
+  T.set('limestone', (() => { const i = speckle('limestone', family([186, 178, 154], .5), 2.5, 1.6, 10, .4); return each(i, (x, y) => shade(get(i, x, y), y % 5 === 4 && (x * 7 + y * 3) % 11 > 2 ? .9 : 1)); })());
+  T.set('basalt', speckle('basalt', family([74, 74, 82], .9), 2.4, 1.8, 18));
+  T.set('quartz', speckle('quartz', family([226, 218, 222], .3), 2.6, 2.4, 14, .5));
+  T.set('amethyst', speckle('amethyst', [[74, 44, 122], [98, 62, 152], [122, 82, 178], [146, 104, 200], [174, 136, 222], [214, 188, 244]], 2.5, 3, 22, .7));
+  T.set('meteorite', speckle('meteorite', [[34, 30, 32], [50, 44, 46], [66, 58, 58], [82, 72, 70], [104, 90, 84], [150, 110, 80]], 2.2, 2.4, 20, .7));
+  T.set('scorched_earth', speckle('scorched_earth', [[30, 24, 22], [44, 35, 31], [58, 46, 39], [72, 57, 47], [90, 70, 56], [122, 92, 68]], 2.2, 1.6, 22));
+  T.set('fossil', (() => { const i = speckle('fossil', family([222, 212, 184], .4), 2.6, 1.4, 10, .4); return each(i, (x, y) => shade(get(i, x, y), x === 0 || x === 15 ? .74 : x === 5 || x === 10 ? .88 : 1)); })());
+  T.set('fossil_end', (() => { const i = speckle('fossil_end', family([222, 212, 184], .4), 2.6, 1, 8, .4); return each(i, (x, y) => { const d = Math.max(Math.abs(x - 7.5), Math.abs(y - 7.5)); return shade(get(i, x, y), d > 7 ? .74 : d < 3 ? .6 : d < 4 ? .84 : 1); }); })());
+  const green = family([96, 150, 60]);
+  T.set('cactus', each(blank(), (x, y) => shade([84, 138, 62], x % 4 === 1 ? .7 : x % 4 === 3 ? 1.14 : (x * 5 + y * 7) % 13 === 0 ? 1.7 : 1)));
+  T.set('cactus_top', each(blank(), (x, y) => { const d = Math.max(Math.abs(x - 7.5), Math.abs(y - 7.5)); return shade([98, 154, 72], d > 6 ? .8 : (x + y) % 5 === 0 ? 1.18 : 1); }));
+  const blades = (name: string, n: number, low: number, high: number, pal: RGB[]): Img => {
+    const img = blank(), r = new Rng(name);
+    for (let k = 0; k < n; k++) {
+      let x = 1 + r.int(14); const h = low + r.int(high - low + 1), lean = r.next() < .5 ? -1 : 1, c = 1 + r.int(4);
+      for (let y = 0; y < h; y++) { if (y > h * .55 && r.next() < .45) x += lean; if (x < 0 || x > 15) break; put(img, x, 15 - y, pal[Math.min(5, c + (y > h * .7 ? 1 : 0))]); }
+    }
+    return img;
+  };
+  T.set('tall_grass', blades('tall_grass', 15, 5, 13, green));
+  T.set('dry_bush', blades('dry_bush', 9, 5, 11, family([146, 108, 62])));
+  { // fern: a stem with side leaves that get shorter towards the top
+    const f = blank(), pal = family([74, 128, 62]);
+    for (const [sx, top] of [[8, 1], [4, 6], [12, 5]]) for (let y = 15; y >= top; y--) {
+      put(f, sx, y, pal[1]); const n = Math.round((y - top) * .38 + 1);
+      if ((y & 1) === 0) for (let k = 1; k <= n; k++) for (const q of [-1, 1]) { const x = sx + q * k; if (x >= 0 && x < 16) put(f, x, Math.min(15, y + (k >> 1)), pal[2 + (k & 1)]); }
+    }
+    T.set('fern', f);
+  }
+  const flower = (name: string, petal: RGB, heart: RGB, at: [number, number][]): void => {
+    const f = blades(name, 5, 2, 5, green);
+    for (const [x, y] of at) {
+      for (let k = y; k < 16; k++) put(f, x, k, green[1]);
+      for (const [a, b, q] of [[0, -2, 1.1], [-1, -1, 1], [1, -1, 1], [-2, 0, .9], [2, 0, .9], [-1, 0, 1.1], [1, 0, 1.1], [0, 1, .8], [-1, 1, .85], [1, 1, .85], [0, -1, 1.15]] as const) put(f, x + a, y + b, shade(petal, q));
+      put(f, x, y, heart);
+    }
+    T.set(name, f);
+  };
+  flower('red_flower', [204, 48, 40], [40, 28, 34], [[8, 6]]);
+  flower('yellow_flower', [240, 206, 60], [214, 150, 34], [[5, 8], [11, 6]]);
+  flower('blue_flower', [84, 110, 212], [58, 60, 140], [[5, 6], [11, 9]]);
+  { // a cluster of crystals standing up
+    const f = blank(), pal: RGB[] = [[98, 62, 152], [132, 92, 188], [168, 128, 220], [210, 182, 246]];
+    for (const [cx, top, w, lean] of [[8, 1, 2, 0], [4, 6, 1, -1], [12, 5, 1, 1], [6, 9, 1, 0], [10, 10, 1, 1]]) for (let y = 15; y >= top; y--) {
+      const x = cx + Math.round(lean * (15 - y) / 7), e = y === top ? 0 : w;
+      for (let k = -e; k <= e; k++) if (x + k >= 0 && x + k < 16) put(f, x + k, y, pal[k < 0 ? 3 : k === 0 ? 2 : (y & 3) === 0 ? 0 : 1]);
+    }
+    T.set('amethyst_crystal', f);
+  }
+  // ---------- milestone 3: a bed (blanket at the bottom of the picture, pillow at the top) ----------
+  {
+    const r = new Rng('bed'), wood: RGB = [150, 112, 66], red: RGB = [172, 58, 50], sheet: RGB = [232, 228, 216];
+    const cloth = (x: number, y: number): RGB => shade(red, ((x + y) & 3 ? 1 : .86) * r.between(.95, 1.05));
+    T.set('bed_head', each(blank(), (x, y) => x === 0 || x === 15 || y === 0 ? shade(wood, .85) : y < 7 && y > 1 && x > 1 && x < 14 ? shade(sheet, y === 6 || x === 2 || x === 13 ? .88 : r.between(.98, 1.04)) : y < 9 ? shade(sheet, .8) : y === 9 ? shade(red, 1.25) : cloth(x, y)));
+    T.set('bed_foot', each(blank(), (x, y) => x === 0 || x === 15 || y === 15 ? shade(wood, .85) : cloth(x, y)));
+    T.set('bed_side', each(blank(), (x, y) => y < 7 ? wood : y < 11 ? cloth(x, y) : y < 14 ? shade(wood, y === 11 ? 1.1 : .92) : x < 3 || x > 12 ? shade(wood, .8) : [40, 32, 26]));
+    T.set('bed_end', each(blank(), (x, y) => y < 7 ? wood : y < 14 ? shade(wood, (x & 3) === 3 ? .78 : 1) : x < 3 || x > 12 ? shade(wood, .8) : [40, 32, 26]));
+  }
+  // ---------- milestone 4: workbench, furnace, rails, berries ----------
+  {
+    const pl = T.get('oak_planks')!, lines: RGB = [96, 66, 38], steel: RGB = [150, 154, 160];
+    T.set('workbench_top', each(blank(), (x, y) => { const e = Math.min(x, y, 15 - x, 15 - y); return e === 0 ? [104, 74, 44] : e === 1 ? [150, 112, 66] : (x === 6 || x === 10 || y === 5 || y === 9) && x > 1 && x < 14 ? lines : shade(get(pl, x, y), 1.08); }));
+    T.set('workbench_side', each(blank(), (x, y) => {
+      if (y < 3) return y === 2 ? [96, 68, 40] : [156, 118, 70];
+      if (x < 2 || x > 13) return shade([124, 90, 54], x === 0 || x === 15 ? .8 : 1);
+      if (x === 4 && y > 4 && y < 12) return y > 8 ? [92, 62, 36] : steel;                  // a chisel and a saw hang on it
+      if (x > 6 && x < 13 && y > 4 && y < 5 + (x - 5) * .7) return shade(steel, (x & 1) ? .85 : 1.05); if (x > 10 && x < 13 && y >= 9 && y < 12) return [92, 62, 36];
+      return shade(get(pl, x, y), .72);
+    }));
+    const wall = T.get('cobblestone')!, dark: RGB = [40, 36, 36];
+    T.set('furnace', each(blank(), (x, y) => shade(get(wall, x, y), y === 0 || y === 15 ? .72 : .9)));
+    T.set('furnace_top', each(blank(), (x, y) => { const d = Math.max(Math.abs(x - 7.5), Math.abs(y - 7.5)); return d < 2 ? dark : d < 3 ? shade(steel, .6) : shade(get(wall, x, y), d > 7 ? .72 : .95); }));
+    const mouth = (lit: boolean): Img => { const r = new Rng('fire'); return each(blank(), (x, y) => {
+      const arch = x > 2 && x < 13 && y > 5 && y < 14 && !(y === 6 && (x < 5 || x > 10)), rim = x > 1 && x < 14 && y > 4 && y < 15;
+      if (!arch) return rim ? [88, 60, 52] : shade(get(wall, x, y), y === 0 || y === 15 ? .72 : .9);
+      const h = 14 - y, f = lit ? 5.5 - Math.abs(x - 7.5) * .55 + r.between(-1, 1.2) : 0;
+      return h < f * .45 ? [255, 236, 150] : h < f * .8 ? [250, 170, 56] : h < f ? [206, 76, 16] : h < 2 ? [66, 58, 56] : dark;
+    }); };
+    T.set('furnace_front', mouth(false)); T.set('furnace_lit', mouth(true));
+    T.set('grave', speckle('grave', family([150, 152, 158], .6), 2.4, 1.6, 14));
+    const rail = blank(), curve = blank(), wood: RGB = [112, 80, 48], iron: RGB = [168, 172, 178];
+    for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+      if (y % 4 === 1 || y % 4 === 2) { if (x > 0 && x < 15) put(rail, x, y, shade(wood, y % 4 === 1 ? 1.1 : .85)); }
+      if (x === 3 || x === 12) put(rail, x, y, iron); else if (x === 4 || x === 13) put(rail, x, y, shade(iron, .6));
+      const r = Math.hypot(15.5 - x, y + .5), a = Math.atan2(y + .5, 15.5 - x) * 180 / Math.PI;            // around the north-east corner
+      if (r > 1.6 && r < 15.4 && a % 22.5 > 6 && a % 22.5 < 15) put(curve, x, y, wood);
+      for (const q of [3.4, 12.4]) { if (Math.abs(r - q) < .6) put(curve, x, y, iron); else if (r - q >= .6 && r - q < 1.3) put(curve, x, y, shade(iron, .6)); }
+    }
+    T.set('rail', rail); T.set('rail_curve', curve);
+    const bush = leaves('berry_bush', [70, 116, 52]);
+    for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) if (Math.hypot(x - 7.5, (y - 9.5) * 1.15) > 7.6 || (y > 13 && Math.abs(x - 7.5) > 3)) put(bush, x, y, [70, 116, 52], 0);
+    T.set('bare_bush', bush.slice() as Img);
+    for (const [x, y] of [[4, 7], [9, 5], [11, 9], [6, 11], [8, 8], [3, 10]]) { put(bush, x, y, [206, 44, 62]); put(bush, x + 1, y, [172, 30, 52]); put(bush, x, y + 1, [150, 24, 46]); put(bush, x + 1, y + 1, [128, 20, 40]); }
+    T.set('berry_bush', bush);
+  }
+  { // glow moss: a soft green cushion that runs on into the next block, and stalks with golden tips
+    const m = blank(), st = blank(), r = new Rng('glow_moss'), pal: RGB[] = [[56, 74, 34], [76, 98, 42], [98, 122, 50], [126, 146, 60], [160, 170, 76]];
+    const lump = Array.from({ length: 14 }, () => [r.int(16), r.int(16), 2.2 + r.next() * 1.8]);
+    for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+      let high = 0; for (const [cx, cy, s] of lump) { const dx = Math.min(Math.abs(x - cx), 16 - Math.abs(x - cx)), dy = Math.min(Math.abs(y - cy), 16 - Math.abs(y - cy)); high = Math.max(high, 1 - Math.hypot(dx, dy) / s); }
+      high += r.between(-.13, .13); if (high > .06) put(m, x, y, pal[Math.min(4, Math.floor(high * 5))]);
+    }
+    for (const [x, y] of [[3, 2], [10, 4], [6, 8], [13, 10], [2, 13], [9, 14]]) if (m[(y * 16 + x) * 4 + 3]) put(m, x, y, [214, 190, 92]);
+    for (const [x, n] of [[1, 4], [4, 7], [6, 3], [9, 6], [11, 4], [14, 5]]) for (let y = 0; y < n; y++) put(st, x, 15 - y, y === n - 1 ? [255, 226, 128] : y === n - 2 ? [150, 126, 52] : [58, 66, 28]);
+    T.set('glow_moss', m); T.set('glow_moss_stalks', st);
+    // glow-worms: points of light on the ceiling, and the threads they hang down to catch flies
+    const w = blank(), t = blank(), q = new Rng('glow_worms');
+    for (const [x, y, big] of [[2, 3, 1], [6, 1, 0], [11, 2, 1], [14, 6, 0], [8, 6, 1], [4, 8, 0], [1, 12, 1], [6, 13, 0], [10, 10, 0], [13, 13, 1], [9, 14, 0], [3, 5, 0], [12, 8, 0]]) {
+      if (big) for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (x + a >= 0 && x + a < 16 && y + b >= 0 && y + b < 16) put(w, x + a, y + b, [38, 132, 158]);
+      put(w, x, y, big ? [204, 255, 248] : [92, 214, 224]);
+    }
+    for (const x of [2, 6, 9, 13]) { const n = 3 + q.int(6); for (let y = 0; y < n; y++) put(t, x, y, y === n - 1 ? [122, 214, 218] : y % 3 === 1 ? [44, 84, 94] : [30, 52, 60]); }
+    T.set('glow_worms', w); T.set('glow_worm_threads', t);
+  }
+  const metals: [string, RGB][] = [['coal', [48, 48, 52]], ['copper', [208, 118, 74]], ['iron', [212, 186, 166]], ['gold', [244, 202, 66]], ['silver', [208, 218, 228]],
+    ['nickel', [186, 180, 142]], ['aluminium', [178, 192, 204]], ['emerald', [44, 182, 96]], ['diamond', [118, 220, 222]]];
+  for (const [m, c] of metals) { T.set(`${m}_ore`, ore(`${m}_ore`, c)); T.set(`${m}_block`, metal(`${m}_block`, m === 'iron' ? [204, 204, 206] : c)); }
+  const cloth: [string, RGB][] = [['white', [232, 232, 230]], ['black', [38, 38, 42]], ['red', [172, 46, 42]], ['orange', [222, 126, 44]], ['yellow', [236, 198, 66]],
+    ['green', [84, 134, 56]], ['blue', [54, 84, 158]], ['purple', [118, 62, 146]], ['brown', [112, 76, 48]]];
+  for (const [n, c] of cloth) {
+    const r = new Rng(n);
+    T.set(`${n}_cloth`, each(blank(), (x, y) => mix(shade(c, ((x + y) & 1 ? .93 : 1.04) * r.between(.95, 1.05)), [255, 255, 255], n === 'black' ? .03 : 0)));
+  }
+  drawItems(T);
+  return T;
+}
+
+// ---------- things that are not blocks ----------
+function drawItems(T: Map<string, Img>): void {
+  const O = 255, line = (i: Img, x0: number, y0: number, x1: number, y1: number, c: (k: number) => RGB, thick = 1): void => {
+    const n = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0)); for (let k = 0; k <= n; k++) { const x = Math.round(x0 + (x1 - x0) * k / n), y = Math.round(y0 + (y1 - y0) * k / n); for (let t = 0; t < thick; t++) put(i, x + t, y, shade(c(k), t ? .8 : 1)); }
+  };
+  /** A dark edge around everything, so it is easy to see on any ground. */
+  const edge = (i: Img): Img => {
+    const o = i.slice() as Img, on = (x: number, y: number): boolean => x >= 0 && y >= 0 && x < 16 && y < 16 && i[px(x, y) + 3] === O;
+    for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) if (!on(x, y)) for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (on(x + a, y + b)) { put(o, x, y, shade(get(i, x + a, y + b), .42)); break; }
+    return o;
+  };
+  const wood = (k: number): RGB => shade([138, 98, 56], k & 1 ? .9 : 1.08);
+  const heads: [string, RGB][] = [['wooden', [172, 136, 84]], ['stone', [142, 142, 146]], ['copper', [212, 122, 78]], ['iron', [214, 216, 222]]];
+  for (const [n, c] of heads) {
+    const m = (k: number): RGB => shade(c, [1.12, 1, .9][k % 3]);
+    const pick = blank(); line(pick, 3, 13, 11, 5, wood, 2); for (const [x, y] of [[4, 2], [5, 2], [6, 2], [7, 2], [8, 2], [9, 3], [10, 3], [11, 4], [12, 5], [12, 6], [13, 7], [13, 8], [13, 9], [13, 10]]) { put(pick, x, y, m(x)); put(pick, x - (y > 5 ? 1 : 0), y + (y > 5 ? 0 : 1), shade(c, .8)); }
+    T.set(`item_${n}_pickaxe`, edge(pick));
+    const axe = blank(); line(axe, 3, 13, 11, 5, wood, 2); for (let y = 1; y < 8; y++) for (let x = 5; x < 13; x++) if (Math.hypot(x - 7, y - 3.5) < 3.6 && x + y < 14) put(axe, x, y, shade(c, x + y < 8 ? 1.12 : x + y > 11 ? .82 : 1)); T.set(`item_${n}_axe`, edge(axe));
+    const dig = blank(); line(dig, 2, 13, 9, 6, wood, 2); for (let y = 1; y < 8; y++) for (let x = 8; x < 15; x++) if (Math.hypot(x - 11.2, y - 4) < 3.1) put(dig, x, y, shade(c, x - y < 6 ? 1.1 : .85)); T.set(`item_${n}_shovel`, edge(dig));
+    const sword = blank(); line(sword, 2, 13, 5, 10, wood, 2); line(sword, 6, 9, 13, 2, m, 2); line(sword, 4, 7, 8, 11, () => shade(c, .7)); T.set(`item_${n}_sword`, edge(sword));
+  }
+  const stick = blank(); line(stick, 3, 13, 12, 4, wood, 2); T.set('item_stick', edge(stick));
+  const blob = (name: string, c: RGB, f: (x: number, y: number) => number, spots = 10, lightest = 1.25): Img => { const r = new Rng(name), i = blank(); for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) if (f(x - 7.5, y - 7.5) < 1) put(i, x, y, shade(c, (x + y < 12 ? lightest : x + y > 19 ? .78 : 1) * r.between(.93, 1.07))); for (let k = 0; k < spots; k++) { const x = r.int(16), y = r.int(16); if (i[px(x, y) + 3]) put(i, x, y, shade(c, .7)); } return i; };
+  const set = (n: string, i: Img): void => { T.set(`item_${n}`, edge(i)); };
+  set('coal', blob('coal', [54, 54, 60], (x, y) => Math.hypot(x, y * 1.15) / (5.4 + Math.sin(Math.atan2(y, x) * 5) * .7), 16, 1.6));
+  for (const [n, c] of [['copper', [212, 122, 78]], ['iron', [204, 204, 208]], ['gold', [248, 206, 70]], ['silver', [214, 224, 234]], ['nickel', [190, 184, 146]]] as [string, RGB][]) {
+    const i = blank(); for (let y = 5; y < 12; y++) for (let x = 0; x < 16; x++) { const top = y < 8, l = top ? 5 - (y - 5) : 2, r = top ? 14 - (y - 5) : 11; if (x >= l && x <= r + (top ? 0 : Math.max(0, 11 - y))) put(i, x, y, shade(c, top ? 1.15 : x > r ? .62 : y === 8 ? .95 : .82)); } set(`${n}_ingot`, i);
+  }
+  for (const [n, c, tall] of [['emerald', [44, 190, 100], 1], ['diamond', [120, 226, 228], 0]] as [string, RGB, number][]) {
+    const i = blank(); for (let y = 2; y < 14; y++) for (let x = 0; x < 16; x++) { const a = Math.abs(x - 7.5), w = tall ? Math.min(4.5, (y - 1) * 1.4, (14 - y) * 1.4) : y < 6 ? 3 + (y - 2) : (14 - y) * .82; if (a <= w) put(i, x, y, shade(c, (y < 6 ? 1.22 : 1) * (x < 6 ? 1.12 : x > 9 ? .74 : 1) * (tall || y !== 6 ? 1 : .8))); } set(n, i);
+  }
+  { const i = blob('apple', [206, 44, 40], (x, y) => Math.hypot(x, y - 1.2) / (5.2 - (Math.abs(x) < 1.2 && y < -2 ? 1.6 : 0)), 0); put(i, 7, 3, [96, 66, 38]); put(i, 8, 2, [96, 66, 38]); for (const [x, y] of [[9, 2], [10, 2], [11, 1], [10, 1]]) put(i, x, y, [92, 160, 60]); put(i, 5, 6, [255, 190, 180]); set('apple', i); }
+  { const i = blank(); for (const [a, b, q] of [[5, 9, 1], [10, 10, .9], [8, 6, 1.12]]) for (let y = -2; y < 3; y++) for (let x = -2; x < 3; x++) if (Math.hypot(x, y) < 2.4) put(i, a + x, b + y, shade([204, 40, 62], q * (x + y < -1 ? 1.35 : x + y > 2 ? .7 : 1))); for (const [x, y] of [[8, 3], [9, 2], [10, 3], [11, 2]]) put(i, x, y, [92, 160, 60]); set('berries', i); }
+  for (const [n, c] of [['bucket', null], ['water_bucket', [58, 112, 200]], ['lava_bucket', [240, 134, 32]]] as [string, RGB | null][]) {
+    const i = blank(), tin: RGB = [172, 178, 186];
+    for (let y = 5; y < 14; y++) { const w = 5.4 - (y - 5) * .28; for (let x = 0; x < 16; x++) { const a = x - 7.5; if (Math.abs(a) <= w) put(i, x, y, shade(tin, (a < -w + 2 ? 1.2 : a > w - 2.4 ? .66 : 1) * (y === 9 ? .82 : 1))); } }
+    for (let y = 3; y < 7; y++) for (let x = 0; x < 16; x++) { const d = Math.hypot((x - 7.5) / 5.6, (y - 4.9) / 1.9); if (d < 1) put(i, x, y, d > .74 ? shade(tin, 1.24) : c ? shade(c, (x + y) & 3 ? 1 : 1.3) : [70, 74, 82]); }
+    for (let k = 0; k <= 16; k++) { const q = Math.PI * k / 16, x = Math.round(7.5 - Math.cos(q) * 5.5), y = Math.round(4 - Math.sin(q) * 3.2); if (y < 4) put(i, x, Math.max(0, y), shade(tin, .7)); }
+    set(n, i);
+  }
+  const steak = (n: string, c: RGB, fat: RGB): void => { const i = blob(n, c, (x, y) => Math.hypot(x * .8 + y * .2, y * 1.15 - x * .1) / 4.9, 6); for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) if (i[px(x, y) + 3] && (!i[px(x - 1, y) + 3] || !i[px(x, y - 1) + 3])) put(i, x, y, fat); put(i, 9, 8, fat); put(i, 10, 8, fat); put(i, 9, 9, fat); set(n, i); };
+  steak('beef', [190, 50, 48], [240, 206, 190]); steak('cooked_beef', [128, 74, 42], [172, 118, 72]); steak('mutton', [206, 92, 84], [244, 220, 200]); steak('cooked_mutton', [152, 96, 56], [196, 146, 92]);
+  const leg = (n: string, c: RGB): void => { const i = blob(n, c, (x, y) => Math.hypot(x + 1.6, y + 1.4) / 4.6, 3); line(i, 10, 10, 13, 13, () => [236, 230, 214], 2); put(i, 14, 12, [236, 230, 214]); set(n, i); };
+  leg('chicken', [236, 178, 160]); leg('cooked_chicken', [184, 116, 54]);
+  set('leather', blob('leather', [166, 104, 58], (x, y) => Math.max(Math.abs(x) / (Math.abs(y) > 3.4 ? 6.4 : 4.6), Math.abs(y) / 5.6), 12));
+  { const i = blank(); for (let k = 0; k < 11; k++) { const x = 3 + k, y = 13 - k, w = k < 3 ? 0 : k < 8 ? 2 : 11 - k; for (let q = -w; q <= w; q++) put(i, x + (q > 0 ? q : 0), y + (q < 0 ? -q : 0) - (q > 0 ? 0 : 0), shade([238, 238, 240], q === 0 ? .72 : (k + q) % 3 ? 1 : .88)); } set('feather', i); }
+}
+
+const all = makeAll(), names = [...all.keys()];
+export const LAYERS = names.length;
+export const textureImage = (name: string): Img => all.get(name)!;
+export function layerOf(name: string): number { const i = names.indexOf(name); if (i < 0) throw new Error(`Unknown texture: ${name}`); return i; }
+/** All pictures after each other, ready for the graphics card. */
+export function texturePixels(): Uint8Array { const out = new Uint8Array(LAYERS * TS * TS * 4); names.forEach((n, i) => out.set(all.get(n)!, i * TS * TS * 4)); return out; }

@@ -1,0 +1,219 @@
+// Every block type. A world cell is one 16-bit number: block id (low 10 bits) + state (high 6 bits: which way
+// stairs face, whether a door is open, ...). Ids follow the order of the list below: only ever ADD AT THE END
+// once a real world is stored (milestone 3). Design files store names, not numbers, so they are always safe.
+
+export type Kind = 'cube' | 'log' | 'slab' | 'stairs' | 'fence' | 'gate' | 'door' | 'pane' | 'torch' | 'ladder' | 'liquid' | 'plant' | 'cactus' | 'bed' | 'furnace' | 'rail' | 'grave' | 'moss';
+/** How a face's picture may be turned at random, so big surfaces show no grid. */
+export type Turn = 'all' | 'mirror' | 'none';
+export type Group = 'Nature' | 'Stone' | 'Wood' | 'Building' | 'Ores and metals' | 'Colours';
+
+export interface BlockDef {
+  id: number; name: string; label: string; kind: Kind; group: Group;
+  top: string; side: string; bottom: string;     // texture names
+  turn: Turn;
+  opaque: boolean;                               // a full block that hides what is behind it
+  breakable: boolean;
+}
+
+export const AIR = 0;
+export const ID_BITS = 10, ID_MASK = (1 << ID_BITS) - 1;
+export const idOf = (cell: number): number => cell & ID_MASK;
+export const stateOf = (cell: number): number => cell >> ID_BITS;
+export const makeCell = (id: number, state = 0): number => id | (state << ID_BITS);
+
+export const BLOCKS: BlockDef[] = [];
+const byName = new Map<string, BlockDef>();
+
+type Tex = string | [top: string, side: string, bottom: string];
+function add(name: string, label: string, group: Group, kind: Kind, tex: Tex, opts: Partial<BlockDef> = {}): void {
+  const [top, side, bottom] = typeof tex === 'string' ? [tex, tex, tex] : tex;
+  const def: BlockDef = {
+    id: BLOCKS.length, name, label, kind, group, top, side, bottom,
+    turn: 'none', opaque: kind === 'cube' || kind === 'log', breakable: true, ...opts,
+  };
+  BLOCKS.push(def);
+  byName.set(name, def);
+}
+
+add('air', 'Air', 'Nature', 'cube', '', { opaque: false });
+add('grass', 'Grass', 'Nature', 'cube', ['grass_top', 'grass_side', 'dirt'], { turn: 'mirror' });
+add('dirt', 'Dirt', 'Nature', 'cube', 'dirt', { turn: 'all' });
+add('path', 'Path', 'Nature', 'cube', 'path', { turn: 'all' });
+add('sand', 'Sand', 'Nature', 'cube', 'sand', { turn: 'all' });
+add('gravel', 'Gravel', 'Nature', 'cube', 'gravel', { turn: 'all' });
+add('clay', 'Clay', 'Nature', 'cube', 'clay', { turn: 'all' });
+add('snow', 'Snow', 'Nature', 'cube', 'snow', { turn: 'all' });
+add('ice', 'Ice', 'Nature', 'cube', 'ice', { turn: 'mirror' });
+add('water', 'Water', 'Nature', 'liquid', 'water');
+add('lava', 'Lava', 'Nature', 'liquid', 'lava');
+add('deep_rock', 'Deep rock', 'Nature', 'cube', 'deep_rock', { turn: 'all', breakable: false });
+
+add('stone', 'Stone', 'Stone', 'cube', 'stone', { turn: 'all' });
+add('cobblestone', 'Cobblestone', 'Stone', 'cube', 'cobblestone', { turn: 'mirror' });
+add('mossy_cobblestone', 'Mossy cobblestone', 'Stone', 'cube', 'mossy_cobblestone', { turn: 'mirror' });
+add('stone_bricks', 'Stone bricks', 'Stone', 'cube', 'stone_bricks');
+add('cracked_stone_bricks', 'Cracked stone bricks', 'Stone', 'cube', 'cracked_stone_bricks');
+add('sandstone', 'Sandstone', 'Stone', 'cube', ['sandstone_top', 'sandstone', 'sandstone_top']);
+add('sandstone_bricks', 'Sandstone bricks', 'Stone', 'cube', 'sandstone_bricks');
+add('marble', 'Marble', 'Stone', 'cube', 'marble', { turn: 'mirror' });
+add('obsidian', 'Obsidian', 'Stone', 'cube', 'obsidian', { turn: 'all' });
+
+const WOODS: [string, string][] = [['oak', 'Oak'], ['birch', 'Birch'], ['spruce', 'Spruce']];
+for (const [w, W] of WOODS) {
+  add(`${w}_log`, `${W} log`, 'Wood', 'log', [`${w}_log_top`, `${w}_log`, `${w}_log_top`]);
+  add(`${w}_planks`, `${W} planks`, 'Wood', 'cube', `${w}_planks`);
+  add(`${w}_leaves`, `${W} leaves`, 'Wood', 'cube', `${w}_leaves`, { opaque: false, turn: 'all' });
+  add(`${w}_fence`, `${W} fence`, 'Wood', 'fence', `${w}_planks`);
+  add(`${w}_gate`, `${W} fence gate`, 'Wood', 'gate', `${w}_planks`);
+  add(`${w}_door`, `${W} door`, 'Wood', 'door', [`${w}_door_upper`, `${w}_door_lower`, `${w}_door_lower`]);
+}
+
+add('bricks', 'Bricks', 'Building', 'cube', 'bricks');
+add('roof_tiles', 'Roof tiles', 'Building', 'cube', 'roof_tiles');
+add('thatch', 'Thatch', 'Building', 'cube', 'thatch', { turn: 'mirror' });
+add('plaster', 'White plaster', 'Building', 'cube', 'plaster', { turn: 'all' });
+add('plaster_ochre', 'Ochre plaster', 'Building', 'cube', 'plaster_ochre', { turn: 'all' });
+add('glass', 'Glass', 'Building', 'cube', 'glass', { opaque: false });
+add('glass_pane', 'Glass pane', 'Building', 'pane', 'glass');
+add('iron_bars', 'Iron bars', 'Building', 'pane', 'iron_bars');
+add('ladder', 'Ladder', 'Building', 'ladder', 'ladder');
+add('torch', 'Torch', 'Building', 'torch', 'torch');
+add('bookshelf', 'Bookshelf', 'Building', 'cube', ['oak_planks', 'bookshelf', 'oak_planks']);
+add('crate', 'Crate', 'Building', 'cube', 'crate');
+
+const ORES: [string, string][] = [['coal', 'Coal'], ['copper', 'Copper'], ['iron', 'Iron'], ['gold', 'Gold'], ['silver', 'Silver'],
+  ['nickel', 'Nickel'], ['aluminium', 'Aluminium'], ['emerald', 'Emerald'], ['diamond', 'Diamond']];
+for (const [o, O] of ORES) add(`${o}_ore`, `${O} ore`, 'Ores and metals', 'cube', `${o}_ore`, { turn: 'mirror' });
+for (const [o, O] of ORES) add(`${o}_block`, `${O} block`, 'Ores and metals', 'cube', `${o}_block`);
+
+for (const [c, L] of [['white', 'White'], ['black', 'Black'], ['red', 'Red'], ['orange', 'Orange'], ['yellow', 'Yellow'], ['green', 'Green'],
+  ['blue', 'Blue'], ['purple', 'Purple'], ['brown', 'Brown']]) add(`${c}_cloth`, `${L} cloth`, 'Colours', 'cube', `${c}_cloth`, { turn: 'mirror' });
+
+// Stairs and slabs of every building material.
+for (const m of ['oak_planks', 'birch_planks', 'spruce_planks', 'cobblestone', 'stone_bricks', 'sandstone_bricks', 'marble', 'bricks',
+  'roof_tiles', 'thatch']) {
+  const base = byName.get(m)!, short = m.replace('_planks', ''), label = base.label.replace(' planks', '');
+  add(`${short}_stairs`, `${label} stairs`, base.group, 'stairs', base.side);
+  add(`${short}_slab`, `${label} slab`, base.group, 'slab', base.side);
+}
+
+// ---------- milestone 2: the wild world ----------
+for (const [n, L] of [['tall_grass', 'Tall grass'], ['fern', 'Fern'], ['red_flower', 'Poppy'], ['yellow_flower', 'Buttercup'], ['blue_flower', 'Cornflower'],
+  ['dry_bush', 'Dry bush']]) add(n, L, 'Nature', 'plant', n);
+add('cactus', 'Cactus', 'Nature', 'cactus', ['cactus_top', 'cactus', 'cactus_top']);
+add('granite', 'Granite', 'Stone', 'cube', 'granite', { turn: 'all' });
+add('limestone', 'Limestone', 'Stone', 'cube', 'limestone', { turn: 'mirror' });
+add('basalt', 'Basalt', 'Stone', 'cube', 'basalt', { turn: 'all' });
+add('quartz', 'Quartz', 'Stone', 'cube', 'quartz', { turn: 'all' });
+add('amethyst', 'Amethyst', 'Stone', 'cube', 'amethyst', { turn: 'all' });
+add('amethyst_crystal', 'Amethyst crystal', 'Stone', 'plant', 'amethyst_crystal');
+add('fossil', 'Fossil bone', 'Stone', 'log', ['fossil_end', 'fossil', 'fossil_end']);
+add('meteorite', 'Meteorite', 'Stone', 'cube', 'meteorite', { turn: 'all' });
+add('scorched_earth', 'Scorched earth', 'Nature', 'cube', 'scorched_earth', { turn: 'all' });
+
+// ---------- milestone 3 ----------
+add('bed', 'Bed', 'Building', 'bed', ['bed_head', 'bed_side', 'oak_planks']);
+
+// ---------- milestone 4 ----------
+add('workbench', 'Workbench', 'Building', 'cube', ['workbench_top', 'workbench_side', 'oak_planks']);
+add('furnace', 'Furnace', 'Building', 'furnace', ['furnace_top', 'furnace', 'furnace_top'], { opaque: true });
+add('rail', 'Rail', 'Building', 'rail', 'rail');
+add('berry_bush', 'Berry bush', 'Nature', 'plant', 'berry_bush');
+add('bare_bush', 'Bush without berries', 'Nature', 'plant', 'bare_bush');
+add('grave', 'Grave', 'Stone', 'grave', 'grave');
+add('glow_moss', 'Glow moss', 'Nature', 'moss', ['glow_moss', 'glow_moss_stalks', 'glow_moss'], { turn: 'all' });          // like goblin's gold, a real cave moss
+add('glow_worms', 'Glow-worms', 'Nature', 'moss', ['glow_worms', 'glow_worm_threads', 'glow_worms'], { turn: 'all' });      // like in New Zealand's caves: only on ceilings
+
+export const defOf = (cell: number): BlockDef => BLOCKS[cell & ID_MASK] ?? BLOCKS[0];
+export function blockId(name: string): number {
+  const d = byName.get(name);
+  if (!d) throw new Error(`Unknown block: ${name}`);
+  return d.id;
+}
+export const hasBlock = (name: string): boolean => byName.has(name);
+
+// ---------- states: named properties packed into the 6 state bits ----------
+export const FACINGS = ['north', 'east', 'south', 'west'] as const;     // 0 = -z, 1 = +x, 2 = +z, 3 = -x
+export const DX = [0, 1, 0, -1], DZ = [-1, 0, 1, 0];
+const FACE: [string, readonly string[]] = ['facing', FACINGS];
+export const PROPS: Record<Kind, [string, readonly string[]][]> = {
+  cube: [], fence: [], pane: [], plant: [], cactus: [], grave: [],
+  liquid: [['level', ['0', '1', '2', '3', '4', '5', '6', '7', 'fall']]],      // 0: a spring, which stays; 1-7: how far it ran (sim/flow.ts); fall: running down
+  moss: [['on', ['floor', 'ceiling', ...FACINGS]]],   // the side it grows on
+  log: [['axis', ['y', 'x', 'z']]],
+  slab: [['part', ['bottom', 'top', 'double']]],
+  stairs: [FACE, ['half', ['bottom', 'top']]],        // facing: the direction you climb
+  gate: [FACE, ['open', ['no', 'yes']]],
+  door: [FACE, ['part', ['lower', 'upper']], ['open', ['no', 'yes']], ['hinge', ['left', 'right']]],  // facing: where you walk through to
+  bed: [FACE, ['part', ['foot', 'head']]],            // facing: from the foot to the head
+  torch: [['wall', ['none', ...FACINGS]]],            // the side with the wall it hangs on
+  ladder: [['wall', FACINGS]],
+  furnace: [FACE, ['lit', ['no', 'yes']]],            // facing: where its mouth points
+  rail: [['shape', ['ns', 'ew', 'ne', 'se', 'sw', 'nw']]],
+};
+const bitsFor = (n: number): number => Math.ceil(Math.log2(n));
+
+/** Value (index) of one named property of a cell. */
+export function prop(cell: number, name: string): number {
+  let s = stateOf(cell);
+  for (const [n, vals] of PROPS[defOf(cell).kind]) {
+    const b = bitsFor(vals.length), v = s & ((1 << b) - 1);
+    if (n === name) return v;
+    s >>= b;
+  }
+  return 0;
+}
+export function withProp(cell: number, name: string, value: number): number {
+  let shift = ID_BITS;
+  for (const [n, vals] of PROPS[defOf(cell).kind]) {
+    const b = bitsFor(vals.length);
+    if (n === name) return (cell & ~(((1 << b) - 1) << shift)) | (value << shift);
+    shift += b;
+  }
+  return cell;
+}
+
+/** "oak_stairs[facing=north,half=top]": how cells are written in design files. */
+export function cellToText(cell: number): string {
+  const d = defOf(cell), ps = d.kind === 'liquid' && !stateOf(cell) ? [] : PROPS[d.kind];
+  return ps.length ? `${d.name}[${ps.map(([n, v]) => `${n}=${v[prop(cell, n)] ?? v[0]}`).join(',')}]` : d.name;
+}
+export function textToCell(text: string): number {
+  const m = /^([a-z0-9_]+)(?:\[(.*)\])?$/.exec(text);
+  if (!m) throw new Error(`Bad block text: ${text}`);
+  let cell = makeCell(blockId(m[1]));
+  for (const part of m[2] ? m[2].split(',') : []) {
+    const [n, v] = part.split('='), p = PROPS[defOf(cell).kind].find(q => q[0] === n), i = p ? p[1].indexOf(v) : -1;
+    if (i < 0) throw new Error(`Bad block text: ${text}`);
+    cell = withProp(cell, n, i);
+  }
+  return cell;
+}
+
+/** Is this number a real block in a possible state? (For everything that comes from outside.) */
+export function validCell(cell: number): boolean {
+  if (!Number.isInteger(cell) || cell < 0 || cell > 65535 || !BLOCKS[cell & ID_MASK]) return false;
+  let s = stateOf(cell);
+  for (const [, vals] of PROPS[defOf(cell).kind]) { const b = bitsFor(vals.length); if ((s & ((1 << b) - 1)) >= vals.length) return false; s >>= b; }
+  return s === 0;
+}
+
+/** The cell after turning the world clockwise (seen from above) by q quarter turns. */
+export function rotateCell(cell: number, q: number): number {
+  q &= 3;
+  const kind = defOf(cell).kind;
+  if (kind === 'log') { const a = prop(cell, 'axis'); return q & 1 && a > 0 ? withProp(cell, 'axis', 3 - a) : cell; }
+  if (kind === 'torch') { const w = prop(cell, 'wall'); return w > 0 ? withProp(cell, 'wall', ((w - 1 + q) & 3) + 1) : cell; }
+  if (kind === 'moss') { const o = prop(cell, 'on'); return o > 1 ? withProp(cell, 'on', 2 + ((o - 2 + q) & 3)) : cell; }
+  if (kind === 'ladder') return withProp(cell, 'wall', (prop(cell, 'wall') + q) & 3);
+  if (kind === 'stairs' || kind === 'gate' || kind === 'door' || kind === 'bed' || kind === 'furnace') return withProp(cell, 'facing', (prop(cell, 'facing') + q) & 3);
+  if (kind === 'rail') { const s = prop(cell, 'shape'); return withProp(cell, 'shape', s < 2 ? s ^ (q & 1) : 2 + ((s - 2 + q) & 3)); }
+  return cell;
+}
+
+/** Full blocks that hide the faces behind them and darken corners (1), for every possible cell. */
+export const OPAQUE = new Uint8Array(65536);
+for (let c = 0; c < 65536; c++) {
+  const d = BLOCKS[c & ID_MASK];
+  if (d) OPAQUE[c] = d.opaque || (d.kind === 'slab' && prop(c, 'part') === 2) ? 1 : 0;
+}

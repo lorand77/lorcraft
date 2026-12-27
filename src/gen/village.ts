@@ -1,0 +1,89 @@
+// A village: a square with a well, market stalls and benches, two crossing roads with houses, and its people.
+// Houses, wells and stalls come from saved designs; there is a simple well and stall for when nobody designed one.
+import { AIR, DX, DZ, textToCell } from '../world/blocks.ts';
+import { rotateDesign, type Design } from '../world/design.ts';
+import { chanceAt, hash, Rng } from './noise.ts';
+import type { Site } from './sites.ts';
+import { frontOf, stamp, type Pen } from './structures.ts';
+
+const c = (name: string): number => textToCell(name);
+const FENCE = c('oak_fence'), PATH = c('path'), TORCH = c('torch'), COBBLE = c('cobblestone'), WATER = c('water'), BRICKS = c('stone_bricks');
+const ROOF = c('spruce_planks'), EDGE = c('spruce_slab'), COUNTER = c('oak_slab[part=top]'), CRATE = c('crate');
+const CLOTHS = ['red_cloth', 'blue_cloth', 'yellow_cloth', 'green_cloth', 'orange_cloth'].map(c), WHITE = c('white_cloth');
+
+/** Half the width of the square. */
+const SQUARE = 7;
+/** Houses along the roads: where, and which side their door is on. */
+const PLOTS = [[-26, -8, 2], [-14, -8, 2], [14, -8, 2], [26, -8, 2], [-26, 8, 0], [-14, 8, 0], [14, 8, 0], [26, 8, 0], [-8, -21, 1], [8, -21, 3], [-8, 21, 1], [8, 21, 3]];
+const STALLS = [[-5, -5, 2], [5, -5, 2], [-5, 5, 0], [5, 5, 0]], BENCHES = [[0, -6, 0], [6, 0, 1], [-6, 0, 3]];
+
+/** The kinds of saved designs a village is built from. */
+export const VILLAGE_SITES = ['house', 'well', 'stall'];
+export interface Buildings { house: Design[]; well: Design[]; stall: Design[] }
+export const noBuildings = (): Buildings => ({ house: [], well: [], stall: [] });
+interface Lot { d: Design | null; pick: number; x: number; z: number; front: number }
+interface Plan { houses: Lot[]; stalls: Lot[]; well: Lot }
+function plan(s: Site, b: Buildings): Plan {
+  const r = new Rng(s.seed), houses: Lot[] = [], stalls: Lot[] = [];
+  const choose = (l: Design[]): { d: Design | null; pick: number } => { const pick = r.int(Math.max(1, l.length)); return { d: l[pick] ?? null, pick }; };
+  for (const [x, z, front] of PLOTS) { const luck = r.next(), q = choose(b.house); if (luck <= 0.8) houses.push({ ...q, x, z, front }); }
+  for (const [x, z, front] of STALLS) { const luck = r.next(), q = choose(b.stall); if (luck <= 0.75 || stalls.length < 1) stalls.push({ ...q, x, z, front }); }
+  return { houses, stalls, well: { ...choose(b.well), x: 0, z: 0, front: 2 } };
+}
+
+/** Where a new player begins: on the road south of the square. */
+export const startX = (s: Site, n: number): number => s.x + [0, 1, -1, 2, -2][Math.abs(n) % 5];
+export const START_Z = 10;
+
+const turned = new Map<string, Design>();
+export const forgetTurned = (): void => turned.clear();
+function build(p: Pen, s: Site, kind: string, l: Lot, away: number): void {
+  const turn = (l.front - frontOf(l.d!)) & 3, key = `${kind}|${l.pick}|${turn}`;
+  let d = turned.get(key); if (!d) turned.set(key, d = rotateDesign(l.d!, turn));
+  stamp(p, d, s.x + l.x - (d.w >> 1), s.y + away, s.z + l.z - (d.l >> 1));
+}
+export function drawVillage(p: Pen, s: Site, b: Buildings): void {
+  if (s.x + 33 < p.x0 || s.x - 33 > p.x0 + 15 || s.z + 33 < p.z0 || s.z - 33 > p.z0 + 15) return;
+  const y = s.y, rnd = (x: number, z: number): number => chanceAt(s.seed, x, 0, z), put = (a: number, u: number, d: number, cell: number): void => p.put(s.x + a, y + u, s.z + d, cell);
+  for (let x = Math.max(p.x0, s.x - 32); x <= Math.min(p.x0 + 15, s.x + 32); x++) for (let z = Math.max(p.z0, s.z - 32); z <= Math.min(p.z0 + 15, s.z + 32); z++) {
+    const a = Math.abs(x - s.x), q = Math.abs(z - s.z), square = a <= SQUARE && q <= SQUARE;
+    if (!square && !((a <= 1 || q <= 1) && rnd(x, z) < 1.4 - Math.max(a, q) / 40)) continue;
+    p.put(x, y, z, square && (a === SQUARE || q === SQUARE || rnd(x, z) < 0.14) ? COBBLE : PATH); if (p.get(x, y + 1, z) !== AIR) p.put(x, y + 1, z, AIR);
+  }
+  for (const a of [-SQUARE, SQUARE]) for (const d of [-SQUARE, SQUARE]) { put(a, 1, d, FENCE); put(a, 2, d, FENCE); put(a, 3, d, TORCH); }
+  const v = plan(s, b);
+  if (v.well.d) build(p, s, 'well', v.well, 0);
+  else {
+    for (let a = -1; a <= 1; a++) for (let d = -1; d <= 1; d++) {
+      const mid = !a && !d; for (let u = -4; u <= 0; u++) put(a, u, d, mid && u > -4 ? WATER : BRICKS);
+      if (!mid) put(a, 1, d, a && d ? COBBLE : c('cobblestone_slab')); if (a && d) { put(a, 2, d, FENCE); put(a, 3, d, FENCE); }
+      put(a, 4, d, a && d ? EDGE : ROOF);
+    }
+  }
+  for (const [i, l] of v.stalls.entries()) {
+    if (l.d) { build(p, s, 'stall', l, 0); continue; }
+    const f = DZ[l.front], colour = CLOTHS[(s.seed + i) % CLOTHS.length];
+    for (const a of [-1, 1]) for (const d of [-1, 1]) { put(l.x + a, 1, l.z + d, FENCE); put(l.x + a, 2, l.z + d, FENCE); }
+    for (let a = -1; a <= 1; a++) { for (let d = -1; d <= 1; d++) put(l.x + a, 3, l.z + d, a ? colour : WHITE); if (!a) put(l.x, 1, l.z + f, COUNTER); }
+    put(l.x - 1, 1, l.z, CRATE);
+  }
+  for (const [a, d, back] of BENCHES) for (const q of [-1, 0, 1]) put(a + (DX[back] ? 0 : q), 1, d + (DX[back] ? q : 0), c(`oak_stairs[facing=${['north', 'east', 'south', 'west'][back]}]`));
+  for (const l of v.houses) {
+    if (!l.d) continue;
+    for (let k = 5; k <= 7; k++) for (const w of [0, 1]) put(l.x + DX[l.front] * k + (DX[l.front] ? 0 : w), 0, l.z + DZ[l.front] * k + (DZ[l.front] ? 0 : w), PATH);
+    build(p, s, 'house', l, 0);
+  }
+}
+
+/** The people of a village. They stand or sit where they are, and turn their heads towards you. */
+export interface Villager { name: string; x: number; y: number; z: number; yaw: number; sitting: boolean; trader: boolean; seed: number }
+const NAMES = ['Alice', 'Arthur', 'Clara', 'Edith', 'Emma', 'Frank', 'George', 'Grace', 'Harry', 'Henry', 'Jack', 'Jane', 'Lucy', 'Martha', 'Molly', 'Oliver', 'Peter', 'Rose', 'Ruth', 'Sam', 'Simon', 'Thomas', 'Violet', 'William'];
+export function villagersOf(s: Site, b: Buildings): Villager[] {
+  const v = plan(s, b), r = new Rng(hash(s.seed, 77)), out: Villager[] = [], first = r.int(NAMES.length);
+  const add = (a: number, up: number, d: number, way: number, sitting = false, trader = false): void => { out.push({ name: NAMES[(first + out.length * 5) % NAMES.length], x: s.x + a + 0.5, y: s.y + 1 + up, z: s.z + d + 0.5, yaw: way * Math.PI / 2, sitting, trader, seed: hash(s.seed, out.length, 3) }); };
+  for (const l of v.stalls) add(l.x, 0, l.z, l.front, false, true);
+  for (const [a, d, back] of BENCHES) if (r.chance(0.75)) { const q = r.int(3) - 1; add(a + (DX[back] ? 0 : q), 0, d + (DX[back] ? q : 0), (back + 2) & 3, true); }
+  for (const l of v.houses) if (l.d && r.chance(0.55)) add(l.x + DX[l.front] * 6 + (DX[l.front] ? 0 : 1), 0, l.z + DZ[l.front] * 6 + (DZ[l.front] ? 0 : 1), l.front);
+  add(-2, 0, 2, 1);
+  return out;
+}

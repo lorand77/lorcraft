@@ -1,0 +1,108 @@
+// What a player carries, and every move they can make with it. The browser does a move at once and tells the server,
+// which does the same move on the real bag: same file, same result.
+import { crafted, groupOf, is, layout, RECIPES } from './craft.ts';
+import { cleanStack, itemOf, type Slot, type Stack } from './items.ts';
+
+/** Places: 0-8 hotbar, 9-35 bag, 36-44 crafting grid, 45 in the hand (on the mouse), 46-72 the open crate. */
+export const PLACES = 36, GRID = 36, HAND = 45, SIZE = 46, CRATE = 46, CRATE_SIZE = 27;
+export type Op =
+  | ['click', place: number, right: boolean]                               // pick up, put down, swap; right: half, or just one
+  | ['quick', place: number]                                               // straight to the other side
+  | ['make', all: boolean]
+  | ['lay', recipe: number]                                                // puts the things for a recipe into the grid; once more: for one more
+  | ['throw', place: number, all: boolean]
+  | ['close'];                                                             // everything in the grid and the hand goes back
+const same = (a: Slot, b: Slot): boolean => !!a && !!b && a[0] === b[0] && itemOf(a[0])!.max > 1;
+const maxOf = (s: Stack): number => itemOf(s[0])!.max;
+
+export class Bag {
+  s: Slot[] = Array.from({ length: SIZE }, () => null);
+  crate: Slot[] | null = null;
+  /** At a workbench: all 9 places of the grid. */
+  wide = false;
+
+  static from(v: unknown): Bag { const b = new Bag(); if (Array.isArray(v)) for (let i = 0; i < SIZE; i++) b.s[i] = cleanStack(v[i]); return b; }
+  get(i: number): Slot { return i >= CRATE ? this.crate?.[i - CRATE] ?? null : this.s[i]; }
+  set(i: number, v: Slot): void { const s = v && v[1] > 0 ? v : null; if (i >= CRATE) { if (this.crate) this.crate[i - CRATE] = s; } else this.s[i] = s; }
+  private usable(i: number): boolean {
+    if (!Number.isInteger(i) || i < 0) return false;
+    if (i >= CRATE) return !!this.crate && i < CRATE + CRATE_SIZE;
+    return i < GRID || (i < HAND && (this.wide || [0, 1, 3, 4].includes(i - GRID)));
+  }
+  get result(): Stack | null { return crafted(this.s.slice(GRID, HAND)); }
+
+  /** Put something into places a to b: first onto the same things, then into empty places. Returns what didn't fit. */
+  private fill(v: Stack, a: number, b: number): Slot {
+    let n = v[1];
+    for (let i = a; i < b && n; i++) { const q = this.get(i); if (same(q, v)) { const k = Math.min(n, maxOf(v) - q![1]); if (k > 0) { this.set(i, [q![0], q![1] + k]); n -= k; } } }
+    for (let i = a; i < b && n; i++) if (!this.get(i)) { const k = Math.min(n, maxOf(v)); this.set(i, v.length > 2 ? [v[0], k, v[2]] : [v[0], k]); n -= k; }
+    return n ? (v.length > 2 ? [v[0], n, v[2]] : [v[0], n]) : null;
+  }
+  add(v: Stack): Slot { return this.fill(v, 0, PLACES); }
+  /** Take n away from a place (building, eating). */
+  take(i: number, n = 1): void { const q = this.get(i); if (q) this.set(i, q[1] > n ? [q[0], q[1] - n, ...q.slice(2)] as Stack : null); }
+  /** One of a place becomes something else (a bucket is filled or emptied). Returns what didn't fit. */
+  turn(i: number, id: string): Slot { this.take(i); if (!this.get(i)) { this.set(i, [id, 1]); return null; } return this.add([id, 1]); }
+  /** The recipe book: lay things for a recipe into the grid. Nothing changes if something is missing. */
+  private lay(i: number): boolean {
+    const r = RECIPES[i], want = r && layout(r, this.wide); if (!want) return false;
+    const before = this.s.slice(), grid = this.s.slice(GRID, HAND), there = want.every((q, k) => q ? is(grid[k]?.[0], q) : !grid[k]);
+    let n = there ? Math.min(...grid.flatMap(s => s ? [s[1]] : [])) + 1 : 1;
+    for (let k = GRID; k < HAND; k++) { const q = this.s[k]; this.s[k] = null; if (q && this.add(q)) { this.s = before; return false; } }
+    for (const free = this.s.slice(); n > 0; n--) { if (this.layOut(want, n)) return true; this.s = free.slice(); }
+    this.s = before; return false;
+  }
+  private layOut(want: (string | null)[], n: number): boolean {
+    for (let k = 0; k < 9; k++) {
+      const q = want[k]; if (!q) continue;
+      const has = (id: string): number => this.s.slice(0, PLACES).reduce((m, s) => m + (s?.[0] === id ? s[1] : 0), 0), id = groupOf(q).reduce((a, b) => has(b) > has(a) ? b : a);
+      if (has(id) < n || n > itemOf(id)!.max) return false;
+      let left = n; for (let p = PLACES - 1; p >= 0 && left; p--) if (this.s[p]?.[0] === id) { const m = Math.min(left, this.s[p]![1]); this.take(p, m); left -= m; }
+      this.s[GRID + k] = [id, n];
+    }
+    return true;
+  }
+  /** Could the grid be filled for this recipe now? */
+  can(i: number): boolean { const b = new Bag(); b.s = this.s.slice(); b.wide = this.wide; return b.lay(i); }
+
+  /** One more use of a tool. Returns true when it breaks. */
+  wear(i: number): boolean {
+    const q = this.get(i), t = q && itemOf(q[0])?.tool; if (!q || !t) return false;
+    const w = (q[2] ?? 0) + 1; this.set(i, w >= t.uses ? null : [q[0], 1, w]); return w >= t.uses;
+  }
+
+  /** Does a move. Returns what falls on the ground. */
+  do(o: Op): Stack[] {
+    const out: Stack[] = [], hand = this.s[HAND];
+    if (o[0] === 'click') {
+      const i = o[1], q = this.get(i); if (!this.usable(i)) return out;
+      if (!hand) { if (q) { const n = o[2] ? Math.ceil(q[1] / 2) : q[1]; this.set(HAND, [q[0], n, ...q.slice(2)] as Stack); this.take(i, n); } }
+      else if (!q || same(q, hand)) { const n = Math.min(o[2] ? 1 : hand[1], maxOf(hand) - (q?.[1] ?? 0)); if (n > 0) { this.set(i, [hand[0], (q?.[1] ?? 0) + n, ...hand.slice(2)] as Stack); this.take(HAND, n); } }
+      else { this.set(i, hand); this.set(HAND, q); }
+    } else if (o[0] === 'quick') {
+      const i = o[1], q = this.get(i); if (!this.usable(i) || !q) return out;
+      const [a, b] = i >= GRID ? [0, PLACES] : this.crate ? [CRATE, CRATE + CRATE_SIZE] : i < 9 ? [9, PLACES] : [0, 9];
+      this.set(i, null); const left = this.fill(q, a, b); this.set(i, left);
+    } else if (o[0] === 'make') {
+      for (let n = 0; n < (o[1] ? 64 : 1); n++) {
+        const r = this.result, h = this.s[HAND]; if (!r) break;
+        if (o[1]) { const before = this.s.map(q => q && [...q] as Stack); if (this.add(r)) { this.s = before; break; } }
+        else if (!h) this.set(HAND, r); else if (same(h, r) && h[1] + r[1] <= maxOf(r)) this.set(HAND, [h[0], h[1] + r[1]]); else break;
+        for (let i = GRID; i < HAND; i++) this.take(i);
+      }
+    } else if (o[0] === 'lay') this.lay(o[1]);
+    else if (o[0] === 'throw') {
+      const i = o[1], q = i === HAND ? hand : this.get(i); if (!q || (i !== HAND && !this.usable(i))) return out;
+      const n = o[2] ? q[1] : 1; out.push([q[0], n, ...q.slice(2)] as Stack); this.take(i, n);
+    } else {
+      for (let i = GRID; i <= HAND; i++) { const q = this.s[i]; if (!q) continue; this.s[i] = null; const left = this.add(q); if (left) out.push(left); }
+      this.wide = false; this.crate = null;
+    }
+    return out;
+  }
+}
+export function validOp(o: unknown): o is Op {
+  if (!Array.isArray(o)) return false;
+  const [k, a, b] = o as unknown[];
+  return k === 'close' || (k === 'make' && typeof a === 'boolean') || ((k === 'quick' || k === 'lay') && Number.isInteger(a)) || ((k === 'click' || k === 'throw') && Number.isInteger(a) && typeof b === 'boolean');
+}

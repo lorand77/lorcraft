@@ -1,0 +1,358 @@
+// Survival, decided by the server: bags, digging and building with what you have, health and hunger, crates, furnaces,
+// graves, beds, day and night, animals, things on the ground. The browser shows its own moves at once and is corrected.
+import { START_Z } from '../src/gen/village.ts';
+import { hash, Rng } from '../src/gen/noise.ts';
+import { DAY_PART, DAY_SECONDS, FULL, isNight, type Health, type Place, type Survival as Start, type ToBrowser, type ToServer } from '../src/net/protocol.ts';
+import { animalDrops, ANIMALS } from '../src/sim/animals.ts';
+import { Bag, CRATE_SIZE, validOp } from '../src/sim/bag.ts';
+import { cleanStack, damageOf, digTime, dropsOf, FUEL, itemOf, labelOf, SMELT, SMELT_SECONDS, type Oven, type Slot, type Stack } from '../src/sim/items.ts';
+import { Flow, LAVA, WATER } from '../src/sim/flow.ts';
+import { AIR, blockId, defOf, idOf, prop, withProp } from '../src/world/blocks.ts';
+import { breakEdits, bucketEdits, BUCKETS, placeEdits, useEdits } from '../src/world/placement.ts';
+import type { Hit } from '../src/world/raycast.ts';
+import type { Edit } from '../src/world/world.ts';
+import { Animals, groundAt } from './animals.ts';
+import type { Store } from './store.ts';
+import type { ServerWorld } from './world.ts';
+
+/** What this file needs from live.ts. */
+export interface Host {
+  send(id: number, m: ToBrowser): void; tell(m: ToBrowser): void;
+  /** Changes blocks for everybody. e: x, y, z, from, to, ... Returns why not. */
+  commit(by: number, seq: number, e: number[], log?: boolean): string | null;
+  refuse(id: number, seq: number, e: number[], why: string): void;
+  place(id: number): Place | null;
+  move(id: number, p: Place, why: string): void;
+}
+export interface Rules { /** What happens to your things when you die. */ death: 'grave' | 'keep'; /** Test commands in the chat, for whoever runs the server. */ test: boolean }
+type Thing = { k: 'crate'; s: Slot[] } | ({ k: 'furnace' } & Oven) | { k: 'grave'; name: string; s: Stack[] } | { k: 'bush'; t: number };
+interface Body { id: number; name: string; admin: boolean; bag: Bag; n: number; me: Health; bed: [number, number, number] | null; dug: number; ate: number; hits: number; heal: number; tired: number; moved: number; wet: number; burn: number; open: string | null; dirty: boolean; mobs: Map<number, number>; things: Set<number>; fires: Set<string>; talk: number; /** Told that the bag is full: when, and for which things on the ground. */ full: number; told: Set<number> }
+interface Lying { id: number; x: number; y: number; z: number; /** The height it fell from, and when. */ from: number; born: number; s: Stack; until: number; not: number; free: number }
+
+const key = (x: number, y: number, z: number): string => `${x},${y},${z}`;
+const REACH = 8, SEE = 72;
+/** From how far away things on the ground come to you: a little more than an arm, so that digging a tunnel is no work on a phone. */
+const PICK = 2;
+const CRATE = blockId('crate'), BENCH = blockId('workbench'), FURNACE = blockId('furnace'), BED = blockId('bed'), BUSH = blockId('berry_bush'), BARE = blockId('bare_bush'), GRAVE = blockId('grave'), CACTUS = blockId('cactus');
+const seconds = (): number => performance.now() / 1000;
+
+export class Survival {
+  readonly animals: Animals; readonly bodies = new Map<number, Body>();
+  private readonly things = new Map<string, Thing>(); private readonly changed = new Set<string>();
+  readonly flow: Flow; readonly ground = new Map<number, Lying>(); private nextThing = 1;
+  /** Seconds of play since the world began. Stands still while nobody is there. */
+  time: number;
+  private readonly said: [string, string][] = []; private sleepy = 0; private ticks = 0;
+  private readonly world: ServerWorld; private readonly store: Store; private readonly host: Host; readonly rules: Rules;
+
+  constructor(world: ServerWorld, store: Store, host: Host, rules: Rules) {
+    this.world = world; this.store = store; this.host = host; this.rules = rules; this.animals = new Animals(world, store); this.flow = new Flow(world);
+    this.flow.load(JSON.parse(store.meta('flow') ?? '[]'));
+    this.time = Number(store.meta('time') ?? 30);
+    for (const r of store.all<{ x: number; y: number; z: number; data: string }>('SELECT * FROM things')) {
+      const t = JSON.parse(r.data) as Thing; if (t.k === 'crate') t.s = Array.from({ length: CRATE_SIZE }, (_, i) => cleanStack(t.s[i])); this.things.set(key(r.x, r.y, r.z), t);
+    }
+    for (const [x, y, z, s] of JSON.parse(store.meta('ground') ?? '[]') as [number, number, number, Slot][]) { const c = cleanStack(s); if (c) this.drop(x, y, z, c, 0, 0); }
+    for (const r of store.all<{ name: string; text: string }>('SELECT name, text FROM chat ORDER BY rowid DESC LIMIT 8').reverse()) this.said.push([r.name, r.text]);
+  }
+
+  // ---------- players ----------
+  join(id: number, name: string, admin: boolean, life: string | null): Start {
+    let b = this.bodies.get(id);
+    if (!b) {
+      const v = (life ? JSON.parse(life) : {}) as { me?: Health; bag?: unknown; bed?: [number, number, number] | null };
+      b = { id, name, admin, bag: Bag.from(v.bag), n: 0, me: { hp: FULL, food: FULL, air: 15, dead: null, ...v.me, asleep: false }, bed: v.bed ?? null, dug: 0, ate: 0, hits: 0, heal: 0, tired: 0, moved: 0, wet: 0, burn: 0, open: null, dirty: !life, mobs: new Map(), things: new Set(), fires: new Set(), talk: 5, full: -99, told: new Set() };
+      this.bodies.set(id, b);
+    }
+    this.shut(b); b.n = 0; b.mobs.clear(); b.things.clear(); b.fires.clear();
+    return { me: b.me, n: 0, s: b.bag.s, clock: this.time, said: this.said.slice(-8), grave: this.rules.death === 'grave' };
+  }
+  /** Puts away what was in the hand and closes the crate. */
+  private shut(b: Body): void { for (const s of b.bag.do(['close'])) this.toss(b, s); b.open = null; b.dirty = true; }
+  /** `save` is called while the player still counts. */
+  leave(id: number, save: () => void): void { const b = this.bodies.get(id); if (b) { this.shut(b); save(); this.bodies.delete(id); this.countSleepers(); } }
+  /** The server stops: hands empty, crates closed. */
+  closeAll(): void { for (const b of this.bodies.values()) this.shut(b); }
+  flags(id: number): number { const m = this.bodies.get(id)?.me; return m ? (m.dead ? 4 : 0) | (m.asleep ? 8 : 0) : 0; }
+  moved(id: number, d: number): void { const b = this.bodies.get(id); if (!b || d < 0.01) return; b.moved = seconds(); if (b.me.asleep && d > 0.3) this.wake(b); }
+
+  private bagTo(b: Body): void { b.dirty = true; this.host.send(b.id, { t: 'bag', n: b.n, s: b.bag.s, crate: b.bag.crate }); }
+  private meTo(b: Body, hurt?: string): void { b.dirty = true; this.host.send(b.id, { t: 'me', me: b.me, hurt }); }
+  private say(b: Body, text: string, bad = false): void { this.host.send(b.id, { t: 'tell', text, bad }); }
+  private give(b: Body, s: Stack): void { const left = b.bag.add(s); if (left) this.toss(b, left); b.dirty = true; }
+  private toss(b: Body, s: Stack, wait = 0): void { const p = this.host.place(b.id); if (p) { const d = wait ? 1.6 : 0; this.drop(p[0] + Math.sin(p[3]) * d, p[1] + 1, p[2] - Math.cos(p[3]) * d, s, wait ? b.id : 0, wait); } }
+
+  hear(id: number, m: ToServer): boolean {
+    const b = this.bodies.get(id); if (!b) return false;
+    const slot = (v: unknown): number => Number.isInteger(v) && (v as number) >= 0 && (v as number) < 9 ? v as number : 0;
+    if ('n' in m) { if (!Number.isSafeInteger(m.n)) return false; b.n = m.n; }
+    if (m.t === 'respawn') { this.respawn(b); return true; }
+    if (m.t === 'say') { this.chat(b, m.text); return true; }
+    if (b.me.dead) { if (m.t === 'act') this.host.refuse(id, m.seq, m.e, 'You are dead'); if ('n' in m) this.bagTo(b); return true; }
+    if (m.t === 'act') this.act(b, m, slot(m.slot));
+    else if (m.t === 'op') { if (!validOp(m.op)) return false; this.op(b, m.op); }
+    else if (m.t === 'touch') { if (![m.x, m.y, m.z].every(Number.isInteger)) return false; this.touch(b, m.x, m.y, m.z, slot(m.slot)); this.bagTo(b); }
+    else if (m.t === 'eat') this.eat(b, slot(m.slot));
+    else if (m.t === 'hit') this.hit(b, m.id, slot(m.slot));
+    else if (m.t === 'fall') { const n = Math.floor(Number(m.h) - 3); if (n > 0 && Number.isFinite(n)) this.hurt(b, Math.min(n, 60), 'fell from a high place'); }
+    else if (m.t === 'up') this.wake(b);
+    else return false;
+    return true;
+  }
+
+  /** Every change of blocks in survival: water and lava next to it start to run. */
+  private commit(by: number, seq: number, e: number[], log = true): string | null {
+    const why = this.host.commit(by, seq, e, log); if (!why) for (let i = 0; i < e.length; i += 5) this.flow.wake(e[i], e[i + 1], e[i + 2]);
+    return why;
+  }
+  private run(id: number): void {
+    const l = this.flow.step(id); if (!l.length) return;
+    if (this.commit(0, 0, l.flatMap(q => [q.x, q.y, q.z, q.from, q.to]), false)) return;
+    for (const q of l) if (q.from !== AIR && defOf(q.from).kind !== 'liquid') for (const s of dropsOf(q.from, null, Math.random)) this.pop(q.x, q.y, q.z, s);        // washed away
+  }
+  /** Something comes out of a block that is gone, and lies on the ground. */
+  private pop(x: number, y: number, z: number, s: Stack): void { this.drop(x + .3 + Math.random() * .4, y + .3, z + .3 + Math.random() * .4, s, 0, .3); }
+
+  private near(b: Body, x: number, y: number, z: number): boolean { const p = this.host.place(b.id); return !!p && Math.hypot(p[0] - x - 0.5, p[1] + 1.5 - y - 0.5, p[2] - z - 0.5) < REACH; }
+  private act(b: Body, m: Extract<ToServer, { t: 'act' }>, slot: number): void {
+    const [x, y, z, nx, ny, nz] = m.h ?? [], w = this.world, held = b.bag.s[slot];
+    if (!Array.isArray(m.h) || m.h.length !== 6 || !m.h.every(Number.isInteger) || Math.abs(nx) + Math.abs(ny) + Math.abs(nz) !== 1 || !Number.isFinite(m.yaw) || !Number.isFinite(m.fy) || !Array.isArray(m.e) || m.e.length > 500 || !m.e.every(Number.isInteger) || !w.inside(x, y, z)) { this.host.refuse(b.id, m.seq, [], 'That is not possible'); return; }
+    const cell = w.get(x, y, z), h: Hit = { x, y, z, cell, nx, ny, nz, fx: 0.5, fy: m.fy, fz: 0.5, dist: 0 }; let edits: Edit[] = [], why = 'Somebody else was faster';
+    if (!this.near(b, x, y, z)) why = 'Too far away';
+    else if (m.what === 'dig') {
+      const t = digTime(cell, held) * 0.9, now = seconds(); b.dug = Math.max(b.dug, now - t - 2) + t;      // two seconds of room for a slow connection
+      if (b.dug > now + 0.3) { b.dug -= t; why = 'Not so fast'; } else edits = breakEdits(w, h);
+    } else if (m.what === 'use') edits = useEdits(w, h);
+    else { const id = held && itemOf(held[0])?.block; if (held && BUCKETS[held[0]]) edits = bucketEdits(w, h, held[0]); else if (!id) why = 'You have none of these'; else edits = placeEdits(w, h, id, m.yaw, { x: 0, y: -999, z: 0, half: 0.3, tall: 1.8 }); }
+    const e = edits.flatMap(q => [q.x, q.y, q.z, q.from, q.to]);
+    if (!e.length || e.join() !== m.e.join()) { this.host.refuse(b.id, m.seq, m.e, why); this.bagTo(b); return; }
+    const bad = this.commit(b.id, m.seq, e); if (bad) { this.host.refuse(b.id, m.seq, m.e, bad); this.bagTo(b); return; }
+    if (m.what === 'use') { this.bagTo(b); return; }
+    if (m.what === 'put' && held && BUCKETS[held[0]]) { const left = b.bag.turn(slot, BUCKETS[held[0]].becomes(cell)); if (left) this.toss(b, left); this.bagTo(b); return; }
+    if (m.what === 'put') { b.bag.take(slot); if (idOf(edits[0].to) === CRATE) this.setThing(x + nx, y + ny, z + nz, { k: 'crate', s: Array.from({ length: CRATE_SIZE }, () => null) }, edits[0]); this.bagTo(b); return; }
+    for (const q of edits) { for (const s of this.inside(q.x, q.y, q.z, q.from)) this.pop(q.x, q.y, q.z, s); for (const s of dropsOf(q.from, held, Math.random)) this.pop(q.x, q.y, q.z, s); }
+    if (digTime(cell, null) > 0 && held && b.bag.wear(slot)) this.say(b, `Your ${labelOf(held).toLowerCase()} broke`);
+    this.bagTo(b);
+  }
+
+  // ---------- crates, furnaces, graves ----------
+  private setThing(x: number, y: number, z: number, t: Thing | null, at?: Edit): void { const k = at ? key(at.x, at.y, at.z) : key(x, y, z); if (t) this.things.set(k, t); else this.things.delete(k); this.changed.add(k); }
+  /** Takes everything out of a block that was just broken. */
+  private inside(x: number, y: number, z: number, cell: number): Stack[] {
+    const k = key(x, y, z), id = idOf(cell), t = this.things.get(k) ?? (id === CRATE ? { k: 'crate' as const, s: this.loot(x, y, z) } : null); if (!t || t.k === 'bush') return [];
+    this.setThing(x, y, z, null);
+    if (t.k === 'furnace') { this.host.tell({ t: 'fire', x, y, z, in: null, out: null, fuel: 0 }); return [t.in, t.out, t.fuel >= FUEL.coal ? ['coal', Math.floor(t.fuel / FUEL.coal)] as Stack : null].filter(s => s !== null); }
+    if (t.k === 'crate') for (const o of this.bodies.values()) if (o.open === k) { o.open = null; o.bag.crate = null; this.host.send(o.id, { t: 'open', what: 'none' }); this.bagTo(o); }
+    return (t.s as Slot[]).filter(s => s !== null);
+  }
+  /** What is in a crate nobody has opened yet: old tools and metal in mines, food and cloth in houses. */
+  private loot(x: number, y: number, z: number): Slot[] {
+    const r = new Rng(hash(this.world.maker.seed + 900, x, y, z)), s: Slot[] = Array.from({ length: CRATE_SIZE }, () => null), mine = y < 60;
+    const put = (id: string, n: number, wear?: number): void => { s[r.int(CRATE_SIZE)] = wear === undefined ? [id, n] : [id, n, wear]; };
+    const list: [string, number, number, number][] = mine ? [['coal', 0.8, 2, 9], ['torch', 0.7, 2, 8], ['copper_ingot', 0.5, 1, 5], ['iron_ingot', 0.45, 1, 4], ['rail', 0.5, 4, 14], ['stick', 0.4, 2, 6], ['silver_ingot', 0.2, 1, 3], ['gold_ingot', 0.15, 1, 3], ['apple', 0.3, 1, 3], ['diamond', 0.03, 1, 1], ['bucket', 0.15, 1, 1]]
+      : [['apple', 0.7, 1, 4], ['berries', 0.5, 2, 6], ['stick', 0.5, 2, 8], ['oak_planks', 0.5, 4, 12], ['white_cloth', 0.35, 1, 4], ['coal', 0.4, 1, 4], ['cooked_mutton', 0.3, 1, 2], ['leather', 0.25, 1, 3]];
+    for (const [id, luck, a, b] of list) if (r.chance(luck)) put(id, r.range(a, b));
+    if (mine) for (const [id, luck] of [['stone_pickaxe', 0.4], ['copper_pickaxe', 0.25], ['iron_pickaxe', 0.12], ['iron_shovel', 0.12], ['iron_sword', 0.08]] as const) if (r.chance(luck)) { const u = itemOf(id)!.tool!.uses; put(id, 1, Math.floor(u * (0.4 + r.next() * 0.5))); }
+    return s;
+  }
+  private op(b: Body, o: Parameters<Bag['do']>[0]): void {
+    const crate = b.open; for (const s of b.bag.do(o)) this.toss(b, s, 2);
+    if (o[0] === 'close') b.open = null;
+    this.bagTo(b);
+    if (crate) { this.changed.add(crate); for (const q of this.bodies.values()) if (q !== b && q.open === crate) this.bagTo(q); }
+  }
+  private touch(b: Body, x: number, y: number, z: number, slot: number): void {
+    if (!this.world.inside(x, y, z) || !this.near(b, x, y, z)) return;
+    const cell = this.world.get(x, y, z), id = idOf(cell), k = key(x, y, z), t = this.things.get(k);
+    if (id === BENCH) { b.bag.wide = true; this.host.send(b.id, { t: 'open', what: 'bench' }); }
+    else if (id === CRATE) {
+      let c = t; if (c?.k !== 'crate') this.setThing(x, y, z, c = { k: 'crate', s: this.loot(x, y, z) });
+      b.bag.crate = c.s; b.open = k; this.host.send(b.id, { t: 'open', what: 'crate' });
+    } else if (id === FURNACE) this.stoke(b, x, y, z, slot, t?.k === 'furnace' ? t : { k: 'furnace', in: null, out: null, fuel: 0, t: 0 });
+    else if (id === BUSH) { const n = 2 + Math.floor(Math.random() * 2); if (this.commit(0, 0, [x, y, z, cell, BARE])) return; this.setThing(x, y, z, { k: 'bush', t: this.time + 600 + Math.random() * 300 }); this.give(b, ['berries', n]); }
+    else if (id === GRAVE) { this.commit(0, 0, [x, y, z, cell, AIR]); for (const s of this.inside(x, y, z, cell)) this.give(b, s); if (t?.k === 'grave') this.say(b, t.name === b.name ? 'You have your things back' : `You took what ${t.name} had`); }
+    else if (id === BED) this.lie(b, x, y, z);
+  }
+  private stoke(b: Body, x: number, y: number, z: number, slot: number, t: { k: 'furnace' } & Oven): void {
+    const h = b.bag.s[slot]; let did = false;
+    if (t.out) { const left = b.bag.add(t.out); did = !left || left[1] < t.out[1]; t.out = left; }
+    if (h && SMELT[h[0]]) {
+      if (t.in && t.in[0] !== h[0]) this.say(b, `There is still ${labelOf(t.in).toLowerCase()} in it`);
+      else { const n = Math.min(h[1], 64 - (t.in?.[1] ?? 0)); if (n) { t.in = [h[0], (t.in?.[1] ?? 0) + n]; b.bag.take(slot, n); did = true; } }
+    } else if (h && FUEL[h[0]]) { if (t.fuel < 160) { t.fuel += FUEL[h[0]]; b.bag.take(slot); did = true; } }
+    else if (h?.[0] === 'aluminium_ore' && !did) this.say(b, 'This fire is not hot enough for aluminium. That needs electricity.');
+    else if (!did) this.say(b, t.in && !t.fuel ? 'It needs fuel: hold coal or wood and use it' : t.in ? 'It is working' : 'Hold ore, sand, meat... and use the furnace; then coal or wood');
+    this.setThing(x, y, z, t); this.burn(key(x, y, z), t);
+  }
+  private works(t: Oven): boolean { return !!t.in && t.fuel > 0 && (!t.out || (t.out[0] === SMELT[t.in[0]] && t.out[1] < 64)); }
+  /** Lights the fire or lets it go out, and tells everybody near. */
+  private burn(k: string, t: { k: 'furnace' } & Oven): void {
+    const [x, y, z] = k.split(',').map(Number), cell = this.world.get(x, y, z);
+    const can = this.works(t); if (can && !t.t) t.t = this.time + SMELT_SECONDS; else if (!can) t.t = 0;
+    if (idOf(cell) === FURNACE && prop(cell, 'lit') !== (can ? 1 : 0)) this.commit(0, 0, [x, y, z, cell, withProp(cell, 'lit', can ? 1 : 0)]);
+    this.fire(k, t);
+  }
+  private fire(k: string, t: Oven): void { for (const b of this.bodies.values()) if (b.fires.has(k)) this.fireTo(b, k, t); }
+  private fireTo(b: Body, k: string, t: Oven): void { const [x, y, z] = k.split(',').map(Number); this.host.send(b.id, { t: 'fire', x, y, z, in: t.in, out: t.out, fuel: t.fuel }); }
+
+  // ---------- health ----------
+  private eat(b: Body, slot: number): void {
+    const s = b.bag.s[slot], f = s && itemOf(s[0])?.food, now = seconds();
+    if (f && now - b.ate > 0.7 && (b.me.food < FULL || b.me.hp < FULL)) { b.ate = now; b.me.food = Math.min(FULL, b.me.food + f); b.bag.take(slot); this.meTo(b); }
+    this.bagTo(b);
+  }
+  hurt(b: Body, n: number, why: string): void {
+    if (b.me.dead) return;
+    b.me.hp = Math.max(0, b.me.hp - n); if (b.me.asleep) this.wake(b);
+    if (b.me.hp <= 0) this.die(b, why); else this.meTo(b, why);
+  }
+  private die(b: Body, why: string): void {
+    b.me.dead = why; b.me.asleep = false; this.shut(b); const p = this.host.place(b.id), all = b.bag.s.filter(s => s !== null);
+    if (this.rules.death === 'grave' && all.length && p) {
+      const at = this.graveSpot(Math.floor(p[0]), Math.floor(p[1] + 0.2), Math.floor(p[2]));
+      if (at && !this.commit(0, 0, [...at, this.world.get(...at), GRAVE])) { this.setThing(...at, { k: 'grave', name: b.name, s: all }); b.bag.s.fill(null); this.say(b, `Your things are in a grave at X ${at[0]}, Y ${at[1]}, Z ${at[2]}`); }
+    }
+    this.bagTo(b); this.meTo(b, why); this.speak('', `${b.name} ${why}`);
+  }
+  private graveSpot(x: number, y: number, z: number): [number, number, number] | null {
+    const w = this.world, free = (a: number, c: number, d: number): boolean => { if (!w.inside(a, c, d)) return false; const q = w.get(a, c, d); return q === AIR || defOf(q).kind === 'plant' || defOf(q).kind === 'liquid'; };
+    const spots: [number, number, number, number][] = []; for (let a = -4; a <= 4; a++) for (let c = -4; c <= 8; c++) for (let d = -4; d <= 4; d++) spots.push([a, c, d, a * a + c * c + d * d]);
+    for (const [a, c, d] of spots.sort((p, q) => p[3] - q[3])) if (free(x + a, y + c, z + d)) { let u = y + c; while (w.get(x + a, u, z + d) === AIR && u > y - 30 && free(x + a, u - 1, z + d)) u--; return [x + a, u, z + d]; }      // down to the ground
+    return null;
+  }
+  private respawn(b: Body): void {
+    if (!b.me.dead) return;
+    b.me = { hp: FULL, food: FULL, air: 15, dead: null, asleep: false }; b.moved = 0;
+    const [x, y, z] = this.world.maker.start(b.id), bed = b.bed && idOf(this.world.get(...b.bed)) === BED ? b.bed : null;
+    if (b.bed && !bed) { b.bed = null; this.say(b, 'Your bed is gone'); }
+    this.host.move(b.id, bed ? [bed[0] + 0.5, bed[1] + 0.57, bed[2] + 0.5, 0, 0, 0] : [x + 0.5, y, z + 0.5, Math.round(Math.random() * 628) / 100, 0, 0], '');
+    this.meTo(b);
+  }
+  private lie(b: Body, x: number, y: number, z: number): void {
+    const c = this.world.get(x, y, z), f = prop(c, 'facing'), head: [number, number, number] = prop(c, 'part') ? [x, y, z] : [x + [0, 1, 0, -1][f], y, z + [-1, 0, 1, 0][f]];
+    if (!b.bed || b.bed.join() !== head.join()) { b.bed = head; this.say(b, 'You will wake up here when you die'); }
+    if (!isNight(this.time)) { this.say(b, 'You can sleep when it is night'); b.dirty = true; return; }
+    b.me.asleep = true; this.sleepy = 0; this.host.move(b.id, [head[0] + 0.5, y + 0.57, head[2] + 0.5, f * Math.PI / 2 + Math.PI, 0, 0], ''); this.meTo(b); this.countSleepers();
+  }
+  private wake(b: Body): void { if (!b.me.asleep) return; b.me.asleep = false; this.meTo(b); this.countSleepers(); }
+  private countSleepers(): void { const l = [...this.bodies.values()].filter(b => !b.me.dead), n = l.filter(b => b.me.asleep).length; this.host.tell({ t: 'sleep', n, of: l.length }); }
+  /** At least half of everybody asleep for three seconds: it is morning. */
+  private night(dt: number): void {
+    const l = [...this.bodies.values()].filter(b => !b.me.dead), n = l.filter(b => b.me.asleep).length;
+    this.sleepy = n && n * 2 >= l.length ? this.sleepy + dt : 0;
+    if (!isNight(this.time) || this.sleepy > 3) {
+      if (this.sleepy > 3) { this.time = Math.ceil(this.time / DAY_SECONDS) * DAY_SECONDS + 12; this.host.tell({ t: 'clock', at: this.time }); this.speak('', 'Good morning'); }
+      this.sleepy = 0; if (n) for (const b of l) this.wake(b);
+    }
+  }
+  private body(b: Body, dt: number, now: number): void {
+    const p = this.host.place(b.id), m = b.me; if (!p || m.dead) return;
+    const at = (u: number): number => idOf(this.world.get(Math.floor(p[0]), Math.floor(p[1] + u), Math.floor(p[2])));
+    if (!this.world.inside(Math.floor(p[0]), Math.floor(p[1]), Math.floor(p[2]))) { if (p[1] < -64) this.hurt(b, 99, 'fell out of the world'); return; }
+    if (at(0.1) === LAVA || at(1) === LAVA) { b.burn -= dt; if (b.burn <= 0) { b.burn = 0.5; this.hurt(b, 4, 'burned in lava'); if (m.dead) return; } } else b.burn = Math.max(0, b.burn - dt);
+    if (b.burn <= 0 && [[.4, 0], [-.4, 0], [0, .4], [0, -.4]].some(([a, c]) => [0.2, 1.2].some(u => idOf(this.world.get(Math.floor(p[0] + a), Math.floor(p[1] + u), Math.floor(p[2] + c))) === CACTUS))) { b.burn = 0.8; this.hurt(b, 1, 'was pricked by a cactus'); if (m.dead) return; }
+    if (defOf(at(1.6)).name === 'water') { b.wet += dt; if (b.wet >= 1) { b.wet = 0; if (m.air > 0) { m.air--; this.meTo(b); } else this.hurt(b, 2, 'drowned'); } } else if (m.air < 15) { m.air = 15; b.wet = 0; this.meTo(b); }
+    if (now - b.moved < 10) { b.tired += dt; if (b.tired > 50) { b.tired = 0; if (m.food > 0) { m.food--; this.meTo(b); if (m.food === 4 || m.food === 0) this.say(b, m.food ? 'You are getting hungry' : 'You are hungry: you don\'t heal until you eat', !m.food); } } }
+    if (m.hp < FULL && m.food > 0) { b.heal += dt; if (b.heal > 3) { b.heal = 0; m.hp++; b.tired += 12; this.meTo(b); } } else b.heal = 0;
+  }
+
+  // ---------- animals and things on the ground ----------
+  private hit(b: Body, id: number, slot: number): void {
+    const a = this.animals.all.get(id), p = this.host.place(b.id), now = seconds(); if (!a || !p || now - b.hits < 0.3 || Math.hypot(a.x - p[0], a.y - p[1], a.z - p[2]) > 6) return;
+    b.hits = now; const held = b.bag.s[slot];
+    if (this.animals.hit(a, p[0], p[2], damageOf(held))) for (const s of animalDrops(a.kind, Math.random)) this.drop(a.x + (Math.random() - .5) * .6, a.y + 0.3, a.z + (Math.random() - .5) * .6, s, 0, 0.4);
+    if (held && itemOf(held[0])?.tool) { if (b.bag.wear(slot)) this.say(b, `Your ${labelOf(held).toLowerCase()} broke`); this.bagTo(b); }
+  }
+  /** Something falls on the ground. not: who can't pick it up for `wait` seconds. */
+  drop(x: number, y: number, z: number, s: Stack, not: number, wait: number): void {
+    const g = groundAt(this.world, x, y, z, 0), at = Math.max(-63, g ?? y - 5), now = seconds();
+    if (idOf(this.world.get(Math.floor(x), Math.floor(at + 0.01), Math.floor(z))) === LAVA) return;             // burned
+    for (const o of this.ground.values()) if (o.s[0] === s[0] && s.length < 3 && o.s[1] + s[1] <= itemOf(s[0])!.max && Math.hypot(o.x - x, o.y - at, o.z - z) < 0.8) { this.ground.delete(o.id); s = [s[0], s[1] + o.s[1]]; }
+    const id = this.nextThing++; this.ground.set(id, { id, x, y: at, z, from: y, born: now, s, until: now + 900, not, free: now + wait });
+  }
+  private pick(now: number): void {
+    for (const t of this.ground.values()) {
+      if (now > t.until) { this.ground.delete(t.id); continue; }
+      for (const b of this.bodies.values()) {
+        const p = this.host.place(b.id); if (!p || b.me.dead || (now < t.free && (t.not === 0 || t.not === b.id)) || Math.hypot(p[0] - t.x, p[2] - t.z) > PICK || Math.abs(p[1] - t.y) > 2.2) continue;
+        const left = b.bag.add(t.s); if (left && left[1] === t.s[1]) { this.full(b, t.id, now); continue; }
+        this.ground.delete(t.id); if (left) this.drop(t.x, t.y + 0.2, t.z, left, 0, 1); this.bagTo(b); break;
+      }
+    }
+  }
+  /** Something lies here that has no place in the bag: says so once for each thing, and not all the time. */
+  private full(b: Body, thing: number, now: number): void {
+    if (b.told.has(thing)) return;
+    b.told.add(thing); if (now - b.full < 15) return;
+    b.full = now; this.say(b, 'Your bag is full: put something in a crate or throw it away', true);
+  }
+  /** Tells everybody what changed around them. */
+  private show(): void {
+    const r = (v: number): number => Math.round(v * 100) / 100;
+    for (const b of this.bodies.values()) {
+      const p = this.host.place(b.id); if (!p) continue;
+      const l: Extract<ToBrowser, { t: 'mobs' }>['l'] = [], gone: number[] = [], close = (x: number, z: number, far: number): boolean => Math.abs(x - p[0]) < far && Math.abs(z - p[2]) < far;
+      for (const a of this.animals.all.values()) if (b.mobs.get(a.id) !== a.seen && close(a.x, a.z, SEE)) { b.mobs.set(a.id, a.seen); l.push([a.id, a.kind, r(a.x), r(a.y), r(a.z), r(a.yaw), a.hurt > 0 ? 1 : 0]); }
+      for (const id of b.mobs.keys()) { const a = this.animals.all.get(id); if (!a || !close(a.x, a.z, SEE + 12)) { b.mobs.delete(id); gone.push(id); } }
+      if (l.length || gone.length) this.host.send(b.id, { t: 'mobs', l, gone });
+      const tl: Extract<ToBrowser, { t: 'things' }>['l'] = [], tg: number[] = [];
+      for (const t of this.ground.values()) if (!b.things.has(t.id) && close(t.x, t.z, 40)) { b.things.add(t.id); tl.push([t.id, r(t.x), r(t.y), r(t.z), t.s[0], t.s[1], seconds() - t.born < 1 ? r(t.from) : r(t.y)]); }
+      for (const id of b.things) { const t = this.ground.get(id); if (!t || !close(t.x, t.z, 48)) { b.things.delete(id); tg.push(id); } }
+      if (tl.length || tg.length) this.host.send(b.id, { t: 'things', l: tl, gone: tg });
+      for (const [k, t] of this.things) if (t.k === 'furnace') { const [x, , z] = k.split(',').map(Number), here = close(x, z, 24); if (here && !b.fires.has(k)) { b.fires.add(k); this.fireTo(b, k, t); } else if (!here && !close(x, z, 32)) b.fires.delete(k); }
+    }
+  }
+
+  // ---------- talking ----------
+  private speak(name: string, text: string): void { this.said.push([name, text]); if (this.said.length > 30) this.said.shift(); this.host.tell({ t: 'said', name, text }); this.store.run('INSERT INTO chat VALUES (?, ?, ?)', Date.now(), name, text); }
+  private chat(b: Body, v: unknown): void {
+    const text = String(v).replace(/[\u0000-\u001f\u007f\u2028\u2029]/g, ' ').trim().slice(0, 200); if (!text) return;
+    if (text.startsWith('/')) { this.command(b, text.slice(1).split(/\s+/)); return; }
+    if (b.talk < 1) { this.say(b, 'Not so fast', true); return; }
+    b.talk--; this.speak(b.name, text);
+  }
+  /** Only in test mode, and only for whoever runs the server. */
+  private command(b: Body, [what, a, n]: string[]): void {
+    if (!this.rules.test || !b.admin) { this.say(b, 'There are no commands here'); return; }
+    if (what === 'give' && itemOf(a)) this.give(b, [a, Math.max(1, Math.min(itemOf(a)!.max, Number(n) || 1))]);
+    else if (what === 'time' && (a === 'day' || a === 'night')) { this.time = Math.ceil(this.time / DAY_SECONDS) * DAY_SECONDS + (a === 'day' ? 60 : DAY_SECONDS * DAY_PART + 20); this.host.tell({ t: 'clock', at: this.time }); }
+    else if (what === 'heal') { b.me.hp = b.me.food = FULL; this.meTo(b); } else if (what === 'hurt') this.hurt(b, Number(a) || 1, 'tested the pain');
+    else if (what === 'animal') { const p = this.host.place(b.id), k = ANIMALS.findIndex(q => q.name.toLowerCase() === a); if (p && k >= 0) this.animals.add(k, p[0] + Math.sin(p[3]) * 3, p[1] + 0.5, p[2] - Math.cos(p[3]) * 3); }
+    else if (what === 'village') { const m = this.world.maker, s = m.sites.spawn(); let k = 0; for (const q of this.bodies.values()) { const x = s.x + [0, 1, -1, 2, -2][k++ % 5]; this.host.move(q.id, [x + 0.5, m.ground(x, s.z + START_Z) + 1, s.z + START_Z + 0.5, 0, 0, 0], ''); } }      // everybody
+    else { this.say(b, 'Test commands: /give iron_ingot 10, /time night, /time day, /heal, /hurt 5, /animal cow, /village'); return; }
+    this.bagTo(b);
+  }
+
+  // ---------- time ----------
+  tick(dt: number): void {
+    if (!this.bodies.size) return;
+    const now = seconds(), n = this.ticks++; this.time += dt;
+    const places = [...this.bodies.keys()].map(id => this.host.place(id)).filter(p => p !== null);
+    this.animals.tick(dt, places);
+    for (const b of [...this.bodies.values()]) { b.talk = Math.min(5, b.talk + dt); this.body(b, dt, now); }
+    if (n % 2 === 0) { this.pick(now); this.show(); this.night(dt * 2); }
+    if (n % 2 === 0) this.run(WATER); if (n % 10 === 0) this.run(LAVA);
+    if (n % 5 === 0) for (const [k, t] of this.things) {
+      if (t.k === 'furnace' && t.t && this.time >= t.t && t.in) {
+        while (t.in && t.t && this.time >= t.t) {                             // more than one after a night was slept away
+          t.out = [SMELT[t.in[0]], (t.out?.[1] ?? 0) + 1]; t.in = t.in[1] > 1 ? [t.in[0], t.in[1] - 1] : null; t.fuel--; t.t = this.works(t) ? t.t + SMELT_SECONDS : 0;
+        }
+        this.changed.add(k); this.burn(k, t);
+      } else if (t.k === 'bush' && this.time > t.t) { const [x, y, z] = k.split(',').map(Number); if (idOf(this.world.get(x, y, z)) === BARE) this.commit(0, 0, [x, y, z, BARE, BUSH]); this.setThing(x, y, z, null); }
+    }
+    if (n % 10 === 0 && places.length) { const p = places[(n / 10) % places.length]; this.animals.populate(p[0], p[2], this.time); for (const t of this.ground.values()) { const g = groundAt(this.world, t.x, t.y + 0.1, t.z, 0); if (g !== null && g < t.y - 0.1) { this.ground.delete(t.id); this.drop(t.x, t.y, t.z, t.s, 0, 0); } } }
+    if (n % 600 === 0) this.host.tell({ t: 'clock', at: this.time });
+  }
+
+  // ---------- keeping it ----------
+  private saves = 0;
+  /** Asked every second: is there anything to write? */
+  due(): boolean { this.saves++; return this.changed.size > 0 || [...this.bodies.values()].some(b => b.dirty) || (this.bodies.size > 0 && this.saves % 15 === 0); }
+  /** Called inside the server's save, together with the blocks. */
+  write(all = false): void {
+    for (const k of this.changed) { const [x, y, z] = k.split(',').map(Number), t = this.things.get(k); if (t) this.store.run('INSERT OR REPLACE INTO things VALUES (?, ?, ?, ?)', x, y, z, JSON.stringify(t)); else this.store.run('DELETE FROM things WHERE x = ? AND y = ? AND z = ?', x, y, z); }
+    this.changed.clear();
+    for (const b of this.bodies.values()) if (b.dirty) { b.dirty = false; this.store.run('UPDATE players SET life = ? WHERE id = ?', JSON.stringify({ me: b.me, bag: b.bag.s, bed: b.bed }), b.id); }
+    if (all || this.saves % 15 === 0) { this.animals.write(); this.store.setMeta('time', String(this.time)); this.store.setMeta('flow', JSON.stringify(this.flow.list())); this.store.setMeta('ground', JSON.stringify([...this.ground.values()].map(t => [t.x, t.y, t.z, t.s]))); }
+  }
+}

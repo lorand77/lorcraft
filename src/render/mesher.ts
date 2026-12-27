@@ -1,0 +1,173 @@
+// Turns one section (16 x 16 x 16 blocks) into the faces you can see. Runs again for a section when a block changes.
+//
+// Every face is 4 corners of 2 numbers each:
+//   a: x | y << 9 | z << 18 (1/16 block inside the section, 0..256) | direction << 27 | corner brightness << 30
+//   b: texture | u << 10 | v << 15 (1/16 of the texture, 0..16) | glow << 20 | daylight << 21 | lamp light << 26 (both 0..30)
+import { BLOCKS, blockId, defOf, idOf, OPAQUE } from '../world/blocks.ts';
+import { DAY, STOPS } from '../world/light.ts';
+import { boxesOf, LIQUID_HIGH, type Box } from '../world/shapes.ts';
+import { cellIndex, type World } from '../world/world.ts';
+import { layerOf } from './textures.ts';
+
+/** dark: a cave. No daylight reaches any of its faces. */
+export interface SectionMesh { solid: Uint32Array; blend: Uint32Array; dark: boolean }
+
+const P = 18, at = (x: number, y: number, z: number): number => (x + 1) + (z + 1) * P + (y + 1) * P * P;
+let pad: Uint16Array = new Uint16Array(0), lit: Uint8Array = new Uint8Array(0);
+const BOTTOM = blockId('deep_rock'), WATER = blockId('water'), ICE = blockId('ice'), WORMS = blockId('glow_worms'), MOSS = blockId('glow_moss');
+/** The section plus one block around it: cells and light. */
+export function copyPadded(w: World, sx: number, sy: number, sz: number, pad: Uint16Array, lit: Uint8Array): void {
+  for (let y = -1; y <= 16; y++) for (let z = -1; z <= 16; z++) {
+    const s = w.section(sx, sy + (y >> 4), sz + (z >> 4));
+    const o = at(0, y, z);
+    if (s) { const i = cellIndex(0, y, z); pad.set(s.subarray(i, i + 16), o); } else pad.fill(0, o, o + 16);
+    pad[o - 1] = w.section(sx - 1, sy + (y >> 4), sz + (z >> 4))?.[cellIndex(15, y, z)] ?? 0;
+    pad[o + 16] = w.section(sx + 1, sy + (y >> 4), sz + (z >> 4))?.[cellIndex(0, y, z)] ?? 0;
+    const l = w.lightSection(sx, sy + (y >> 4), sz + (z >> 4));
+    if (l) { const i = cellIndex(0, y, z); lit.set(l.subarray(i, i + 16), o); } else lit.fill(DAY, o, o + 16);
+    lit[o - 1] = w.lightSection(sx - 1, sy + (y >> 4), sz + (z >> 4))?.[cellIndex(15, y, z)] ?? DAY;
+    lit[o + 16] = w.lightSection(sx + 1, sy + (y >> 4), sz + (z >> 4))?.[cellIndex(0, y, z)] ?? DAY;
+  }
+  if (sy * 16 === w.minY) pad.fill(BOTTOM, 0, P * P);                    // nobody sees the underside of the world
+}
+
+// Directions: 0 +x, 1 -x, 2 +y, 3 -y, 4 +z, 5 -z. Corners go around counter-clockwise seen from outside.
+const DIR = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]];
+const CORNERS = [
+  [[1, 0, 1], [1, 0, 0], [1, 1, 0], [1, 1, 1]], [[0, 0, 0], [0, 0, 1], [0, 1, 1], [0, 1, 0]],
+  [[0, 1, 1], [1, 1, 1], [1, 1, 0], [0, 1, 0]], [[0, 0, 0], [1, 0, 0], [1, 0, 1], [0, 0, 1]],
+  [[0, 0, 1], [1, 0, 1], [1, 1, 1], [0, 1, 1]], [[1, 0, 0], [0, 0, 0], [0, 1, 0], [1, 1, 0]]];
+const STEP = [1, -1, P * P, -P * P, P, -P];
+
+const LAYER = BLOCKS.map(b => b.name === 'air' ? [0, 0, 0] : [layerOf(b.top), layerOf(b.side), layerOf(b.bottom)]);
+const FIRE = layerOf('furnace_front'), FIRE_LIT = layerOf('furnace_lit'), CURVE = layerOf('rail_curve');
+const BED_FOOT = layerOf('bed_foot'), BED_END = layerOf('bed_end');
+const GLOWS = BLOCKS.map(b => b.name === 'lava' || b.name === 'torch' || b.name === 'amethyst_crystal' || b.kind === 'moss' ? 1 : 0);
+/** The crossing pictures of a plant: x and z where they begin and end, both ways round. */
+const CROSS = [[2, 2, 14, 14], [14, 14, 2, 2], [2, 14, 14, 2], [14, 2, 2, 14]];
+const IS_LEAF = BLOCKS.map(b => b.name.endsWith('_leaves'));
+// Ice is drawn solid: see-through faces are not sorted within a section, and its dark underside showed through the top.
+const IS_BLEND = BLOCKS.map(b => b.name === 'water');
+
+class Out {
+  a = new Uint32Array(1 << 14); n = 0;
+  push(p: number, q: number): void { if (this.n + 2 > this.a.length) { const b = new Uint32Array(this.a.length * 2); b.set(this.a); this.a = b; } this.a[this.n++] = p; this.a[this.n++] = q; }
+}
+const solid = new Out(), blend = new Out();
+const ao = [0, 0, 0, 0], pa = [0, 0, 0, 0], pb = [0, 0, 0, 0];
+
+export function meshSection(w: World, sx: number, sy: number, sz: number): SectionMesh {
+  copyPadded(w, sx, sy, sz, own, ownLight);
+  return meshPadded(own, ownLight, sx, sy, sz);
+}
+const own = new Uint16Array(P * P * P), ownLight = new Uint8Array(P * P * P);
+export const PADDED = P * P * P;
+/** Four sides, above and below. */
+const BESIDE = [1, -1, P, -P, P * P, -P * P];
+/** Which face of moss is drawn: the one away from what it grows on (floor, ceiling, north, east, south, west). */
+const MOSS_FACE = [2, 3, 4, 1, 5, 0];
+const wave = [0, 0, 0, 0];
+/** How high a liquid stands at the four corners of its cell (x + z * 2): the highest of the cells that meet there, so it runs down smoothly. */
+function corners(here: number, id: number): void {
+  for (let q = 0; q < 4; q++) {
+    let h = 0;
+    for (const dx of [(q & 1) - 1, q & 1]) for (const dz of [(q >> 1) - 1, q >> 1]) {
+      const j = here + dx + dz * P, c = pad[j]; if (idOf(c) === id) h = Math.max(h, idOf(pad[j + P * P]) === id ? 16 : LIQUID_HIGH[c >> 10 & 15]);
+    }
+    wave[q] = h;
+  }
+}
+const sky = [0, 0, 0, 0], lamp = [0, 0, 0, 0];
+export function meshPadded(cells: Uint16Array, light: Uint8Array, sx: number, sy: number, sz: number): SectionMesh {
+  pad = cells; lit = light;
+  solid.n = blend.n = 0;
+  let dark = true;
+  // Stairs and slabs let no light through, but are open on some sides: they borrow the light next to them.
+  for (let i = P * P; i < P * P * (P - 1); i++) if (STOPS[pad[i]] === 15 && !OPAQUE[pad[i]]) {
+    let s = 0, l = 0;
+    for (const d of BESIDE) { const j = i + d; if (STOPS[pad[j]] < 15) { s = Math.max(s, lit[j] >> 4); l = Math.max(l, lit[j] & 15); } }
+    lit[i] = s << 4 | l;
+  }
+  let here = 0;
+  const near = (dx: number, dy: number, dz: number): number => pad[here + dx + dz * P + dy * P * P];
+  for (let y = 0; y < 16; y++) for (let z = 0; z < 16; z++) for (let x = 0; x < 16; x++) {
+    here = at(x, y, z);
+    const cell = pad[here];
+    if (cell === 0) continue;
+    if (OPAQUE[cell] && OPAQUE[pad[here + 1]] && OPAQUE[pad[here - 1]] && OPAQUE[pad[here + P]] && OPAQUE[pad[here - P]] && OPAQUE[pad[here + P * P]] && OPAQUE[pad[here - P * P]]) continue;
+    if (defOf(cell).kind === 'plant' || idOf(cell) === WORMS || (idOf(cell) === MOSS && !(cell >> 10 & 7))) {         // two crossing pictures, seen from both sides
+      const l = lit[here], b = LAYER[idOf(cell)][1] | GLOWS[idOf(cell)] << 20 | (l >> 4) << 22 | (l & 15) << 27;
+      if (l >> 4) dark = false;
+      for (const [x0, z0, x1, z1] of CROSS) for (const [q, r, u, v] of [[x0, z0, 0, 16], [x1, z1, 16, 16], [x1, z1, 16, 0], [x0, z0, 0, 0]])
+        solid.push((x * 16 + q | (y * 16 + 16 - v) << 9 | (z * 16 + r) << 18 | 2 << 27 | 3 << 30) >>> 0, (b | u << 10 | v << 15) >>> 0);
+      if (defOf(cell).kind === 'plant') continue;                       // worms and moss also lie flat: only threads and stalks stand out like this
+    }
+    const id = idOf(cell), def = defOf(cell), out = IS_BLEND[id] ? blend : solid, layers = LAYER[id];
+    const boxes: readonly Box[] = boxesOf(cell, near), full = boxes.length === 1 && def.kind !== 'liquid' && isFull(boxes[0]);
+    const wx = sx * 16 + x, wy = sy * 16 + y, wz = sz * 16 + z;
+    const slope = def.kind === 'liquid' && boxes[0][4] < 16; if (slope) corners(here, id);
+    const logAxis = def.kind === 'log' ? cell >> 10 & 3 : 0;
+    for (const b of boxes) for (let d = 0; d < 6; d++) {
+      if (def.kind === 'rail' && d !== 2) continue;                       // flat: only its picture from above
+      if (def.kind === 'moss' && d !== MOSS_FACE[cell >> 10 & 7]) continue;
+      const n = DIR[d], axis = d >> 1, up = !(d & 1);
+      const flush = up ? b[axis + 3] === 16 : b[axis] === 0;             // on the block's outside: the neighbour may hide it
+      if (flush) {
+        const c = pad[here + STEP[d]];
+        if (OPAQUE[c]) continue;
+        if (idOf(c) === id && (full ? !IS_LEAF[id] : def.kind === 'liquid')) continue;   // no walls inside glass, ice and water
+        if (id === WATER && idOf(c) === ICE) continue;                      // the ice shows its own side
+      }
+      // corner darkening: blocks around the corner, in front of the face (or beside it for faces inside the block)
+      const base = here + (flush ? STEP[d] : 0), u = axis === 0 ? 2 : 0, v = axis === 1 ? 2 : 1;   // the two axes along the face
+      const su = u === 0 ? 1 : P, sv = v === 1 ? P * P : P;
+      const h = hash(wx, wy, wz, d), turn = def.turn === 'all' || (axis === 1 && def.turn === 'mirror') ? h & 3 : 0, mirror = def.turn !== 'none' && (h & 4) !== 0;
+      let layer = axis === 1 ? (d === 2 ? layers[0] : layers[2]) : layers[1], spin = 0, shine = GLOWS[id];
+      if (def.kind === 'door' && axis !== 1 && cell >> 12 & 1) layer = layers[0];              // the half with the window
+      if (def.kind === 'moss') { layer = layers[0]; if (id === MOSS) shine = 0; }              // the cushion is lit like stone, only its stalks shine
+      if (def.kind === 'bed') {
+        const f = cell >> 10 & 3, head = cell >> 12 & 1;
+        if (d === 2) { layer = head ? layers[0] : BED_FOOT; spin = f; }
+        else if (d !== 3 && d === [4, 1, 5, 0][f] && !head) layer = BED_END;
+      }
+      if (def.kind === 'furnace' && d === [5, 0, 4, 1][cell >> 10 & 3]) { layer = cell >> 12 & 1 ? FIRE_LIT : FIRE; shine = cell >> 12 & 1; }
+      if (def.kind === 'rail') { const s = cell >> 10 & 7; if (s > 1) { layer = CURVE; spin = s - 2; } else spin = s; }
+      if (logAxis) {                                                    // lying logs: rings at the ends, bark along the trunk
+        const la = logAxis === 1 ? 0 : 2;
+        layer = axis === la ? layers[0] : layers[1];
+        if (axis !== la && !(axis === 1 && la === 2)) spin = 1;
+      }
+      for (let k = 0; k < 4; k++) {
+        const c = CORNERS[d][k], q = [c[0] ? b[3] : b[0], c[1] ? b[4] : b[1], c[2] ? b[5] : b[2]]; if (slope && c[1]) q[1] = wave[c[0] + c[2] * 2];
+        const eu = q[u] === 16 ? su : q[u] === 0 ? -su : 0, ev = q[v] === 16 ? sv : q[v] === 0 ? -sv : 0;
+        const s1 = eu ? OPAQUE[pad[base + eu]] : 0, s2 = ev ? OPAQUE[pad[base + ev]] : 0;
+        ao[k] = s1 && s2 ? 0 : 3 - s1 - s2 - (eu && ev ? OPAQUE[pad[base + eu + ev]] : 0);
+        // soft light: the average of the open cells that touch this corner
+        let s = lit[base] >> 4, l = lit[base] & 15, n = 1;
+        const more = (j: number): void => { if (!OPAQUE[pad[j]]) { s += lit[j] >> 4; l += lit[j] & 15; n++; } };
+        if (eu) more(base + eu);
+        if (ev) more(base + ev);
+        if (eu && ev && !(s1 && s2)) more(base + eu + ev);
+        sky[k] = Math.round(s * 2 / n); lamp[k] = Math.round(l * 2 / n);
+        if (s || idOf(pad[base]) === WATER) dark = false;                  // the sea floor is no cave: it shows from afar
+        let tu: number, tv: number;
+        if (axis === 1) { tu = q[0]; tv = up ? q[2] : 16 - q[2]; }
+        else { tu = axis === 0 ? (up ? 16 - q[2] : q[2]) : up ? q[0] : 16 - q[0]; tv = 16 - q[1]; }
+        for (let r = 0; r < turn + spin; r++) [tu, tv] = [tv, 16 - tu];
+        if (mirror) tu = 16 - tu;
+        pa[k] = (x * 16 + q[0]) | (y * 16 + q[1]) << 9 | (z * 16 + q[2]) << 18 | d << 27;
+        pb[k] = layer | tu << 10 | tv << 15 | shine << 20 | sky[k] << 21;
+      }
+      const bright = (k: number): number => ao[k] * 8 + sky[k] + lamp[k], start = bright(0) + bright(2) < bright(1) + bright(3) ? 1 : 0;               // cut the face along the brighter diagonal: no lopsided corners
+      for (let k = 0; k < 4; k++) { const j = (k + start) & 3; out.push((pa[j] | ao[j] << 30) >>> 0, (pb[j] | lamp[j] << 26) >>> 0); }
+    }
+  }
+  return { solid: solid.a.slice(0, solid.n), blend: blend.a.slice(0, blend.n), dark };
+}
+const isFull = (b: Box): boolean => b[0] === 0 && b[1] === 0 && b[2] === 0 && b[3] === 16 && b[4] === 16 && b[5] === 16;
+/** Random but fixed number for one face of one block. */
+function hash(x: number, y: number, z: number, d: number): number {
+  let h = Math.imul(x, 73856093) ^ Math.imul(y, 19349663) ^ Math.imul(z, 83492791) ^ Math.imul(d + 1, 2654435761);
+  h = Math.imul(h ^ h >>> 15, 2246822519); h = Math.imul(h ^ h >>> 13, 3266489917);
+  return (h ^ h >>> 16) >>> 0;
+}

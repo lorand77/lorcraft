@@ -1,0 +1,578 @@
+# LorCraft recipes
+
+Made by `npm run recipes` from `src/sim/craft.ts`. The shape counts, not where in the grid it is. A dot is an empty place.
+The number in brackets is how many you get.
+
+## In the bag (2 x 2)
+
+**Stick** (4): P = any planks
+
+```
+P
+P
+```
+
+**Workbench**: P = any planks
+
+```
+P P
+P P
+```
+
+**Torch** (4): o = coal, / = stick
+
+```
+o
+/
+```
+
+**Stone bricks** (4): M = stone
+
+```
+M M
+M M
+```
+
+**Sandstone**: M = sand
+
+```
+M M
+M M
+```
+
+**Sandstone bricks** (4): M = sandstone
+
+```
+M M
+M M
+```
+
+**Roof tiles** (4): M = bricks
+
+```
+M M
+M M
+```
+
+**Thatch**: M = tall grass
+
+```
+M M
+M M
+```
+
+## At the workbench (3 x 3)
+
+**Oak fence** (3): P = oak planks, / = stick
+
+```
+P / P
+P / P
+```
+
+**Oak fence gate**: P = oak planks, / = stick
+
+```
+/ P /
+/ P /
+```
+
+**Oak door**: P = oak planks
+
+```
+P P
+P P
+P P
+```
+
+**Birch fence** (3): P = birch planks, / = stick
+
+```
+P / P
+P / P
+```
+
+**Birch fence gate**: P = birch planks, / = stick
+
+```
+/ P /
+/ P /
+```
+
+**Birch door**: P = birch planks
+
+```
+P P
+P P
+P P
+```
+
+**Spruce fence** (3): P = spruce planks, / = stick
+
+```
+P / P
+P / P
+```
+
+**Spruce fence gate**: P = spruce planks, / = stick
+
+```
+/ P /
+/ P /
+```
+
+**Spruce door**: P = spruce planks
+
+```
+P P
+P P
+P P
+```
+
+**Furnace**: C = cobblestone
+
+```
+C C C
+C . C
+C C C
+```
+
+**Crate**: P = any planks
+
+```
+P P P
+P . P
+P P P
+```
+
+**Ladder** (3): / = stick
+
+```
+/ . /
+/ / /
+/ . /
+```
+
+**Bed**: W = any cloth, P = any planks
+
+```
+W W W
+P P P
+```
+
+**Bookshelf**: P = any planks, L = leather
+
+```
+P P P
+L L L
+P P P
+```
+
+**Rail** (16): I = iron ingot, / = stick
+
+```
+I . I
+I / I
+I . I
+```
+
+**Bucket**: I = iron ingot
+
+```
+I . I
+. I .
+```
+
+**Wooden pickaxe**: M = any planks, / = stick
+
+```
+M M M
+. / .
+. / .
+```
+
+**Wooden axe**: M = any planks, / = stick
+
+```
+M M
+M /
+. /
+```
+
+**Wooden shovel**: M = any planks, / = stick
+
+```
+M
+/
+/
+```
+
+**Wooden sword**: M = any planks, / = stick
+
+```
+M
+M
+/
+```
+
+**Stone pickaxe**: M = cobblestone, / = stick
+
+```
+M M M
+. / .
+. / .
+```
+
+**Stone axe**: M = cobblestone, / = stick
+
+```
+M M
+M /
+. /
+```
+
+**Stone shovel**: M = cobblestone, / = stick
+
+```
+M
+/
+/
+```
+
+**Stone sword**: M = cobblestone, / = stick
+
+```
+M
+M
+/
+```
+
+**Copper pickaxe**: M = copper ingot, / = stick
+
+```
+M M M
+. / .
+. / .
+```
+
+**Copper axe**: M = copper ingot, / = stick
+
+```
+M M
+M /
+. /
+```
+
+**Copper shovel**: M = copper ingot, / = stick
+
+```
+M
+/
+/
+```
+
+**Copper sword**: M = copper ingot, / = stick
+
+```
+M
+M
+/
+```
+
+**Iron pickaxe**: M = iron ingot, / = stick
+
+```
+M M M
+. / .
+. / .
+```
+
+**Iron axe**: M = iron ingot, / = stick
+
+```
+M M
+M /
+. /
+```
+
+**Iron shovel**: M = iron ingot, / = stick
+
+```
+M
+/
+/
+```
+
+**Iron sword**: M = iron ingot, / = stick
+
+```
+M
+M
+/
+```
+
+**Copper block**: M = copper ingot
+
+```
+M M M
+M M M
+M M M
+```
+
+**Iron block**: M = iron ingot
+
+```
+M M M
+M M M
+M M M
+```
+
+**Gold block**: M = gold ingot
+
+```
+M M M
+M M M
+M M M
+```
+
+**Silver block**: M = silver ingot
+
+```
+M M M
+M M M
+M M M
+```
+
+**Nickel block**: M = nickel ingot
+
+```
+M M M
+M M M
+M M M
+```
+
+**Coal block**: M = coal
+
+```
+M M M
+M M M
+M M M
+```
+
+**Emerald block**: M = emerald
+
+```
+M M M
+M M M
+M M M
+```
+
+**Diamond block**: M = diamond
+
+```
+M M M
+M M M
+M M M
+```
+
+**Glass pane** (16): G = glass
+
+```
+G G G
+G G G
+```
+
+**Iron bars** (16): I = iron ingot
+
+```
+I I I
+I I I
+```
+
+**Oak stairs** (4): M = oak planks
+
+```
+M . .
+M M .
+M M M
+```
+
+**Oak slab** (6): M = oak planks
+
+```
+M M M
+```
+
+**Birch stairs** (4): M = birch planks
+
+```
+M . .
+M M .
+M M M
+```
+
+**Birch slab** (6): M = birch planks
+
+```
+M M M
+```
+
+**Spruce stairs** (4): M = spruce planks
+
+```
+M . .
+M M .
+M M M
+```
+
+**Spruce slab** (6): M = spruce planks
+
+```
+M M M
+```
+
+**Cobblestone stairs** (4): M = cobblestone
+
+```
+M . .
+M M .
+M M M
+```
+
+**Cobblestone slab** (6): M = cobblestone
+
+```
+M M M
+```
+
+**Stone bricks stairs** (4): M = stone bricks
+
+```
+M . .
+M M .
+M M M
+```
+
+**Stone bricks slab** (6): M = stone bricks
+
+```
+M M M
+```
+
+**Sandstone bricks stairs** (4): M = sandstone bricks
+
+```
+M . .
+M M .
+M M M
+```
+
+**Sandstone bricks slab** (6): M = sandstone bricks
+
+```
+M M M
+```
+
+**Marble stairs** (4): M = marble
+
+```
+M . .
+M M .
+M M M
+```
+
+**Marble slab** (6): M = marble
+
+```
+M M M
+```
+
+**Bricks stairs** (4): M = bricks
+
+```
+M . .
+M M .
+M M M
+```
+
+**Bricks slab** (6): M = bricks
+
+```
+M M M
+```
+
+**Roof tiles stairs** (4): M = roof tiles
+
+```
+M . .
+M M .
+M M M
+```
+
+**Roof tiles slab** (6): M = roof tiles
+
+```
+M M M
+```
+
+**Thatch stairs** (4): M = thatch
+
+```
+M . .
+M M .
+M M M
+```
+
+**Thatch slab** (6): M = thatch
+
+```
+M M M
+```
+
+## In any order
+
+Up to 4 things also in the bag.
+
+- **Oak planks** (4): oak log
+- **Birch planks** (4): birch log
+- **Spruce planks** (4): spruce log
+- **Copper ingot** (9): copper block
+- **Iron ingot** (9): iron block
+- **Gold ingot** (9): gold block
+- **Silver ingot** (9): silver block
+- **Nickel ingot** (9): nickel block
+- **Coal** (9): coal block
+- **Emerald** (9): emerald block
+- **Diamond** (9): diamond block
+- **Mossy cobblestone**: cobblestone + tall grass
+- **White plaster** (2): limestone + sand
+- **Ochre plaster**: white plaster + buttercup
+- **Path** (2): dirt + gravel
+- **Red cloth**: white cloth + poppy
+- **Yellow cloth**: white cloth + buttercup
+- **Blue cloth**: white cloth + cornflower
+- **Orange cloth**: white cloth + poppy + buttercup
+- **Green cloth**: white cloth + cornflower + buttercup
+- **Purple cloth**: white cloth + poppy + cornflower
+- **Black cloth**: white cloth + coal
+- **Brown cloth**: white cloth + dry bush
+
+## Furnace
+
+Hold it and use the furnace, then hold fuel and use the furnace again. Use it once more to take out what is ready.
+
+- Copper ore → Copper ingot
+- Iron ore → Iron ingot
+- Gold ore → Gold ingot
+- Silver ore → Silver ingot
+- Nickel ore → Nickel ingot
+- Sand → Glass
+- Cobblestone → Stone
+- Clay → Bricks
+- Stone bricks → Cracked stone bricks
+- Limestone → Marble
+- Raw beef → Beef
+- Raw mutton → Mutton
+- Raw chicken → Chicken
+
+Fuel, and for how many things one piece lasts: coal 8, coal block 80, stick 1, oak log 4, oak planks 2, birch log 4, birch planks 2, spruce log 4, spruce planks 2.

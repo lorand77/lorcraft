@@ -1,0 +1,39 @@
+{
+  "name": "lorcraft",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "design": "node node_modules/vite/bin/vite.js build --logLevel warn && node node_modules/vite/bin/vite.js preview",
+    "dev": "node node_modules/vite/bin/vite.js",
+    "build": "node node_modules/vite/bin/vite.js build",
+    "start": "node --env-file-if-exists=.env server/main.ts",
+    "online": "node node_modules/vite/bin/vite.js build --logLevel warn && node --env-file-if-exists=.env server/main.ts",
+    "password": "node --env-file-if-exists=.env server/setPassword.ts",
+    "test": "node --test \"test/**/*.test.ts\"",
+    "typecheck": "node node_modules/typescript/bin/tsc --noEmit",
+    "playtest": "python3 tools/playtest.py",
+    "playtest:world": "python3 tools/playtest.py world",
+    "playtest:online": "python3 tools/playtest_online.py",
+    "playtest:survival": "python3 tools/playtest_survival.py",
+    "playtest:water": "python3 tools/playtest_water.py",
+    "map": "node tools/worldMap.ts",
+    "land": "node tools/landCheck.ts",
+    "ores": "node tools/oreCount.ts",
+    "floaters": "node tools/floaters.ts",
+    "load": "node tools/load.ts",
+    "recipes": "node tools/recipes.ts",
+    "placeholders": "node tools/makePlaceholders.ts"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.5",
+    "typescript": "7.0.2",
+    "vite": "8.4.2"
+  },
+  "dependencies": {
+    "ws": "8.23.2"
+  }
+}

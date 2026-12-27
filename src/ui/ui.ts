@@ -1,0 +1,201 @@
+// Everything drawn over the game: hotbar, start screen, block picker, design window, messages.
+import { BLOCKS, defOf, type Group } from '../world/blocks.ts';
+import { fitsSite, SITES } from '../world/design.ts';
+import { fileName, type DesignInfo } from '../store.ts';
+import { PRESETS, presetOf, type Preset, type Settings } from '../settings.ts';
+import { labelOf, type Slot } from '../sim/items.ts';
+import { showSlot } from './bagWindow.ts';
+import { el } from './el.ts';
+import { drawIcon } from './icons.ts';
+
+const icon = (id: number, size: number): HTMLCanvasElement => { const c = el('canvas'); drawIcon(c, id, size); return c; };
+
+const KEYS: [string, string][] = [
+  ['W A S D', 'walk'], ['Space', 'jump, swim or fly up'], ['Shift', 'sneak, fly down'], ['W twice, or Q', 'run'], ['F, or Space twice', 'fly / walk'],
+  ['Left click', 'break'], ['Right click', 'place, open doors'], ['Middle click', 'take the block you look at'], ['1–9, wheel', 'choose from the hotbar'],
+  ['E', 'all blocks'], ['Z / Y', 'undo / redo'], ['C', 'mark a corner of your design'], ['X', 'remove the marks'], ['B', 'save and load designs'],
+];
+const LIFE_KEYS: [string, string][] = [
+  ['W A S D', 'walk'], ['Space', 'jump, swim'], ['Shift', 'sneak'], ['W twice, or R', 'run'], ['Hold left click', 'dig, hit animals'], ['Right click', 'build, open, use, eat'],
+  ['E', 'bag and crafting'], ['1–9, wheel', 'choose from the hotbar'], ['Q', 'throw one away'], ['T or Enter', 'chat'], ['In the bag', 'right click: half, or just one'], ['Shift + click', 'move it over at once'],
+];
+const LIFE_TOUCH: [string, string][] = [
+  ['Left thumb', 'walk; push all the way to run'], ['Drag', 'look around'], ['Hold your finger still', 'dig there'], ['Tap', 'build, open, use, hit animals, eat'],
+  ['▲', 'jump'], ['▼', 'sneak'], ['Bag', 'things and crafting: tap a thing, then a place'], ['In the bag', 'hold: take half'],
+];
+const TOUCH_KEYS: [string, string][] = [
+  ['Left thumb', 'walk; push all the way to run'], ['Drag', 'look around'], ['Tap', 'break that block, open doors'], ['Hold your finger still', 'place a block there'],
+  ['Tap: break / place', 'swap the two'], ['▲', 'jump, fly up (twice: fly)'], ['▼', 'sneak, fly down'], ['Hotbar', 'tap a block to hold it'],
+];
+export interface UiActions {
+  /** '' = the building ground. */
+  name: string;
+  /** Your name when playing online. */
+  me: string;
+  survival: boolean;
+  settings: Settings;
+  /** Is this a phone (or is somebody playing with fingers)? */
+  phone(): boolean;
+  logout(): Promise<void>;
+  /** A setting was changed. */
+  change(): void;
+  /** Go to a world ('' = the building ground). */
+  go(name: string): Promise<void>;
+  play(): void;
+  choose(id: number): void;
+  slot(i: number): void;
+  save(name: string, site: string): Promise<string>;
+  load(name: string, clear: boolean): Promise<void>;
+  list(): Promise<DesignInfo[]>;
+}
+export type Screen = 'none' | 'start' | 'blocks' | 'designs' | 'settings' | 'bag' | 'chat' | 'dead';
+
+export class Ui {
+  screen: Screen = 'start';
+  private readonly info = el('div', { id: 'info' }); private readonly bar = el('div', { id: 'bar' }); private readonly name = el('div', { id: 'name' });
+  private readonly hint = el('div', { id: 'hint', hidden: true }); private readonly notes = el('div', { id: 'notes' }); private readonly water = el('div', { id: 'water' });
+  private readonly start: HTMLElement; private readonly blocks: HTMLElement; private readonly designs: HTMLElement; private readonly options: HTMLElement;
+  private readonly search = el('input', { placeholder: 'Search', type: 'search' });
+  private readonly nameBox = el('input', { placeholder: 'Name, for example "small house"', maxLength: 48 }); private readonly site = el('select');
+  private readonly boxText = el('p'); private readonly saveButton = el('button', { textContent: 'Save design', className: 'main' });
+  private readonly saved = el('div', { className: 'list' }); private readonly clear = el('input', { type: 'checkbox', checked: true });
+  private box: [number, number, number] | null = null; private names: string[] = []; private nameTimer = 0; private overwrite = '';
+  private readonly a: UiActions;
+
+  constructor(a: UiActions) {
+    this.a = a;
+    const play = el('button', { textContent: 'Play', className: 'main big', onclick: () => a.play() });
+    const other = el('input', { value: a.name || 'lorcraft', maxLength: 40, title: 'Every name is a different world' });
+    const keys = (id: string, l: [string, string][]): HTMLElement => el('div', { className: `keys ${id}` }, ...l.map(([k, t]) => el('div', {}, el('b', { textContent: k }), ` ${t}`)));
+    const settings = el('button', { type: 'button', textContent: 'Settings', onclick: () => this.show('settings') });
+    this.start = el('div', { className: 'screen', id: 'start' }, el('div', { className: 'panel' }, el('h1', { textContent: 'LorCraft' }),
+      el('p', { textContent: a.me ? `World "${a.name}". You are ${a.me}.` : a.name ? `World "${a.name}". Everything you build here is saved.` : 'Building ground: design houses, tombs and ships for the real world.' }),
+      ...(a.me ? [el('div', { className: 'row' }, play, settings, el('button', { textContent: 'Log out', onclick: () => void a.logout().catch(e => this.note((e as Error).message, true)) }))]
+        : [el('div', { className: 'row' }, play, settings), el('form', { className: 'row', onsubmit: e => { e.preventDefault(); const n = fileName(other.value); if (n) void a.go(n); } }, other,
+          el('button', { textContent: 'Go to this world' }), ...(a.name ? [el('button', { type: 'button', textContent: 'Building ground', onclick: () => void a.go('') })] : []))]),
+      keys('mouse', a.survival ? LIFE_KEYS : KEYS.concat(a.name && !a.me ? [['G', 'visit the next structure (only for testing)']] : [])), keys('fingers', a.survival ? LIFE_TOUCH : TOUCH_KEYS)));
+    document.body.classList.toggle('survival', a.survival);
+    this.options = this.makeSettings();
+
+    const groups = new Map<Group, HTMLElement>();
+    for (const b of BLOCKS) {
+      if (b.name === 'air') continue;
+      let g = groups.get(b.group); if (!g) groups.set(b.group, g = el('div', { className: 'grid' }));
+      const cell = el('button', { className: 'cell', title: b.label, onclick: () => a.choose(b.id) }, icon(b.id, 44));
+      cell.dataset.label = b.label.toLowerCase(); g.append(cell);
+    }
+    this.search.oninput = () => {
+      const q = this.search.value.trim().toLowerCase();
+      for (const g of groups.values()) {
+        let any = false;
+        for (const c of g.children as HTMLCollectionOf<HTMLElement>) { const on = c.dataset.label!.includes(q); c.hidden = !on; any ||= on; }
+        (g.parentElement as HTMLElement).hidden = !any;
+      }
+    };
+    this.blocks = el('div', { className: 'screen' }, el('div', { className: 'panel wide' }, el('div', { className: 'head' }, el('h2', { textContent: 'Blocks' }), this.search, this.close()),
+      el('div', { className: 'scroll' }, ...[...groups].map(([n, g]) => el('section', {}, el('h3', { textContent: n }), g)))));
+
+    this.site.append(...SITES.map(s => el('option', { value: s.id, textContent: s.label + (s.size ? ` (up to ${s.size[0]} × ${s.size[1]}, ${s.size[2]} high)` : '') })));
+    this.nameBox.oninput = this.site.onchange = () => this.refreshSave();
+    this.saveButton.onclick = () => void this.doSave();
+    this.nameBox.onkeydown = e => { if (e.key === 'Enter' && !this.saveButton.disabled) void this.doSave(); };
+    this.designs = el('div', { className: 'screen' }, el('div', { className: 'panel' }, el('div', { className: 'head' }, el('h2', { textContent: 'Designs' }), this.close()),
+      el('h3', { textContent: 'Save what you marked' }), this.boxText, this.nameBox, this.site, this.saveButton,
+      el('h3', { textContent: 'Load' }), this.saved, el('label', {}, this.clear, ' Empty space in the design also clears the ground')));
+
+    this.bar.append(...Array.from({ length: 9 }, (_, i) => el('button', { className: 'slot', onclick: () => a.slot(i) })));
+    document.body.append(this.water, el('div', { id: 'cross' }), this.info, this.name, this.bar, this.hint, this.notes, this.start, this.blocks, this.designs, this.options, this.offline);
+    for (const s of [this.blocks, this.designs]) s.addEventListener('mousedown', e => { if (e.target === s) a.play(); });
+    this.show('start');
+  }
+  /** Windows of survival: the bag, the chat, dying. */
+  private readonly more = new Map<Screen, HTMLElement>();
+  addScreen(s: Screen, e: HTMLElement): void { e.hidden = true; this.more.set(s, e); document.body.append(e); }
+  private close(): HTMLElement { return el('button', { className: 'close', textContent: '✕', title: 'Close', onclick: () => this.a.play() }); }
+  private readonly offline = el('div', { id: 'offline', hidden: true, textContent: 'No connection. Trying again...' });
+  setOnline(on: boolean): void { this.offline.hidden = on; }
+
+  private makeSettings(): HTMLElement {
+    const s = this.a.settings, redraw: (() => void)[] = [], changed = (): void => { this.a.change(); for (const f of redraw) f(); };
+    const slider = (label: string, key: 'far' | 'sharp' | 'mouse' | 'touch' | 'volume', min: number, max: number, step: number, say: (v: number) => string): HTMLElement => {
+      const v = el('b'), i = el('input', { type: 'range', min: String(min), max: String(max), step: String(step) });
+      i.oninput = () => { s[key] = +i.value; changed(); };
+      redraw.push(() => { i.value = String(s[key]); v.textContent = say(s[key]); });
+      return el('label', { className: 'set' }, el('span', { textContent: label }), i, v);
+    };
+    const check = (label: string, key: 'shadows' | 'hop' | 'tapPlaces'): HTMLElement => {
+      const i = el('input', { type: 'checkbox' }); i.onchange = () => { s[key] = i.checked; changed(); }; redraw.push(() => { i.checked = s[key]; });
+      return el('label', { className: 'set check' }, i, ` ${label}`);
+    };
+    const presets = (Object.keys(PRESETS) as Preset[]).map(k => { const b = el('button', { textContent: k[0].toUpperCase() + k.slice(1), onclick: () => { Object.assign(s, PRESETS[k]); changed(); } }); redraw.push(() => b.classList.toggle('main', presetOf(s) === k)); return b; });
+    const times = (v: number): string => `${Math.round(v * 100)} %`;
+    const e = el('div', { className: 'screen', id: 'settings' }, el('div', { className: 'panel' }, el('h2', { textContent: 'Settings' }),
+      el('h3', { textContent: 'Graphics' }), el('div', { className: 'row' }, ...presets), slider('View distance', 'far', 4, 20, 1, v => `${v * 16} blocks`), slider('Sharpness', 'sharp', .5, 3, .25, times), check('Sun shadows', 'shadows'),
+      el('p', { textContent: 'If the game stutters or the phone gets hot, choose Low.' }),
+      el('h3', { textContent: 'Sound' }), slider('Volume', 'volume', 0, 1, .05, times),
+      el('h3', { textContent: 'Controls' }), slider('Mouse speed', 'mouse', .2, 3, .1, times), slider('Finger speed', 'touch', .2, 3, .1, times), check('Phone: jump up blocks by itself', 'hop'), ...(this.a.survival ? [] : [check('Phone: a tap places, holding breaks', 'tapPlaces')]),
+      el('div', { className: 'row' }, el('button', { className: 'main big', textContent: 'Done', onclick: () => this.show('start') }))));
+    for (const f of redraw) f();
+    this.redrawSettings = () => { for (const f of redraw) f(); };
+    return e;
+  }
+  private redrawSettings: () => void = () => {};
+  show(s: Screen): void {
+    if (s === 'settings') this.redrawSettings();
+    document.body.classList.toggle('touch', this.a.phone());
+    this.screen = s;
+    this.start.hidden = s !== 'start'; this.blocks.hidden = s !== 'blocks'; this.designs.hidden = s !== 'designs'; this.options.hidden = s !== 'settings'; for (const [k, e] of this.more) e.hidden = k !== s;
+    document.body.classList.toggle('playing', s === 'none'); document.body.classList.toggle('chatting', s === 'chat');
+    (document.activeElement as HTMLElement | null)?.blur();
+    if (s === 'blocks') { this.search.value = ''; this.search.dispatchEvent(new Event('input')); if (!this.a.phone()) this.search.focus(); }        // on a phone that would open the keyboard
+    if (s === 'designs') { void this.refreshList(); if (this.box && !this.a.phone()) this.nameBox.focus(); }
+  }
+  hotbar(ids: readonly number[], selected: number): void {
+    ids.forEach((id, i) => { const b = this.bar.children[i] as HTMLElement; b.classList.toggle('on', i === selected); if (b.dataset.id !== String(id)) { b.dataset.id = String(id); b.title = defOf(id).label; b.replaceChildren(icon(id, 40)); } });
+    this.name.textContent = defOf(ids[selected]).label; this.name.classList.add('on');
+    clearTimeout(this.nameTimer); this.nameTimer = window.setTimeout(() => this.name.classList.remove('on'), 1500);
+  }
+  /** Survival: what you really have. */
+  slots(s: readonly Slot[], selected: number, named: boolean): void {
+    s.forEach((q, i) => { const b = this.bar.children[i] as HTMLElement; b.classList.toggle('on', i === selected); showSlot(b, q, 40); });
+    if (!named) return;
+    const q = s[selected]; this.name.textContent = q ? labelOf(q) : ''; this.name.classList.toggle('on', !!q); clearTimeout(this.nameTimer); this.nameTimer = window.setTimeout(() => this.name.classList.remove('on'), 1500);
+  }
+  setInfo(t: string): void { if (this.info.textContent !== t) this.info.textContent = t; }
+  setHint(t: string): void { if (this.hint.textContent !== t) { this.hint.textContent = t; this.hint.hidden = !t; } }
+  setWater(on: boolean): void { this.water.hidden = !on; }
+  note(text: string, bad = false): void {
+    const n = el('div', { textContent: text, className: bad ? 'bad' : '' }); this.notes.append(n);
+    while (this.notes.children.length > 4) this.notes.firstChild!.remove();
+    setTimeout(() => n.remove(), bad ? 9000 : 3500);
+  }
+  /** The marked box (width, height, length), or null. */
+  setBox(b: [number, number, number] | null): void { this.box = b; this.refreshSave(); }
+  /** Fill in the name when a saved design was placed to be changed. */
+  setDesign(name: string, site: string): void { this.nameBox.value = name; this.site.value = site; this.refreshSave(); }
+
+  private refreshSave(): void {
+    this.overwrite = ''; this.saveButton.textContent = 'Save design';
+    const b = this.box, ok = !!b && fitsSite(this.site.value, b[0], b[1], b[2]);
+    this.boxText.textContent = !b ? 'Nothing marked yet. While playing, press C on two opposite corners of your building.'
+      : `Marked: ${b[0]} × ${b[2]}, ${b[1]} high.${ok ? '' : ' That is too big for this kind of place.'}`;
+    this.boxText.classList.toggle('bad', !!b && !ok);
+    this.saveButton.disabled = !ok || !fileName(this.nameBox.value);
+  }
+  private async doSave(): Promise<void> {
+    const n = fileName(this.nameBox.value);
+    if (this.names.includes(n) && this.overwrite !== n) { this.overwrite = n; this.saveButton.textContent = `Replace "${n}"?`; return; }
+    this.saveButton.disabled = true;
+    try { this.note(await this.a.save(n, this.site.value)); } catch (e) { this.note((e as Error).message, true); }
+    this.refreshSave(); await this.refreshList();
+  }
+  private async refreshList(): Promise<void> {
+    try {
+      const list = await this.a.list();
+      this.names = list.map(d => d.name);
+      this.saved.replaceChildren(...list.map(d => el('button', { onclick: () => void this.a.load(d.name, this.clear.checked).catch(e => this.note((e as Error).message, true)) },
+        el('b', { textContent: d.name }), ` ${d.size[0]} × ${d.size[2]}, ${d.size[1]} high${d.by ? `, by ${d.by}` : ''}`)));
+      if (!list.length) this.saved.textContent = 'No designs saved yet.';
+    } catch (e) { this.saved.textContent = (e as Error).message; }
+  }
+}

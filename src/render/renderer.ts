@@ -1,0 +1,387 @@
+// Draws the world with WebGL2: sky, solid faces, lines and boxes, then see-through faces.
+// Daylight and lamp light come with every corner (mesher); the sun's sharp shadows from a picture taken from the sun.
+import type { World } from '../world/world.ts';
+import { boxVisible, frustum, multiply, perspective, placed, viewRotation, type Mat4 } from './math.ts';
+import type { Pool } from '../stream.ts';
+import { copyPadded, meshSection, PADDED, type SectionMesh } from './mesher.ts';
+import { drawAnimal, drawPerson, PEOPLE_FS, PEOPLE_VS, type Beast, type Person } from './people.ts';
+import { skyAt } from './sky.ts';
+import { itemFaces } from './itemMesh.ts';
+import { LAYERS, texturePixels, TS } from './textures.ts';
+
+const BLOCK_VS = `#version 300 es
+layout(location = 0) in highp uvec2 aV;
+uniform mat4 uMVP; uniform vec3 uOffset;
+out highp vec3 vTex; out vec4 vLight; out vec3 vPos; out highp vec3 vSh;        // vLight: daylight, lamp light, corner, facing the sun
+flat out vec3 vN; uniform highp mat4 uShadow; uniform highp vec3 uShadowAt;
+const vec3 N[6] = vec3[6](vec3(1,0,0), vec3(-1,0,0), vec3(0,1,0), vec3(0,-1,0), vec3(0,0,1), vec3(0,0,-1));
+uniform vec3 uSun;
+void main() {
+  vec3 p = vec3(float(aV.x & 511u), float((aV.x >> 9) & 511u), float((aV.x >> 18) & 511u)) / 16.0 + uOffset;
+  vec3 n = N[int((aV.x >> 27) & 7u)];
+  float corner = float(aV.x >> 30) / 3.0;
+  vTex = vec3(float((aV.y >> 10) & 31u) / 16.0, float((aV.y >> 15) & 31u) / 16.0, float(aV.y & 1023u));
+  vLight = vec4(float((aV.y >> 21) & 31u) / 30.0, float((aV.y >> 26) & 31u) / 30.0, 0.5 + 0.5 * corner, max(dot(n, uSun), 0.0));
+  if (((aV.y >> 20) & 1u) == 1u) vLight = vec4(-1.0);                                  // glows by itself
+  vN = n; vSh = (uShadow * vec4(p + uShadowAt + n * 0.07, 1.0)).xyz * 0.5 + 0.5;
+  vPos = p; gl_Position = uMVP * vec4(p, 1.0);
+}`;
+const BLOCK_FS = `#version 300 es
+precision highp float; precision mediump sampler2DArray;
+in highp vec3 vTex; in vec4 vLight; in vec3 vPos; in highp vec3 vSh; flat in vec3 vN;
+uniform highp sampler2D uSunMap; uniform float uShadowOn;
+uniform sampler2DArray uTex; uniform vec3 uFog; uniform float uFogEnd; uniform float uAlpha; uniform vec4 uTint; uniform vec3 uDay, uSunColor; uniform float uRun;
+out vec4 o;
+float curve(float x) { float c = x / (4.0 - 3.0 * x); return mix(c, 1.0 - pow(1.0 - c, 4.0), 0.55); }        // how bright a light level looks
+// The distance from the sun is kept in the colours of a plain picture. Not in a depth texture: only reading one makes the
+// VM's graphics driver crash (tried piece by piece on 2026-12-24).
+float sunFar(ivec2 i) { return dot(texelFetch(uSunMap, i, 0).rgb, vec3(1.0, 1.0 / 255.0, 1.0 / 65025.0)); }
+float sunny() {
+  if (uShadowOn < 0.5) return 1.0;
+  vec2 far = abs(vSh.xy - 0.5);
+  float edge = smoothstep(0.42, 0.49, max(far.x, far.y));
+  if (edge >= 1.0) return 1.0;
+  vec2 at = vSh.xy * 2048.0 - 0.5, f = fract(at); ivec2 i = ivec2(floor(at));
+  vec4 s = step(vec4(vSh.z - 0.00025 - 0.0003 * (1.0 - vLight.w)), vec4(sunFar(i), sunFar(i + ivec2(1, 0)), sunFar(i + ivec2(0, 1)), sunFar(i + ivec2(1, 1))));
+  return mix(mix(mix(s.x, s.y, f.x), mix(s.z, s.w, f.x), f.y), 1.0, edge);
+}
+void main() {
+  // Sharp square pixels near you, smooth far away. Done here and not with NEAREST: together with anisotropic
+  // filtering, Direct3D (Chrome and Edge on Windows) ignores NEAREST and blurs every block.
+  vec2 px = vTex.xy * 16.0, seam = floor(px + 0.5), w = clamp(fwidth(px), 0.0001, 1.0);
+  vec2 uv = (seam + clamp((px - seam) / w, -0.5, 0.5)) / 16.0;
+  if (uRun > 0.0 && abs(vN.y) < 0.5) uv.y = fract(uv.y - floor(uRun * 16.0) / 16.0);           // the sides of water run down
+  vec4 t = textureGrad(uTex, vec3(uv, vTex.z), dFdx(vTex.xy), dFdy(vTex.xy));
+  if (t.a < 0.5) discard;
+  float shade = 0.50 + 0.10 * (vN.y * 0.5 + 0.5) + (abs(vN.x) > 0.5 ? 0.05 : 0.0);
+  float direct = vLight.w > 0.0 && vLight.x > 0.3 ? 0.45 * vLight.w * sunny() * smoothstep(0.3, 0.8, vLight.x) : 0.0;
+  vec3 day = curve(vLight.x) * shade * uDay + direct * uSunColor;
+  vec3 lamp = curve(vLight.y) * vec3(1.0, 0.84, 0.62) * (0.7 + 0.3 * shade);
+  vec3 light = vLight.x < 0.0 ? vec3(1.08) : max(max(day, lamp), vec3(0.06)) * vLight.z;
+  vec3 c = mix(t.rgb * light, uTint.rgb, uTint.a);
+  float f = smoothstep(uFogEnd * 0.55, uFogEnd, length(vPos.xz));
+  o = vec4(mix(c, uFog, f), uAlpha);
+}`;
+const SKY_VS = `#version 300 es
+out vec2 vP; void main() { vP = vec2(float((gl_VertexID & 1) * 4 - 1), float((gl_VertexID >> 1) * 4 - 1)); gl_Position = vec4(vP, 0.0, 1.0); }`;
+const SKY_FS = `#version 300 es
+precision highp float; in vec2 vP; uniform vec3 uRight, uUp, uFwd, uHor, uZen, uSun, uGlow; uniform float uNight; out vec4 o;
+float dice(vec3 p) { return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453); }
+void main() {
+  vec3 d = normalize(uFwd + uRight * vP.x + uUp * vP.y);
+  vec3 c = d.y > 0.0 ? mix(uHor, uZen, pow(d.y, 0.55)) : uHor;
+  float s = max(dot(d, uSun), 0.0);
+  c = mix(c, uGlow, pow(s, 5.0) * 0.55 * (1.0 - smoothstep(0.0, 0.55, d.y)) * step(0.001, dot(uGlow, uGlow)));        // the sky around a low sun
+  c += vec3(1.0, 0.93, 0.78) * (smoothstep(0.9993, 0.9996, s) * 0.9 + pow(s, 14.0) * 0.12) * (1.0 - uNight);
+  if (uNight > 0.0 && d.y > 0.0) {                                              // stars and a moon
+    vec3 g = floor(d * 90.0); float q = dice(g), r = length(fract(d * 90.0) - 0.5);
+    c += vec3(0.9, 0.93, 1.0) * step(0.9935, q) * smoothstep(0.42, 0.1, r) * uNight * smoothstep(0.02, 0.3, d.y) * (0.4 + 0.6 * fract(q * 977.0));
+    float m = dot(d, normalize(vec3(-uSun.x, -uSun.y, uSun.z))); c = mix(c, vec3(0.86, 0.89, 0.95), smoothstep(0.9988, 0.9991, m) * uNight); c += vec3(0.25, 0.3, 0.42) * pow(max(m, 0.0), 60.0) * 0.5 * uNight;
+  }
+  o = vec4(c, 1.0);
+}`;
+// The view from the sun: only how far away everything is.
+const SUN_VS = `#version 300 es
+layout(location = 0) in highp uvec2 aV; uniform mat4 uMVP; uniform vec3 uOffset; out highp vec3 vTex;
+void main() {
+  vec3 p = vec3(float(aV.x & 511u), float((aV.x >> 9) & 511u), float((aV.x >> 18) & 511u)) / 16.0 + uOffset;
+  vTex = vec3(float((aV.y >> 10) & 31u) / 16.0, float((aV.y >> 15) & 31u) / 16.0, float(aV.y & 1023u));
+  gl_Position = uMVP * vec4(p, 1.0);
+}`;
+const SUN_FS = `#version 300 es
+precision highp float; precision mediump sampler2DArray; in highp vec3 vTex; uniform sampler2DArray uTex; out vec4 o;
+void main() {
+  if (textureLod(uTex, vTex, 0.0).a < 0.5) discard;
+  vec3 e = fract(gl_FragCoord.z * vec3(1.0, 255.0, 65025.0)); o = vec4(e - vec3(e.yz / 255.0, 0.0), 1.0);
+}`;
+const SUN_SIZE = 2048, SUN_REACH = 88;           // the shadow picture: pixels, and blocks from the middle to its edge
+const LINE_VS = `#version 300 es
+layout(location = 0) in vec3 aP; uniform mat4 uMVP; uniform vec3 uLo, uHi;
+void main() { gl_Position = uMVP * vec4(mix(uLo, uHi, aP), 1.0); gl_Position.z -= 0.0004 * gl_Position.w; }`;
+const LINE_FS = `#version 300 es
+precision mediump float; uniform vec4 uColor; out vec4 o; void main() { o = uColor; }`;
+
+interface GpuMesh { vao: WebGLVertexArrayObject; buf: WebGLBuffer; quads: number }
+interface GpuSection { x: number; y: number; z: number; solid: GpuMesh | null; blend: GpuMesh | null; dark: boolean }
+export interface Camera { x: number; y: number; z: number; yaw: number; pitch: number; fov: number }
+export interface WireBox { lo: readonly number[]; hi: readonly number[]; color: readonly [number, number, number, number]; fill?: number; onTop?: boolean }
+
+/** The faces of one world (or of a design held in the hand) on the graphics card. */
+export class WorldView {
+  readonly sections = new Map<number, GpuSection>();
+  /** Goes up with every change, so the shadows know when to be redrawn. */
+  version = 0;
+  private readonly stamps = new Map<number, number>(); private stamp = 0;
+  readonly world: World;
+  readonly r: Renderer;
+  constructor(r: Renderer, world: World) { this.r = r; this.world = world; }
+  /** Rebuild sections whose blocks changed, nearest first, for at most `ms` milliseconds. Returns how many are left. */
+  update(ms: number, x = 0, y = 0, z = 0): number {
+    const d = this.world.dirty;
+    if (!d.size) return 0;
+    const list = [...d].map(([k, p]) => ({ k, p, far: Math.hypot(p[0] * 16 + 8 - x, p[1] * 16 + 8 - y, p[2] * 16 + 8 - z) })).sort((a, b) => a.far - b.far);
+    const end = performance.now() + ms;
+    let done = 0;
+    for (const { k, p } of list) {
+      if (done >= 8 && performance.now() > end) break;                 // always the block just changed and its neighbours
+      d.delete(k); this.world.urgent.delete(k); done++;
+      this.put(k, ++this.stamp, p, meshSection(this.world, ...p));
+    }
+    return d.size;
+  }
+  /** New faces of a section, unless newer ones came first. */
+  put(k: number, stamp: number, p: readonly [number, number, number], m: SectionMesh): void {
+    if (stamp < (this.stamps.get(k) ?? 0) || !this.world.section(...p)) return;
+    this.stamps.set(k, stamp); this.version++;
+    const old = this.sections.get(k);
+    const s: GpuSection = { x: p[0] * 16, y: p[1] * 16, z: p[2] * 16, solid: this.r.upload(m.solid, old?.solid), blend: this.r.upload(m.blend, old?.blend), dark: m.dark };
+    if (s.solid || s.blend) this.sections.set(k, s); else this.sections.delete(k);
+  }
+  /** The endless world: what a player just changed is redrawn here and now, everything else by the workers. */
+  order(pool: Pool, x: number, y: number, z: number, far: number): void {
+    const w = this.world, end = performance.now() + 8;
+    let n = 0;
+    for (const k of w.urgent) {
+      const p = w.dirty.get(k);
+      if (p) { if (n++ >= 8 && performance.now() > end) break; w.dirty.delete(k); this.put(k, ++this.stamp, p, meshSection(w, ...p)); }
+      w.urgent.delete(k);
+    }
+    if (!w.dirty.size || !pool.free) return;
+    const list: { k: number; p: readonly [number, number, number]; far: number }[] = [];
+    for (const [k, p] of w.dirty) {
+      const a = p[0] * 16 + 8 - x, b = p[2] * 16 + 8 - z, d = a * a + b * b;
+      if (d > (far + 16) * (far + 16)) continue;
+      const v = p[1] * 16 + 8 - y; list.push({ k, p, far: d + v * v * 2 });
+    }
+    list.sort((a, b) => a.far - b.far);
+    for (const { k, p } of list) {
+      if (!pool.free) break;
+      if (![-1, 0, 1].every(a => [-1, 0, 1].every(b => w.ready((p[0] + a) * 16, (p[2] + b) * 16)))) continue;        // not all neighbours are here
+      w.dirty.delete(k);
+      const pad = new Uint16Array(PADDED), light = new Uint8Array(PADDED);
+      copyPadded(w, ...p, pad, light);
+      pool.give({ kind: 'mesh', key: k, stamp: ++this.stamp, at: [...p], pad, light }, [pad.buffer, light.buffer]);
+    }
+  }
+  /** Forget a column that is far away. */
+  drop(cx: number, cz: number): void {
+    for (const [k, s] of this.sections) if (s.x === cx * 16 && s.z === cz * 16) { this.r.free(s.solid); this.r.free(s.blend); this.sections.delete(k); this.stamps.delete(k); }
+  }
+  dispose(): void { for (const s of this.sections.values()) { this.r.free(s.solid); this.r.free(s.blend); } this.sections.clear(); }
+}
+
+/** A thing lying on the ground, or in somebody's hand. */
+export interface Lying { item: string; x: number; y: number; z: number; yaw: number; size: number; light: number }
+/** Everything in the picture besides blocks. */
+export interface Extras { beasts: readonly Beast[]; things: readonly Lying[]; crack: { lo: readonly number[]; hi: readonly number[]; done: number } | null; hand: { item: string; swing: number; light: number } | null }
+
+export class Renderer {
+  /** Seconds since sunrise, or null: always a bright morning (while designing). */
+  clock: number | null = null;
+  /** How bright daylight is now, 0 to 1. */
+  dim = 1;
+  readonly gl: WebGL2RenderingContext;
+  private readonly canvas: HTMLCanvasElement;
+  private readonly block; private readonly sky; private readonly line; private readonly people;
+  private readonly index: WebGLBuffer; private indexQuads = 0;
+  private readonly cube: WebGLVertexArrayObject; private readonly empty: WebGLVertexArrayObject;
+  faces = 0;
+  fogEnd = 110;
+  shadows = true;
+  /** Picture points per screen point, at most. Fewer = faster. */
+  sharp = 2;
+  private readonly sunCast; private readonly sunMap: WebGLTexture; private readonly sunFrame: WebGLFramebuffer; private sunDrawn = ''; private sunWhen = 0; private sunAt = [0, 0, 0]; private sunMatrix: Mat4 = new Float32Array(16);
+  private readonly cracks: WebGLVertexArrayObject; private readonly items = new Map<string, GpuMesh | null>(); private light = skyAt(null);
+
+  constructor(canvas: HTMLCanvasElement) {
+    this.canvas = canvas;
+    const gl = canvas.getContext('webgl2', { antialias: true, alpha: false, powerPreference: 'high-performance' });
+    if (!gl) throw new Error('This browser has no WebGL2 graphics (or hardware graphics are switched off).');
+    this.gl = gl;
+    this.block = this.program(BLOCK_VS, BLOCK_FS); this.sky = this.program(SKY_VS, SKY_FS); this.line = this.program(LINE_VS, LINE_FS); this.sunCast = this.program(SUN_VS, SUN_FS); this.people = this.program(PEOPLE_VS, PEOPLE_FS);
+    const tex = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D_ARRAY, tex);
+    gl.texImage3D(gl.TEXTURE_2D_ARRAY, 0, gl.RGBA8, TS, TS, LAYERS, 0, gl.RGBA, gl.UNSIGNED_BYTE, texturePixels());
+    gl.generateMipmap(gl.TEXTURE_2D_ARRAY);                            // far away: averaged colours instead of flicker
+    const set = (k: number, v: number): void => gl.texParameteri(gl.TEXTURE_2D_ARRAY, k, v);
+    set(gl.TEXTURE_MAG_FILTER, gl.LINEAR); set(gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+    set(gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); set(gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    const an = gl.getExtension('EXT_texture_filter_anisotropic');
+    if (an) gl.texParameterf(gl.TEXTURE_2D_ARRAY, an.TEXTURE_MAX_ANISOTROPY_EXT, 8);
+    this.sunMap = gl.createTexture(); this.sunFrame = gl.createFramebuffer();
+    gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, this.sunMap);
+    gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8, SUN_SIZE, SUN_SIZE);
+    for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.NEAREST], [gl.TEXTURE_MAG_FILTER, gl.NEAREST], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.sunFrame); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, this.sunMap, 0);
+    gl.bindRenderbuffer(gl.RENDERBUFFER, gl.createRenderbuffer()); gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT24, SUN_SIZE, SUN_SIZE);
+    gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, gl.getParameter(gl.RENDERBUFFER_BINDING) as WebGLRenderbuffer); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.activeTexture(gl.TEXTURE0);
+    this.index = gl.createBuffer(); this.empty = gl.createVertexArray(); this.cube = gl.createVertexArray();
+    gl.bindVertexArray(this.cube);                                    // a unit box: 24 line ends, then 36 corners of triangles
+    const c = (i: number): number[] => [i & 1, i >> 1 & 1, i >> 2 & 1];
+    const lines = [0, 1, 0, 2, 0, 4, 1, 3, 1, 5, 2, 3, 2, 6, 3, 7, 4, 5, 4, 6, 5, 7, 6, 7];
+    const quads = [[1, 5, 7, 3], [0, 2, 6, 4], [2, 3, 7, 6], [0, 4, 5, 1], [4, 6, 7, 5], [0, 1, 3, 2]].flatMap(q => [q[0], q[1], q[2], q[0], q[2], q[3]]);
+    gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([...lines, ...quads].flatMap(c)), gl.STATIC_DRAW);
+    gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0);
+    gl.bindVertexArray(null);
+    // Cracks on all six sides of a unit box, the first ones of each side first: 12 lines for every step.
+    let seed = 7; const rnd = (): number => { seed = Math.imul(seed ^ seed >>> 15, 2246822519) + 1013 | 0; return (seed >>> 0) / 4294967296; };
+    const cracks: number[] = [], ends = Array.from({ length: 6 }, () => [[.5, .5]]);
+    for (let n = 0; n < 24; n++) for (let f = 0; f < 6; f++) for (let k = 0; k < 2; k++) {
+      const l = ends[f], a = l[Math.floor(rnd() * Math.min(l.length, 9))], q = rnd() * 6.28, r = .08 + rnd() * .14, b = [Math.max(0, Math.min(1, a[0] + Math.cos(q) * r)), Math.max(0, Math.min(1, a[1] + Math.sin(q) * r))]; l.unshift(b);
+      for (const [u, v] of [a, b]) { const p = [u, v]; p.splice(f >> 1, 0, f & 1 ? 1.002 : -.002); cracks.push(...p); }
+    }
+    this.cracks = gl.createVertexArray(); gl.bindVertexArray(this.cracks); gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(cracks), gl.STATIC_DRAW);
+    gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0); gl.bindVertexArray(null);
+  }
+
+  private program(vs: string, fs: string): { p: WebGLProgram; u: (name: string) => WebGLUniformLocation | null } {
+    const gl = this.gl, p = gl.createProgram();
+    for (const [type, src] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]] as const) {
+      const s = gl.createShader(type)!;
+      gl.shaderSource(s, src); gl.compileShader(s);
+      if (!gl.getShaderParameter(s, gl.COMPILE_STATUS) && !gl.isContextLost()) throw new Error(`Shader: ${gl.getShaderInfoLog(s)}`);
+      gl.attachShader(p, s);
+    }
+    gl.linkProgram(p);
+    if (!gl.getProgramParameter(p, gl.LINK_STATUS) && !gl.isContextLost()) throw new Error(`Shader program: ${gl.getProgramInfoLog(p)}`);
+    const seen = new Map<string, WebGLUniformLocation | null>();
+    return { p, u: n => { if (!seen.has(n)) seen.set(n, gl.getUniformLocation(p, n)); return seen.get(n)!; } };
+  }
+
+  upload(data: Uint32Array, old: GpuMesh | null | undefined): GpuMesh | null {
+    const gl = this.gl, quads = data.length / 8;
+    if (!quads) { this.free(old); return null; }
+    if (quads > this.indexQuads) {                                    // one shared list: corners 0 1 2, 0 2 3 of every face
+      this.indexQuads = Math.max(quads, 8192, this.indexQuads * 2);
+      const ix = new Uint32Array(this.indexQuads * 6);
+      for (let q = 0; q < this.indexQuads; q++) ix.set([q * 4, q * 4 + 1, q * 4 + 2, q * 4, q * 4 + 2, q * 4 + 3], q * 6);
+      gl.bindVertexArray(null); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, this.index); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, ix, gl.STATIC_DRAW);
+    }
+    const m = old ?? { vao: gl.createVertexArray(), buf: gl.createBuffer(), quads: 0 };
+    gl.bindVertexArray(m.vao); gl.bindBuffer(gl.ARRAY_BUFFER, m.buf); gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
+    gl.enableVertexAttribArray(0); gl.vertexAttribIPointer(0, 2, gl.UNSIGNED_INT, 0, 0);
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, this.index); gl.bindVertexArray(null);
+    m.quads = quads;
+    return m;
+  }
+  free(m: GpuMesh | null | undefined): void { if (m) { this.gl.deleteVertexArray(m.vao); this.gl.deleteBuffer(m.buf); } }
+
+  draw(cam: Camera, world: WorldView, held: { view: WorldView; at: readonly number[]; bad: boolean } | null, boxes: readonly WireBox[], people: readonly Person[] = [], extras: Extras | null = null): void {
+    const gl = this.gl, cv = this.canvas, dpr = Math.min(this.sharp, window.devicePixelRatio || 1);
+    const w = Math.max(1, Math.round(cv.clientWidth * dpr)), h = Math.max(1, Math.round(cv.clientHeight * dpr));
+    if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
+    const L = this.light = skyAt(this.clock), SUN = L.sun, shadows = this.shadows && L.direct > 0.02; this.dim = L.dim;
+    if (shadows) this.castShadows(cam, world);
+    gl.viewport(0, 0, w, h);
+    const view = viewRotation(cam.yaw, cam.pitch), mvp = multiply(perspective(cam.fov, w / h, 0.05, 600), view), planes = frustum(mvp);
+
+    gl.clear(gl.DEPTH_BUFFER_BIT); gl.disable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE); gl.disable(gl.BLEND);
+    const S = this.sky, th = Math.tan(cam.fov / 2), tw = th * w / h;
+    gl.useProgram(S.p); gl.bindVertexArray(this.empty);
+    gl.uniform3f(S.u('uRight'), view[0] * tw, view[4] * tw, view[8] * tw); gl.uniform3f(S.u('uUp'), view[1] * th, view[5] * th, view[9] * th);
+    gl.uniform3f(S.u('uFwd'), -view[2], -view[6], -view[10]);
+    gl.uniform3fv(S.u('uHor'), L.horizon); gl.uniform3fv(S.u('uZen'), L.zenith); gl.uniform3fv(S.u('uSun'), SUN); gl.uniform3fv(S.u('uGlow'), L.glow); gl.uniform1f(S.u('uNight'), L.night);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+
+    gl.enable(gl.DEPTH_TEST); gl.enable(gl.CULL_FACE); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+    const B = this.block;
+    gl.useProgram(B.p); gl.uniformMatrix4fv(B.u('uMVP'), false, mvp); gl.uniform3fv(B.u('uSun'), SUN); gl.uniform3fv(B.u('uFog'), L.horizon); gl.uniform3fv(B.u('uDay'), L.day); gl.uniform3fv(B.u('uSunColor'), L.sunColor);
+    gl.uniform1f(B.u('uFogEnd'), this.fogEnd); gl.uniform1f(B.u('uAlpha'), 1); gl.uniform4f(B.u('uTint'), 0, 0, 0, 0);
+    gl.uniform1i(B.u('uSunMap'), 1); gl.uniform1f(B.u('uShadowOn'), shadows ? 1 : 0); gl.uniformMatrix4fv(B.u('uShadow'), false, this.sunMatrix);
+    gl.uniform3f(B.u('uShadowAt'), cam.x - this.sunAt[0], cam.y - this.sunAt[1], cam.z - this.sunAt[2]);
+    this.faces = 0;
+    this.drawView(world, cam, planes, 'solid', 0, 0, 0);
+    if (held) {                                                        // a design in the hand: lighter blue, or red where it doesn't fit
+      gl.uniform4f(B.u('uTint'), held.bad ? 1 : .55, held.bad ? .25 : .8, held.bad ? .2 : 1, .35);
+      this.drawView(held.view, cam, planes, 'solid', held.at[0], held.at[1], held.at[2]);
+      gl.uniform4f(B.u('uTint'), 0, 0, 0, 0);
+    }
+    if (people.length || extras?.beasts.length) {
+      const P = this.people; gl.useProgram(P.p); gl.bindVertexArray(this.cube); gl.disable(gl.CULL_FACE);
+      for (const p of people) { const q = { ...p, x: p.x - cam.x, y: p.y - cam.y, z: p.z - cam.z }; if (Math.hypot(q.x, q.z) < this.fogEnd) drawPerson(gl, P.u, mvp, SUN, q, () => gl.drawArrays(gl.TRIANGLES, 24, 36)); }
+      for (const a of extras?.beasts ?? []) { const q = { ...a, x: a.x - cam.x, y: a.y - cam.y, z: a.z - cam.z }; if (Math.hypot(q.x, q.z) < Math.min(this.fogEnd, 72) && boxVisible(planes, q.x - 1, q.y, q.z - 1, 2, 2, 2)) drawAnimal(gl, P.u, mvp, SUN, q, () => gl.drawArrays(gl.TRIANGLES, 24, 36)); }
+      gl.enable(gl.CULL_FACE);
+    }
+    if (extras?.things.length) for (const t of extras.things) this.drawItem(t.item, multiply(mvp, placed(t.x - cam.x, t.y - cam.y, t.z - cam.z, t.size, t.yaw)), t.light);
+    this.drawBoxes(mvp, cam, boxes);
+    if (extras?.crack) {
+      const { lo, hi, done } = extras.crack, C = this.line; gl.useProgram(C.p); gl.uniformMatrix4fv(C.u('uMVP'), false, mvp); gl.bindVertexArray(this.cracks); gl.enable(gl.BLEND);
+      gl.uniform3f(C.u('uLo'), lo[0] - cam.x, lo[1] - cam.y, lo[2] - cam.z); gl.uniform3f(C.u('uHi'), hi[0] - cam.x, hi[1] - cam.y, hi[2] - cam.z); gl.uniform4f(C.u('uColor'), 0, 0, 0, .75);
+      gl.drawArrays(gl.LINES, 0, Math.ceil(done * 24) * 24); gl.disable(gl.BLEND);
+    }
+    gl.useProgram(B.p); gl.uniformMatrix4fv(B.u('uMVP'), false, mvp); gl.uniform3fv(B.u('uDay'), L.day); gl.uniform3fv(B.u('uSunColor'), L.sunColor); gl.uniform1f(B.u('uAlpha'), 0.68); gl.uniform1f(B.u('uRun'), 1 + performance.now() / 700 % 64); gl.enable(gl.BLEND); gl.depthMask(false); gl.disable(gl.CULL_FACE);
+    this.drawView(world, cam, planes, 'blend', 0, 0, 0);
+    if (held) this.drawView(held.view, cam, planes, 'blend', held.at[0], held.at[1], held.at[2]);
+    gl.depthMask(true); gl.disable(gl.BLEND); gl.uniform1f(B.u('uRun'), 0);
+    if (extras?.hand) {                                                             // what you hold, in front of everything
+      const { item, swing, light } = extras.hand, s = Math.sin(swing * Math.PI), wide = w / h; gl.clear(gl.DEPTH_BUFFER_BIT);
+      const flat = itemFaces(item).flat, m = flat ? placed(Math.min(.74, .52 * wide) - s * .25, -.46 + s * .1, -1, .44, -1.25 + s * .3, -s * .9, .25) : placed(Math.min(.7, .5 * wide) - s * .22, -.52 + s * .12, -1, .36, .75, -s * .7);
+      this.drawItem(item, multiply(perspective(1.15, wide, .05, 10), m), light);
+    }
+    gl.bindVertexArray(null);
+  }
+  /** One block or thing, small. */
+  private drawItem(item: string, m: Mat4, light: number): void {
+    const gl = this.gl, B = this.block; let g = this.items.get(item);
+    if (g === undefined) this.items.set(item, g = this.upload(itemFaces(item).faces, null)); if (!g) return;
+    gl.useProgram(B.p); gl.disable(gl.CULL_FACE); gl.uniformMatrix4fv(B.u('uMVP'), false, m); gl.uniform1f(B.u('uShadowOn'), 0); gl.uniform1f(B.u('uAlpha'), 1); gl.uniform4f(B.u('uTint'), 0, 0, 0, 0);
+    gl.uniform3f(B.u('uOffset'), 0, 0, 0); gl.uniform3f(B.u('uSunColor'), 0, 0, 0); gl.uniform3f(B.u('uDay'), light * 1.65, light * 1.65, light * 1.65);
+    gl.bindVertexArray(g.vao); gl.drawElements(gl.TRIANGLES, g.quads * 6, gl.UNSIGNED_INT, 0);
+    gl.enable(gl.CULL_FACE); gl.uniform1f(B.u('uShadowOn'), this.shadows && this.light.direct > 0.02 ? 1 : 0);
+  }
+
+  /** The sun's picture is only taken again when you walked on, something changed, or the sun moved a little (every two seconds or so). */
+  private castShadows(cam: Camera, world: WorldView): void {
+    const at = [cam.x, cam.y, cam.z].map(v => Math.round(v / 12) * 12), now = performance.now(), place = at.join(), key = `${place}|${world.version}|${this.light.sun[0]}`;
+    if (key === this.sunDrawn || (this.sunDrawn.startsWith(`${place}|`) && now - this.sunWhen < 120)) return;       // while land is loading: 8 times a second
+    this.sunDrawn = key; this.sunWhen = now; this.sunAt = at;
+    const gl = this.gl, [sx, sy, sz] = this.light.sun, l = Math.hypot(sx, sz), rx = sz / l, rz = -sx / l, k = 1 / SUN_REACH, deep = 1 / 220;
+    // right = (rx, 0, rz); up = sun x right
+    const upx = sy * rz, upy = sz * rx - sx * rz, upz = -sy * rx;
+    this.sunMatrix = new Float32Array([rx * k, upx * k, -sx * deep, 0, 0, upy * k, -sy * deep, 0, rz * k, upz * k, -sz * deep, 0, 0, 0, 0, 1]);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.sunFrame); gl.viewport(0, 0, SUN_SIZE, SUN_SIZE);
+    gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.disable(gl.CULL_FACE); gl.disable(gl.BLEND); gl.clearColor(1, 1, 1, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    const C = this.sunCast; gl.useProgram(C.p); gl.uniformMatrix4fv(C.u('uMVP'), false, this.sunMatrix);
+    const planes = frustum(this.sunMatrix);
+    for (const s of world.sections.values()) {
+      if (!s.solid || s.dark) continue;
+      const x = s.x - at[0], y = s.y - at[1], z = s.z - at[2];
+      if (!boxVisible(planes, x, y, z, 16, 16, 16)) continue;
+      gl.uniform3f(C.u('uOffset'), x, y, z); gl.bindVertexArray(s.solid.vao); gl.drawElements(gl.TRIANGLES, s.solid.quads * 6, gl.UNSIGNED_INT, 0);
+    }
+    gl.bindVertexArray(null); gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  }
+  /** Standing in daylight: caves further away than this are not drawn (they would be black specks at most). */
+  hideCaves = Infinity;
+
+  private drawView(v: WorldView, cam: Camera, planes: number[][], pass: 'solid' | 'blend', ox: number, oy: number, oz: number): void {
+    const gl = this.gl, list: { m: GpuMesh; x: number; y: number; z: number; d: number }[] = [];
+    for (const s of v.sections.values()) {
+      const m = s[pass]; if (!m) continue;
+      if (s.dark && pass === 'solid' && Math.hypot(s.x + 8 - cam.x, s.y + 8 - cam.y, s.z + 8 - cam.z) > this.hideCaves) continue;
+      const x = s.x + ox - cam.x, y = s.y + oy - cam.y, z = s.z + oz - cam.z, d = Math.hypot(x + 8, z + 8);
+      if (d < this.fogEnd + 12 && boxVisible(planes, x, y, z, 16, 16, 16)) list.push({ m, x, y, z, d: Math.hypot(x + 8, y + 8, z + 8) });
+    }
+    list.sort((a, b) => pass === 'solid' ? a.d - b.d : b.d - a.d);
+    for (const { m, x, y, z } of list) {
+      gl.uniform3f(this.block.u('uOffset'), x, y, z); gl.bindVertexArray(m.vao);
+      gl.drawElements(gl.TRIANGLES, m.quads * 6, gl.UNSIGNED_INT, 0); this.faces += m.quads;
+    }
+  }
+  private drawBoxes(mvp: Mat4, cam: Camera, boxes: readonly WireBox[]): void {
+    if (!boxes.length) return;
+    const gl = this.gl, L = this.line;
+    gl.useProgram(L.p); gl.uniformMatrix4fv(L.u('uMVP'), false, mvp); gl.bindVertexArray(this.cube);
+    gl.enable(gl.BLEND); gl.disable(gl.CULL_FACE); gl.depthMask(false);
+    for (const b of boxes) {
+      const g = 0.003;
+      gl.uniform3f(L.u('uLo'), b.lo[0] - cam.x - g, b.lo[1] - cam.y - g, b.lo[2] - cam.z - g);
+      gl.uniform3f(L.u('uHi'), b.hi[0] - cam.x + g, b.hi[1] - cam.y + g, b.hi[2] - cam.z + g);
+      if (b.fill) { gl.uniform4f(L.u('uColor'), b.color[0], b.color[1], b.color[2], b.fill); gl.drawArrays(gl.TRIANGLES, 24, 36); }
+      if (b.onTop) { gl.disable(gl.DEPTH_TEST); gl.uniform4f(L.u('uColor'), b.color[0], b.color[1], b.color[2], b.color[3] * .35); gl.drawArrays(gl.LINES, 0, 24); gl.enable(gl.DEPTH_TEST); }
+      gl.uniform4f(L.u('uColor'), ...b.color); gl.drawArrays(gl.LINES, 0, 24);
+    }
+    gl.depthMask(true); gl.disable(gl.BLEND); gl.enable(gl.CULL_FACE);
+  }
+}

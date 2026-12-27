@@ -1,0 +1,413 @@
+# LorCraft: Design
+
+What LorCraft is and why it is built the way it is: the current state of every decision, with its reason and date. When a
+decision changes, change it here in the same commit. The milestones are in [plan.md](plan.md), open fixes and wishes in
+[../TODO.md](../TODO.md).
+
+A browser block-building game for three friends: a **realistic overworld** (mining, metals, economy,
+building, villages) with **one fantasy place, our own hell**, a separate world reached through a built gate.
+Name decided 2026-12-27 (it had another one before): **LorCraft** in the game and the docs, lowercase for the repo (`lorand77/lorcraft`) and the address
+(`lorcraft.lorand77.dev`).
+
+## Players and what keeps them playing
+
+| Player | Wants | What the game gives them |
+|---|---|---|
+| **The owner** (plans, tests, decides) | Economy, building, arrows, hoarding | Metals, market, bank, coins, claims, meteorite craters |
+| **The builder** | Building, archery, a fair game (hates seed maps) | Blueprints, own world generator (no seed maps), prospecting instead of x-ray |
+| **The fighter** | Melee, loot, endgame gear | Dangerous wildlife from v1, vault ruins, legendary weapons, PvP, hell, a craftable glider |
+
+Without any fantasy, the fighter would score the game about 3/10. Vault ruins, legendary weapons and hell are what keep the fighter playing.
+
+## Tech stack
+
+Same as LorSpeed, so there is one stack to learn.
+
+- TypeScript + Vite; plain HTML/CSS for the interface, no framework.
+- Graphics: our own WebGL2 renderer, ported from the Minecraft viewer (the owner's earlier project).
+- Web Workers for world generation and face rebuilding; our own noise (decided 2026-12-24, no package: a kept world must
+  never change because somebody else's code did).
+- Physics: our own box-against-grid collision (from the gravity viewer). No physics library.
+- Server: Node 24 + `ws`; the server decides what is real (no cheating). Node's built-in SQLite for chunks, players,
+  inventories, bank and market. Hosting: pm2 + Caddy on lorand77.dev, as for the other games.
+- Tests: Node's built-in test runner (as in LorSpeed, no Vitest); Playwright for screenshots.
+- **Platforms: PC and phones. No Xbox.** (Xbox Edge loses the graphics context at about 350 MB, as LorSpeed found,
+  and a block world needs more memory than that.) PC: keyboard and mouse. Phones (iPhone Safari, Android Chrome):
+  touch controls, a render-distance setting and graphics presets (low / medium / high) so the world fits in a phone's
+  memory. The gravity viewer's on-screen buttons are a starting point.
+- **Phones first (decided 2026-12-24): the builder and the fighter play on phones, without a PC.** So phone controls stay in
+  milestone 3, before the first playtest, and every later feature must work well by touch before it counts as done:
+  inventory and crafting (4), trading (5), fighting and the bow (8). Milestone 3 starts with the game on real phones, to
+  see early whether the world loads, fits in memory and runs fast enough.
+
+## Look (decided 2026-12-23)
+
+**Textures: style E, "classic 16×16".** Flat speckles in one colour family per block (dirt is only browns, no grey),
+small 1–3 pixel clusters of darker and lighter shades, a drippy grass edge on grass sides. Close to the familiar
+block-game feel, but our own colours and patterns, made by our own generator script; no pixel copied from Minecraft.
+
+- Samples: `prototype/texture-ideas/texture-ideas.png` (row E), made by `texture_ideas.py` beside it (`style_classic`).
+- Each block is randomly turned or mirrored, so big surfaces don't show a repeating grid.
+- Milestone 2: grass, dirt, stone, sand, gravel, logs, leaves and planks in this style (about 3–4 h). Other blocks follow
+  in the same style as they are added (about 10 minutes each).
+
+## Crafting (decided 2026-12-23: a grid)
+
+A crafting grid, not a recipe list: the builder and the fighter are Minecraft veterans and expect to arrange items; a list would
+feel like a phone game to them, and finding recipes by trying shapes is part of the fun.
+
+- 2×2 grid in the inventory, 3×3 at a workbench. Our own workbench look and our own recipes where our materials differ
+  (copper, steel and nickel-steel tools, coins); the grid idea itself is a common mechanic and free to use.
+- PC: drag, or click to pick up and click to place; right-click places one item.
+- Phones: tap an item, then tap grid cells (no dragging needed).
+- A recipe book (in the bag and at the workbench) shows every recipe and fills the grid with one tap, for new players and phones.
+
+## Survival rules (milestone 4, chosen by Claude while building, the owner may change any of them)
+
+- **The server decides everything**: bags, digging speed, crates, health, animals. A changed page can't cheat things into its bag.
+- **Bag:** 9 places in the hotbar, 27 more, crafting grid, up to 64 of a kind. What you dig lies on the ground until you come near.
+- **Tools:** wood, stone, copper, iron (pickaxe, axe, shovel, sword); they wear out. Iron, copper, silver and nickel ore need a
+  stone pickaxe; gold, aluminium, emerald, diamond and obsidian an iron one. Steel and better come with milestone 5.
+- **Furnace:** hold ore and use it, then fuel; four seconds for each thing; a label above it shows what is inside.
+- **Crates** hold 27 stacks and can be opened by several people at once. Crates in mines and villages have something in them.
+- **Health and food:** 20 each. A full stomach lasts about 16 minutes of moving. No food: no healing and no running, but nobody starves.
+- **Day:** 20 minutes, 12 of them light. If at least half of the players are in bed, the night is skipped.
+- **Dying:** you wake up at your bed, or where everybody started (see below). Your things wait in a grave that anybody can open and that
+  never disappears (`LORCRAFT_DEATH=keep`: you keep them instead).
+- **Animals** stay where they are when nobody is near, and are saved. Villagers can't be hurt until milestone 8. They tell
+  you which way the next open mine or crater is; distances are rounded to 50 and true.
+- Survival is only online. The designer and `--build` servers stay free building.
+
+## Water, light and things on the ground (built 2026-12-25 and 26)
+
+- **Water and lava flow.** Was missing from the plan. When something next to them changes they run down and sideways (water 7 blocks,
+  lava 3 and slower) and dry up when the source is gone. Water on lava makes obsidian or cobblestone. **Buckets** (iron) carry
+  both. The hell well needs this: players make its obsidian by pouring water on lava. Lakes and seas nobody touches stay still.
+  Bucket: 3 iron ingots; only springs can be scooped, not running water; between two springs a new one comes up. Running water takes you along and
+  washes torches, rails and flowers away. Not on `--build` servers and not in the designer.
+- **Recipe book in the game** (moved forward from milestone 11): a button in the bag and at the workbench, one tap fills the grid.
+  What you can make now comes first; for the rest it says what is missing.
+- **Light in mines and caves:** a torch about every 12 blocks in mines (before: 35), and since Dec 26 (the owner's choice D) two things from real caves:
+  **glow moss**, soft green on floors and walls, with golden glowing tips on stalks on floors (the owner liked the worms, not the flat yellow blobs of the first version), and **glow-worms**, blue-green with hanging threads, on ceilings (like Waitomo in New Zealand), in
+  patches in caves and mines. It can be dug by hand and put on any wall as a lamp.
+- **Dug things pop out** and lie on the ground until you come within 2 blocks. What falls into lava is gone.
+- **Things you hold or drop** (2026-12-26): their picture cut out of a thin board, every pixel with edges (`src/render/itemMesh.ts`). Before, three flat
+  copies one behind the other. Finer 32 × 32 pictures were an option for later; real 3D models were not chosen.
+- **A full bag** says so once for each thing lying there, at most every 15 seconds; things on the ground are gone after 15 minutes.
+
+## Where players start (the owner, 2026-12-27)
+
+About **200 blocks from the first village**, so that finding it is the first adventure: everybody next to each other, on dry, open, fairly
+flat land, not at a cave or a mine, from where you can walk to the village. You look in a random direction, and the first line in the chat
+says that there is a village about 200 steps away, but not where. Whoever dies without a bed wakes up there too, so beds matter.
+`WorldMaker.start` works it out from the seed (tested in 12 worlds: 185 to 214 blocks). 100 blocks was the first idea: too close, phones see 112.
+In the designer's worlds and on `--build` servers you still start in the village.
+
+## Sounds (decided 2026-12-23: bare minimum)
+
+The players hardly listened to sounds on the SMP, so v1 has only the sounds that tell you something you might miss:
+block break and place (one click each), hitting and getting hit, a wolf growl or bear roar nearby (danger behind
+you), and death. No music, no footsteps, no sound per block type. About 1 hour; more can come in polish (milestone 11).
+
+## The first hour matters most
+
+The builder and the fighter are Minecraft veterans and will compare the first 30–60 minutes with it. Late features (hell,
+castles, electricity) can come later; the first-hour loop must feel finished: moving (walk, jump, sprint, swim),
+instant breaking and placing, a good-looking world at spawn, wood → tools → copper and iron → furnace → coins →
+traders, a village near spawn, food, beds, clear death rules, chat, and no lag. The first-hour essentials
+(bare-minimum sounds about 1 h, animals 4–7 h (crops moved to milestone 7), beds 1–2 h, death rules 1 h, chat 1–2 h) are in milestone 4.
+
+## Structures
+
+Rule: the overworld stays realistic; fantasy lives in hell. We copy no Minecraft looks or names. Milestone
+numbers refer to [plan.md](plan.md).
+
+### Overworld
+
+Decided 2026-12-22 after scoring each structure on the players' wishes, how often it's found, usefulness and cost.
+
+| Minecraft structure | Our version | Milestone |
+|---|---|---|
+| Village | **Kept:** villages with simple villagers who stand or sit, and traders (see "Villages and NPCs") | 4, 5 |
+| Trial chamber | **Vault ruins:** traps and puzzles give keys; each player can open each vault once; reward: a legendary weapon or rare metal | 9 |
+| Mineshaft | **Abandoned mines:** leftover ore, old tools, collapsing supports; **railways in the tunnels** (see below) | 2 |
+| Desert pyramid | **Egyptian-style tombs, cheap** (2–3 h): a "valley of the kings" in deserts, tomb doors cut into the cliffs; inside, a corridor, a hidden pit trap and a burial chamber with a sarcophagus, gold and painted walls. Blueprints, our own look. | 10 |
+| Buried treasure | **Super cheap** (about 1 h): a chest buried a few blocks under a beach, marked by a small stone cairn. No maps. | 10 |
+| Shipwreck | **Merchant shipwrecks** with coins (no treasure maps) | 10 |
+| Woodland mansion | **Abandoned castle** (blueprint, the builder can make it) | 11 |
+| — | **Ghost towns:** the village generator without villagers, with damaged houses | 10 |
+| Fossils | **Fossils** that traders buy | 2 |
+| Geodes | **Geodes, crystal caves, meteorite craters** (craters are the nickel source) | 2 |
+| Ancient city | **Lost underground city** above hell (optional) | 12 |
+| Pillager outpost | **Dropped** (bandit camps: PvP is the combat) | — |
+| Jungle temple | **Dropped** (lost temple) | — |
+| Trail ruins | **Dropped** (dig sites) | — |
+| Ocean ruins | **Dropped** (sunken harbours) | — |
+| Dungeon | **Dropped** (smugglers' stash; on the SMP, dungeon chests were left unopened) | — |
+| Desert well | **Dropped** (oasis wells) | — |
+| Ruined portal | **Dropped** (old miners' shafts; abandoned mines already cover it) | — |
+| Ocean monument, stronghold, witch hut, igloo | **Dropped** | — |
+
+Saves about 25–40 hours compared with the full list.
+
+**Mines are hard to find from above (the owner chose "C", 2026-12-27):** they were too easy to spot. Only about one mine in three has a shaft up to
+daylight (5.6 per km², about 5 within 500 blocks of a village), and of its hut only a few posts, some old boards and a hole in the grass are left. The only open cell
+is the ladder's, so whoever steps in slides down instead of falling. The other mines are found through caves or by digging. Villagers only tell of
+mines that have a way in. Before: 15.6 shafts per km², about 14 within 500 blocks of a village.
+
+**Mine railways (asked for by the owner 2026-12-25, built; carts to ride come later):** old tracks along the mine tunnels, with gaps and a few
+broken pieces, and a rail block that players can use. **The rail block and the tracks must be in before 4 January**: mines
+that players have already found are not made again, so later tracks would only be in new land. Mine carts to ride can
+come any time (milestone 11).
+
+### How rare (proposal)
+
+Three players explore little (on the SMP only about 0.64 km² was fully saved by Dec 14), so structures are denser
+than in Minecraft. Counts are per 1 km × 1 km.
+
+| Structure | One about every | Per km² | Where |
+|---|---|---|---|
+| Fossils | 100 m | 50+ | Underground |
+| Geodes | 150 m | 30–50 | Underground |
+| Abandoned mines | 150–200 m | 20–40 | Underground |
+| Buried treasure | 300 m of coast | 5–10 | Beaches |
+| Shipwrecks | 400 m | 3–6 | Coasts, ocean |
+| Villages | 400–500 m | 3–5 | Plains, deserts, forests |
+| Vault ruins | 600 m | 2–3 | Underground |
+| Meteorite craters | 700 m | 1–2 | Anywhere, visible from afar (nickel must not be too rare) |
+| Egyptian tomb valleys | one per desert | 0–1 | Deserts, 3–6 tombs each |
+| Ghost towns | 1–1.5 km | 0–1 | Like villages |
+| Castle | 3–4 km | 0.1 | Hills |
+| Lost underground city | 3 km | 0.1 | Deep, above hell |
+| Hell: demon markets / citadels | 500 m / one per layer | 2–3 / 1 | Hell |
+
+Guaranteed start: a village near the start, and one vault ruin, one crater and one open mine within about 1 km of it (tested on 12 worlds).
+
+As built in milestone 2, measured over 12 worlds, per km² including the sea: fossils 75, geodes 44, mines 19, villages 2.9,
+shipwrecks 2.8, buried treasure 2.5, vault ruins 1.6, craters 0.8, ghost towns 0.4, tomb valleys 0.3, castles 0.1, lost
+cities 0.1.
+
+### Reserved sites (decided 2026-12-23)
+
+Because the Jan 4 world is kept, structures finished after the break would otherwise only appear far from explored
+land. So in milestone 2 the generator already picks every structure site (where each vault ruin, shipwreck, tomb
+valley and so on will go), with a size limit. As built: a site follows from the world's seed alone, so nothing has to be
+stored, but the rules in `src/gen/sites.ts` must never change once the real world exists. When a structure type is finished later, the server
+builds it into the existing world at its saved sites: always for underground ones (vault ruins, the lost city: solid
+rock nobody has dug through), and for surface ones only where players haven't built or dug (otherwise that site is
+skipped). About 3–5 h, in milestone 2.
+
+Size limits (each design must fit its site):
+
+| Structure | Site size (blocks, width × length × height) |
+|---|---|
+| Village house / shop | 9 × 9 × 10 (several per village) |
+| Vault ruin | 100 × 100 × 30, plus the entrance stairway (room to grow; whatever a design doesn't use is filled with stone) |
+| Egyptian tomb (one of 3–6 in a valley) | 15 × 25 × 10, cut into the cliff |
+| Merchant shipwreck | 10 × 30 × 12 |
+| Buried treasure | 3 × 3 × 4 (chest plus cairn) |
+| Ghost town | the same as a village |
+| Abandoned castle | 40 × 40 × 30 |
+| Lost underground city | 100 × 100 × 40 |
+
+### Who designs the structures (decided 2026-12-23)
+
+Rule for every design: the lowest layer is the floor, level with the ground. Its empty cells never dig; higher empty cells
+clear the land.
+
+**The owner designs them in the game while Claude codes** (the "about 40–50% Claude coding" time in "What the hours
+mean"), so designing costs no extra hours. To make that possible from the start, milestone 1 includes a structure
+designer (building mode, block picker, save, load, undo); designs are saved as files in the project and the generator
+uses them. A design stores which block is where, not the textures, so designs get new textures automatically. The other two players can add
+designs at the playtests. Procedural parts (abandoned mine tunnels, village roads, damage on ghost-town houses,
+cave entrances) are coded, not designed.
+
+What is needed when:
+
+| Needed by | Designs |
+|---|---|
+| Milestone 4 (Dec 30) | Village: 3–5 house types, a well, 2–3 market stalls, a market square; a bed, a bench |
+| Milestone 9 (after the break) | Vault ruin rooms: arrow corridor, pit room, collapsing bridge, lever puzzle, weight puzzle, storeroom, vault hall, entrance stairway |
+| Milestone 10 | Egyptian tomb (corridor, pit trap, burial chamber), 2 shipwrecks, the buried-treasure cairn |
+| Milestone 11 | Abandoned castle |
+| Milestone 12 | Demon market town buildings, citadel, the hell side of the well |
+
+### Vault ruins in detail (replaces trial chambers)
+
+- **Layout:** underground (20–50 blocks deep), a reserved site of 100×100×30 blocks (the first designs may use only about
+  50×50; leftover space is filled with stone, so ruins can grow later), 6–10 rooms joined from room blueprints by
+  corridors, with a central vault hall. Entrance: a half-collapsed stairway in a hillside or cave.
+- **Rooms:** arrow corridor (pressure plates fire arrows, 1–2 h); pit room with a false floor (1 h); collapsing bridge
+  (1–2 h); lever puzzle (3–4 levers in the order painted on a wall, 2 h); weight puzzle (put enough items on a plate,
+  1 h); storerooms (chests and pots: ingots, coins, arrows, food). No animal den (decided 2026-12-23): traps and
+  puzzles only.
+- **Keys and vaults:** copper keys (from chests and puzzles) open normal vaults: ingots, coins, gems, good tools. One
+  gold key per ruin, behind the hardest room, opens the gold vault: a legendary weapon or rare metal. Each player can
+  open each vault once; chests don't refill.
+- **Legendary weapons** (one of each per world; our own names and twists, not Minecraft's mace): war hammer
+  (breaks shields, knocks back), hunter's longbow (longer range, arrows can be picked back up), duelling sword
+  (fast, blocks a hit when timed).
+- **Cost:** 10–15 h.
+
+### Hell (replaces the Nether)
+
+| Minecraft structure | Our version | Milestone |
+|---|---|---|
+| Nether fortress | **Demon market towns** + **one guarded citadel per layer** | 12 |
+| Bastion remnant | Merged into the citadels: gold hoards and the hell-only metal | 12 |
+| Nether fossils | Ditched (decoration at most) | — |
+
+### The End: ditched
+
+- End city and ship: replaced by a **hang glider** crafted from silk and wood, in place of the elytra.
+- Dragon and gateways: ditched; a final boss, if any, lives in hell's lowest layer.
+
+## Villages and NPCs
+
+Villages are required: they give the market price limits, homes, and the stories the players' newspaper reports.
+
+| Step | What | Hours | Milestone |
+|---|---|---|---|
+| 1 | Village buildings: houses, roads, well, market square, from blueprints | 6–10 | 4 |
+| 2 | Simple villagers (stand or sit) and traders who buy and sell for coins, prices tied to the market | 7–11 | 4–5 |
+| 3 | Reputation: hurt a trader and their prices go up or they refuse to trade (no AI needed) | 2–3 | 8 |
+
+NPC options:
+
+| Option | What players see | Hours | Saves vs. D |
+|---|---|---|---|
+| A. Stall only | A market stall block; click it to open the shop | 2–3 | ~20 h |
+| B. Standing traders | A blocky trader at each stall who turns to look at you | 5–8 | ~15 h |
+| C. Wandering villagers | B, plus walking around the village by day and going home at night (simple paths) | 12–18 | ~6 h |
+| D. Fully living | C, plus real pathfinding, beds, fleeing and fighting back | 20–30 | — |
+
+**Chosen (2026-12-22): simple villagers who just stand or sit**, with English names (2026-12-27) (option B, plus non-trader villagers). About 7–11 hours,
+saving about 15–20 hours compared with D:
+
+- A blocky villager model with two poses: standing, and sitting on benches, steps or chairs (2–3 h).
+- Placed by the village generator: traders at stalls, others in doorways, on benches, around the well (1–2 h).
+- They turn their head toward a passing player (1 h).
+- Traders trade (2–3 h).
+- They can be hit and killed, and reputation drops (1–2 h). Killings still make stories for the players' newspaper.
+- Multiplayer cost is close to zero: the server only shares positions and whether each villager is alive.
+
+Walking villagers (C or D) can still be added later (about 10–20 hours more).
+
+Don't copy Minecraft villagers: no big nose or single eyebrow, no "hmm" sounds, no emerald currency, no workstation
+jobs, no iron golems, no breeding through beds.
+
+## Dangerous wildlife (decided 2026-12-23)
+
+Hell comes last, so without this the overworld has nothing that attacks: the fighter would only fight animals and friends
+until after the break. Realistic animals, no monsters, so the overworld stays realistic.
+
+- **Wolves:** packs of 3–5 at night in forests and snow; circle and bite; flee when the pack is half dead.
+- **Bears:** alone, in forests and mountains; slow but strong; attack when you come close or near their cave.
+- **Boars:** in forests and plains; charge in a straight line and knock you back; good meat.
+- Built on the animal code from milestone 4 (movement, health, drops); adds an attack behaviour (chase, hit, flee),
+  spawn rules (more at night, none inside lit areas near villages) and drops (hide, fur, meat, tusks for trade).
+- About 4–6 h, in milestone 8, so they are in the Jan 4 playtest.
+
+## Metals and economy
+
+- **Ores (final, 2026-12-23):** coal, copper, iron, gold, emerald, diamond, silver, aluminium, nickel. No platinum.
+  Amounts raised 2026-12-25 after the owner's test (too few): about four times as much, in lumps instead of thin strings;
+  in a cave you now see ore about 91% of the time, before 47% (`npm run ores` measures it).
+  Compared with the friends' Minecraft save (2,488 chunks each, 2026-12-25), per chunk: coal 160 (Minecraft 90), iron 162 (83),
+  copper 124 (93), gold 24 (23), diamond 9 (17). If iron and copper turn out worth too little, cut coal, iron and copper by
+  about a quarter, before Jan 4. Deep caves (below y -32) were made less hollow the same day: 16% -> 8% (Minecraft 5%).
+  No redstone replacement ore: electricity runs on copper wire (see "Electricity"). All are real minerals and free to use.
+- What they're for: coal = fuel, and iron + coal → steel; copper = early tools, wire, roofs that turn green;
+  copper + nickel → cupronickel coins; iron + nickel → nickel steel (a tool tier); gold and silver = coins, jewellery, trade;
+  emerald and diamond = gems for trade (coins are the currency, not emeralds); diamond-tipped tools as the top tier;
+  aluminium needs electricity to smelt (late game): light armour and the hang glider frame.
+- Tool tiers: copper → iron → steel → nickel steel → diamond-tipped. There's no bronze (that needs tin, which isn't in the list).
+- Systems, in order of value for the owner: live market prices; geology (ores depend on rock type and biome; gold to pan in
+  rivers); mining claims; processing chains (ore → crushed → smelted → ingot → alloy); minting coins at the
+  players' bank; prospecting tools (replacing seed maps and x-ray); ore quality grades; deposits that run out;
+  hell-only metal.
+
+## Electricity (replaces redstone; decided 2026-12-23: copper wire, added later)
+
+No new ore: copper wire carries power from water wheels, windmills and coal generators to machines (aluminium
+smelting first). Added after the break in milestone 11, about 10–20 hours. Nothing about it is needed in the world
+generator, so it doesn't conflict with keeping the Jan 4 world.
+
+## Hell (last milestone)
+
+Where hell is (settled: H2, because the chosen way in is a gate):
+
+| Option | What | Hours |
+|---|---|---|
+| H1. Under the floor of the same world | One world: below a hard floor lies a hell layer of caverns and lava seas. No fast travel. | 8–12 |
+| H2. A separate world with fast travel | Like the Nether as a highway: 1 block in hell = 10 above | 15–20 |
+
+Ways in (W4 chosen; the others are optional extras):
+
+| Option | What | Hours |
+|---|---|---|
+| W1. Dig through the floor | Needs a nickel-steel or diamond-tipped pick; slow and dangerous | 2 |
+| W2. Natural rifts and volcanoes | Rare deep chasms or volcano pipes that open into hell | 4–6 |
+| W3. Drilling rig | An electric machine bores a shaft; a player's mining company can sell drilling | 6–10 |
+| W4. A built gate | Our own gate: chosen as the hell well below (3×3 obsidian ring, gold block in the middle). Legal as long as it has our own look | 3–4 |
+| W5. Mine lift | A cage lift players build down a deep shaft; the last stretch must be dug (W1) | 3–5 |
+| W6. Summoning altar | Build an altar (obsidian, gold, sulphur; our own look) and offer gold: a rift opens next to it for a few minutes, then closes. Costly each time, so gold leaves the economy (the bank can lend for it) | 5–8 |
+| W6b. Summon a demon trader | The same altar brings a demon merchant up to trade on the surface | +3–5 |
+
+**Chosen: W4, a built gate.** A gate means travelling to another place, so hell is **H2, a separate world with fast
+travel** (1 block in hell = 10 above).
+
+**Design, decided 2026-12-23: the hell well.** Build a flat 3×3 ring of 8 obsidian on the ground and place a gold block
+in the middle. The gold block is used up: it melts into a pool of fire, and that pool is the gate. Gold leaves the
+economy, and a broken gate costs another gold block to reopen. Stand in the pool for 3 seconds to travel (no accidental
+trips). A matching ring with a fire pool appears in hell.
+
+Why about 3–4 hours:
+
+| Part | Hours |
+|---|---|
+| Detection: when a gold block is placed, check the 8 blocks around it; turn the gold into a fire-pool block | 0.5 |
+| Travel: the 3-second timer while standing in the pool, then move the player to hell and back, on the server so all players see it | 1 |
+| Linking: find a gate within about 64 blocks on the other side (×10 / ÷10 coordinates) or build a matching ring there on safe ground | 1 |
+| Look and sound: fire-pool texture, heat shimmer, travel sound | 0.5–1 |
+| Breaking: removing any obsidian closes the gate; tests | 0.5 |
+
+The hours assume hell already exists as a second world (the rest of milestone 12). Not included: the hell world itself.
+
+Rules for any design: a gate links to the nearest gate on the other side within about 64 blocks, or builds one there.
+Cost: obsidian (players make it by pouring water on lava) and gold (the bank can lend). The way back is a column of
+light in hell that lifts you to the gate above. Our own look and sound (fire and heat shimmer); never Minecraft's
+4×5 frame, flint and steel, purple swirl or portal sound. The other ways in (rifts, summoning, drilling rig, mine lift)
+are optional extras.
+- Layers like Dante's circles: each one down is hotter, richer and harder to escape.
+- Fast travel: our own distance ratio (for example 1:10).
+- Own names and creatures; demon traders tie into the economy (the bank can lend to them).
+
+## Legal ground rules
+
+General information, not legal advice.
+
+- Our own code, world generator, textures, names and creature designs. Never port or decompile Minecraft code.
+- Don't aim to recreate Minecraft worlds from a seed.
+- Mechanics and genres (block building, villages, trading, a fiery underworld, fast travel) are free to use. Minecraft's look,
+  names and specific designs are not.
+- Players may load their own textures, but only locally (never sent to the server or other players), in our
+  own simple format. We don't market Minecraft resource-pack support, and we never ship or link Mojang textures.
+
+## Possible cuts (not decided)
+
+- The owner: keep the economy social, as on the SMP (bank, stocks and newspaper run by players); the game only needs
+  coins and traders. Smelting straight to ingots, no crushing step. Trader prices that drift slowly instead of a live
+  market. Cut mining claims, prospecting, ore quality, deposits that run out. Saves about 20–30 h. (Dig sites are already dropped.)
+- The fighter: simple combat (sword, axe, bow, one armour per metal). Saves about 5–10 h. (Bandit camps are already dropped.)
+- **Hell: not simplified (decided 2026-12-23).** It comes last, after the break, so it doesn't affect v1; it keeps all
+  its layers, demon markets, citadels, creatures and the optional lost underground city.
+- Structures: already decided (see "Structures").
+
+## Risks
+
+- Multiplayer sync for a 3D world: the milestone most likely to run over.
+- Correct lighting when blocks change.
+- Phone memory and speed: test on a real iPhone and Android phone at every playtest; keep the render distance low on phones. No Xbox.
+- Hell can grow without limit: start with 2–3 layers.
+- Running LorSpeed alongside stretches the calendar.

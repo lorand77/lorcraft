@@ -1,0 +1,76 @@
+# LorCraft: Plan
+
+The milestones in order. Work on the first one that isn't done; when one is finished, mark it here in the same commit.
+Decisions and reasons are in [design.md](design.md), the open fixes and later wishes in [../TODO.md](../TODO.md).
+
+**Status 2026-12-27: milestones 1, 2, 3 and 4 are built and pass all tests, about 5 to 6 days ahead of the dates below.**
+**No real phone has tried any of it yet**: that needs the game on lorcraft.lorand77.dev ([setup.md](setup.md), "Putting it online").
+
+## Next, in this order
+
+1. **Move into its own folder and repo** ([setup.md](setup.md), "Moving the project"). Git: the owner said "not yet" on 25 December; ask before setting it up.
+2. **Put it online** before the first playtest on 29 December: the builder and the fighter only have phones.
+3. **The fixes in [../TODO.md](../TODO.md), "Before 4 January"**, above all those that change the world.
+4. **Milestone 5**, metals and traders. Then 8.
+
+## 4 January 2027: the real world begins
+
+That world is **kept, never reset** (decided 2026-12-23). Land that exists is not made again, so before that day:
+
+- [ ] Everything in TODO.md marked **world** is done or dropped.
+- [ ] The owner's house designs are final and in `designs/`: a world remembers the houses it began with.
+- [ ] `G` (visit the next structure) is only in the designer's worlds, not in the online game (so it is today).
+- [ ] The fingerprints in `test/gen.test.ts` are final. **From then on they never change**, nor do the rules in `src/gen/`; block ids are only added at the end.
+- [ ] The server starts with a **new, empty data folder** and **without `--test`** ([operations.md](operations.md), "Starting the real world").
+- [ ] The nightly backup to another place runs, and one restore was tried.
+
+The shape of the land was accepted by the owner on 25 December ("looks good enough"). Structures built after the break already have their places
+reserved (design.md, "Reserved sites").
+
+## v1, by 4 January
+
+| # | Days | Milestone | Done when | Hours |
+|---|---|---|---|---|
+| 1 ✅ | 24 Dec | Engine port and editing | Walk around in the browser; break and place blocks; faces update; a **structure designer** so the owner can start designing right away: building mode (fly, no damage, every block available), a block picker, mark a box and save it as a blueprint, load a saved blueprint to change it, undo; stairs, slabs, doors, fences and glass | 5–8 |
+| 2 ✅ | 24 Dec (planned 26–27) | World generation, lighting + **structure placement** | Hills, caves, water, trees, ores; geodes, meteorite craters, fossils; abandoned mines; torches light things up; **style E textures** for the most-seen blocks (see "Look"). The placement system (where structures go, spacing, biome rules, flattening the ground) is ready, so each later structure is just a blueprint plus a loot list (1–3 h each); **reserved sites** for every later structure (see "Reserved sites") | 8–13 |
+| 3 ✅ | 25 Dec (planned 28–29) | Multiplayer building server + blueprint tool + **phone controls** | Friends join online and build together, on PC or phone; anyone can save blueprints (the milestone 1 command, now for all players). Phones: move and jump buttons, drag to look, tap to break, hold to place, a tappable hotbar; render distance and graphics presets. **Login and player names** (reusing the account code from LorChess / LorCiv / LorConquest), **automatic world backups** (the Jan 4 world is kept, so a bug or crash must never lose it), a **settings menu** (mouse and touch sensitivity, render distance, volume) | 10–16 |
+| – | 29 Dec evening | **First playtest** (building only) | The two friends join **on their phones**, build, and save the first blueprints; bugs noted | 2–3 |
+| 4 ✅ | 25 Dec (planned 30–31) | Survival basics + **first-hour essentials** + **village buildings** | Inventory, **grid crafting** (see "Crafting"), tools, a simple furnace (ore and fuel in, ingots out after a few seconds; no slots), health, **simple hunger** (eat now and then, or you stop healing; gentler than Minecraft's), day and night; bare-minimum sounds, simple animals (cows, sheep, chickens), apples and berries for food (crops come later, milestone 7), beds and respawn, death rules (server setting), chat; villages (houses, roads, well, market square) generated from blueprints, with villagers who stand or sit | 10–15 |
+| 5 | 1 Jan | Metals core + **traders** | Copper, iron, steel (iron + coal), nickel steel; one simple coin; traders buy and sell metals for coins (gold, silver and cupronickel coins and minting come with the market, milestone 7) | 2–4 |
+| 8 | 2 Jan | Basic combat (moved forward) + **dangerous wildlife** | Melee and bow against animals and players; PvP rules; reputation when villagers are hurt; wolves, bears and boars that attack (see "Dangerous wildlife") | 4–7 |
+| – | 3 Jan | Buffer | Bug fixes, whatever ran over | — |
+| 6 | 4 Jan | **Playtest** | A full survival session with all three, on PC and phone | 3–5 |
+
+If time runs short, leave out traders (5) first, then the wildlife (part of 8). Milestone numbers are fixed names; the table is in the order of the dates.
+
+## After the break
+
+| # | Milestone | Hours |
+|---|---|---|
+| 7 | Market and claims: live prices, mining claims, prospecting; gold, silver and cupronickel coins and minting; **crops and farming** (moved from v1, decided 2026-12-23) | 4–7 |
+| 9 | Vault ruins (the trial-chamber replacement, see "Vault ruins in detail"); legendary weapons; fuller combat | 5–8 |
+| 10 | Blueprint structures: merchant shipwrecks, buried treasure, Egyptian-style tombs, ghost towns | 3–5 |
+| 11 | Late extras: abandoned castles, walking villagers (if wanted), hang glider, electricity (copper wire), polish, phone tuning (speed, battery, small screens) | 7–12 |
+| 12 | **Hell, last:** the way in, hell generation, layers, demon market towns, citadels, hell metal; the lost underground city (optional) | 8–14 |
+
+The whole game: roughly 71–117 hours.
+
+## About the hours
+
+**Hours re-estimated 2026-12-24** from the milestones of LorSpeed (1,500–3,400 lines each, about 1–5.5 h each), LorCiv
+and LorConquest (many milestones in 20–60 min, then hours of bug fixes). The earlier estimate (102–153 h for v1) was
+too high. Hours given for single parts in design.md are still the old, higher estimates.
+
+**What the hours mean:** The owner's time at the computer: trying things in the browser and on a phone, reporting bugs,
+deciding. Claude's writing and test runs are only a few hours of it in total. Most of the time is testing and fixing.
+Not included: designing structures, planning chats, waiting for friends to be online.
+
+Measured so far: milestones 1 to 4 were planned for 24 to 31 December and were built on 24 and 25 December.
+
+**LorSpeed is developed at the same time**, so the owner's time is shared between the two.
+
+## Every milestone ends with
+
+- `npm test`, `npm run typecheck` and all five play tests pass, and the pictures in `shots/` were looked at.
+- It works by touch, not only with a mouse, and from milestone 5 on a real phone has tried it.
+- The docs are up to date, and the owner has played it.

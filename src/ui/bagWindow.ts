@@ -1,0 +1,101 @@
+// The bag, the crafting grid and the open crate. PC: click, right-click, Shift-click. Phones: tap things and places.
+import { Bag, CRATE, CRATE_SIZE, GRID, HAND, PLACES, type Op } from '../sim/bag.ts';
+import { groupOf, layout, RECIPES } from '../sim/craft.ts';
+import { FUEL, itemOf, labelOf, SMELT, type Slot } from '../sim/items.ts';
+import { el } from './el.ts';
+import { drawItemIcon } from './icons.ts';
+
+/** Fills a button with an item's picture, number and wear. Does nothing if it already shows that. */
+export function showSlot(b: HTMLElement, s: Slot, size: number): void {
+  const k = s ? `${s.join()}|${size}` : ''; if (b.dataset.k === k) return; b.dataset.k = k;
+  if (!s) { b.replaceChildren(); b.title = ''; return; }
+  const c = el('canvas'); drawItemIcon(c, s[0], size); b.replaceChildren(c); b.title = labelOf(s);
+  if (s[1] > 1) b.append(el('span', { className: 'n', textContent: String(s[1]) }));
+  const t = itemOf(s[0])?.tool; if (t && s[2]) { const w = el('i', { className: 'wear' }), left = 1 - s[2] / t.uses; w.style.width = `${Math.max(6, left * 84)}%`; w.style.background = `hsl(${left * 120} 75% 48%)`; b.append(w); }
+}
+/** What everybody needs comes first in the recipe book, then tools, then the rest. */
+const FIRST = ['workbench', 'stick', 'torch', 'furnace', 'crate', 'bed', 'bucket', 'ladder', 'rail', 'oak_planks', 'birch_planks', 'spruce_planks'];
+export class BagWindow {
+  readonly root: HTMLElement;
+  private readonly places = new Map<number, HTMLElement>(); private readonly result = el('button', { className: 'place result', title: '' });
+  private readonly craft = el('div', { className: 'craft' }); private readonly grid = el('div', { className: 'places' }); private readonly crate = el('div', { className: 'places nine' });
+  private readonly title = el('h2'); private readonly hand = el('div', { id: 'inhand', hidden: true }); private readonly tip = el('div', { className: 'tip' }); private readonly toss = el('button', { textContent: 'Throw away' });
+  // the recipe book
+  private open = false; private chosen = -1; private readonly book = el('div', { className: 'book', hidden: true }); private readonly how = el('div', { className: 'how' }); private readonly recipes = el('div', { className: 'recipes' });
+  private readonly turn = el('button', { className: 'recipesbutton', textContent: 'Recipes' }); private readonly own = el('div'); private readonly entries: { b: HTMLElement; i: number }[] = [];
+  private readonly bag: () => Bag; private readonly phone: () => boolean;
+
+  constructor(bag: () => Bag, move: (o: Op) => void, close: () => void, phone: () => boolean) {
+    this.bag = bag; this.phone = phone;
+    this.turn.onclick = () => { this.open = !this.open; this.chosen = -1; this.explain(null); if (this.open) this.sort(); this.show(true); };
+    this.book.append(this.how, this.recipes); this.fillBook(move);
+    const place = (i: number): HTMLElement => {
+      const b = el('button', { className: 'place' }); this.places.set(i, b); let timer = 0, long = false;
+      const go = (right: boolean): void => { const h = bag().s[HAND]; move(['click', i, right || (phone() && !!h && i >= GRID && i < HAND)]); };
+      b.onpointerdown = e => {
+        e.preventDefault(); if (e.pointerType === 'touch') { long = false; timer = window.setTimeout(() => { long = true; go(true); }, 380); return; }
+        if (e.button === 0 && e.shiftKey) move(['quick', i]); else if (e.button === 0 || e.button === 2) go(e.button === 2);
+      };
+      b.onpointerup = e => { if (e.pointerType !== 'touch') return; clearTimeout(timer); if (!long) go(false); };
+      b.onpointercancel = b.onpointerleave = () => clearTimeout(timer);
+      b.onpointerenter = e => { if (e.pointerType !== 'touch' && e.buttons === 2 && bag().s[HAND]) { const s = bag().get(i); if (!s || s[0] === bag().s[HAND]![0]) move(['click', i, true]); } };
+      return b;
+    };
+    for (let i = GRID; i < HAND; i++) this.grid.append(place(i));
+    for (let i = CRATE; i < CRATE + CRATE_SIZE; i++) this.crate.append(place(i));
+    const main = el('div', { className: 'places nine' }), bar = el('div', { className: 'places nine hot' });
+    for (let i = 9; i < PLACES; i++) main.append(place(i)); for (let i = 0; i < 9; i++) bar.append(place(i));
+    this.result.onpointerdown = e => { e.preventDefault(); if (e.button === 0) move(['make', e.shiftKey || this.open]); };
+    this.toss.onclick = () => move(['throw', HAND, true]);
+    this.craft.append(this.grid, el('div', { className: 'arrow', textContent: '➜' }), this.result);
+    this.root = el('div', { className: 'screen', id: 'bag' }, el('div', { className: 'panel' }, el('div', { className: 'head' }, this.title, this.tip, this.toss, this.turn, el('button', { className: 'close', textContent: '✕', title: 'Close', onclick: close })),
+      el('div', { className: 'sides' }, el('div', {}, this.craft, this.crate), this.own, this.book)));
+    this.own.append(main, bar);
+    this.root.addEventListener('pointerdown', e => { if (e.target === this.root) { if (bag().s[HAND]) move(['throw', HAND, e.button !== 2]); else close(); } });
+    this.root.addEventListener('contextmenu', e => e.preventDefault());
+    this.root.addEventListener('pointerover', e => { const t = (e.target as HTMLElement).closest('button')?.title; if (!phone()) this.tip.textContent = t ?? ''; });
+    addEventListener('pointermove', e => { this.hand.style.transform = `translate(${e.clientX}px, ${e.clientY}px) translate(-50%, -50%)`; });
+    document.body.append(this.hand);
+  }
+  /** Which place the mouse is over (for throwing with Q). */
+  get over(): number { for (const [i, b] of this.places) if (b.matches(':hover')) return i; return -1; }
+  show(open: boolean): void {
+    const b = this.bag(), h = b.s[HAND], size = this.phone() ? 32 : 40; this.hand.hidden = !open || !h || this.phone(); if (!open) return;
+    this.title.textContent = b.crate ? 'Crate' : b.wide ? 'Workbench' : 'Bag'; this.craft.hidden = !!b.crate; this.crate.hidden = !b.crate; this.grid.classList.toggle('two', !b.wide);
+    for (const [i, e] of this.places) { if (i < CRATE || b.crate) showSlot(e, b.get(i), size); }
+    this.turn.hidden = !!b.crate; this.turn.classList.toggle('on', this.open); const book = this.open && !b.crate; this.book.hidden = !book; this.own.hidden = book;
+    if (book) for (const { b: e, i } of this.entries) e.classList.toggle('can', b.can(i));
+    const r = b.result; showSlot(this.result, r, size); showSlot(this.hand, h, 40); this.toss.hidden = !h;
+    if (this.phone()) this.tip.textContent = h ? `In your hand: ${h[1]} ${labelOf(h)}. Tap a place.` : r ? labelOf(r) : '';
+  }
+
+  // ---------- the recipe book: everything there is; what you can make now comes first ----------
+  private fillBook(move: (o: Op) => void): void {
+    RECIPES.forEach((r, i) => {
+      const b = el('button', { className: 'recipe', title: labelOf(r.out) }), c = el('canvas'); drawItemIcon(c, r.out[0], 34); b.append(c); if (r.out[1] > 1) b.append(el('span', { className: 'n', textContent: String(r.out[1]) }));
+      b.onclick = () => { this.explain(i); if (this.bag().can(i)) move(['lay', i]); else this.show(true); };
+      this.entries.push({ b, i });
+    });
+    const fire = el('div', { className: 'fires' });
+    for (const [a, z] of Object.entries(SMELT)) { const l = el('div', {}); for (const id of [a, z]) { const c = el('canvas'); drawItemIcon(c, id, 26); c.title = labelOf([id, 1]); l.append(c, id === a ? '➜' : ''); } fire.append(l); }
+    this.fires.append(el('h3', { textContent: 'In a furnace' }), el('p', { textContent: `Hold it and use the furnace, then hold fuel: ${Object.entries(FUEL).filter(([id]) => ['coal', 'oak_log', 'oak_planks', 'stick'].includes(id)).map(([id, n]) => `${labelOf([id, 1]).toLowerCase().replace('oak ', '')} (for ${n})`).join(', ')}.` }), fire);
+    this.explain(null);
+  }
+  private readonly fires = el('div');
+  private sort(): void {
+    const rank = (i: number): number => { const id = RECIPES[i].out[0], k = FIRST.indexOf(id); return k >= 0 ? k : itemOf(id)?.tool ? 50 : 99; }; this.entries.sort((a, z) => rank(a.i) - rank(z.i) || a.i - z.i);
+    const b = this.bag(), now = this.entries.filter(e => b.can(e.i)), rest = this.entries.filter(e => !now.includes(e)), part = (t: string, l: typeof now): HTMLElement[] => l.length ? [el('h3', { textContent: t }), el('div', { className: 'grid' }, ...l.map(e => e.b))] : [];
+    this.recipes.replaceChildren(...part('You can make now', now), ...part(now.length ? 'Everything else' : 'Everything', rest), this.fires); this.recipes.scrollTop = 0;
+  }
+  /** Shows how one thing is made. */
+  private explain(i: number | null): void {
+    for (const e of this.entries) e.b.classList.toggle('on', e.i === i);
+    if (i === null) { this.how.replaceChildren(el('p', { textContent: 'Tap something to see how it is made. If you have what it takes, it is laid out for you: then take it from the golden place.' })); return; }
+    const r = RECIPES[i], small = layout(r, false), l = small ?? layout(r, true)!, need = new Map<string, number>(); for (const q of l) if (q) need.set(q, (need.get(q) ?? 0) + 1);
+    const name = (q: string): string => q === '#planks' ? 'planks' : q === '#cloth' ? 'cloth' : labelOf([q, 1]).toLowerCase(), has = (q: string): number => this.bag().s.reduce((n, s, k) => n + (s && k < HAND && groupOf(q).includes(s[0]) ? s[1] : 0), 0);
+    const cells = l.map((q, k) => { const c = el('i'); if (small && (k % 3 === 2 || k > 5)) c.hidden = true; if (q) { const v = el('canvas'); drawItemIcon(v, groupOf(q)[0], 20); c.append(v); } return c; }), text = el('div');
+    text.append(el('b', { textContent: `${labelOf(r.out)}${r.out[1] > 1 ? ` (${r.out[1]})` : ''}` }), el('br'), ...[...need].flatMap(([q, n], k) => { const h = has(q); return [k ? ', ' : '', el('span', { className: h < n ? 'less' : '', textContent: `${n} ${name(q)}${h < n ? ` (you have ${h})` : ''}` })]; }));
+    if (!small) text.append(el('br'), el('span', { className: this.bag().wide ? '' : 'less', textContent: 'at a workbench' }));
+    this.how.replaceChildren(el('div', { className: small ? 'mini two' : 'mini' }, ...cells), text);
+  }
+}
