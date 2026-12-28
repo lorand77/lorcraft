@@ -1,0 +1,42 @@
+// The window at a trader's stall: sell metals for coins, or buy them. Big buttons, the same with a mouse and with fingers.
+import type { Bag } from '../sim/bag.ts';
+import { labelOf } from '../sim/items.ts';
+import { has, PRICES } from '../sim/trade.ts';
+import { el } from './el.ts';
+import { drawItemIcon } from './icons.ts';
+
+const picture = (id: string, size: number): HTMLElement => { const c = el('canvas'); drawItemIcon(c, id, size); return c; };
+interface Row { id: string; have: HTMLElement; sell: HTMLButtonElement; buy: HTMLButtonElement }
+export class TradeWindow {
+  readonly root: HTMLElement;
+  private readonly title = el('h2'); private readonly says = el('p'); private readonly coins = el('b'); private readonly rows: Row[] = [];
+  /** How many at a time. */
+  private many = 1; private readonly amounts: [number, HTMLElement][];
+  private readonly bag: () => Bag;
+
+  constructor(bag: () => Bag, deal: (what: string, sell: boolean, of: number) => void, close: () => void) {
+    this.bag = bag;
+    this.amounts = [1, 10].map(n => [n, el('button', { textContent: `${n} at a time`, onclick: () => { this.many = n; this.show(); } })]);
+    const list = el('div', { className: 'goods' });
+    for (const id of Object.keys(PRICES)) {
+      const r: Row = { id, have: el('small'), sell: el('button', { onclick: () => deal(id, true, this.count(id, true)) }), buy: el('button', { onclick: () => deal(id, false, this.count(id, false)) }) };
+      this.rows.push(r); list.append(picture(id, 30), el('div', { className: 'what' }, el('span', { textContent: labelOf([id, 1]) }), r.have), r.sell, r.buy);
+    }
+    this.root = el('div', { className: 'screen', id: 'trade' }, el('div', { className: 'panel' },
+      el('div', { className: 'head' }, this.title, el('div', { className: 'purse' }, picture('coin', 26), this.coins), el('div', { className: 'amounts' }, ...this.amounts.map(a => a[1])), el('button', { className: 'close', textContent: '✕', title: 'Close', onclick: close })), this.says, list));
+    this.root.addEventListener('pointerdown', e => { if (e.target === this.root) close(); });
+  }
+  /** How many a button sells or buys now: what is chosen, or less if you have less. */
+  private count(id: string, sell: boolean): number { return Math.min(this.many, sell ? has(this.bag(), id) : Math.floor(has(this.bag(), 'coin') / PRICES[id].asks)); }
+  greet(name: string, text: string): void { this.title.textContent = name; this.says.textContent = text; }
+  show(): void {
+    const b = this.bag(); this.coins.textContent = String(has(b, 'coin')); for (const [n, e] of this.amounts) e.classList.toggle('on', n === this.many);
+    for (const r of this.rows) {
+      const have = has(b, r.id); r.have.textContent = have ? `you have ${have}` : '';
+      for (const [e, sell] of [[r.sell, true], [r.buy, false]] as const) {
+        const n = this.count(r.id, sell), k = Math.max(1, n), t = `${sell ? 'Sell' : 'Buy'} ${k}|${k * (sell ? PRICES[r.id].gives : PRICES[r.id].asks)}`; e.disabled = !n;
+        if (e.dataset.t !== t) { e.dataset.t = t; const [word, price] = t.split('|'); e.replaceChildren(word, el('b', { textContent: `${sell ? '+' : '−'}${price}` }), picture('coin', 16)); }
+      }
+    }
+  }
+}

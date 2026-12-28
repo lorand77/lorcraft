@@ -9,7 +9,8 @@ import { startServer, type Running } from '../server/server.ts';
 import { DAY_SECONDS, isNight, type ToBrowser } from '../src/net/protocol.ts';
 import { CRATE, GRID, HAND } from '../src/sim/bag.ts';
 import { RECIPES } from '../src/sim/craft.ts';
-import type { Slot } from '../src/sim/items.ts';
+import { FIRE, MELT, MIX, OVEN_SIZE, READY, type Slot } from '../src/sim/items.ts';
+import { villagersOf } from '../src/gen/village.ts';
 import { AIR, defOf, idOf, prop, textToCell } from '../src/world/blocks.ts';
 import { bucketEdits, placeEdits, useEdits, breakEdits } from '../src/world/placement.ts';
 import type { Hit } from '../src/world/raycast.ts';
@@ -97,10 +98,37 @@ test('a crate is shared, and gives everything back when it is broken', async () 
   await B.op('click', CRATE, true); await B.op('close'); assert.equal(B.count('emerald'), 5); await A.op('close'); await new Promise(r => setTimeout(r, 900));
   await B.act('dig', X + 4, Y, Z - 3); await new Promise(r => setTimeout(r, 1200)); if (world().get(X + 4, Y, Z - 3) !== AIR) await B.act('dig', X + 4, Y, Z - 3); await B.fetch(X + 4, Z - 3); assert.equal(B.count('emerald'), 9); assert.equal(B.count('crate'), 1);
 });
-test('the furnace: ore and coal in, metal out', async () => {
-  await A.give('furnace'); await A.act('put', X, Y - 1, Z + 2, 'furnace'); await A.give('iron_ore', 3); await A.give('coal', 1); const f = { t: 'touch', x: X, y: Y, z: Z + 2 };
-  for (const id of ['iron_ore', 'coal']) { let i = A.slot(id); if (i > 8) { await A.op('click', i, false); await A.op('click', 7, false); await A.op('click', i, false); i = 7; } await A.move({ ...f, slot: i }); } assert.equal(A.count('iron_ore'), 0);
-  const m = await A.next('fire', q => q.fuel === 8); assert.deepEqual(m.in, ['iron_ore', 3]); life().time += 9; await A.next('fire', q => q.out?.[1] === 2); await A.move({ ...f, slot: 6 }); assert.equal(A.count('iron_ingot'), 2);
+test('the furnace: ore and coal in, metal out; iron and coal make steel; two people see the same', async () => {
+  const into = async (c: Client, id: string, place: number): Promise<void> => { await c.op('click', c.slot(id), false); await c.op('click', CRATE + place, false); await c.op('close'); };
+  await A.give('furnace'); await A.act('put', X, Y - 1, Z + 2, 'furnace'); await A.give('iron_ore', 3); await A.give('coal', 8); const f = { t: 'touch', x: X, y: Y, z: Z + 2, slot: 0 }, k = `${X},${Y},${Z + 2}`;
+  await A.move(f); assert.equal((await A.next('open', q => q.what === 'furnace')).at, k); assert.equal(A.crate!.length, OVEN_SIZE); await into(A, 'iron_ore', MELT); assert.equal(A.count('iron_ore'), 0); assert.equal(prop(world().get(X, Y, Z + 2), 'lit'), 0, 'no fuel, no fire');
+  await A.move(f); await B.move(f); A.got = []; await A.op('click', A.slot('coal'), false); await A.op('click', CRATE + FIRE, true); assert.deepEqual(A.crate, [['iron_ore', 3], null, null, null], 'the first piece burns at once'); assert.equal(prop(world().get(X, Y, Z + 2), 'lit'), 1);
+  const m = await A.next('fire', q => q.fuel === 8); assert.ok(m.left > 3 && m.left <= 4); assert.deepEqual(B.crate, A.crate); await A.op('close'); assert.equal(A.count('coal'), 7);
+  life().time += 13; await B.next('bag', q => q.crate?.[READY]?.[1] === 3); await new Promise(r => setTimeout(r, 50)); assert.equal(prop(world().get(X, Y, Z + 2), 'lit'), 0, 'nothing left to melt'); await B.op('quick', CRATE + READY); assert.equal(B.count('iron_ingot'), 3); await B.op('close');
+  life()['give'](life().bodies.get(2)!, ['coal', 5]); await B.move(f); await B.op('click', B.slot('iron_ingot'), false); await B.op('click', CRATE + MELT, false); await B.op('click', B.slot('coal'), false); await B.op('click', CRATE + MIX, false); B.got = [];
+  life().time += 5; await B.next('bag', q => q.crate?.[READY]?.[0] === 'steel_ingot'); life().time += 60; await B.next('bag', q => q.crate?.[READY]?.[1] === 3); assert.deepEqual(B.crate, [null, ['coal', 2], null, ['steel_ingot', 3]]);
+  B.got = []; await A.give('stone_pickaxe'); await A.act('dig', X, Y, Z + 2); if (world().get(X, Y, Z + 2) !== AIR) { await new Promise(r => setTimeout(r, 900)); await A.act('dig', X, Y, Z + 2); }
+  await B.next('open', q => q.what === 'none'); assert.equal(B.crate, null); const lies = [...life().ground.values()].map(q => q.s.join()); assert.ok(lies.includes('steel_ingot,3') && lies.includes('coal,2'), lies.join(' ')); life().ground.clear(); assert.ok(!life()['things'].has(k));
+  await A.give('furnace'); await A.act('put', X, Y - 1, Z + 2, 'furnace'); await A.move(f); await into(A, 'coal', FIRE); assert.deepEqual((life()['things'].get(k) as { s: Slot[] }).s, [null, null, ['coal', 7], null]);      // still there after the restart below
+});
+test('a furnace saved before it had places keeps what was in it', () => {
+  const old = { k: 'furnace', in: ['iron_ore', 3], out: ['iron_ingot', 2], fuel: 21, t: 0 } as unknown as Parameters<ReturnType<typeof life>['write']>[0]; life()['renew'](old as never);
+  assert.deepEqual(old, { k: 'furnace', s: [['iron_ore', 3], null, ['coal', 2], ['iron_ingot', 2]], fuel: 5, t: 0 });
+});
+test('a sapling grows into a tree, but not on stone, not under a roof and not into somebody', async () => {
+  const at = [X + 5, Y, Z - 4] as const, soon = (): void => { for (const t of life()['things'].values()) if (t.k === 'sapling') t.t = 0; }, wait = (): Promise<unknown> => new Promise(r => setTimeout(r, 700)), set = (dy: number, id: string): void => { assert.equal(s.world.change([at[0], Y + dy, at[2], world().get(at[0], Y + dy, at[2]), textToCell(id)], 0), null); };
+  await A.give('birch_sapling', 2); await A.act('put', at[0], Y - 1, at[2], 'birch_sapling'); assert.equal(world().get(...at), AIR); set(-1, 'grass'); await A.act('put', at[0], Y - 1, at[2], 'birch_sapling'); assert.equal(world().get(...at), textToCell('birch_sapling')); assert.equal(A.count('birch_sapling'), 1);
+  const t = [...life()['things'].values()].find(q => q.k === 'sapling') as { t: number }; assert.ok(t.t > life().time + 590 && t.t < life().time + 1210);
+  set(3, 'stone'); soon(); await wait(); assert.equal(world().get(...at), textToCell('birch_sapling'), 'no room'); set(3, 'air'); const was = life()['host'].place(2)!; B.say({ t: 'at', p: [at[0] + .5, Y, at[2] + .5, 0, 0, 0] }); await new Promise(r => setTimeout(r, 150)); soon(); await wait(); assert.equal(world().get(...at), textToCell('birch_sapling'), 'Bob stands there');
+  B.say({ t: 'at', p: was }); await new Promise(r => setTimeout(r, 150)); soon(); await wait(); for (let u = 0; u < 6; u++) assert.equal(world().get(at[0], Y + u, at[2]), textToCell('birch_log')); assert.equal(world().get(at[0], Y - 1, at[2]), textToCell('dirt')); assert.ok(![...life()['things'].values()].some(q => q.k === 'sapling'));
+  const e: number[] = []; for (let x = -6; x <= 6; x++) for (let z = -6; z <= 6; z++) for (let u = 0; u < 14; u++) { const c = world().get(at[0] + x, Y + u, at[2] + z); if (/^birch_(log|leaves)$/.test(defOf(c).name)) e.push(at[0] + x, Y + u, at[2] + z, c, AIR); } assert.equal(s.world.change(e, 0), null);
+});
+test('a trader buys and sells beside the stall, and nowhere else', async () => {
+  await A.give('copper_ingot', 10); await A.move({ t: 'trade', what: 'copper_ingot', sell: true, of: 10 }); assert.equal(A.count('coin'), 0, 'no trader up here');
+  const m = s.world.maker, v = m.sites.near('village', X - 60, Z - 120, X + 60, Z + 60).flatMap(q => villagersOf(q, m.buildings)).find(q => q.trader)!, was = life()['host'].place(1)!; life()['host'].move(1, [v.x + 2, v.y, v.z, 0, 0, 0], '');
+  await A.move({ t: 'trade', what: 'copper_ingot', sell: true, of: 10 }); assert.deepEqual([A.count('coin'), A.count('copper_ingot')], [20, 0]); await A.move({ t: 'trade', what: 'steel_ingot', sell: false, of: 9 }); assert.deepEqual([A.count('coin'), A.count('steel_ingot')], [2, 2]);
+  for (const bad of [{ what: 'coin', sell: true, of: 1 }, { what: 'steel_ingot', sell: true, of: -3 }, { what: 'steel_ingot', sell: true, of: 1.5 }, { what: 7, sell: true, of: 1 }]) await A.move({ t: 'trade', ...bad }); assert.deepEqual([A.count('coin'), A.count('steel_ingot')], [2, 2]);
+  life()['host'].move(1, was, ''); await new Promise(r => setTimeout(r, 50));
 });
 test('the recipe book lays things out; buckets fill and pour, water runs and lava turns to stone', async () => {
   await A.op('close'); const w = world(), wait = async (ok: () => boolean, ms = 6000): Promise<void> => { for (const end = Date.now() + ms; !ok() && Date.now() < end;) await new Promise(r => setTimeout(r, 30)); };
@@ -130,5 +158,5 @@ test('chat reaches everybody, animals can be hit, a restart keeps everything', a
   B.got = []; A.say({ t: 'say', text: ' Hello <b>\n you ' }); assert.equal((await B.next('said')).text, 'Hello <b>  you');
   A.say({ t: 'at', p: life()['host'].place(1)! }); A.say({ t: 'say', text: '/animal chicken' }); const at = life()['host'].place(1)!, here = (l: number[]): boolean => l[1] === 2 && Math.hypot(l[2] - at[0], l[4] - at[2]) < 4.5, m = await A.next('mobs', q => q.l.some(here)), id = m.l.find(here)![0];
   life().bodies.get(1)!.bag.s[0] = ['iron_sword', 1]; A.say({ t: 'hit', id, slot: 0 }); await new Promise(r => setTimeout(r, 150)); assert.ok(!life().animals.all.has(id)); 
-  await A.give('gold_ingot', 7); const time = life().time, animals = life().animals.all.size; await s.stop(); await boot(); A = await enter(ann, 0); assert.equal(A.count('gold_ingot'), 7); assert.ok(Math.abs(life().time - time) < 5); assert.ok(life().animals.all.size >= animals - 1); assert.equal(idOf(world().get(X, Y, Z + 2)), textToCell('furnace'));
+  await A.give('gold_ingot', 7); const time = life().time, animals = life().animals.all.size; await s.stop(); await boot(); A = await enter(ann, 0); assert.equal(A.count('gold_ingot'), 7); assert.ok(Math.abs(life().time - time) < 5); assert.ok(life().animals.all.size >= animals - 1); assert.equal(idOf(world().get(X, Y, Z + 2)), textToCell('furnace')); assert.deepEqual((life()['things'].get(`${X},${Y},${Z + 2}`) as { s: Slot[] }).s, [null, null, ['coal', 7], null]);
 });

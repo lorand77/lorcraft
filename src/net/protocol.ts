@@ -4,7 +4,7 @@ import type { Slot } from '../sim/items.ts';
 import type { DesignFile, Packed } from '../world/design.ts';
 
 /** Goes up when old browsers would no longer understand the server: they reload. */
-export const VERSION = 4;
+export const VERSION = 5;
 /** Most blocks one action may change (placing a big design). */
 export const MAX_EDIT = 20000;
 export const MAX_MESSAGE = 1 << 20;
@@ -24,6 +24,8 @@ export type ToServer =
   | { t: 'op'; n: number; op: Op }
   /** Use a crate, workbench, furnace, bed, bush or grave. */
   | { t: 'touch'; n: number; x: number; y: number; z: number; slot: number }
+  /** Sell metal to the trader beside you, or buy it. of: how many. */
+  | { t: 'trade'; n: number; what: string; sell: boolean; of: number }
   | { t: 'eat'; n: number; slot: number }
   | { t: 'hit'; id: number; slot: number }
   | { t: 'fall'; h: number }
@@ -53,7 +55,8 @@ export type ToBrowser =
   | { t: 'go'; p: Place; why: string }
   /** Your bag, after everything up to number n. */
   | { t: 'bag'; n: number; s: Slot[]; crate: Slot[] | null }
-  | { t: 'open'; what: 'crate' | 'bench' | 'none' }
+  /** at: which furnace, x,y,z. */
+  | { t: 'open'; what: 'crate' | 'bench' | 'furnace' | 'none'; at?: string }
   | { t: 'me'; me: Health; hurt?: string }
   | { t: 'clock'; at: number }
   | { t: 'sleep'; n: number; of: number }
@@ -61,8 +64,8 @@ export type ToBrowser =
   | { t: 'mobs'; l: [id: number, kind: number, x: number, y: number, z: number, yaw: number, hurt: number][]; gone: number[] }
   /** Things lying on the ground near you. from: the height they just fell from. */
   | { t: 'things'; l: [id: number, x: number, y: number, z: number, item: string, n: number, from: number][]; gone: number[] }
-  /** What is in a furnace near you; null: nothing. */
-  | { t: 'fire'; x: number; y: number; z: number; in: Slot; out: Slot; fuel: number }
+  /** A furnace near you: its places (sim/items.ts), how many things the fire is still good for, and seconds until the next one is ready (0: no fire). */
+  | { t: 'fire'; x: number; y: number; z: number; s: Slot[]; fuel: number; left: number }
   | { t: 'tell'; text: string; bad?: boolean }
   | { t: 'said'; name: string; text: string }
   | { t: 'tick' };

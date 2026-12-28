@@ -1,7 +1,7 @@
 // The bag, the crafting grid and the open crate. PC: click, right-click, Shift-click. Phones: tap things and places.
 import { Bag, CRATE, CRATE_SIZE, GRID, HAND, PLACES, type Op } from '../sim/bag.ts';
 import { groupOf, layout, RECIPES } from '../sim/craft.ts';
-import { FUEL, itemOf, labelOf, SMELT, type Slot } from '../sim/items.ts';
+import { ALLOYS, FIRE, FUEL, hasRoom, itemOf, labelOf, MELT, melts, MIX, READY, SMELT, SMELT_SECONDS, type Slot } from '../sim/items.ts';
 import { el } from './el.ts';
 import { drawItemIcon } from './icons.ts';
 
@@ -13,13 +13,25 @@ export function showSlot(b: HTMLElement, s: Slot, size: number): void {
   if (s[1] > 1) b.append(el('span', { className: 'n', textContent: String(s[1]) }));
   const t = itemOf(s[0])?.tool; if (t && s[2]) { const w = el('i', { className: 'wear' }), left = 1 - s[2] / t.uses; w.style.width = `${Math.max(6, left * 84)}%`; w.style.background = `hsl(${left * 120} 75% 48%)`; b.append(w); }
 }
+/** Flames for the furnace window, drawn here: small dots, wide below and pointed above. */
+function flames(): HTMLCanvasElement {
+  const c = el('canvas', { className: 'flames', width: 16, height: 14 }), g = c.getContext('2d')!;
+  for (const [mid, tall, wide] of [[3, 8, 2.6], [8, 13, 3.6], [13, 9, 2.6]]) for (let y = 0; y < tall; y++) for (let x = 0; x < 16; x++) {
+    const w = wide * Math.sqrt(1 - y / tall) * (y < 2 ? .86 : 1), d = Math.abs(x - mid + (y > tall * .6 ? .7 : 0)) / w; if (d < 1) { g.fillStyle = d < .4 && y < tall * .5 ? '#ffe08a' : d < .72 && y < tall * .75 ? '#f7a531' : '#dc5a1c'; g.fillRect(x, 13 - y, 1, 1); }
+  }
+  return c;
+}
+/** What the window needs to know about the open furnace. since: when it was told (performance.now()). */
+export interface Fire { fuel: number; left: number; since: number }
 /** What everybody needs comes first in the recipe book, then tools, then the rest. */
 const FIRST = ['workbench', 'stick', 'torch', 'furnace', 'crate', 'bed', 'bucket', 'ladder', 'rail', 'oak_planks', 'birch_planks', 'spruce_planks'];
 export class BagWindow {
   readonly root: HTMLElement;
-  private readonly places = new Map<number, HTMLElement>(); private readonly result = el('button', { className: 'place result', title: '' });
+  private readonly places: [i: number, b: HTMLElement][] = []; private readonly result = el('button', { className: 'place result', title: '' });
   private readonly craft = el('div', { className: 'craft' }); private readonly grid = el('div', { className: 'places' }); private readonly crate = el('div', { className: 'places nine' });
   private readonly title = el('h2'); private readonly hand = el('div', { id: 'inhand', hidden: true }); private readonly tip = el('div', { className: 'tip' }); private readonly toss = el('button', { textContent: 'Throw away' });
+  // the furnace
+  private readonly oven = el('div', { className: 'oven' }); private readonly burning = el('div', { className: 'burning' }, flames()); private readonly done = el('i'); private readonly state = el('p');
   // the recipe book
   private open = false; private chosen = -1; private readonly book = el('div', { className: 'book', hidden: true }); private readonly how = el('div', { className: 'how' }); private readonly recipes = el('div', { className: 'recipes' });
   private readonly turn = el('button', { className: 'recipesbutton', textContent: 'Recipes' }); private readonly own = el('div'); private readonly entries: { b: HTMLElement; i: number }[] = [];
@@ -30,7 +42,7 @@ export class BagWindow {
     this.turn.onclick = () => { this.open = !this.open; this.chosen = -1; this.explain(null); if (this.open) this.sort(); this.show(true); };
     this.book.append(this.how, this.recipes); this.fillBook(move);
     const place = (i: number): HTMLElement => {
-      const b = el('button', { className: 'place' }); this.places.set(i, b); let timer = 0, long = false;
+      const b = el('button', { className: 'place' }); this.places.push([i, b]); let timer = 0, long = false;
       const go = (right: boolean): void => { const h = bag().s[HAND]; move(['click', i, right || (phone() && !!h && i >= GRID && i < HAND)]); };
       b.onpointerdown = e => {
         e.preventDefault(); if (e.pointerType === 'touch') { long = false; timer = window.setTimeout(() => { long = true; go(true); }, 380); return; }
@@ -43,13 +55,15 @@ export class BagWindow {
     };
     for (let i = GRID; i < HAND; i++) this.grid.append(place(i));
     for (let i = CRATE; i < CRATE + CRATE_SIZE; i++) this.crate.append(place(i));
+    const at = (k: number, name: string): HTMLElement => { const b = place(CRATE + k); b.classList.add(name); return b; };
+    this.oven.append(el('div', { className: 'fireplace' }, at(MELT, 'melt'), at(MIX, 'mix'), this.burning, at(FIRE, 'fuel'), el('div', { className: 'ready' }, this.done), at(READY, 'result')), this.state);
     const main = el('div', { className: 'places nine' }), bar = el('div', { className: 'places nine hot' });
     for (let i = 9; i < PLACES; i++) main.append(place(i)); for (let i = 0; i < 9; i++) bar.append(place(i));
     this.result.onpointerdown = e => { e.preventDefault(); if (e.button === 0) move(['make', e.shiftKey || this.open]); };
     this.toss.onclick = () => move(['throw', HAND, true]);
     this.craft.append(this.grid, el('div', { className: 'arrow', textContent: '➜' }), this.result);
     this.root = el('div', { className: 'screen', id: 'bag' }, el('div', { className: 'panel' }, el('div', { className: 'head' }, this.title, this.tip, this.toss, this.turn, el('button', { className: 'close', textContent: '✕', title: 'Close', onclick: close })),
-      el('div', { className: 'sides' }, el('div', {}, this.craft, this.crate), this.own, this.book)));
+      el('div', { className: 'sides' }, el('div', {}, this.craft, this.oven, this.crate), this.own, this.book)));
     this.own.append(main, bar);
     this.root.addEventListener('pointerdown', e => { if (e.target === this.root) { if (bag().s[HAND]) move(['throw', HAND, e.button !== 2]); else close(); } });
     this.root.addEventListener('contextmenu', e => e.preventDefault());
@@ -61,12 +75,24 @@ export class BagWindow {
   get over(): number { for (const [i, b] of this.places) if (b.matches(':hover')) return i; return -1; }
   show(open: boolean): void {
     const b = this.bag(), h = b.s[HAND], size = this.phone() ? 32 : 40; this.hand.hidden = !open || !h || this.phone(); if (!open) return;
-    this.title.textContent = b.crate ? 'Crate' : b.wide ? 'Workbench' : 'Bag'; this.craft.hidden = !!b.crate; this.crate.hidden = !b.crate; this.grid.classList.toggle('two', !b.wide);
+    const oven = b.oven; this.title.textContent = oven ? 'Furnace' : b.crate ? 'Crate' : b.wide ? 'Workbench' : 'Bag'; this.craft.hidden = !!b.crate; this.crate.hidden = !b.crate || oven; this.oven.hidden = !oven; this.grid.classList.toggle('two', !b.wide);
     for (const [i, e] of this.places) { if (i < CRATE || b.crate) showSlot(e, b.get(i), size); }
     this.turn.hidden = !!b.crate; this.turn.classList.toggle('on', this.open); const book = this.open && !b.crate; this.book.hidden = !book; this.own.hidden = book;
     if (book) for (const { b: e, i } of this.entries) e.classList.toggle('can', b.can(i));
     const r = b.result; showSlot(this.result, r, size); showSlot(this.hand, h, 40); this.toss.hidden = !h;
     if (this.phone()) this.tip.textContent = h ? `In your hand: ${h[1]} ${labelOf(h)}. Tap a place.` : r ? labelOf(r) : '';
+  }
+
+  // ---------- the furnace ----------
+  /** Every picture: how far the melting is, and whether there is a fire. */
+  heat(f: Fire | null): void {
+    const s = this.bag().crate; if (!this.bag().oven || !s) return;
+    const on = !!f && f.left > 0; this.burning.classList.toggle('on', on);
+    this.done.style.width = `${on ? Math.max(0, Math.min(100, 100 * (1 - (f.left - (performance.now() - f.since) / 1000) / SMELT_SECONDS))) : 0}%`;
+    const m = melts(s), only = s[MELT] ?? s[MIX], also = only && ALLOYS.find(a => a.of[0] === only[0]), name = (id: string): string => labelOf([id, 1]).toLowerCase(), more = (f?.fuel ?? 0) + (s[FIRE] ? s[FIRE][1] * FUEL[s[FIRE][0]] : 0);
+    const text = m ? !hasRoom(s, m.out) ? 'Take out what is ready first.' : !on && !more ? 'It needs a fire: put coal or wood below the flames.' : `Makes: ${name(m.out)}. The fire lasts for ${more} more.`
+      : also ? `Put ${name(also.of[1])} beside it to make a ${name(also.out)}.` : only ? 'This melts only together with something else.' : 'On top: ore, sand, raw meat, or two things for steel. Below the flames: coal or wood.';
+    if (this.state.textContent !== text) this.state.textContent = text;
   }
 
   // ---------- the recipe book: everything there is; what you can make now comes first ----------
@@ -77,8 +103,10 @@ export class BagWindow {
       this.entries.push({ b, i });
     });
     const fire = el('div', { className: 'fires' });
-    for (const [a, z] of Object.entries(SMELT)) { const l = el('div', {}); for (const id of [a, z]) { const c = el('canvas'); drawItemIcon(c, id, 26); c.title = labelOf([id, 1]); l.append(c, id === a ? '➜' : ''); } fire.append(l); }
-    this.fires.append(el('h3', { textContent: 'In a furnace' }), el('p', { textContent: `Hold it and use the furnace, then hold fuel: ${Object.entries(FUEL).filter(([id]) => ['coal', 'oak_log', 'oak_planks', 'stick'].includes(id)).map(([id, n]) => `${labelOf([id, 1]).toLowerCase().replace('oak ', '')} (for ${n})`).join(', ')}.` }), fire);
+    const pictures = (l: HTMLElement, from: string[], out: string): void => { const one = (id: string): HTMLElement => { const c = el('canvas'); drawItemIcon(c, id, 26); c.title = labelOf([id, 1]); return c; }; l.append(...from.flatMap((id, i) => i ? ['+', one(id)] : [one(id)]), '➜', one(out)); };
+    for (const a of ALLOYS) { const l = el('div', {}); pictures(l, a.of, a.out); fire.append(l); }
+    for (const [a, z] of Object.entries(SMELT)) { const l = el('div', {}); pictures(l, [a], z); fire.append(l); }
+    this.fires.append(el('h3', { textContent: 'In a furnace' }), el('p', { textContent: `Two things side by side make steel. Fuel: ${Object.entries(FUEL).filter(([id]) => ['coal', 'oak_log', 'oak_planks', 'stick'].includes(id)).map(([id, n]) => `${labelOf([id, 1]).toLowerCase().replace('oak ', '')} (for ${n})`).join(', ')}.` }), fire);
     this.explain(null);
   }
   private readonly fires = el('div');

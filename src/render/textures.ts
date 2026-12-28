@@ -334,6 +334,14 @@ function makeAll(): Map<string, Img> {
     const bush = leaves('berry_bush', [70, 116, 52]);
     for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) if (Math.hypot(x - 7.5, (y - 9.5) * 1.15) > 7.6 || (y > 13 && Math.abs(x - 7.5) > 3)) put(bush, x, y, [70, 116, 52], 0);
     T.set('bare_bush', bush.slice() as Img);
+    // saplings: a thin stem with the leaves of the tree it will be; round, slender, or pointed
+    for (const [w, leaf, bark, shape] of [['oak', [70, 116, 48], [112, 82, 50], (x: number, y: number) => Math.hypot(x / 5.2, (y - 5.5) / 4.6)], ['birch', [122, 158, 66], [206, 204, 194], (x: number, y: number) => Math.hypot(x / 3.4, (y - 5.5) / 5.4)],
+      ['spruce', [48, 86, 58], [88, 62, 40], (x: number, y: number) => y < 1 || y > 12 ? 9 : Math.abs(x) / (.7 + (y - 1) * .36 + (y % 4 === 0 ? 1.1 : 0))]] as [string, RGB, RGB, (x: number, y: number) => number][]) {
+      const s = blank(), r = new Rng(`${w}_sapling`), pal = family(leaf);
+      for (let y = 8; y < 16; y++) { put(s, 7, y, bark); put(s, 8, y, shade(bark, .74)); }
+      for (let y = 0; y < 14; y++) for (let x = 0; x < 16; x++) { const d = shape(x - 7.5, y); if (d < 1 && !(w !== 'spruce' && r.next() < .16) && !(d > .8 && r.next() < .3)) put(s, x, y, pal[Math.max(0, Math.min(5, 1 + r.int(3) + (x + y < 11 ? 1 : 0) - (d > .75 ? 1 : 0)))]); }
+      T.set(`${w}_sapling`, s);
+    }
     for (const [x, y] of [[4, 7], [9, 5], [11, 9], [6, 11], [8, 8], [3, 10]]) { put(bush, x, y, [206, 44, 62]); put(bush, x + 1, y, [172, 30, 52]); put(bush, x, y + 1, [150, 24, 46]); put(bush, x + 1, y + 1, [128, 20, 40]); }
     T.set('berry_bush', bush);
   }
@@ -414,7 +422,7 @@ function drawItems(T: Map<string, Img>): void {
     return o;
   };
   const wood = (k: number): RGB => shade([138, 98, 56], k & 1 ? .9 : 1.08);
-  const heads: [string, RGB][] = [['wooden', [172, 136, 84]], ['stone', [142, 142, 146]], ['copper', [212, 122, 78]], ['iron', [214, 216, 222]]];
+  const heads: [string, RGB][] = [['wooden', [172, 136, 84]], ['stone', [142, 142, 146]], ['copper', [212, 122, 78]], ['iron', [214, 216, 222]], ['steel', [122, 144, 178]], ['nickel_steel', [116, 186, 170]]];
   for (const [n, c] of heads) {
     const m = (k: number): RGB => shade(c, [1.12, 1, .9][k % 3]);
     const pick = blank(); line(pick, 3, 13, 11, 5, wood, 2); for (const [x, y] of [[4, 2], [5, 2], [6, 2], [7, 2], [8, 2], [9, 3], [10, 3], [11, 4], [12, 5], [12, 6], [13, 7], [13, 8], [13, 9], [13, 10]]) { put(pick, x, y, m(x)); put(pick, x - (y > 5 ? 1 : 0), y + (y > 5 ? 0 : 1), shade(c, .8)); }
@@ -427,7 +435,7 @@ function drawItems(T: Map<string, Img>): void {
   const blob = (name: string, c: RGB, f: (x: number, y: number) => number, spots = 10, lightest = 1.25): Img => { const r = new Rng(name), i = blank(); for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) if (f(x - 7.5, y - 7.5) < 1) put(i, x, y, shade(c, (x + y < 12 ? lightest : x + y > 19 ? .78 : 1) * r.between(.93, 1.07))); for (let k = 0; k < spots; k++) { const x = r.int(16), y = r.int(16); if (i[px(x, y) + 3]) put(i, x, y, shade(c, .7)); } return i; };
   const set = (n: string, i: Img): void => { T.set(`item_${n}`, edge(i)); };
   set('coal', blob('coal', [54, 54, 60], (x, y) => Math.hypot(x, y * 1.15) / (5.4 + Math.sin(Math.atan2(y, x) * 5) * .7), 16, 1.6));
-  for (const [n, c] of [['copper', [212, 122, 78]], ['iron', [204, 204, 208]], ['gold', [248, 206, 70]], ['silver', [214, 224, 234]], ['nickel', [190, 184, 146]]] as [string, RGB][]) {
+  for (const [n, c] of [['copper', [212, 122, 78]], ['iron', [204, 204, 208]], ['gold', [248, 206, 70]], ['silver', [214, 224, 234]], ['nickel', [190, 184, 146]], ['steel', [122, 144, 178]], ['nickel_steel', [116, 186, 170]]] as [string, RGB][]) {
     const i = blank(); for (let y = 5; y < 12; y++) for (let x = 0; x < 16; x++) { const top = y < 8, l = top ? 5 - (y - 5) : 2, r = top ? 14 - (y - 5) : 11; if (x >= l && x <= r + (top ? 0 : Math.max(0, 11 - y))) put(i, x, y, shade(c, top ? 1.15 : x > r ? .62 : y === 8 ? .95 : .82)); } set(`${n}_ingot`, i);
   }
   for (const [n, c, tall] of [['emerald', [44, 190, 100], 1], ['diamond', [120, 226, 228], 0]] as [string, RGB, number][]) {
@@ -441,6 +449,11 @@ function drawItems(T: Map<string, Img>): void {
     for (let y = 3; y < 7; y++) for (let x = 0; x < 16; x++) { const d = Math.hypot((x - 7.5) / 5.6, (y - 4.9) / 1.9); if (d < 1) put(i, x, y, d > .74 ? shade(tin, 1.24) : c ? shade(c, (x + y) & 3 ? 1 : 1.3) : [70, 74, 82]); }
     for (let k = 0; k <= 16; k++) { const q = Math.PI * k / 16, x = Math.round(7.5 - Math.cos(q) * 5.5), y = Math.round(4 - Math.sin(q) * 3.2); if (y < 4) put(i, x, Math.max(0, y), shade(tin, .7)); }
     set(n, i);
+  }
+  { // the coin: a plain gold-brown disc with a raised rim and an ingot stamped on it
+    const i = blank(), c: RGB = [226, 172, 66];
+    for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) { const d = Math.hypot(x - 7.5, y - 7.5); if (d < 6.4) put(i, x, y, shade(c, d > 5 ? (x + y < 15 ? 1.22 : .8) : d > 4.1 ? .74 : 1)); }
+    for (let y = 6; y < 10; y++) for (let x = 5; x < 11; x++) if (!((y === 6) && (x === 5 || x === 10))) put(i, x, y, shade(c, y === 6 ? 1.32 : y === 9 ? .6 : .82)); set('coin', i);
   }
   const steak = (n: string, c: RGB, fat: RGB): void => { const i = blob(n, c, (x, y) => Math.hypot(x * .8 + y * .2, y * 1.15 - x * .1) / 4.9, 6); for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) if (i[px(x, y) + 3] && (!i[px(x - 1, y) + 3] || !i[px(x, y - 1) + 3])) put(i, x, y, fat); put(i, 9, 8, fat); put(i, 10, 8, fat); put(i, 9, 9, fat); set(n, i); };
   steak('beef', [190, 50, 48], [240, 206, 190]); steak('cooked_beef', [128, 74, 42], [172, 118, 72]); steak('mutton', [206, 92, 84], [244, 220, 200]); steak('cooked_mutton', [152, 96, 56], [196, 146, 92]);

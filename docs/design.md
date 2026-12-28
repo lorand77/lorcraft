@@ -66,9 +66,15 @@ feel like a phone game to them, and finding recipes by trying shapes is part of 
 
 - **The server decides everything**: bags, digging speed, crates, health, animals. A changed page can't cheat things into its bag.
 - **Bag:** 9 places in the hotbar, 27 more, crafting grid, up to 64 of a kind. What you dig lies on the ground until you come near.
-- **Tools:** wood, stone, copper, iron (pickaxe, axe, shovel, sword); they wear out. Iron, copper, silver and nickel ore need a
-  stone pickaxe; gold, aluminium, emerald, diamond and obsidian an iron one. Steel and better come with milestone 5.
-- **Furnace:** hold ore and use it, then fuel; four seconds for each thing; a label above it shows what is inside.
+- **Tools:** wood, stone, copper, iron, steel, nickel steel (pickaxe, axe, shovel, sword); they wear out. Iron, copper, silver and nickel ore need a
+  stone pickaxe; gold, aluminium, emerald, diamond and obsidian an iron one. Steel digs faster and lasts nearly twice as long as iron, nickel steel
+  nearly twice as long as steel; no block needs them yet.
+- **Furnace** (window since milestone 5): two places on top for what melts, the fire, one place below it for fuel, one at the side for the result; an
+  arrow shows how far it is, a line of text what is missing. Four seconds for each thing. Several people can use it at once. A label above it shows what is
+  inside. Coal is both fuel and half of steel: it goes where you put it.
+- **Saplings** (the owner said yes on 2026-12-28): 8 of 100 leaves give one of their own kind. They stand only on grass or dirt and become a whole tree after
+  10 to 20 minutes of play (half a day to a day), with the same shapes as the wild ones. Without room for the trunk, or with somebody standing there, they
+  wait. A tree never breaks anything that was built.
 - **Crates** hold 27 stacks and can be opened by several people at once. Crates in mines and villages have something in them.
 - **Health and food:** 20 each. A full stomach lasts about 16 minutes of moving. No food: no healing and no running, but nobody starves.
 - **Day:** 20 minutes, 12 of them light. If at least half of the players are in bed, the night is skipped.
@@ -309,7 +315,7 @@ saving about 15–20 hours compared with D:
 - A blocky villager model with two poses: standing, and sitting on benches, steps or chairs (2–3 h).
 - Placed by the village generator: traders at stalls, others in doorways, on benches, around the well (1–2 h).
 - They turn their head toward a passing player (1 h).
-- Traders trade (2–3 h).
+- Traders trade (2–3 h). **Built 2026-12-28 (milestone 5):** tap one and a window opens; see "Coin and prices".
 - They can be hit and killed, and reputation drops (1–2 h). Killings still make stories for the players' newspaper.
 - Multiplayer cost is close to zero: the server only shares positions and whether each villager is alive.
 
@@ -343,6 +349,11 @@ until after the break. Realistic animals, no monsters, so the overworld stays re
   copper + nickel → cupronickel coins; iron + nickel → nickel steel (a tool tier); gold and silver = coins, jewellery, trade;
   emerald and diamond = gems for trade (coins are the currency, not emeralds); diamond-tipped tools as the top tier;
   aluminium needs electricity to smelt (late game): light armour and the hang glider frame.
+- **Alloys** (2026-12-28), one piece each, in the furnace: iron ingot + coal → steel; steel ingot + nickel ingot → nickel steel.
+- **Coin and prices** (2026-12-28): one coin, called "coin", 100 in a pile. It can't be crafted and lies in no crate: it only comes from selling to traders. All
+  traders have the same fixed prices for one ingot, sell / buy: copper 2 / 4, iron 3 / 6, nickel 5 / 9, steel 5 / 9, nickel steel 12 / 20, silver 8 / 14,
+  gold 15 / 25 (`src/sim/trade.ts`; numbers chosen by Claude, free to change). They always ask more than they give, and an alloy never sells for what its
+  metals cost to buy, so nobody gets rich without digging (a test watches this).
 - Tool tiers: copper → iron → steel → nickel steel → diamond-tipped. There's no bronze (that needs tin, which isn't in the list).
 - Systems, in order of value for the owner: live market prices; geology (ores depend on rock type and biome; gold to pan in
   rivers); mining claims; processing chains (ore → crushed → smelted → ingot → alloy); minting coins at the

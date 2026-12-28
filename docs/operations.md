@@ -1,7 +1,7 @@
 # LorCraft: Operations
 
 Everything done again and again on the live server (installing it: [setup.md](setup.md), "Putting it online"). `sudo` commands run as `ubuntu`,
-everything else as `lorcraft`, after `sudo -u lorcraft -i`, in `~/lorcraft`. **LorCraft is not online yet (27 December 2026)**, so none of this has been used there.
+everything else as `lorcraft`, after `sudo -u lorcraft -i`, in `~/lorcraft`. LorCraft is online (a test world until 4 January 2027).
 
 ## Deploying new code
 
@@ -14,6 +14,9 @@ better not in the middle of a fight. If the build fails, `dist/` may be half emp
 command without `git pull`; later `git checkout main`.
 
 **Before a deploy that changes `src/gen/` once the real world exists: stop.** The land must never change (`npm test` checks the fingerprints).
+
+`git pull` does not touch the server's own designs, and a world keeps the houses it began with. New village designs need both: copy them
+(`cp designs/{long-house,square-house,churchwithbell,well}.json data/designs/`) and begin a new world ("Starting the real world"; a test world with `--test`).
 
 ## pm2
 
@@ -53,7 +56,7 @@ Everybody makes a new account; the owner first. The world's name and its houses 
 ## Test commands
 
 Only when the server was started with `--test`, and only for the admin, in the chat: `/give iron_ingot 10`, `/time night`, `/time day`, `/heal`, `/hurt 5`,
-`/animal cow`, `/village` (takes everybody to the first village). Never in the real world.
+`/animal cow`, `/village` (takes everybody to the first village), `/grow` (every sapling becomes a tree). Never in the real world.
 
 ## Backups and going back
 

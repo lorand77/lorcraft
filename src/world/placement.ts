@@ -9,6 +9,7 @@ export interface Cells { get(x: number, y: number, z: number): number; inside(x:
 export interface Body { x: number; y: number; z: number; half: number; tall: number }      // feet in the middle of the bottom
 
 const CACTUS = blockId('cactus'), WORMS = blockId('glow_worms');
+const SAPLINGS = new Set(['oak', 'birch', 'spruce'].map(w => blockId(`${w}_sapling`))), SOIL = new Set([blockId('grass'), blockId('dirt')]);
 const edit = (w: Cells, x: number, y: number, z: number, to: number): Edit => ({ x, y, z, from: w.get(x, y, z), to });
 /** The compass side the player looks towards: 0 north, 1 east, 2 south, 3 west. */
 export const facingOf = (yaw: number): number => ((Math.round(yaw / (Math.PI / 2)) % 4) + 4) % 4;
@@ -107,6 +108,7 @@ export function placeEdits(w: Cells, h: Hit, id: number, yaw: number, body: Body
   if (!free(w, x, y, z)) return [];
 
   if ((kind === 'plant' || kind === 'rail') && !OPAQUE[w.get(x, y - 1, z)]) return [];
+  if (SAPLINGS.has(id) && !SOIL.has(idOf(w.get(x, y - 1, z)))) return [];        // a tree needs earth
   if (kind === 'rail') return railEdits(w, x, y, z, id, face);
   let cell = makeCell(id);
   const ground = (inPlant && !onMoss) || h.ny !== 0;

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { Bag, CRATE, CRATE_SIZE, GRID, HAND, PLACES } from '../src/sim/bag.ts';
 import { crafted, groupOf, layout, RECIPES } from '../src/sim/craft.ts';
-import { allItems, cleanStack, digTime, dropsOf, gives, itemOf, SMELT, type Slot, type Stack } from '../src/sim/items.ts';
+import { allItems, ALLOYS, cleanStack, digTime, dropsOf, gives, itemOf, SMELT, type Slot, type Stack } from '../src/sim/items.ts';
 import { defOf, prop } from '../src/world/blocks.ts';
 import { breakEdits, placeEdits } from '../src/world/placement.ts';
 import { blockId, flat, put, textToCell } from './helpers.ts';
@@ -26,8 +26,8 @@ test('a recipe works anywhere in the grid and mirrored, but not with something e
 test('everything you need can be made from what lies around', () => {
   const have = new Set(allItems().filter(i => i.block !== undefined && dropsOf(textToCell(i.id), ['iron_pickaxe', 1], () => 0.5).length > 0 && /^(oak_log|birch_log|spruce_log|dirt|sand|gravel|clay|limestone|.*_ore|.*flower|tall_grass|dry_bush|basalt|obsidian|cactus|snow|ice)$/.test(i.id)).map(i => i.id));
   for (const id of ['cobblestone', 'coal', 'emerald', 'diamond', 'white_cloth', 'leather']) have.add(id);
-  for (let more = true; more;) { more = false; for (const r of RECIPES) if (!have.has(r.out[0]) && [...(r.any ?? Object.values(r.key!))].every(q => q === '#planks' ? have.has('oak_planks') : q === '#cloth' || have.has(q))) { have.add(r.out[0]); more = true; } for (const [a, b] of Object.entries(SMELT)) if (have.has(a) && !have.has(b)) { have.add(b); more = true; } }
-  for (const id of ['workbench', 'furnace', 'crate', 'torch', 'bed', 'iron_pickaxe', 'rail', 'glass_pane', 'plaster', 'roof_tiles_stairs', 'stone_bricks', 'marble', 'ladder', 'oak_door']) assert.ok(have.has(id), id);
+  for (let more = true; more;) { more = false; for (const r of RECIPES) if (!have.has(r.out[0]) && [...(r.any ?? Object.values(r.key!))].every(q => q === '#planks' ? have.has('oak_planks') : q === '#cloth' || have.has(q))) { have.add(r.out[0]); more = true; } for (const [a, b] of Object.entries(SMELT)) if (have.has(a) && !have.has(b)) { have.add(b); more = true; } for (const a of ALLOYS) if (a.of.every(q => have.has(q)) && !have.has(a.out)) { have.add(a.out); more = true; } }
+  for (const id of ['workbench', 'furnace', 'crate', 'torch', 'bed', 'iron_pickaxe', 'steel_pickaxe', 'nickel_steel_sword', 'rail', 'glass_pane', 'plaster', 'roof_tiles_stairs', 'stone_bricks', 'marble', 'ladder', 'oak_door']) assert.ok(have.has(id), id);
 });
 
 test('the bag: pick up, half, one, swap, onto the same, throw, close', () => {

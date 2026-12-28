@@ -48,7 +48,7 @@ export interface UiActions {
   load(name: string, clear: boolean): Promise<void>;
   list(): Promise<DesignInfo[]>;
 }
-export type Screen = 'none' | 'start' | 'blocks' | 'designs' | 'settings' | 'bag' | 'chat' | 'dead';
+export type Screen = 'none' | 'start' | 'blocks' | 'designs' | 'settings' | 'bag' | 'trade' | 'chat' | 'dead';
 
 export class Ui {
   screen: Screen = 'start';

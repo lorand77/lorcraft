@@ -21,18 +21,22 @@ for (const b of BLOCKS) if (!NOT_CARRIED.has(b.name)) ITEMS.set(b.name, { id: b.
 const add = (id: string, label: string, more: Partial<Item> = {}): void => { ITEMS.set(id, { id, label, max: 64, tex: `item_${id}`, ...more }); };
 
 add('stick', 'Stick'); add('coal', 'Coal'); add('emerald', 'Emerald'); add('diamond', 'Diamond'); add('leather', 'Leather'); add('feather', 'Feather');
-export const METALS = ['copper', 'iron', 'gold', 'silver', 'nickel'];
-for (const m of METALS) add(`${m}_ingot`, `${m[0].toUpperCase()}${m.slice(1)} ingot`);
+export const METALS = ['copper', 'iron', 'gold', 'silver', 'nickel', 'steel', 'nickel_steel'];
+for (const m of METALS) add(`${m}_ingot`, `${m[0].toUpperCase()}${m.slice(1).replace('_', ' ')} ingot`);
+/** Nobody can make coins: they only come from selling to traders (sim/trade.ts). */
+add('coin', 'Coin', { max: 100 });
 add('bucket', 'Bucket', { max: 16 }); add('water_bucket', 'Bucket of water', { max: 1 }); add('lava_bucket', 'Bucket of lava', { max: 1 });
 add('apple', 'Apple', { food: 4 }); add('berries', 'Berries', { food: 2 });
 for (const [m, L, raw, cooked] of [['beef', 'Beef', 3, 9], ['mutton', 'Mutton', 2, 7], ['chicken', 'Chicken', 2, 6]] as const) { add(m, `Raw ${L.toLowerCase()}`, { food: raw }); add(`cooked_${m}`, L, { food: cooked }); }
 
-/** Wood, stone, copper, iron. Steel, nickel steel and diamond-tipped tools come with milestone 5. */
+/** Wood, stone, copper, iron, steel, nickel steel. Diamond-tipped tools may come later. */
 export const TIERS: { id: string; label: string; from: string; tier: number; speed: number; uses: number; damage: number }[] = [
   { id: 'wooden', label: 'Wooden', from: '#planks', tier: 0, speed: 2, uses: 60, damage: 4 },
   { id: 'stone', label: 'Stone', from: 'cobblestone', tier: 1, speed: 4, uses: 130, damage: 5 },
   { id: 'copper', label: 'Copper', from: 'copper_ingot', tier: 2, speed: 5, uses: 190, damage: 6 },
-  { id: 'iron', label: 'Iron', from: 'iron_ingot', tier: 3, speed: 6.5, uses: 280, damage: 7 }];
+  { id: 'iron', label: 'Iron', from: 'iron_ingot', tier: 3, speed: 6.5, uses: 280, damage: 7 },
+  { id: 'steel', label: 'Steel', from: 'steel_ingot', tier: 4, speed: 8, uses: 520, damage: 8 },
+  { id: 'nickel_steel', label: 'Nickel steel', from: 'nickel_steel_ingot', tier: 5, speed: 9.5, uses: 950, damage: 9 }];
 export const TOOLS: ToolKind[] = ['pickaxe', 'axe', 'shovel', 'sword'];
 for (const t of TIERS) for (const k of TOOLS) add(`${t.id}_${k}`, `${t.label} ${k}`, { max: 1, tool: { kind: k, tier: t.tier, speed: t.speed, uses: t.uses, damage: k === 'sword' ? t.damage : k === 'axe' ? t.damage - 1 : 2 } });
 
@@ -78,7 +82,7 @@ export function dropsOf(cell: number, held: Slot, chance: () => number): Stack[]
   if (!gives(cell, held)) return [];
   if (d.kind === 'door' && prop(cell, 'part')) return [];                    // the lower half gives the door
   if (d.kind === 'bed' && prop(cell, 'part')) return [];
-  if (n.endsWith('_leaves')) { const q = chance(); return q < (n === 'oak_leaves' ? 0.07 : 0) ? [['apple', 1]] : q < 0.15 ? [['stick', 1]] : q < 0.4 ? [[n, 1]] : []; }
+  if (n.endsWith('_leaves')) { const q = chance(); return q < (n === 'oak_leaves' ? 0.07 : 0) ? [['apple', 1]] : q < 0.15 ? [['stick', 1]] : q < 0.23 ? [[n.replace('leaves', 'sapling'), 1]] : q < 0.4 ? [[n, 1]] : []; }
   if (n === 'stone') return [['cobblestone', 1]];
   if (n === 'grass') return [['dirt', 1]];
   if (n === 'coal_ore') return [['coal', 1 + Math.floor(chance() * 2)]];
@@ -91,7 +95,7 @@ export function dropsOf(cell: number, held: Slot, chance: () => number): Stack[]
 /** The hurt a hit with this does, of 20. */
 export const damageOf = (held: Slot): number => (held && ITEMS.get(held[0])?.tool?.damage) || 1;
 
-// ---------- the furnace: put ore and coal in, take the result out ----------
+// ---------- the furnace: things to melt on top, fuel below, the result comes out at the side ----------
 export const SMELT: Record<string, string> = {
   copper_ore: 'copper_ingot', iron_ore: 'iron_ingot', gold_ore: 'gold_ingot', silver_ore: 'silver_ingot', nickel_ore: 'nickel_ingot',
   sand: 'glass', cobblestone: 'stone', clay: 'bricks', stone_bricks: 'cracked_stone_bricks', limestone: 'marble',
@@ -101,8 +105,22 @@ export const SMELT: Record<string, string> = {
 export const FUEL: Record<string, number> = { coal: 8, coal_block: 80, stick: 1 };
 for (const w of ['oak', 'birch', 'spruce']) { FUEL[`${w}_log`] = 4; FUEL[`${w}_planks`] = 2; }
 export const SMELT_SECONDS = 4;
-/** What is in a furnace. `t`: when the piece in the fire is ready (server time, 0 = the fire is out). */
-export interface Oven { in: Slot; out: Slot; fuel: number; t: number }
+/** Two things melted together. */
+export const ALLOYS: { of: [string, string]; out: string }[] = [
+  { of: ['iron_ingot', 'coal'], out: 'steel_ingot' }, { of: ['steel_ingot', 'nickel_ingot'], out: 'nickel_steel_ingot' }];
+/** The places in a furnace: what melts, what melts with it, the fuel, what is ready. */
+export const MELT = 0, MIX = 1, FIRE = 2, READY = 3, OVEN_SIZE = 4;
+/** A furnace. `fuel`: how many things the piece in the fire is still good for. `t`: when the next one is ready (server time, 0 = the fire is out). */
+export interface Oven { s: Slot[]; fuel: number; t: number; /** What it is making. */ makes?: string }
+/** May this go there? Nothing can be put where the result comes out. */
+export const ovenTakes = (place: number, id: string): boolean => place === FIRE ? FUEL[id] > 0 : place !== READY && (!!SMELT[id] || ALLOYS.some(a => a.of.includes(id)));
+/** What comes out of the two upper places, and what one piece of it uses up. */
+export function melts(s: readonly Slot[]): { out: string; from: number[] } | null {
+  const a = s[MELT]?.[0], b = s[MIX]?.[0], both = ALLOYS.find(q => (q.of[0] === a && q.of[1] === b) || (q.of[0] === b && q.of[1] === a));
+  return both ? { out: both.out, from: [MELT, MIX] } : a && SMELT[a] ? { out: SMELT[a], from: [MELT] } : b && SMELT[b] ? { out: SMELT[b], from: [MIX] } : null;
+}
+/** Is there room for one more of these where the result comes out? */
+export const hasRoom = (s: readonly Slot[], out: string): boolean => !s[READY] || (s[READY][0] === out && s[READY][1] < ITEMS.get(out)!.max);
 
 /** Is this really a stack somebody could have? (For everything that is stored.) */
 export function cleanStack(v: unknown): Slot {

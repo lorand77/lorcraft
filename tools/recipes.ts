@@ -2,7 +2,7 @@
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { RECIPES } from '../src/sim/craft.ts';
-import { FUEL, itemOf, SMELT } from '../src/sim/items.ts';
+import { ALLOYS, FUEL, itemOf, SMELT } from '../src/sim/items.ts';
 
 const name = (id: string): string => id === '#planks' ? 'any planks' : id === '#cloth' ? 'any cloth' : itemOf(id)!.label.toLowerCase();
 const made = (id: string, n: number): string => `**${itemOf(id)!.label}**${n > 1 ? ` (${n})` : ''}`;
@@ -31,8 +31,10 @@ ${mix.join('\n')}
 
 ## Furnace
 
-Hold it and use the furnace, then hold fuel and use the furnace again. Use it once more to take out what is ready.
+Use the furnace: what melts goes on top, coal or wood below the flames, and the result comes out at the side.
+Two things side by side melt together.
 
+${ALLOYS.map(a => `- ${a.of.map(q => itemOf(q)!.label).join(' + ')} → ${itemOf(a.out)!.label}`).join('\n')}
 ${Object.entries(SMELT).map(([a, b]) => `- ${itemOf(a)!.label} → ${itemOf(b)!.label}`).join('\n')}
 
 Fuel, and for how many things one piece lasts: ${Object.entries(FUEL).map(([a, n]) => `${name(a)} ${n}`).join(', ')}.

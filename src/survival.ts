@@ -7,11 +7,13 @@ import { DAY_PART, DAY_SECONDS, FULL, isNight, type Health, type Survival as Sta
 import { shirtOf, type Beast, type Person } from './render/people.ts';
 import type { Extras, Lying } from './render/renderer.ts';
 import { ANIMALS } from './sim/animals.ts';
-import { Bag, HAND, type Op } from './sim/bag.ts';
-import { digTime, gives, itemOf, labelOf, type Slot } from './sim/items.ts';
+import { Bag, CRATE, HAND, type Op } from './sim/bag.ts';
+import { trade } from './sim/trade.ts';
+import { digTime, FIRE, gives, itemOf, labelOf, MELT, MIX, READY, type Slot } from './sim/items.ts';
 import type { Intent } from './sim/player.ts';
 import { TUNE } from './sim/player.ts';
 import { BagWindow } from './ui/bagWindow.ts';
+import { TradeWindow } from './ui/tradeWindow.ts';
 import { Hud } from './ui/hud.ts';
 import type { Label } from './ui/labels.ts';
 import { play, type Sound } from './ui/sound.ts';
@@ -32,7 +34,8 @@ const USABLE = new Set(['crate', 'workbench', 'furnace', 'bed', 'berry_bush', 'g
 const WAYS = ['north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west'];
 const CHAT = ['Nice weather for building.', 'Mind the wells, they are deep.', 'Lock your door? We only have the one road.', 'Iron needs a stone pickaxe, at least.', 'Put ore in a furnace, then coal. Not the other way round. Well, that works too.',
   'You can sleep the night away, if half of you do.', 'My back hurts from all this standing.', 'Good apples in those oaks.', 'Take torches if you go down there.', 'Cows, sheep, chickens. That is the whole news.'];
-const TRADE = ['Not open yet. Come back later.', 'I am still counting my stock.', 'Soon you can buy things here.'];
+const TRADE = ['Metals, bought and sold!', 'Good ingots, fair prices.', 'Steel pays better than iron.', 'I pay in coins, and only in coins.', 'What did you dig up today?'];
+type Fired = Extract<ToBrowser, { t: 'fire' }> & { since: number };
 
 /** Where a ray meets a standing box, or Infinity. */
 function reachBox(e: Ray, d: Ray, x: number, y: number, z: number, half: number, tall: number): number {
@@ -42,12 +45,12 @@ function reachBox(e: Ray, d: Ray, x: number, y: number, z: number, half: number,
 }
 
 export class Life {
-  readonly bag = new Bag(); me: Health; readonly hud: Hud; readonly window: BagWindow;
+  readonly bag = new Bag(); me: Health; readonly hud: Hud; readonly window: BagWindow; readonly stall: TradeWindow;
   private readonly g: Game; private readonly grave: boolean;
   /** Goes up with everything that changes the bag; an answer with an older number is out of date. */
   private n = 0;
   private clockAt: number; private clockWhen = performance.now();
-  private readonly mobs = new Map<number, Mob>(); private readonly things = new Map<number, Lying & { n: number; from: number; born: number }>(); private caught: (Lying & { when: number })[] = []; private readonly fires = new Map<string, Extract<ToBrowser, { t: 'fire' }>>();
+  private readonly mobs = new Map<number, Mob>(); private readonly things = new Map<number, Lying & { n: number; from: number; born: number }>(); private caught: (Lying & { when: number })[] = []; private readonly fires = new Map<string, Fired>(); /** The open furnace. */ private openAt = '';
   private wasOpen = false; private askedUp = 0; private askedLife = 0; private named = false;
   // digging, building, eating
   private at = ''; private done = 0; private knock = 0; private rest = 0; private swing = 1; private eating = 0; private wait = 0; private told = 0;
@@ -59,7 +62,8 @@ export class Life {
     this.g = g; this.grave = start.grave; this.me = start.me; this.clockAt = start.clock; this.bag.s = start.s;
     this.hud = new Hud(t => g.net!.say({ t: 'say', text: t }), () => g.back(), () => { this.askedLife = performance.now(); g.net!.say({ t: 'respawn' }); g.back(); });
     this.window = new BagWindow(() => this.bag, o => this.op(o), () => g.back(), () => g.phone);
-    g.ui.addScreen('bag', this.window.root); g.ui.addScreen('chat', this.hud.chat); g.ui.addScreen('dead', this.hud.dead);
+    this.stall = new TradeWindow(() => this.bag, (what, sell, of) => this.trade(what, sell, of), () => g.back());
+    g.ui.addScreen('bag', this.window.root); g.ui.addScreen('trade', this.stall.root); g.ui.addScreen('chat', this.hud.chat); g.ui.addScreen('dead', this.hud.dead);
     for (const [name, text] of start.said) this.hud.say(name, text, name ? shirtOf(name) : '');
     this.hud.health(this.me, g.net!.world.name, this.grave); g.touch.mining = true; g.controls.runKey = 'KeyR';
   }
@@ -73,10 +77,10 @@ export class Life {
     if (m.t === 'resume') {
       const l = m.life; if (!l) return;
       this.n = 0; this.bag.s = l.s; this.bag.crate = null; this.bag.wide = false; this.me = l.me; this.setClock(l.clock); this.mobs.clear(); this.things.clear(); this.fires.clear();
-      this.wasOpen = false; if (this.g.ui.screen === 'bag') this.g.back();                      // the server has closed it too
+      this.wasOpen = false; if (this.g.ui.screen === 'bag' || this.g.ui.screen === 'trade') this.g.back();                      // the server has closed it too
       this.health(); this.redraw();
     } else if (m.t === 'bag') { if (m.n !== this.n) return; this.bag.s = m.s; this.bag.crate = m.crate; this.redraw(); }
-    else if (m.t === 'open') { if (m.what === 'none') { if (this.g.ui.screen === 'bag') this.g.back(); return; } this.bag.wide = m.what === 'bench'; this.openBag(); }
+    else if (m.t === 'open') { if (m.what === 'none') { if (this.g.ui.screen === 'bag') this.g.back(); return; } this.bag.wide = m.what === 'bench'; this.openAt = m.at ?? ''; this.openBag(); }
     else if (m.t === 'me') {
       const was = this.me; this.me = m.me; this.health();
       if (m.hurt && !m.me.dead) { this.hud.hurt(); this.sound('hurt'); } if (m.me.dead && !was.dead) this.sound('death');
@@ -95,7 +99,7 @@ export class Life {
       const p = this.g.player, now = performance.now();
       for (const [id, x, y, z, item, n, from] of m.l) this.things.set(id, { item, x, y, z, yaw: 0, size: itemOf(item)?.tex ? 0.42 : 0.28, light: 1, n, from, born: now });
       let near = false; for (const id of m.gone) { const t = this.things.get(id); if (t && Math.hypot(t.x - p.x, t.z - p.z) < 2.6 && Math.abs(t.y - p.y) < 3 && !m.l.some(q => q[4] === t.item)) { near = true; this.caught.push({ ...t, y: t.y + .24, when: now }); } this.things.delete(id); } if (near) this.sound('pick');
-    } else if (m.t === 'fire') { const k = `${m.x},${m.y},${m.z}`; if (m.in || m.out || m.fuel) this.fires.set(k, m); else this.fires.delete(k); }
+    } else if (m.t === 'fire') { const k = `${m.x},${m.y},${m.z}`; if (m.fuel || m.s.some(s => s)) this.fires.set(k, { ...m, since: performance.now() }); else this.fires.delete(k); }
     else if (m.t === 'said') this.hud.say(m.name, m.text, m.name ? shirtOf(m.name) : '');
   }
   private setClock(at: number): void { this.clockAt = at; this.clockWhen = performance.now(); }
@@ -104,12 +108,17 @@ export class Life {
   others(e: number[]): void { if (e.length > 12) return; const w = this.g.world; for (let i = 0; i < e.length; i += 4) if (w.ready(e[i], e[i + 2])) { const was = w.get(e[i], e[i + 1], e[i + 2]); if (defOf(was).kind === 'liquid' || defOf(e[i + 3]).kind === 'liquid') continue; if (idOf(was) !== idOf(e[i + 3])) { this.sound(e[i + 3] ? 'put' : 'dig', e[i], e[i + 1], e[i + 2]); return; } } }
 
   // ---------- the bag ----------
-  redraw(): void { this.window.show(this.g.ui.screen === 'bag'); this.g.ui.slots(this.bag.s.slice(0, 9), this.g.slot, this.named); this.named = false; }
+  redraw(): void { this.window.show(this.g.ui.screen === 'bag'); if (this.g.ui.screen === 'trade') this.stall.show(); this.g.ui.slots(this.bag.s.slice(0, 9), this.g.slot, this.named); this.named = false; }
   select(): void { this.named = true; this.redraw(); }
   private op(o: Op): void {
+    if (o[0] === 'click' && this.bag.oven && o[1] >= CRATE && this.bag.s[HAND]?.[0] === 'aluminium_ore') this.note('This fire is not hot enough for aluminium. That needs electricity.');
     if (!this.online) return; this.n++; const r = o[0] === 'make' ? this.bag.result : null; this.bag.do(o); this.g.net!.say({ t: 'op', n: this.n, op: o }); if (r) this.sound('put'); this.redraw();
   }
   private openBag(): void { this.wasOpen = true; this.g.openScreen('bag'); this.redraw(); }
+  private trade(what: string, sell: boolean, of: number): void {
+    if (!this.online) return; const n = trade(this.bag, what, sell, of); if (!n) { this.note(sell ? 'There is no room for coins in your bag' : 'There is no room in your bag'); return; }
+    this.n++; this.g.net!.say({ t: 'trade', n: this.n, what, sell, of: n }); this.sound('coin'); this.redraw();
+  }
   private openChat(): void { this.g.openScreen('chat'); this.hud.focusChat(); }
   /** A key while playing. */
   key(code: string): void {
@@ -125,6 +134,7 @@ export class Life {
       else if (/^Digit[1-9]$/.test(code) && o >= 0 && !this.bag.s[HAND]) { this.op(['click', o, false]); this.op(['click', +code[5] - 1, false]); if (this.bag.s[HAND]) this.op(['click', o, false]); }
       return true;
     }
+    if (s === 'trade') { if (code === 'Escape' || code === 'KeyE') { e.preventDefault(); this.g.back(); } return true; }
     return s === 'chat' || s === 'dead';
   }
   press(w: string): void { if (w === 'bag') this.key('KeyE'); else if (w === 'chat') this.key('KeyT'); }
@@ -175,6 +185,7 @@ export class Life {
     if (h && item?.block) {
       const p = g.player, e = placeEdits(g.world, h, item.block, g.controls.yaw, { x: p.x, y: p.y, z: p.z, half: TUNE.half, tall: TUNE.tall });
       if (e.length) { this.swing = 0; this.act('put', h, e); this.bag.take(g.slot); this.sound('put'); this.redraw(); }
+      else if (first && held![0].endsWith('_sapling')) this.note('A sapling needs grass or dirt to grow on');
     } else if (h && finger) this.note('Hold your finger still to dig');
   }
   /** Fill a bucket or pour it out. It is aimed at water and lava, which hands otherwise reach through. */
@@ -222,6 +233,7 @@ export class Life {
     const said = Math.floor(performance.now() / 4000) + v.seed; let text = (v.trader ? TRADE : CHAT)[Math.abs(said) % (v.trader ? TRADE : CHAT).length];
     if (!v.trader && Math.abs(said) % 3 === 0) text = this.tip(Math.abs(said) % 2 ? 'mine' : 'crater', v) ?? text;
     this.talk.set(v, { text, until: performance.now() + 5000 });
+    if (v.trader && this.online) { this.stall.greet(v.name, text); this.g.openScreen('trade'); this.redraw(); }
   }
   /** Which way to the nearest mine or crater. */
   private tip(kind: SiteKind, v: Villager): string | null {
@@ -251,6 +263,7 @@ export class Life {
     if (this.wasOpen && s !== 'bag') { this.wasOpen = false; this.op(['close']); }
     if (this.me.dead && s !== 'dead' && s !== 'start' && s !== 'settings' && now - this.askedLife > 1500) g.openScreen('dead');
     if (!this.me.dead && s === 'dead') g.back();
+    if (s === 'bag') this.window.heat(this.fires.get(this.openAt) ?? null);
     g.renderer.clock = this.clock; this.meet(t);
     const done = this.hands(dt, playing), a = this.aim.hit, labels: Label[] = [], people: Person[] = [], beasts: Beast[] = [], things: Lying[] = [];
     for (const [id, m] of this.mobs) {
@@ -269,7 +282,7 @@ export class Life {
       if (d < 7 || (talk && d < 16)) labels.push({ key: `v${v.x},${v.z}`, x: v.x, y: v.y + (v.sitting ? 1.75 : 2.15), z: v.z, text: talk ? `${v.name}: ${talk.text}` : v.trader ? `${v.name}, trader` : v.name, color: '#8a7a5a' });
     }
     for (const [k, f] of this.fires) if (Math.hypot(f.x + .5 - p.x, f.y - p.y, f.z + .5 - p.z) < 5) labels.push({ key: `f${k}`, x: f.x + .5, y: f.y + 1.2, z: f.z + .5, color: '#c8752a',
-      text: [f.in && `${f.in[1]} ${labelOf(f.in)}`, f.out && `${f.out[1]} ${labelOf(f.out)} ready`, f.fuel ? `fire for ${f.fuel} more` : 'no fuel'].filter(Boolean).join(' · ') });
+      text: [...[f.s[MELT], f.s[MIX]].map(s => s && `${s[1]} ${labelOf(s)}`), f.s[READY] && `${f.s[READY][1]} ${labelOf(f.s[READY])} ready`, f.left ? '' : f.fuel || f.s[FIRE] ? 'waiting' : 'no fuel'].filter(Boolean).join(' · ') });
     let crack: Extras['crack'] = null;
     if (a && done !== null) { const b = boxesOf(a.cell, (x, y, z) => g.world.get(a.x + x, a.y + y, a.z + z)), o = [a.x, a.y, a.z]; if (b.length) crack = { lo: o.map((v, i) => v + Math.min(...b.map(q => q[i])) / 16), hi: o.map((v, i) => v + Math.max(...b.map(q => q[i + 3])) / 16), done }; }
     const h = this.held;

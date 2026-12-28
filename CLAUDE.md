@@ -1,8 +1,8 @@
 # LorCraft
 
 A browser block-building game for three friends: TypeScript + Vite and our own WebGL2 renderer in the browser, Node 24 + `ws` +
-`node:sqlite` on the server. Milestones 1 (engine, structure designer), 2 (generated world, light, structures), 3 (online, phone controls) and 4
-(survival) are built. LorSpeed, LorConquest, LorCiv and LorChess (folders beside this one, github.com/lorand77) are the models for conventions.
+`node:sqlite` on the server. Milestones 1 (engine, structure designer), 2 (generated world, light, structures), 3 (online, phone controls), 4
+(survival) and 5 (metals, traders) are built. LorSpeed, LorConquest, LorCiv and LorChess (folders beside this one, github.com/lorand77) are the models for conventions.
 
 ## Read first
 
@@ -58,7 +58,7 @@ npm run design      # for designing: a finished copy on http://localhost:5175 th
 npm run dev         # for coding: http://localhost:5174, reloads on every change
 npm run online      # builds and starts the game server on http://localhost:5180 (-- --host: also from other machines)
 npm start           # the same without building; docs/setup.md has the real server
-                    # -- --build: no survival, everybody builds freely   -- --test: test commands in the chat (/give /time /heal /hurt /animal /village)
+                    # -- --build: no survival, everybody builds freely   -- --test: test commands in the chat (/give /time /heal /hurt /animal /village /grow)
 npm test            # rules, physics, faces, server (node --test)
 npm run typecheck
 npm run playtest    # real browser, real keys, about 30 s; pictures in shots/; never touches designs/ or data/
@@ -66,6 +66,7 @@ npm run playtest:world  # the same for the generated world, about a minute; pict
 npm run playtest:online # a PC and a phone (real touches) on the real server, temporary data, about 40 s; pictures shots/o-*.png
 npm run playtest:survival # survival: a PC and a phone, about a minute; pictures shots/s-*.png. The online and survival tests one after the other.
 npm run playtest:water  # water, lava, buckets, recipe book, things on the ground, glow moss and glow-worms; about a minute and a quarter; pictures shots/f-*.png
+npm run playtest:metals # the furnace window, steel, traders, saplings; about 40 s; pictures shots/m-*.png
 npm run load -- 3 20    # processor, memory and data for 3 simulated players, 20 s, temporary data
 npm run map -- NAME 4000  # a world from above and a cut through it, in shots/ (for judging the generator; never in the game)
 npm run land        # how steep the land is, how wide the rivers are
@@ -77,7 +78,7 @@ npm run password -- NAME NEW  # for a player who forgot theirs
 scripts/backup.sh     # only on the live server: the nightly copy to B2 (tools/backup.ts makes it)
 ```
 
-`npm test`, `npm run typecheck` and all five play tests pass before anything is called done. Look at the pictures.
+`npm test`, `npm run typecheck` and all six play tests pass before anything is called done. Look at the pictures.
 At most two play tests at once: with three, clicks time out and tests fail for no reason (tried 2026-12-26). Start them a few seconds
 apart: Vite refuses two builds at the same moment.
 Run the play test in its own scope: `systemd-run --user --scope -q -p MemoryMax=2500M -p MemorySwapMax=0 nice -n 10 npm run playtest`. The VM has
@@ -92,14 +93,15 @@ In survival the server puts you back after a jump of more than about 40 blocks: 
 src/world/    blocks.ts (list, states), shapes.ts (boxes of stairs, fences...), world.ts (sections, undo),
               light.ts (daylight and lamps), raycast.ts (aiming), placement.ts (break, place, open), design.ts (design files, turning, pasting)
 src/gen/      noise.ts, land.ts (heights, climate, biomes), sites.ts (where structures go, also later ones, the first village),
-              structures.ts (mines, geodes, craters, fossils), village.ts (villages and who lives there), generate.ts (makes one 16x16 column; `start`: where players begin)
-src/sim/      player.ts (walk, jump, swim, climb, fly; 60 steps a second), items.ts (items, tools, digging, furnace), craft.ts (recipes),
+              trees.ts (their shapes, also from saplings), structures.ts (mines, geodes, craters, fossils), village.ts (villages and who lives there), generate.ts (makes one 16x16 column; `start`: where players begin)
+src/sim/      player.ts (walk, jump, swim, climb, fly; 60 steps a second), items.ts (items, tools, digging, furnace, alloys), craft.ts (recipes),
+              trade.ts (what traders buy and sell),
               bag.ts (every move in the bag), animals.ts (kinds),
               flow.ts (running water and lava)
 src/render/   textures.ts, mesher.ts (visible faces per 16x16x16 section), renderer.ts (WebGL2), math.ts
               people.ts (players, villagers, animals), itemMesh.ts (things in the hand and on the ground), sky.ts (day and night)
 src/input/    controls.ts (keyboard, mouse), touch.ts (phones)
-src/ui/       ui.ts, bagWindow.ts (bag, workbench, crate, recipe book), hud.ts (health, chat, dying), sound.ts, login.ts, labels.ts (names over heads), icons.ts, style.css       src/settings.ts  presets
+src/ui/       ui.ts, bagWindow.ts (bag, workbench, crate, furnace, recipe book), tradeWindow.ts, hud.ts (health, chat, dying), sound.ts, login.ts, labels.ts (names over heads), icons.ts, style.css       src/settings.ts  presets
 src/net/      protocol.ts (every message, both sides), net.ts (the browser's side: own changes at once, reconnecting)
 server/       main.ts, server.ts (pages, accounts, designs), live.ts (who is where, who changes what), survival.ts (bags, health, crates, night...), animals.ts, world.ts, store.ts (SQLite, backups), accounts.ts
 src/worker.ts makes columns and faces beside the game   src/stream.ts  loads and forgets columns around the player

@@ -418,6 +418,70 @@ M
 /
 ```
 
+**Steel pickaxe**: M = steel ingot, / = stick
+
+```
+M M M
+. / .
+. / .
+```
+
+**Steel axe**: M = steel ingot, / = stick
+
+```
+M M
+M /
+. /
+```
+
+**Steel shovel**: M = steel ingot, / = stick
+
+```
+M
+/
+/
+```
+
+**Steel sword**: M = steel ingot, / = stick
+
+```
+M
+M
+/
+```
+
+**Nickel steel pickaxe**: M = nickel steel ingot, / = stick
+
+```
+M M M
+. / .
+. / .
+```
+
+**Nickel steel axe**: M = nickel steel ingot, / = stick
+
+```
+M M
+M /
+. /
+```
+
+**Nickel steel shovel**: M = nickel steel ingot, / = stick
+
+```
+M
+/
+/
+```
+
+**Nickel steel sword**: M = nickel steel ingot, / = stick
+
+```
+M
+M
+/
+```
+
 **Copper block**: M = copper ingot
 
 ```
@@ -666,8 +730,11 @@ Up to 4 things also in the bag.
 
 ## Furnace
 
-Hold it and use the furnace, then hold fuel and use the furnace again. Use it once more to take out what is ready.
+Use the furnace: what melts goes on top, coal or wood below the flames, and the result comes out at the side.
+Two things side by side melt together.
 
+- Iron ingot + Coal → Steel ingot
+- Steel ingot + Nickel ingot → Nickel steel ingot
 - Copper ore → Copper ingot
 - Iron ore → Iron ingot
 - Gold ore → Gold ingot

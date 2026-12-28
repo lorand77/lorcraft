@@ -28,7 +28,7 @@ def play(browser, start_server, invite, watch):
 
     # a villager says something
     pc.mouse.move(640, 360)
-    v = pg("(() => { const v = game.life.villagers.find(v => v.trader) || game.life.villagers[0]; return [v.x, v.y, v.z, v.yaw]; })()")
+    v = pg("(() => { const v = game.life.villagers.find(v => !v.trader); return [v.x, v.y, v.z, v.yaw]; })()")
     prun(f"game.player.teleport({v[0]} + Math.sin({v[3]}) * 2.9, {v[1]} + .1, {v[2]} - Math.cos({v[3]}) * 2.9); game.controls.yaw = {v[3]} + Math.PI; game.controls.pitch = -.12"); pc.wait_for_timeout(1200)
     pc.mouse.click(640, 360, button="right"); pc.wait_for_timeout(300); shot(pc, "04-villager"); check("villagers talk", ":" in pc.inner_text("#names"), pc.inner_text("#names"))
 
@@ -47,22 +47,22 @@ def play(browser, start_server, invite, watch):
     # crafting by hand: log -> planks -> workbench
     say("/give oak_log 6"); pc.keyboard.press("e"); pc.wait_for_timeout(200); check("E opens the bag", pc.is_visible("#bag"))
     slot = lambda area, n: pc.locator(f"#bag .{area} .place").nth(n)
-    slot("hot", 0).click(); pc.mouse.move(400, 300); pc.locator("#bag .craft .places .place").nth(0).click(button="right"); pc.wait_for_timeout(150); check("one log in the grid makes planks", "Oak planks" in (pc.get_attribute("#bag .result", "title") or ""), pc.get_attribute("#bag .result", "title")); shot(pc, "06-bag")
-    slot("hot", 0).click(); pc.locator("#bag .result").click(); pc.locator("#bag .sides > div:nth-child(2) > .places:first-child .place").nth(0).click(); pc.wait_for_timeout(100)
+    slot("hot", 0).click(); pc.mouse.move(400, 300); pc.locator("#bag .craft .places .place").nth(0).click(button="right"); pc.wait_for_timeout(150); check("one log in the grid makes planks", "Oak planks" in (pc.get_attribute("#bag .craft .result", "title") or ""), pc.get_attribute("#bag .craft .result", "title")); shot(pc, "06-bag")
+    slot("hot", 0).click(); pc.locator("#bag .craft .result").click(); pc.locator("#bag .sides > div:nth-child(2) > .places:first-child .place").nth(0).click(); pc.wait_for_timeout(100)
     planks = pc.locator("#bag .sides > div:nth-child(2) > .places:first-child .place").nth(0); planks.click()
     for i in (0, 1, 3, 4):
         pc.locator("#bag .craft .places .place").nth(i).click(button="right")
-    pc.locator("#bag .result").click(modifiers=["Shift"]); pc.wait_for_timeout(200); check("four planks make a workbench", count(pg, "workbench") == 1, pg("game.life.bag.s.filter(s => s)"))
+    pc.locator("#bag .craft .result").click(modifiers=["Shift"]); pc.wait_for_timeout(200); check("four planks make a workbench", count(pg, "workbench") == 1, pg("game.life.bag.s.filter(s => s)"))
     pc.keyboard.press("e"); pc.wait_for_timeout(300); check("E closes it again", not pc.is_visible("#bag") and pg("game.controls.locked"))
     pc.keyboard.press(str(pg("game.life.bag.s.findIndex(s => s && s[0] === 'workbench')") + 1)); pc.mouse.click(640, 360, button="right"); pc.wait_for_timeout(250)
     say("/give stick 10"); say("/give cobblestone 20"); say("/give iron_ingot 20"); say("/give wooden_pickaxe"); pc.mouse.click(640, 360, button="right"); pc.wait_for_timeout(350)
     check("the workbench opens with 9 places", pc.is_visible("#bag") and pc.inner_text("#bag h2") == "Workbench" and pc.locator("#bag .craft .places .place:visible").count() == 9); shot(pc, "07-workbench")
     find = lambda i: pg(f"game.life.bag.s.findIndex(s => s && s[0] === '{i}')")
     ops = lambda *o: [prun(f"game.life.op({q})") for q in o]
-    ops(f"['click', {find('cobblestone')}, false]", *[f"['click', {36 + i}, true]" for i in (0, 1, 2)], "['click', 30, false]", f"['click', {find('stick')}, false]", "['click', 40, true]", "['click', 43, true]", "['click', 31, false]"); pc.wait_for_timeout(150); shot(pc, "08-pickaxe"); pc.locator("#bag .result").click(modifiers=["Shift"]); pc.wait_for_timeout(200)
+    ops(f"['click', {find('cobblestone')}, false]", *[f"['click', {36 + i}, true]" for i in (0, 1, 2)], "['click', 30, false]", f"['click', {find('stick')}, false]", "['click', 40, true]", "['click', 43, true]", "['click', 31, false]"); pc.wait_for_timeout(150); shot(pc, "08-pickaxe"); pc.locator("#bag .craft .result").click(modifiers=["Shift"]); pc.wait_for_timeout(200)
     check("a stone pickaxe", count(pg, "stone_pickaxe") == 1); pc.keyboard.press("Escape"); pc.wait_for_timeout(400); pc.click("button:text-is('Play')") if pc.is_visible("#start") else None; pc.wait_for_timeout(200)
 
-    # building, furnace, crate, next to each other
+    # a crate (furnace and trader: playtest_metals.py)
     # an animal that walked in between would get the click
     free = lambda: puntil("!game.life.aim.mob && !game.life.aim.who", 12)
 
@@ -70,17 +70,9 @@ def play(browser, start_server, invite, watch):
         say(f"/give {i}"); s = find(i)
         if s > 8:
             ops(f"['click', {s}, false]", "['click', 4, false]", f"['click', {s}, false]", "['close']"); s = 4
+        pc.mouse.move(640, 360); pc.wait_for_timeout(80)                  # moving there turns the view: before looking, not after
         prun(f"game.select({s}); game.player.teleport({gx + dx}.5, {gy}, {gz + dz + 2}.5); game.controls.yaw = 0; game.controls.pitch = -.72"); pc.wait_for_timeout(200); free()
         h = pg("[game.hit.x, game.hit.y + 1, game.hit.z]"); pc.mouse.click(640, 360, button="right"); pc.wait_for_timeout(250); return h if pg(f"game.world.get({h[0]}, {h[1]}, {h[2]})") else [h[0], h[1] - 1, h[2]]
-    fu = place("furnace", 3, 0); check("a furnace stands there", pg(f"game.world.get({fu[0]}, {fu[1]}, {fu[2]})") != 0)
-    say("/give iron_ore 5"); say("/give coal 3")
-    for i in ("iron_ore", "coal"):
-        s = find(i)
-        if s > 8:
-            ops(f"['click', {s}, false]", "['click', 5, false]", f"['click', {s}, false]", "['close']"); s = 5
-        prun(f"game.select({s})"); pc.wait_for_timeout(100); prun(f"game.life.use({{ hit: game.hit, mob: 0, who: null }}, true, false)"); pc.wait_for_timeout(300)
-    check("the furnace burns", pg("game.life.fires.size") == 1 and "Iron ore" in pc.inner_text("#names"), pc.inner_text("#names")); shot(pc, "09-furnace")
-    check("iron comes out", puntil("[...game.life.fires.values()][0].out", 6))
     cr = place("crate", 5, 0); pc.mouse.click(640, 360, button="right"); pc.wait_for_timeout(350); check("a crate opens", pc.inner_text("#bag h2") == "Crate" and pc.locator("#bag .place:visible").count() == 63); pc.locator("#bag .hot .place").nth(0).click(modifiers=["Shift"]); pc.wait_for_timeout(200); shot(pc, "10-crate")
     pc.keyboard.press("e"); pc.wait_for_timeout(300)
 

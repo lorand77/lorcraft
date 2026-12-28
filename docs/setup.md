@@ -91,7 +91,7 @@ From the environment, or from a file `.env` in the project folder (git-ignored; 
 
 ## Putting it online
 
-**Not done yet (27 December 2026); these steps have not been tried.** They follow LorSpeed, which runs on the same machine (AWS EC2 t4g.small, ARM64,
+**Done: online since 27 December 2026 at the latest**, with the nightly backup and the monitor. The steps follow LorSpeed, which runs on the same machine (AWS EC2 t4g.small, ARM64,
 2 GB; LorChess has port 3000, LorCiv 3001, LorConquest 3002, LorSpeed 3003). LorCraft gets **3004**, its own user, its own pm2 and
 `.env`. Needed first: the repo on GitHub, and the owner's yes. Commands with `sudo` run as `ubuntu`, everything else as `lorcraft`.
 

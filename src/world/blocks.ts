@@ -139,6 +139,8 @@ for (const [w, W] of WOODS) {
 add('cobblestone_wall', 'Cobblestone wall', 'Stone', 'wall', 'cobblestone');
 add('stone_bricks_wall', 'Stone brick wall', 'Stone', 'wall', 'stone_bricks');
 
+for (const [w, W] of WOODS) add(`${w}_sapling`, `${W} sapling`, 'Nature', 'plant', `${w}_sapling`);      // grows into a tree in survival (gen/trees.ts)
+
 export const defOf = (cell: number): BlockDef => BLOCKS[cell & ID_MASK] ?? BLOCKS[0];
 export function blockId(name: string): number {
   const d = byName.get(name);

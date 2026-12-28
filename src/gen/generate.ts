@@ -5,6 +5,7 @@ import { BEACH, BIRCH, DESERT, FOREST, Land, MAX_Y, MIN_Y, MOUNTAIN, OCEAN, PEAK
 import { chanceAt, hash, mix, noise2, noise3, Rng, smooth } from './noise.ts';
 import { Sites, type Site } from './sites.ts';
 import { cellNamed as c, drawFossil, drawGeode, drawMeteorite, drawMine, type Pen } from './structures.ts';
+import { drawTree, LEAF, LOG } from './trees.ts';
 import { drawVillage, forgetTurned, noBuildings, type Buildings } from './village.ts';
 
 const STONE = c('stone'), GRANITE = c('granite'), LIMESTONE = c('limestone'), BASALT = c('basalt'), DEEP = c('deep_rock');
@@ -301,7 +302,6 @@ export class WorldMaker {
   /** At most one tree per 5 x 5 square; every column draws the parts of all trees that reach into it. */
   private trees(p: Pen, shapers: readonly Site[]): void {
     const G = 5, R = 6, seed = this.seed;
-    const log = { oak: c('oak_log'), birch: c('birch_log'), spruce: c('spruce_log') }, leaf = { oak: c('oak_leaves'), birch: c('birch_leaves'), spruce: c('spruce_leaves') };
     for (let gz = Math.floor((p.z0 - R) / G); gz <= Math.floor((p.z0 + 15 + R) / G); gz++) for (let gx = Math.floor((p.x0 - R) / G); gx <= Math.floor((p.x0 + 15 + R) / G); gx++) {
       const s = hash(seed + 80, gx, 0, gz), r = new Rng(s), luck = r.next();
       if (luck > 0.8) continue;
@@ -313,33 +313,8 @@ export class WorldMaker {
       if (this.sites.near('mine', x - 8, z - 8, x + 8, z + 8).some(m => m.r)) continue;
       if (o.mountain > 0.12 && Math.abs(this.height(x + 1, z, shapers) - this.height(x - 1, z, shapers)) + Math.abs(this.height(x, z + 1, shapers) - this.height(x, z - 1, shapers)) > 4.4) continue;
       const kind = b === BIRCH ? (r.chance(0.12) ? 'oak' : 'birch') : b === TAIGA || b === SNOW || b === MOUNTAIN ? 'spruce' : r.chance(b === FOREST ? 0.16 : 0.08) ? 'birch' : 'oak';
-      const green = leaf[kind], leafAt = (a: number, y: number, d: number): void => { const w = p.get(a, y, d); if (w === AIR || defOf(w).kind === 'plant') p.put(a, y, d, green); };
-      const crown = (mx: number, my: number, mz: number, wide: number, tall: number): void => {
-        const n = Math.ceil(wide);
-        for (let y = Math.ceil(my - tall); y <= my + tall; y++) for (let a = -n; a <= n; a++) for (let d = -n; d <= n; d++) {
-          const q = (a * a + d * d) / (wide * wide) + (y - my) * (y - my) / (tall * tall);
-          if (q < 0.78 + chanceAt(s, mx + a, y, mz + d) * 0.34) leafAt(mx + a, y, mz + d);
-        }
-      };
-      let tall: number;
-      if (kind === 'spruce') {
-        tall = r.range(8, 13);
-        const wide = tall > 10 ? 3.4 : 2.7, from = r.range(2, 3);
-        for (let y = from; y <= tall + 1; y++) {
-          const w = y >= tall ? (y === tall ? 1 : 0) : wide * (1 - (y - from) / (tall + 1 - from)) + ((y - from) % 2 ? -0.35 : 0.75), n = Math.floor(w);
-          for (let a = -n; a <= n; a++) for (let d = -n; d <= n; d++) if (a * a + d * d <= w * w + 0.3) leafAt(x + a, t + y, z + d);
-        }
-      } else if (kind === 'birch') { tall = r.range(6, 9); crown(x, t + tall - 0.5, z, 2.3, 3); }
-      else if (r.chance(b === PLAINS ? 0.45 : 0.14)) {                       // a big old oak: several crowns on branches
-        tall = r.range(7, 9);
-        for (let k = 0; k < 4; k++) {
-          const a = [1, 0, -1, 0][k] * r.range(2, 3) + r.int(2), d = [0, 1, 0, -1][k] * r.range(2, 3) - r.int(2), y = t + tall - r.range(1, 3);
-          crown(x + a, y + 1, z + d, 2.6, 1.9);
-          for (let q = 1; q <= 3; q++) p.put(x + Math.round(a * q / 3), y - (q < 2 ? 1 : 0), z + Math.round(d * q / 3), log.oak);
-        }
-        crown(x, t + tall + 1, z, 3.1, 2.3);
-      } else { tall = r.range(4, 6); crown(x, t + tall, z, 2.7 + r.next() * 0.5, 2.2); }
-      for (let y = 1; y <= tall; y++) p.put(x, t + y, z, log[kind]);
+      const green = LEAF[kind], log = LOG[kind];
+      drawTree(kind, b === PLAINS ? 0.45 : 0.14, r, s, x, t, z, (a, y, d) => { const w = p.get(a, y, d); if (w === AIR || defOf(w).kind === 'plant') p.put(a, y, d, green); }, (a, y, d) => p.put(a, y, d, log));
       if (p.get(x, t, z) === GRASS) p.put(x, t, z, DIRT);
     }
   }

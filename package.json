@@ -20,6 +20,7 @@
     "playtest:online": "python3 tools/playtest_online.py",
     "playtest:survival": "python3 tools/playtest_survival.py",
     "playtest:water": "python3 tools/playtest_water.py",
+    "playtest:metals": "python3 tools/playtest_metals.py",
     "map": "node tools/worldMap.ts",
     "land": "node tools/landCheck.ts",
     "ores": "node tools/oreCount.ts",

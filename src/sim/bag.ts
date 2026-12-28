@@ -1,9 +1,9 @@
 // What a player carries, and every move they can make with it. The browser does a move at once and tells the server,
 // which does the same move on the real bag: same file, same result.
 import { crafted, groupOf, is, layout, RECIPES } from './craft.ts';
-import { cleanStack, itemOf, type Slot, type Stack } from './items.ts';
+import { cleanStack, FIRE, FUEL, itemOf, MELT, MIX, OVEN_SIZE, ovenTakes, READY, type Slot, type Stack } from './items.ts';
 
-/** Places: 0-8 hotbar, 9-35 bag, 36-44 crafting grid, 45 in the hand (on the mouse), 46-72 the open crate. */
+/** Places: 0-8 hotbar, 9-35 bag, 36-44 crafting grid, 45 in the hand (on the mouse), 46-72 the open crate, or 46-49 the open furnace. */
 export const PLACES = 36, GRID = 36, HAND = 45, SIZE = 46, CRATE = 46, CRATE_SIZE = 27;
 export type Op =
   | ['click', place: number, right: boolean]                               // pick up, put down, swap; right: half, or just one
@@ -18,6 +18,8 @@ const maxOf = (s: Stack): number => itemOf(s[0])!.max;
 export class Bag {
   s: Slot[] = Array.from({ length: SIZE }, () => null);
   crate: Slot[] | null = null;
+  /** Is it a furnace that is open? */
+  get oven(): boolean { return this.crate?.length === OVEN_SIZE; }
   /** At a workbench: all 9 places of the grid. */
   wide = false;
 
@@ -26,7 +28,7 @@ export class Bag {
   set(i: number, v: Slot): void { const s = v && v[1] > 0 ? v : null; if (i >= CRATE) { if (this.crate) this.crate[i - CRATE] = s; } else this.s[i] = s; }
   private usable(i: number): boolean {
     if (!Number.isInteger(i) || i < 0) return false;
-    if (i >= CRATE) return !!this.crate && i < CRATE + CRATE_SIZE;
+    if (i >= CRATE) return !!this.crate && i < CRATE + this.crate.length;
     return i < GRID || (i < HAND && (this.wide || [0, 1, 3, 4].includes(i - GRID)));
   }
   get result(): Stack | null { return crafted(this.s.slice(GRID, HAND)); }
@@ -76,12 +78,19 @@ export class Bag {
     const out: Stack[] = [], hand = this.s[HAND];
     if (o[0] === 'click') {
       const i = o[1], q = this.get(i); if (!this.usable(i)) return out;
-      if (!hand) { if (q) { const n = o[2] ? Math.ceil(q[1] / 2) : q[1]; this.set(HAND, [q[0], n, ...q.slice(2)] as Stack); this.take(i, n); } }
+      if (hand && this.oven && i >= CRATE && !ovenTakes(i - CRATE, hand[0])) {            // only to take more of what is ready
+        if (i === CRATE + READY && same(q, hand)) { const n = Math.min(o[2] ? 1 : q![1], maxOf(hand) - hand[1]); if (n > 0) { this.set(HAND, [hand[0], hand[1] + n]); this.take(i, n); } }
+      } else if (!hand) { if (q) { const n = o[2] ? Math.ceil(q[1] / 2) : q[1]; this.set(HAND, [q[0], n, ...q.slice(2)] as Stack); this.take(i, n); } }
       else if (!q || same(q, hand)) { const n = Math.min(o[2] ? 1 : hand[1], maxOf(hand) - (q?.[1] ?? 0)); if (n > 0) { this.set(i, [hand[0], (q?.[1] ?? 0) + n, ...hand.slice(2)] as Stack); this.take(HAND, n); } }
       else { this.set(i, hand); this.set(HAND, q); }
     } else if (o[0] === 'quick') {
       const i = o[1], q = this.get(i); if (!this.usable(i) || !q) return out;
-      const [a, b] = i >= GRID ? [0, PLACES] : this.crate ? [CRATE, CRATE + CRATE_SIZE] : i < 9 ? [9, PLACES] : [0, 9];
+      if (this.oven && i < GRID) {
+        const to = [...FUEL[q[0]] ? [FIRE] : [], MELT, MIX].filter(k => ovenTakes(k, q[0])); let left: Slot = q; this.set(i, null);
+        for (const k of to) if (left) left = this.fill(left, CRATE + k, CRATE + k + 1);
+        this.set(i, left); if (to.length) return out;
+      }
+      const [a, b] = i >= GRID ? [0, PLACES] : this.crate && !this.oven ? [CRATE, CRATE + CRATE_SIZE] : i < 9 ? [9, PLACES] : [0, 9];
       this.set(i, null); const left = this.fill(q, a, b); this.set(i, left);
     } else if (o[0] === 'make') {
       for (let n = 0; n < (o[1] ? 64 : 1); n++) {
