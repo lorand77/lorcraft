@@ -19,6 +19,8 @@ export class Touch {
   mining = false;
   /** Where such a finger is now. */
   dig: [number, number] | null = null;
+  /** The shield button: held down now; it only shows while you have a shield. */
+  guard = false; readonly shield = el('round shield');
   readonly root = document.createElement('div');
   private readonly knob = document.createElement('i'); private readonly mode: HTMLElement; private readonly fly: HTMLElement;
   private readonly holding = document.createElement('div'); private readonly pushing = document.createElement('div');
@@ -36,7 +38,10 @@ export class Touch {
     const jump = hold(el('round big', '▲'), on => { this.up = on; if (on) { const t = performance.now(); if (t - lastUp < 300) a.press('fly'); lastUp = t; } });
     jump.title = 'Jump, swim or fly up'; const low = hold(el('round', '▼'), on => { this.down = on; }); low.title = 'Sneak or fly down';
     this.fly = click(el('round fly', 'Fly'), 'fly'); this.mode = click(el('round mode'), 'mode');
-    const right = document.createElement('div'); right.id = 'thumb'; right.append(this.mode, this.fly, low, jump);
+    const right = document.createElement('div'); right.id = 'thumb'; right.append(this.shield, this.mode, this.fly, low, jump);
+    let lx = 0, ly = 0; hold(this.shield, on => { this.guard = on; }); this.shield.title = 'Hold: hide behind your shield'; this.shield.hidden = true; const down = this.shield.onpointerdown!;
+    this.shield.onpointerdown = e => { lx = e.clientX; ly = e.clientY; down.call(this.shield, e); };                       // the same finger also turns you
+    this.shield.onpointermove = e => { if (!this.guard || !this.active) return; a.look(e.clientX - lx, e.clientY - ly); lx = e.clientX; ly = e.clientY; };
     const top = document.createElement('div'); top.id = 'top';
     top.append(...([['Menu', 'menu'], ['Bag', 'bag'], ['Chat', 'chat'], ['Blocks', 'blocks'], ['Undo', 'undo'], ['Mark', 'mark'], ['Designs', 'designs']] as const).map(([t, w]) => click(el(`pill ${w}`, t), w)));
     this.holding.id = 'holding'; this.holding.hidden = true;
@@ -84,7 +89,10 @@ export class Touch {
     for (const t of ['touchstart', 'touchmove', 'gesturestart', 'dblclick']) document.addEventListener(t, e => { if (this.active && !(e.target as Element).closest?.('.screen, button')) e.preventDefault(); }, { passive: false });
   }
   active = false;
-  show(on: boolean): void { this.active = on; if (!on) { this.x = this.y = 0; this.up = this.down = false; this.finger = this.dig = null; } }
+  show(on: boolean): void { this.active = on; if (!on) { this.x = this.y = 0; this.up = this.down = false; this.letGo(); this.finger = this.dig = null; } }
+  private letGo(): void { this.guard = false; this.shield.classList.remove('on'); }
+  /** Shows the button for the shield, or takes it away. */
+  shielded(on: boolean): void { if (this.shield.hidden === !on) return; this.shield.hidden = !on; if (!on) this.letGo(); }
   state(tapPlaces: boolean, flying: boolean, holding: boolean, marked: boolean): void {
     const t = tapPlaces ? 'Tap: place' : 'Tap: break'; if (this.mode.textContent !== t) this.mode.textContent = t;
     this.fly.classList.toggle('on', flying); this.holding.hidden = !holding; this.pushing.hidden = !marked;

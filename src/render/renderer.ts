@@ -1,12 +1,13 @@
 // Draws the world with WebGL2: sky, solid faces, lines and boxes, then see-through faces.
 // Daylight and lamp light come with every corner (mesher); the sun's sharp shadows from a picture taken from the sun.
 import type { World } from '../world/world.ts';
-import { boxVisible, frustum, multiply, perspective, placed, viewRotation, type Mat4 } from './math.ts';
+import { boxVisible, frustum, inHand, multiply, perspective, placed, viewRotation, type Mat4 } from './math.ts';
 import type { Pool } from '../stream.ts';
 import { copyPadded, meshSection, PADDED, type SectionMesh } from './mesher.ts';
-import { drawAnimal, drawArrow, drawPerson, PEOPLE_FS, PEOPLE_VS, type Beast, type Dart, type Person } from './people.ts';
+import { drawAnimal, drawArrow, drawPerson, handOf, PEOPLE_FS, PEOPLE_VS, type Beast, type Dart, type Person } from './people.ts';
 import { skyAt } from './sky.ts';
 import { itemFaces } from './itemMesh.ts';
+import { itemOf } from '../sim/items.ts';
 import { LAYERS, texturePixels, TS } from './textures.ts';
 
 const BLOCK_VS = `#version 300 es
@@ -173,7 +174,7 @@ export class WorldView {
 /** A thing lying on the ground, or in somebody's hand. */
 export interface Lying { item: string; x: number; y: number; z: number; yaw: number; size: number; light: number }
 /** Everything in the picture besides blocks. */
-export interface Extras { beasts: readonly Beast[]; arrows: readonly Dart[]; things: readonly Lying[]; crack: { lo: readonly number[]; hi: readonly number[]; done: number } | null; hand: { item: string; swing: number; light: number } | null }
+export interface Extras { beasts: readonly Beast[]; arrows: readonly Dart[]; things: readonly Lying[]; crack: { lo: readonly number[]; hi: readonly number[]; done: number } | null; hand: { item: string; swing: number; /** A shield: how far it is up. */ guard?: number; light: number; /** The shield in the second hand, and how far that one is up. */ off?: string; offGuard?: number } | null }
 
 export class Renderer {
   /** Seconds since sunrise, or null: always a bright morning (while designing). */
@@ -304,6 +305,7 @@ export class Renderer {
       for (const a of extras?.beasts ?? []) { const q = { ...a, x: a.x - cam.x, y: a.y - cam.y, z: a.z - cam.z }; if (Math.hypot(q.x, q.z) < Math.min(this.fogEnd, 72) && boxVisible(planes, q.x - 1, q.y, q.z - 1, 2, 2, 2)) drawAnimal(gl, P.u, mvp, SUN, q, () => gl.drawArrays(gl.TRIANGLES, 24, 36)); }
       gl.enable(gl.CULL_FACE);
     }
+    for (const p of people) if ((p.held || p.off) && !p.lying && Math.hypot(p.x - cam.x, p.z - cam.z) < Math.min(this.fogEnd, 60)) { if (p.held) this.drawHeld(p, mvp, cam); if (p.off) this.drawShield(p, p.off, mvp, cam, -1); }
     if (extras?.things.length) for (const t of extras.things) this.drawItem(t.item, multiply(mvp, placed(t.x - cam.x, t.y - cam.y, t.z - cam.z, t.size, t.yaw)), t.light);
     this.drawBoxes(mvp, cam, boxes);
     if (extras?.crack) {
@@ -317,10 +319,25 @@ export class Renderer {
     gl.depthMask(true); gl.disable(gl.BLEND); gl.uniform1f(B.u('uRun'), 0);
     if (extras?.hand) {                                                             // what you hold, in front of everything
       const { item, swing, light } = extras.hand, s = Math.sin(swing * Math.PI), wide = w / h; gl.clear(gl.DEPTH_BUFFER_BIT);
-      const flat = itemFaces(item).flat, m = flat ? placed(Math.min(.74, .52 * wide) - s * .25, -.46 + s * .1, -1, .44, -1.25 + s * .3, -s * .9, .25) : placed(Math.min(.7, .5 * wide) - s * .22, -.52 + s * .12, -1, .36, .75, -s * .7);
-      this.drawItem(item, multiply(perspective(1.15, wide, .05, 10), m), light);
+      const side = Math.min(.74, .52 * wide), shield = (q: 1 | -1, g: number, s: number): Mat4 => placed(q * (side + (.08 - side) * g - s * .25), (q > 0 ? -.42 : -.5) * (1 - g) - .4 * g, -1, (q > 0 ? .5 : .4) * (1 - g) + .72 * g, -.75 * q * (1 - g), 0, .1 * q * (1 - g)), view = perspective(1.15, wide, .05, 10);
+      if (extras.hand.off) this.drawItem(extras.hand.off, multiply(view, shield(-1, extras.hand.offGuard ?? 0, 0)), light);
+      if (item) { const flat = itemFaces(item).flat, m = itemOf(item)?.tool?.kind === 'shield' ? shield(1, extras.hand.guard ?? 0, s) : flat ? placed(Math.min(.74, .52 * wide) - s * .25, -.46 + s * .1, -1, .44, -1.25 + s * .3, -s * .9, .25) : placed(Math.min(.7, .5 * wide) - s * .22, -.52 + s * .12, -1, .36, .75, -s * .7);
+      this.drawItem(item, multiply(view, m), light); }
     }
     gl.bindVertexArray(null);
+  }
+  /** What somebody else has in their hand. */
+  private drawHeld(p: Person, mvp: Mat4, cam: Camera): void {
+    const id = p.held!, tool = itemOf(id)?.tool?.kind; if (tool === 'shield') { this.drawShield(p, id, mvp, cam, 1); return; }
+    const { at: [x, y, z], bend } = handOf(p), at = [x - cam.x, y - cam.y, z - cam.z];
+    const m = !itemFaces(id).flat ? placed(at[0] + Math.sin(p.yaw) * .1, at[1] + .02, at[2] - Math.cos(p.yaw) * .1, .27, -p.yaw)
+      : tool === 'bow' ? inHand(at, p.yaw, bend - Math.PI / 2, .85, .74, .53) : tool || id === 'stick' || id === 'arrow' ? inHand(at, p.yaw, bend - Math.PI / 4 + .25, .8, .24, .22) : inHand(at, p.yaw, bend * .5, .42, .3, .3);
+    this.drawItem(id, multiply(mvp, m), p.light);
+  }
+  /** A shield in the right (1) or the left hand (-1): at the side it hangs flat along the leg; raised it stands in front of the chest. */
+  private drawShield(p: Person, id: string, mvp: Mat4, cam: Camera, q: 1 | -1): void {
+    const { at: [x, y, z], bend } = handOf(p, q), at = [x - cam.x, y - cam.y, z - cam.z], s = Math.sin(p.yaw), c = Math.cos(p.yaw), k = .1 * q, up = [p.x - cam.x + s * .56 + c * k, p.y - cam.y + (p.sneaking ? .92 : 1.06), p.z - cam.z - c * .56 + s * k];
+    this.drawItem(id, multiply(mvp, ((q > 0 ? p.guard : p.offGuard) ?? 0) > .5 ? placed(up[0], up[1], up[2], .92, -p.yaw) : inHand([at[0] + c * k, at[1] + .08, at[2] + s * k], p.yaw, bend * .4, .8, .5, .5)), p.light);
   }
   /** One block or thing, small. */
   private drawItem(item: string, m: Mat4, light: number): void {

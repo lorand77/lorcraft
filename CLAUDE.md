@@ -37,6 +37,8 @@ A browser block-building game for three friends: TypeScript + Vite and our own W
 - `src/gen/`: only `+ - * /`, `Math.sqrt`, `floor`, `imul`. Never `sin`, `pow`, `exp`, `hypot`: browsers round them differently
   and the world would crack. The fingerprints in `test/gen.test.ts` may change on purpose until Jan 4 2027, then never.
 - Never sample a depth texture in a shader: it crashes the VM's graphics driver (tested 2026-12-24).
+- **The builder and the fighter are Minecraft veterans** (the owner, 2026-12-28): the basic features work the way they know them, with the same keys, unless
+  docs/design.md says otherwise. Before building one, compare it with Minecraft and tell the owner what differs. Rules and keys only: looks, names, code and pictures stay ours.
 - **The builder and the fighter only have phones**: a feature is done when it works well by touch (`src/input/touch.ts`), and is tested that way.
 - Online, the server decides. When building freely, every change of blocks goes through `History.do` (it tells the server); in survival
   through `Life.act` in `src/survival.ts`. Never `world.set` alone. The server does the same move again with the same shared files
@@ -48,6 +50,7 @@ A browser block-building game for three friends: TypeScript + Vite and our own W
 - Sand, gravel and leaves (`src/sim/falling.ts`) go the same way: `commit` wakes them. Leaves put down by hand have state `placed`; a design's or the
   world's own have not.
 - What is dug lies on the ground (`pop`); a test must walk there before it is in the bag.
+- What others see in somebody's hand and on their body (`looks`) comes from the server's own bag. Places in the bag: `src/sim/bag.ts` (46-49 is what you wear, 50 the second hand).
 - Items are stored by name (`src/sim/items.ts`): never rename one once a real world is stored. After changing recipes: `npm run recipes`.
 - Change `src/net/protocol.ts` in a way old pages don't understand: raise `VERSION`.
 - `data/online/` is the shared world: never delete it or test on it. Look at a copy in `/tmp`. Everything in `data/` is git-ignored: it has passwords in it.
@@ -69,7 +72,7 @@ npm run playtest:online # a PC and a phone (real touches) on the real server, te
 npm run playtest:survival # survival: a PC and a phone, about a minute; pictures shots/s-*.png. The online and survival tests one after the other.
 npm run playtest:water  # water, lava, buckets, recipe book, things on the ground, glow moss and glow-worms; about a minute and a quarter; pictures shots/f-*.png
 npm run playtest:metals # the furnace window, steel, traders, saplings, falling leaves and sand; about 50 s; pictures shots/m-*.png
-npm run playtest:fight  # bow, wolves, a bear, a boar, player against player, angry villagers, on a PC and a phone; about a minute; pictures shots/k-*.png
+npm run playtest:fight  # bow, shield, armour, wolves, a bear, a boar, player against player, angry villagers, on a PC and a phone; about a minute and a half; pictures shots/k-*.png
 npm run load -- 3 20    # processor, memory and data for 3 simulated players, 20 s, temporary data
 npm run map -- NAME 4000  # a world from above and a cut through it, in shots/ (for judging the generator; never in the game)
 npm run land        # how steep the land is, how wide the rivers are
@@ -100,7 +103,7 @@ src/gen/      noise.ts, land.ts (heights, climate, biomes), sites.ts (where stru
 src/sim/      player.ts (walk, jump, swim, climb, fly; 60 steps a second), items.ts (items, tools, digging, furnace, alloys), craft.ts (recipes),
               trade.ts (what traders buy and sell),
               bag.ts (every move in the bag), animals.ts (kinds, and what makes some of them dangerous),
-              arrow.ts (how arrows fly, what weapons do to people),
+              arrow.ts (how arrows fly, what weapons do to people), armour.ts (what armour and shields stop, how armour wears),
               flow.ts (running water and lava), falling.ts (sand, gravel, leaves without a tree)
 src/render/   textures.ts, mesher.ts (visible faces per 16x16x16 section), renderer.ts (WebGL2), math.ts
               people.ts (players, villagers, animals), itemMesh.ts (things in the hand and on the ground), sky.ts (day and night)

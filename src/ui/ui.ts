@@ -3,6 +3,7 @@ import { BLOCKS, defOf, type Group } from '../world/blocks.ts';
 import { fitsSite, SITES } from '../world/design.ts';
 import { fileName, type DesignInfo } from '../store.ts';
 import { PRESETS, presetOf, type Preset, type Settings } from '../settings.ts';
+import { PVPS, type Pvp } from '../net/protocol.ts';
 import { labelOf, type Slot } from '../sim/items.ts';
 import { showSlot } from './bagWindow.ts';
 import { el } from './el.ts';
@@ -16,11 +17,11 @@ const KEYS: [string, string][] = [
   ['E', 'all blocks'], ['Z / Y', 'undo / redo'], ['C', 'mark a corner of your design'], ['R / T', 'move the side of the marked box you look at out / in'], ['X', 'remove the marks'], ['B', 'save and load designs'],
 ];
 const LIFE_KEYS: [string, string][] = [
-  ['W A S D', 'walk'], ['Space', 'jump, swim'], ['Shift', 'sneak'], ['W twice, or R', 'run'], ['Hold left click', 'dig, hit animals'], ['Right click', 'build, open, use, eat'],
+  ['W A S D', 'walk'], ['Space', 'jump, swim'], ['Shift', 'sneak'], ['W twice, or R', 'run'], ['Hold left click', 'dig, fight'], ['Hold right click', 'bow, shield'], ['F', 'shield into your other hand, and back'], ['Right click', 'build, open, use, eat, put on armour'],
   ['E', 'bag and crafting'], ['1–9, wheel', 'choose from the hotbar'], ['Q', 'throw one away'], ['T or Enter', 'chat'], ['In the bag', 'right click: half, or just one'], ['Shift + click', 'move it over at once'],
 ];
 const LIFE_TOUCH: [string, string][] = [
-  ['Left thumb', 'walk; push all the way to run'], ['Drag', 'look around'], ['Hold your finger still', 'dig there'], ['Tap', 'build, open, use, hit animals, eat'],
+  ['Left thumb', 'walk; push all the way to run'], ['Drag', 'look around'], ['Hold your finger still', 'dig there; bow'], ['Tap', 'build, open, use, hit, eat, put on armour, take a shield'], ['Shield button', 'hold it to block; slide to turn'],
   ['▲', 'jump'], ['▼', 'sneak'], ['Bag', 'things and crafting: tap a thing, then a place'], ['In the bag', 'hold: take half'],
 ];
 const TOUCH_KEYS: [string, string][] = [
@@ -36,6 +37,8 @@ export interface UiActions {
   settings: Settings;
   /** Is this a phone (or is somebody playing with fingers)? */
   phone(): boolean;
+  /** The rules of the world, online in survival. mine: may you change them? */
+  rules: { mine: boolean; pvp(): Pvp; choose(v: Pvp): void } | null;
   logout(): Promise<void>;
   /** A setting was changed. */
   change(): void;
@@ -104,7 +107,7 @@ export class Ui {
       el('h3', { textContent: 'Load' }), this.saved, el('label', {}, this.clear, ' Empty space in the design also clears the ground')));
 
     this.bar.append(...Array.from({ length: 9 }, (_, i) => el('button', { className: 'slot', onclick: () => a.slot(i) })));
-    document.body.append(this.water, el('div', { id: 'cross' }), this.info, this.name, this.bar, this.hint, this.notes, this.start, this.blocks, this.designs, this.options, this.offline);
+    this.bar.append(this.off); document.body.append(this.water, el('div', { id: 'cross' }), this.info, this.name, this.bar, this.hint, this.notes, this.start, this.blocks, this.designs, this.options, this.offline);
     for (const s of [this.blocks, this.designs]) s.addEventListener('mousedown', e => { if (e.target === s) a.play(); });
     this.show('start');
   }
@@ -113,6 +116,8 @@ export class Ui {
   addScreen(s: Screen, e: HTMLElement): void { e.hidden = true; this.more.set(s, e); document.body.append(e); }
   private close(): HTMLElement { return el('button', { className: 'close', textContent: '✕', title: 'Close', onclick: () => this.a.play() }); }
   private readonly offline = el('div', { id: 'offline', hidden: true, textContent: 'No connection. Trying again...' });
+  /** The server says that the rules are different now. */
+  rulesChanged(): void { this.redrawSettings(); }
   setOnline(on: boolean): void { this.offline.hidden = on; }
 
   private makeSettings(): HTMLElement {
@@ -128,14 +133,19 @@ export class Ui {
       return el('label', { className: 'set check' }, i, ` ${label}`);
     };
     const presets = (Object.keys(PRESETS) as Preset[]).map(k => { const b = el('button', { textContent: k[0].toUpperCase() + k.slice(1), onclick: () => { Object.assign(s, PRESETS[k]); changed(); } }); redraw.push(() => b.classList.toggle('main', presetOf(s) === k)); return b; });
+    // where players may hurt each other: whoever runs the server chooses, the others only read it
+    const world: HTMLElement[] = [], r = this.a.rules, said: Record<Pvp, [string, string]> = { on: ['Everywhere', 'Players can hurt each other everywhere.'], villages: ['Not in villages', 'Players can hurt each other, but not in villages.'], off: ['Nowhere', 'Players can\'t hurt each other.'] };
+    if (r) {
+      const text = el('p'), row = el('div', { className: 'row', id: 'pvp' }, ...(r.mine ? PVPS.map(k => { const b = el('button', { textContent: said[k][0], onclick: () => r.choose(k) }); redraw.push(() => b.classList.toggle('main', r.pvp() === k)); return b; }) : []));
+      redraw.push(() => { text.textContent = said[r.pvp()][1] + (r.mine ? ' Only you see these buttons.' : ''); }); world.push(el('h3', { textContent: 'Fighting between players' }), row, text);
+    }
     const times = (v: number): string => `${Math.round(v * 100)} %`;
     const e = el('div', { className: 'screen', id: 'settings' }, el('div', { className: 'panel' }, el('h2', { textContent: 'Settings' }),
       el('h3', { textContent: 'Graphics' }), el('div', { className: 'row' }, ...presets), slider('View distance', 'far', 4, 20, 1, v => `${v * 16} blocks`), slider('Sharpness', 'sharp', .5, 3, .25, times), check('Sun shadows', 'shadows'),
       el('p', { textContent: 'If the game stutters or the phone gets hot, choose Low.' }),
       el('h3', { textContent: 'Sound' }), slider('Volume', 'volume', 0, 1, .05, times),
       el('h3', { textContent: 'Controls' }), slider('Mouse speed', 'mouse', .2, 3, .1, times), slider('Finger speed', 'touch', .2, 3, .1, times), check('Phone: jump up blocks by itself', 'hop'), ...(this.a.survival ? [] : [check('Phone: a tap places, holding breaks', 'tapPlaces')]),
-      el('div', { className: 'row' }, el('button', { className: 'main big', textContent: 'Done', onclick: () => this.show('start') }))));
-    for (const f of redraw) f();
+      ...world, el('div', { className: 'row' }, el('button', { className: 'main big', textContent: 'Done', onclick: () => this.show('start') }))));
     this.redrawSettings = () => { for (const f of redraw) f(); };
     return e;
   }
@@ -155,8 +165,11 @@ export class Ui {
     this.name.textContent = defOf(ids[selected]).label; this.name.classList.add('on');
     clearTimeout(this.nameTimer); this.nameTimer = window.setTimeout(() => this.name.classList.remove('on'), 1500);
   }
+  /** Beside the hotbar: what is in the second hand. */
+  readonly off = el('div', { className: 'slot off', hidden: true });
   /** Survival: what you really have. */
-  slots(s: readonly Slot[], selected: number, named: boolean): void {
+  slots(s: readonly Slot[], selected: number, named: boolean, off: Slot): void {
+    this.off.hidden = !off; showSlot(this.off, off, 40);
     s.forEach((q, i) => { const b = this.bar.children[i] as HTMLElement; b.classList.toggle('on', i === selected); showSlot(b, q, 40); });
     if (!named) return;
     const q = s[selected]; this.name.textContent = q ? labelOf(q) : ''; this.name.classList.toggle('on', !!q); clearTimeout(this.nameTimer); this.nameTimer = window.setTimeout(() => this.name.classList.remove('on'), 1500);

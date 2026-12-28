@@ -433,6 +433,19 @@ function drawItems(T: Map<string, Img>): void {
     const dig = blank(); line(dig, 2, 13, 9, 6, wood, 2); for (let y = 1; y < 8; y++) for (let x = 8; x < 15; x++) if (Math.hypot(x - 11.2, y - 4) < 3.1) put(dig, x, y, shade(c, x - y < 6 ? 1.1 : .85)); T.set(`item_${n}_shovel`, edge(dig));
     const sword = blank(); line(sword, 2, 13, 5, 10, wood, 2); line(sword, 6, 9, 13, 2, m, 2); line(sword, 4, 7, 8, 11, () => shade(c, .7)); T.set(`item_${n}_sword`, edge(sword));
   }
+  // armour: every piece a shape of rows (left edge and width), brighter on the left, with a dark band
+  for (const [n, c] of [['leather', [150, 96, 56]] as [string, RGB], ...heads.slice(2)]) {
+    const piece = (name: string, rows: string[], band: number): void => { const i = blank(), top = (16 - rows.length) >> 1; rows.forEach((l, y) => [...l].forEach((q, x) => { if (q !== '.') put(i, x, top + y, shade(c, (q === 'd' ? .62 : x < 6 ? 1.16 : x > 10 ? .8 : 1) * (y === band ? .7 : 1))); })); T.set(`item_${n}_${name}`, edge(i)); };
+    piece('helmet', ['.......dd.......', '.....xxddxx.....', '....xxxddxxx....', '...xxxxddxxxx...', '...xxxxddxxxx...', '...xxxxxxxxxx...', '...xxx....xxx...', '...xxx....xxx...', '...xxx....xxx...', '....xx....xx....'], 5);
+    piece('body_armour', ['...xx......xx...', '..xxxx....xxxx..', '..xxxxx..xxxxx..', '..xxxxxddxxxxx..', '..dxxxxddxxxxd..', '....xxxddxxx....', '....xxxddxxx....', '....xxxddxxx....', '....xxxxxxxx....', '....xxxxxxxx....', '....xxxxxxxx....'], 9);
+    piece('leg_armour', ['....xxxxxxxx....', '....xxxxxxxx....', '....xxxxxxxx....', '....xxx..xxx....', '....xxx..xxx....', '....ddd..ddd....', '....xxx..xxx....', '....xxx..xxx....', '....xxx..xxx....', '....xxx..xxx....'], 1);
+    piece('boots', ['...xxx...xxx....', '...xxx...xxx....', '...xxx...xxx....', '...ddd...ddd....', '...xxx...xxx....', '...xxxx..xxxx...', '...xxxxx.xxxxx..', '...ddddd.ddddd..'], -1);
+  }
+  // shields: round, boards across, a rim and a knob in the middle
+  for (const [n, rim, board] of [['wooden', [104, 72, 42], [168, 122, 72]], ['iron', [206, 208, 214], [150, 104, 60]], ['steel', [122, 144, 178], [120, 82, 50]]] as [string, RGB, RGB][]) {
+    const i = blank(); for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) { const d = Math.hypot(x - 7.5, y - 7.5), l = x + y < 13 ? 1.14 : x + y > 18 ? .8 : 1; if (d < 7) put(i, x, y, d > 5.6 || d < 2 ? shade(rim, l * (d < 1 ? 1.2 : 1)) : shade(board, (y % 3 === 0 ? .74 : 1) * l * (Math.abs(x - 7.5) < 1 ? .9 : 1))); }
+    if (n !== 'wooden') for (const [x, y] of [[7, 3], [8, 3], [7, 12], [8, 12], [3, 7], [3, 8], [12, 7], [12, 8]]) put(i, x, y, shade(rim, .92)); T.set(`item_${n}_shield`, edge(i));
+  }
   const stick = blank(); line(stick, 3, 13, 12, 4, wood, 2); T.set('item_stick', edge(stick));
   const blob = (name: string, c: RGB, f: (x: number, y: number) => number, spots = 10, lightest = 1.25): Img => { const r = new Rng(name), i = blank(); for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) if (f(x - 7.5, y - 7.5) < 1) put(i, x, y, shade(c, (x + y < 12 ? lightest : x + y > 19 ? .78 : 1) * r.between(.93, 1.07))); for (let k = 0; k < spots; k++) { const x = r.int(16), y = r.int(16); if (i[px(x, y) + 3]) put(i, x, y, shade(c, .7)); } return i; };
   const set = (n: string, i: Img): void => { T.set(`item_${n}`, edge(i)); };

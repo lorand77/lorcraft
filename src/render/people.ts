@@ -2,7 +2,8 @@
 import type { Mat4 } from './math.ts';
 
 // Until players can choose their look, everybody has the same skin; hair and clothes come from the name.
-export interface Person { x: number; y: number; z: number; yaw: number; pitch: number; stride: number; sneaking: boolean; light: number; name: string; /** On a bench, on the ground asleep. */ sitting?: boolean; lying?: boolean; /** Villagers: a straw hat, and where they look (compared with their body). */ hat?: boolean; look?: number; /** Just hit: red for a moment. */ hurt?: boolean }
+export interface Person { x: number; y: number; z: number; yaw: number; pitch: number; stride: number; sneaking: boolean; light: number; name: string; /** On a bench, on the ground asleep. */ sitting?: boolean; lying?: boolean; /** Villagers: a straw hat, and where they look (compared with their body). */ hat?: boolean; look?: number; /** Just hit: red for a moment. */ hurt?: boolean;
+  /** What is in the right hand; swing: a blow, from 0 to 1; draw: how far a bow is drawn; guard: how far a shield is up. worn: the armour on head, body, legs and feet ('' for none). */ held?: string; swing?: number; draw?: number; guard?: number; worn?: readonly string[]; /** A shield in the left hand, and how far that one is up. */ off?: string; offGuard?: number }
 /** An arrow, flying or stuck. */
 export interface Dart { x: number; y: number; z: number; yaw: number; pitch: number; light: number }
 /** An animal (src/sim/animals.ts). */
@@ -38,6 +39,21 @@ function looks(name: string): { skin: RGB; hair: RGB; shirt: RGB; legs: RGB } {
 const red = (c: RGB): RGB => [Math.min(1, c[0] * .6 + .5), c[1] * .45, c[2] * .45];
 export const shirtOf = (name: string): string => `rgb(${looks(name).shirt.map(v => Math.round(v * 255 * 1.1)).join()})`;
 
+const METAL: Record<string, RGB> = { leather: [.5, .32, .19], copper: [.8, .47, .3], iron: [.78, .79, .82], steel: [.45, .54, .69], nickel_steel: [.42, .7, .63] };
+/** The colour of a piece of armour, from its name. */
+const metalOf = (id: string | undefined): RGB | null => { const k = id && id.replace(/_(helmet|body_armour|leg_armour|boots)$/, ''); return k ? METAL[k] ?? null : null; };
+const dim = (c: RGB, k: number): RGB => [c[0] * k, c[1] * k, c[2] * k];
+/** How far the right and the left arm are lifted: 0 hanging, a quarter turn straight ahead. */
+export function arms(p: Person): [right: number, left: number] {
+  const s = p.stride * .8, up = Math.PI / 2 + p.pitch, d = p.draw ?? 0, g = p.guard ?? 0, w = p.swing ?? 1, blow = w < 1 ? Math.sin(w * Math.PI) : 0, rest = p.held ? .32 - s * .5 : -s, left = p.off ? .32 + s * .5 : s;
+  return [rest + (up - rest) * d + (1.15 - rest) * g + blow * (1.55 + p.pitch * .6), left + (up - .12 - left) * d + (1.15 - left) * (p.offGuard ?? 0)];
+}
+/** Where the right (1) or the left hand (-1) is, for the thing in it. */
+export function handOf(p: Person, q: 1 | -1 = 1): { at: [number, number, number]; bend: number } {
+  const b = arms(p)[q > 0 ? 0 : 1], down = p.sneaking ? .14 : 0, side = .31 * q, front = .6 * Math.sin(b), c = Math.cos(p.yaw), s = Math.sin(p.yaw);
+  return { at: [p.x + side * c + front * s, p.y + 1.34 - down - .6 * Math.cos(b), p.z + side * s - front * c], bend: b };
+}
+
 /** One person, relative to the eye. `box` draws the unit box. */
 export function drawPerson(gl: WebGL2RenderingContext, u: (n: string) => WebGLUniformLocation | null, mvp: Mat4, sun: readonly number[], p: Person, box: () => void): void {
   if (p.lying) { drawLying(gl, u, mvp, sun, p, box); return; }
@@ -48,15 +64,26 @@ export function drawPerson(gl: WebGL2RenderingContext, u: (n: string) => WebGLUn
     gl.uniform3f(u('uAt'), p.x, p.y + joint - sit * .55, p.z); gl.uniform2f(u('uBend'), Math.cos(bend), Math.sin(bend));
     gl.uniform3f(u('uLo'), lo[0] + side, lo[1], lo[2]); gl.uniform3f(u('uSize'), ...size); gl.uniform3f(u('uColor'), ...(p.hurt ? red(color) : color)); gl.uniform1f(u('uHead'), head); box();
   };
-  const s = p.stride;
+  const s = p.stride, [right, left] = arms(p), [helm, plate, shins, boots] = [0, 1, 2, 3].map(i => metalOf(p.worn?.[i]));
   for (const q of [-1, 1]) {
-    part(.74 - down, q * .12, sit ? 1.45 : s * q * .8, [-.1, -.74 + down, -.1], [.2, .74 - down, .2], l.legs);
-    part(1.34 - down, q * .31, -s * q * .8, [-.075, -.26, -.09], [.15, .3, .18], l.shirt); part(1.34 - down, q * .31, -s * q * .8, [-.065, -.62, -.08], [.13, .36, .16], l.skin);
+    const arm = q > 0 ? right : left, leg = sit ? 1.45 : s * q * .8;
+    part(.74 - down, q * .12, leg, [-.1, -.74 + down, -.1], [.2, .74 - down, .2], l.legs);
+    part(1.34 - down, q * .31, arm, [-.075, -.26, -.09], [.15, .3, .18], l.shirt); part(1.34 - down, q * .31, arm, [-.065, -.62, -.08], [.13, .36, .16], l.skin);
+    if (shins) { part(.74 - down, q * .12, leg, [-.118, -.44, -.118], [.236, .42, .236], shins); part(.74 - down, q * .12, leg, [-.125, -.47 + down, -.13], [.25, .08, .06], dim(shins, .72)); }
+    if (boots) { part(.74 - down, q * .12, leg, [-.12, -.74 + down, -.17], [.24, .1, .29], dim(boots, .8)); part(.74 - down, q * .12, leg, [-.118, -.74 + down, -.118], [.236, .24, .236], boots); }
+    if (plate) { part(1.34 - down, q * .31, arm, [-.105, -.13, -.125], [.21, .2, .25], plate); part(1.34 - down, q * .31, arm, [-.112, -.15, -.132], [.224, .05, .264], dim(plate, .72)); }
   }
   part(.74 - down, 0, 0, [-.23, 0, -.125], [.46, .64, .25], l.shirt);
+  if (plate) {                                                                // a plate with a ridge in front, darker straps at the waist and the neck
+    part(.74 - down, 0, 0, [-.255, .1, -.155], [.51, .53, .31], plate); part(.74 - down, 0, 0, [-.262, .08, -.162], [.524, .07, .324], dim(plate, .66)); part(.74 - down, 0, 0, [-.035, .16, -.185], [.07, .42, .05], dim(plate, 1.14)); part(.74 - down, 0, 0, [-.17, .59, -.162], [.34, .05, .324], dim(plate, .8));
+  }
   if (p.look) turn(p.look);
   part(1.38 - down, 0, p.pitch * .8, [-.22, 0, -.22], [.44, .4, .44], l.skin, 1);
   part(1.38 - down, 0, p.pitch * .8, [-.235, .33, -.235], [.47, .11, .47], l.hair); part(1.38 - down, 0, p.pitch * .8, [-.235, .1, .06], [.47, .24, .175], l.hair);
+  if (helm) {                                                                 // open in front, a rim, and a comb on top
+    const t = p.pitch * .8, h = 1.38 - down; part(h, 0, t, [-.255, .3, -.255], [.51, .16, .51], helm); part(h, 0, t, [-.255, .02, -.06], [.51, .3, .315], helm); for (const q of [-1, 1]) part(h, q * .2375, t, [-.0175, .04, -.24], [.035, .3, .2], helm);
+    part(h, 0, t, [-.265, .285, -.275], [.53, .05, .54], dim(helm, .7)); part(h, 0, t, [-.03, .44, -.2], [.06, .06, .42], dim(helm, .8));
+  }
   if (p.hat) { part(1.38 - down, 0, p.pitch * .8, [-.36, .36, -.36], [.72, .05, .72], [.84, .7, .4]); part(1.38 - down, 0, p.pitch * .8, [-.2, .4, -.2], [.4, .14, .4], [.8, .66, .36]); }
 }
 /** Asleep: flat on the bed, seen from the side it is a low box with a head. */

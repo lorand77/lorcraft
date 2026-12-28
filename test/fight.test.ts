@@ -8,23 +8,24 @@ import { ServerWorld } from '../server/world.ts';
 import { Store } from '../server/store.ts';
 import { Survival, type Body, type Host } from '../server/survival.ts';
 import { villagersOf } from '../src/gen/village.ts';
-import type { Place, ToBrowser, ToServer } from '../src/net/protocol.ts';
+import type { Place, Pvp, ToBrowser, ToServer } from '../src/net/protocol.ts';
 import { DAY_PART, DAY_SECONDS } from '../src/net/protocol.ts';
 import { ANIMALS, BEAR, BOAR, WOLF } from '../src/sim/animals.ts';
 import { arrowAt, DRAW, shootFrom, toPeople } from '../src/sim/arrow.ts';
-import { Bag } from '../src/sim/bag.ts';
+import { stops, through, wornOf } from '../src/sim/armour.ts';
+import { Bag, CRATE, HAND, OFF, SIZE, validOp, WORN } from '../src/sim/bag.ts';
 import { crafted } from '../src/sim/craft.ts';
-import type { Slot } from '../src/sim/items.ts';
+import { PIECES, SUITS, usesOf, type Slot } from '../src/sim/items.ts';
 import { ANGER, has, moodOf, priceOf, PRICES, trade } from '../src/sim/trade.ts';
 import { AIR, textToCell } from '../src/world/blocks.ts';
 
 const dirs: string[] = []; after(() => { for (const d of dirs) rmSync(d, { recursive: true }); });
 /** A world with a stone floor high in the air, 60 x 60, far from any village; Ann (1) and Bob (2) on it. */
-function arena(o: { pvp?: boolean; dir?: string; village?: boolean } = {}) {
+function arena(o: { pvp?: Pvp; dir?: string; village?: boolean } = {}) {
   const dir = o.dir ?? mkdtempSync(join(tmpdir(), 'lorcraft-fight-')); if (!o.dir) dirs.push(dir);
   const store = new Store(dir), world = new ServerWorld(store, 'fightland', []), at = new Map<number, Place>(), got: { to: number; m: ToBrowser }[] = [];
   const host: Host = { send: (to, m) => { got.push({ to, m }); }, tell: m => { got.push({ to: 0, m }); }, commit: (by, _seq, e, log) => world.change(e, by, log ?? true), refuse: () => {}, place: id => at.get(id) ?? null, move: (id, p) => { at.set(id, p); } };
-  const life = new Survival(world, store, host, { death: 'keep', test: true, pvp: o.pvp ?? true }), v = world.maker.sites.spawn();
+  const life = new Survival(world, store, host, { death: 'keep', test: true, pvp: o.pvp ?? 'on' }), v = world.maker.sites.spawn();
   let X = v.x, Z = v.z; const Y = 200; if (!o.village) while (world.maker.sites.closest('village', X, Z, 150)) X += 40;
   const e: number[] = []; for (let x = -30; x <= 30; x++) for (let z = -30; z <= 30; z++) e.push(X + x, Y - 1, Z + z, AIR, textToCell('stone')); if (!o.dir) assert.equal(world.change(e, 0), null);
   for (const [id, name] of [[1, 'Ann'], [2, 'Bob']] as const) { life.join(id, name, id === 1, store.one<{ life: string }>('SELECT life FROM players WHERE id = ?', id)?.life ?? null); at.set(id, [X + .5 + (id - 1) * 3, Y, Z + .5, Math.PI / 2, 0, 0]); }
@@ -48,8 +49,73 @@ test('swords and axes hurt people, hands and blocks do not, and the other is thr
   hold(a.bob, ['stone_axe', 1]); a.say(a.bob, { t: 'hit', what: 'player', id: 1, home: 0, slot: 0 }); assert.ok(a.ann.me.hp < 20); hit(); assert.ok(a.bob.me.hp < 20, 'but not if you fight yourself');
 });
 
+test('whoever runs the server chooses where players may fight, and it is remembered', () => {
+  const a = arena({ village: true }), hit = (): void => { hold(a.ann, ['iron_sword', 1]); a.bob.me.hp = 20; a.say(a.ann, { t: 'hit', what: 'player', id: 2, home: 0, slot: 0 }); }; a.at.set(2, [a.X + 2.5, a.Y, a.Z + .5, 0, 0, 0]);
+  hit(); assert.equal(a.bob.me.hp, 16, 'also in a village, unless the rule says no'); a.say(a.bob, { t: 'rule', pvp: 'off' }); assert.equal(a.life.rules.pvp, 'on', 'Bob may not change it');
+  a.say(a.ann, { t: 'rule', pvp: 'villages' }); hit(); assert.equal(a.bob.me.hp, 20); assert.ok(a.got.some(q => q.to === 0 && q.m.t === 'rules' && q.m.pvp === 'villages')); assert.equal(a.life.hear(1, { t: 'rule', pvp: 'maybe' as Pvp }), false);
+  a.at.set(1, [a.X + 200.5, a.Y, a.Z + .5, 0, 0, 0]); a.at.set(2, [a.X + 202.5, a.Y, a.Z + .5, 0, 0, 0]); hit(); assert.equal(a.bob.me.hp, 16, 'away from the village they still can'); a.say(a.ann, { t: 'rule', pvp: 'off' }); hit(); assert.equal(a.bob.me.hp, 20);
+  assert.equal(arena({ dir: a.dir, pvp: 'on' }).life.rules.pvp, 'off', 'after a restart, whatever the server was started with');
+});
+
+test('armour: only where it belongs, back and forth without losing anything', () => {
+  const b = new Bag(); b.s[0] = ['iron_helmet', 1, 7]; b.s[1] = ['iron_boots', 1]; b.s[2] = ['dirt', 9]; b.s[3] = ['steel_helmet', 1];
+  b.do(['click', 2, false]); b.do(['click', WORN, false]); assert.deepEqual([b.s[WORN], b.s[HAND]], [null, ['dirt', 9]], 'no dirt on the head'); b.do(['click', 2, false]);
+  b.do(['click', 1, false]); b.do(['click', WORN, false]); assert.equal(b.s[WORN], null); b.do(['click', WORN + 3, false]); assert.deepEqual(b.s[WORN + 3], ['iron_boots', 1]);
+  b.do(['quick', 0]); assert.deepEqual([b.s[WORN], b.s[0]], [['iron_helmet', 1, 7], null]); b.do(['wear', 3]); assert.deepEqual([b.s[WORN], b.s[3]], [['steel_helmet', 1], ['iron_helmet', 1, 7]], 'changed over'); b.do(['wear', 2]); b.do(['wear', WORN]); b.do(['wear', 99]); b.do(['wear', -1]);
+  b.do(['quick', WORN]); assert.equal(b.s[WORN], null); assert.equal(b.s.filter(q => q).length, 4); assert.ok(validOp(['wear', 3]) && !validOp(['wear', 'x']) && CRATE === SIZE);
+  const again = Bag.from(JSON.parse(JSON.stringify(b.s))); assert.deepEqual([again.s[0]?.[0], again.s[3], again.s[WORN + 3]?.[0]], [b.s[0]?.[0], ['iron_helmet', 1, 7], 'iron_boots'], 'stored and read again'); assert.equal(Bag.from(b.s.slice(0, 46)).s.length, SIZE, 'a bag from before there was armour');
+  const kinds = PIECES.map(p => p.id), names = SUITS.map(s => s.id), whole = (id: string): Slot[] => kinds.map(k => [`${id}_${k}`, 1]); let was = 0; for (const s of names) { const p = stops(whole(s)); assert.ok(p > was && p < .6, `${s} ${p}`); was = p; }
+});
+
+test('armour takes its part of blows, arrows and bites, wears out, and does nothing against a fall', () => {
+  const a = arena(), dress = (b: Body, id: string): void => PIECES.forEach((p, k) => { b.bag.s[WORN + k] = [`${id}_${p.id}`, 1]; }), hit = (): void => { a.say(a.ann, { t: 'hit', what: 'player', id: 2, home: 0, slot: 0 }); }; a.at.set(2, [a.X + 2.5, a.Y, a.Z + .5, 0, 0, 0]);
+  const blows = (id: string): number => { a.bob.bag.s.fill(null); if (id) dress(a.bob, id); a.bob.me = { hp: 20, food: 20, air: 15, dead: null, asleep: false }; a.bob.rest = 0; a.bob.safe = 0; hold(a.ann, ['iron_sword', 1]); let n = 0; while (!a.bob.me.dead && n < 50) { hit(); n++; } return n; };
+  const all = ['', ...SUITS.map(s => s.id)].map(blows); console.log('blows of an iron sword until somebody is dead, without armour and in each suit:', all.join(', ')); assert.equal(all[0], 5); assert.ok(all.every((n, i) => !i || n >= all[i - 1]) && all[5] >= 9 && all[5] <= 12);
+  a.bob.me.dead = null; a.bob.me.hp = 20; dress(a.bob, 'iron'); hit(); assert.ok(wornOf(a.bob.bag).every(s => s![2] === 1), 'every piece wears'); a.bob.bag.s[WORN] = ['iron_helmet', 1, usesOf('iron_helmet') - 1]; hit(); assert.equal(a.bob.bag.s[WORN], null); assert.ok(a.got.some(q => q.to === 2 && q.m.t === 'tell' && q.m.text === 'Your iron helmet broke'));
+  a.bob.me.hp = 20; dress(a.bob, 'nickel_steel'); a.life.hear(2, { t: 'fall', h: 10 }); assert.equal(a.bob.me.hp, 13, 'a fall is a fall'); const b = new Bag(); assert.deepEqual(through(b, 5, 0), { hurt: 5, rest: 0 });
+  a.bob.me.hp = 20; a.bob.rest = 0; a.bob.safe = 0; a.at.set(1, [a.X - 28, a.Y, a.Z - 28, 0, 0, 0]); const bear = a.life.animals.add(BEAR, a.X + 4.5, a.Y, a.Z + .5); bear.wait = 9; a.run(1.6); assert.ok(a.bob.me.hp >= 16 && a.bob.me.hp < 20, `${a.bob.me.hp}`);
+});
+
+test('a raised shield stops what comes from the front, and wears; not from behind, not when it hangs down', () => {
+  const a = arena(); a.at.set(2, [a.X + 2.5, a.Y, a.Z + .5, -Math.PI / 2, 0, 0]); hold(a.ann, ['iron_sword', 1], ['bow', 1], ['arrow', 9]); hold(a.bob, ['wooden_shield', 1], ['dirt', 1]);
+  const hit = (): number => { a.bob.me.hp = 20; a.say(a.ann, { t: 'hit', what: 'player', id: 2, home: 0, slot: 0 }); return 20 - a.bob.me.hp; }, up = (slot: number, does: 0 | 3): void => { a.life.hear(2, { t: 'hold', slot, does }); a.bob.up -= 1; };
+  assert.equal(hit(), 4); up(0, 3); a.bob.up += 1; assert.equal(hit(), 4, 'it takes a moment to go up'); a.bob.up -= 1; assert.equal(hit(), 0); assert.equal(a.bob.bag.s[0]![2], 4, 'it wears as much as it stops'); assert.ok(a.got.some(q => q.m.t === 'blocked' && q.m.id === 2));
+  up(1, 3); assert.equal(hit(), 4, 'dirt is no shield'); up(0, 3); a.at.set(2, [a.X + 2.5, a.Y, a.Z + .5, Math.PI / 2, 0, 0]); assert.equal(hit(), 4, 'from behind'); a.at.set(2, [a.X + 2.5, a.Y, a.Z + .5, -Math.PI / 2 + .9, 0, 0]); assert.equal(hit(), 0, 'a little from the side'); a.at.set(2, [a.X + 2.5, a.Y, a.Z + .5, -Math.PI / 2 + 1.5, 0, 0]); assert.equal(hit(), 0, 'all of the front half'); a.at.set(2, [a.X + 2.5, a.Y, a.Z + .5, -Math.PI / 2 + 1.7, 0, 0]); assert.equal(hit(), 4);
+  a.at.set(2, [a.X + 5.5, a.Y, a.Z + .5, -Math.PI / 2, 0, 0]); a.bob.me.hp = 20; a.say(a.ann, { t: 'shoot', n: a.next(), slot: 1, pull: 1, d: [1, 0, 0] }); a.run(.5); assert.equal(a.bob.me.hp, 20, 'arrows too');
+  a.at.set(2, [a.X + 2.5, a.Y, a.Z + .5, -Math.PI / 2, 0, 0]); let n = 0; while (a.bob.bag.s[0] && n < 60) { hit(); n++; } assert.ok(n > 15 && n < 25, `${n}`); assert.equal(hit(), 4, 'broken'); a.run(.2); assert.ok(a.got.some(q => q.m.t === 'looks' && q.m.l.some(l => l[0] === 2 && l[1] === '' && l[2] === 0)));
+});
+
+test('the second hand: only a shield, back and forth without losing anything, and into the grave with the rest', () => {
+  const b = new Bag(); b.s[0] = ['iron_sword', 1, 3]; b.s[1] = ['iron_shield', 1, 7]; b.s[12] = ['steel_shield', 1];
+  b.do(['swap', 0]); assert.deepEqual([b.s[0], b.s[OFF]], [['iron_sword', 1, 3], null], 'no sword'); b.do(['swap', 1]); assert.deepEqual([b.s[1], b.s[OFF]], [null, ['iron_shield', 1, 7]]);
+  b.do(['swap', 12]); assert.deepEqual([b.s[12], b.s[OFF]], [['iron_shield', 1, 7], ['steel_shield', 1]], 'changed over'); b.do(['swap', 5]); assert.deepEqual([b.s[5], b.s[OFF]], [['steel_shield', 1], null], 'back into an empty place');
+  b.do(['quick', 12]); assert.deepEqual(b.s[OFF], ['iron_shield', 1, 7]); b.do(['quick', 5]); assert.equal(b.s[OFF]![0], 'iron_shield', 'there is one already'); b.do(['quick', OFF]); assert.equal(b.s[OFF], null); assert.equal(b.s.filter(q => q).length, 3);
+  b.do(['click', 0, false]); b.do(['click', OFF, false]); assert.deepEqual([b.s[OFF], b.s[HAND]], [null, ['iron_sword', 1, 3]]); for (const i of [-1, 40, WORN, OFF, HAND, CRATE, 99, 1.5]) { const was = JSON.stringify(b.s); b.do(['swap', i]); assert.equal(JSON.stringify(b.s), was, `${i}`); }
+  assert.ok(validOp(['swap', 1]) && !validOp(['swap', 'x'])); assert.equal(Bag.from(b.s.slice(0, 50)).s[OFF], null, 'a bag from before there was a second hand');
+  const a = arena(); hold(a.bob, ['iron_sword', 1]); a.bob.bag.s[OFF] = ['iron_shield', 1]; a.life.hurt(a.bob, 99, 'fell'); assert.ok(a.bob.me.dead); assert.equal(a.bob.bag.s[OFF]?.[0], 'iron_shield', 'this world lets you keep your things');
+});
+
+test('sword and shield together: a blow puts the shield down, and an axe knocks it away for five seconds', () => {
+  const a = arena(); a.at.set(2, [a.X + 2.5, a.Y, a.Z + .5, -Math.PI / 2, 0, 0]); hold(a.ann, ['iron_sword', 1], ['iron_axe', 1]); hold(a.bob, ['iron_sword', 1]); a.bob.bag.s[OFF] = ['steel_shield', 1];
+  const hit = (slot = 0): number => { a.bob.me.hp = a.ann.me.hp = 20; a.say(a.ann, { t: 'hit', what: 'player', id: 2, home: 0, slot }); return 20 - a.bob.me.hp; }, up = (): void => { a.life.hear(2, { t: 'hold', slot: 0, does: 0 }); a.life.hear(2, { t: 'hold', slot: 0, does: 3 }); a.bob.up -= 1; };
+  const seen = (): unknown => { a.run(.2); return a.got.flatMap(q => q.m.t === 'looks' ? q.m.l : []).filter(l => l[0] === 2).pop(); };
+  assert.equal(hit(), 4); up(); assert.equal(hit(), 0); assert.equal(a.bob.bag.s[OFF]![2], 4); assert.equal(a.bob.bag.s[0]![2], undefined, 'the shield wears, not the sword'); assert.deepEqual(seen(), [2, 'iron_sword', 3, ['', '', '', ''], 'steel_shield']);
+  a.say(a.bob, { t: 'hit', what: 'player', id: 1, home: 0, slot: 0 }); assert.equal(a.ann.me.hp, 16); assert.equal(hit(), 4, 'who hits is open'); up(); assert.equal(hit(), 0);
+  assert.equal(hit(1), 0, 'the axe itself is stopped'); assert.ok(a.got.some(q => q.m.t === 'blocked' && q.m.id === 2 && q.m.down === 5)); assert.equal(hit(), 4, 'but then the way is open'); up(); assert.equal(hit(), 4, 'also when he tries again'); assert.equal((seen() as unknown[])[2], 0);
+  a.bob.down -= 5.1; up(); assert.equal(hit(), 0, 'after five seconds it works again');
+  a.life.hear(2, { t: 'hold', slot: 3, does: 3 }); a.bob.up -= 1; assert.equal(hit(), 0, 'with an empty hand too'); a.bob.bag.s[OFF] = ['wooden_shield', 1, 89]; hit(); assert.equal(a.bob.bag.s[OFF], null); assert.ok(a.got.some(q => q.to === 2 && q.m.t === 'tell' && q.m.text === 'Your wooden shield broke')); assert.equal(hit(), 4);
+});
+
+test('everybody sees what the others hold and wear, and nobody can pretend', () => {
+  const a = arena(), seen = (id: number): unknown => a.got.flatMap(q => q.m.t === 'looks' ? q.m.l : []).filter(l => l[0] === id).pop(); a.run(.2); assert.deepEqual(seen(1), [1, '', 0, ['', '', '', ''], '']);
+  hold(a.ann, ['dirt', 3], ['iron_sword', 1], ['bow', 1]); a.ann.bag.s[WORN] = ['copper_helmet', 1]; a.life.hear(1, { t: 'hold', slot: 1, does: 1 }); a.run(.2); assert.deepEqual(seen(1), [1, 'iron_sword', 1, ['copper_helmet', '', '', ''], '']);
+  a.life.hear(1, { t: 'hold', slot: 1, does: 2 }); a.run(.2); assert.deepEqual((seen(1) as unknown[])[2], 0, 'a sword is not drawn'); a.life.hear(1, { t: 'hold', slot: 2, does: 2 }); a.run(.2); assert.deepEqual((seen(1) as unknown[]).slice(1, 3), ['bow', 2]);
+  a.life.hear(1, { t: 'hold', slot: 40, does: 0 }); a.run(.2); assert.equal((seen(1) as unknown[])[1], 'dirt', 'only the hotbar'); assert.equal(a.life.hear(1, { t: 'hold', slot: 0, does: 7 as 1 }), false);
+  a.got.length = 0; a.run(1); assert.ok(!a.got.some(q => q.m.t === 'looks'), 'only when something changes'); a.life.join(2, 'Bob', false, null); a.run(.1); assert.ok(seen(1) && seen(2), 'who comes later hears it too');
+});
+
 test('no fighting between players in a village, or anywhere when it is switched off', () => {
-  for (const o of [{ village: true }, { pvp: false }]) { const a = arena(o); hold(a.ann, ['steel_sword', 1], ['bow', 1], ['arrow', 9]); a.at.set(2, [a.X + 2.5, a.Y, a.Z + .5, 0, 0, 0]); a.say(a.ann, { t: 'hit', what: 'player', id: 2, home: 0, slot: 0 }); a.say(a.ann, { t: 'shoot', n: 1, slot: 1, pull: 1, d: [1, 0, 0] }); a.run(.5); assert.equal(a.bob.me.hp, 20); assert.ok(a.got.some(q => q.to === 1 && q.m.t === 'tell')); assert.equal(has(a.ann.bag, 'arrow'), 8); }
+  for (const o of [{ village: true, pvp: 'villages' }, { pvp: 'off' }] as const) { const a = arena(o); hold(a.ann, ['steel_sword', 1], ['bow', 1], ['arrow', 9]); a.at.set(2, [a.X + 2.5, a.Y, a.Z + .5, 0, 0, 0]); a.say(a.ann, { t: 'hit', what: 'player', id: 2, home: 0, slot: 0 }); a.say(a.ann, { t: 'shoot', n: 1, slot: 1, pull: 1, d: [1, 0, 0] }); a.run(.5); assert.equal(a.bob.me.hp, 20); assert.ok(a.got.some(q => q.to === 1 && q.m.t === 'tell')); assert.equal(has(a.ann.bag, 'arrow'), 8); }
 });
 
 test('arrows: they cost an arrow, fall in a curve, stop at walls and hurt whom they hit', () => {

@@ -7,7 +7,7 @@ import type { World } from '../world/world.ts';
 export const DT = 1 / 60;
 export const TUNE = {
   half: 0.3, tall: 1.8, eye: 1.62, sneakEye: 1.42,
-  gravity: 32, jump: 9.2, walk: 4.3, sprint: 5.8, sneak: 1.5,
+  gravity: 32, jump: 9.2, walk: 4.3, sprint: 5.8, sneak: 1.5, guard: 1.5,
   fly: 11, flyFast: 24, step: 0.6,
   swim: 2.4, climb: 2.6, drift: 1.3,
   groundGrip: 16, airGrip: 5, flyGrip: 9,          // how fast the speed follows the keys
@@ -20,7 +20,7 @@ export class Player {
   x = 0.5; y = 64; z = 0.5;                         // middle of the feet
   px = 0.5; py = 64; pz = 0.5;                      // one step earlier, for smooth drawing
   vx = 0; vy = 0; vz = 0;
-  onGround = false; flying = false; sneaking = false; inWater = false; eyesInWater = false; onLadder = false;
+  onGround = false; flying = false; sneaking = false; /** Behind a shield: slower. */ guarding = false; inWater = false; eyesInWater = false; onLadder = false;
   /** Left-over height after walking up a step; the camera catches up smoothly. */
   lift = 0;
   private readonly solids: Solid[] = [];
@@ -86,7 +86,7 @@ export class Player {
 
     // Sideways speed the keys ask for.
     const n = Math.max(1, Math.hypot(i.forward, i.side)), f = i.forward / n, s = i.side / n;
-    const top = this.flying ? (i.sprint ? T.flyFast : T.fly) : this.sneaking ? T.sneak : (i.sprint && i.forward > 0 ? T.sprint : T.walk) * (this.inWater ? 0.55 : 1);
+    const top = this.flying ? (i.sprint ? T.flyFast : T.fly) : this.sneaking ? T.sneak : this.guarding ? T.guard : (i.sprint && i.forward > 0 ? T.sprint : T.walk) * (this.inWater ? 0.55 : 1);
     const sin = Math.sin(i.yaw), cos = Math.cos(i.yaw), grip = this.flying ? T.flyGrip : this.onGround || this.inWater || this.onLadder ? T.groundGrip : T.airGrip;
     const k = 1 - Math.exp(-grip * DT);
     let pushX = 0, pushZ = 0;                                                    // running water and lava take you along

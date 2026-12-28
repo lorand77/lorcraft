@@ -1,7 +1,8 @@
 // The bag, the crafting grid and the open crate. PC: click, right-click, Shift-click. Phones: tap things and places.
-import { Bag, CRATE, CRATE_SIZE, GRID, HAND, PLACES, type Op } from '../sim/bag.ts';
+import { stops, wornOf } from '../sim/armour.ts';
+import { Bag, CRATE, CRATE_SIZE, GRID, HAND, OFF, PLACES, WEAR, WORN, type Op } from '../sim/bag.ts';
 import { groupOf, layout, RECIPES } from '../sim/craft.ts';
-import { ALLOYS, FIRE, FUEL, hasRoom, itemOf, labelOf, MELT, melts, MIX, READY, SMELT, SMELT_SECONDS, type Slot } from '../sim/items.ts';
+import { ALLOYS, FIRE, FUEL, hasRoom, itemOf, labelOf, MELT, melts, MIX, PIECES, READY, SMELT, SMELT_SECONDS, usesOf, type Slot } from '../sim/items.ts';
 import { el } from './el.ts';
 import { drawItemIcon } from './icons.ts';
 
@@ -11,7 +12,7 @@ export function showSlot(b: HTMLElement, s: Slot, size: number): void {
   if (!s) { b.replaceChildren(); b.title = ''; return; }
   const c = el('canvas'); drawItemIcon(c, s[0], size); b.replaceChildren(c); b.title = labelOf(s);
   if (s[1] > 1) b.append(el('span', { className: 'n', textContent: String(s[1]) }));
-  const t = itemOf(s[0])?.tool; if (t && s[2]) { const w = el('i', { className: 'wear' }), left = 1 - s[2] / t.uses; w.style.width = `${Math.max(6, left * 84)}%`; w.style.background = `hsl(${left * 120} 75% 48%)`; b.append(w); }
+  const uses = usesOf(s[0]); if (uses && s[2]) { const w = el('i', { className: 'wear' }), left = 1 - s[2] / uses; w.style.width = `${Math.max(6, left * 84)}%`; w.style.background = `hsl(${left * 120} 75% 48%)`; b.append(w); }
 }
 /** Flames for the furnace window, drawn here: small dots, wide below and pointed above. */
 function flames(): HTMLCanvasElement {
@@ -30,6 +31,7 @@ export class BagWindow {
   private readonly places: [i: number, b: HTMLElement][] = []; private readonly result = el('button', { className: 'place result', title: '' });
   private readonly craft = el('div', { className: 'craft' }); private readonly grid = el('div', { className: 'places' }); private readonly crate = el('div', { className: 'places nine' });
   private readonly title = el('h2'); private readonly hand = el('div', { id: 'inhand', hidden: true }); private readonly tip = el('div', { className: 'tip' }); private readonly toss = el('button', { textContent: 'Throw away' });
+  /** What you wear. */ private readonly suit = el('div', { className: 'suit' }); private readonly stops = el('span');
   // the furnace
   private readonly oven = el('div', { className: 'oven' }); private readonly burning = el('div', { className: 'burning' }, flames()); private readonly done = el('i'); private readonly state = el('p');
   // the recipe book
@@ -57,13 +59,17 @@ export class BagWindow {
     for (let i = CRATE; i < CRATE + CRATE_SIZE; i++) this.crate.append(place(i));
     const at = (k: number, name: string): HTMLElement => { const b = place(CRATE + k); b.classList.add(name); return b; };
     this.oven.append(el('div', { className: 'fireplace' }, at(MELT, 'melt'), at(MIX, 'mix'), this.burning, at(FIRE, 'fuel'), el('div', { className: 'ready' }, this.done), at(READY, 'result')), this.state);
+    const five = el('div', { className: 'places five' }); for (let k = 0; k <= WEAR; k++) {
+      const b = place(WORN + k), c = el('canvas'); drawItemIcon(c, `iron_${PIECES[k]?.id ?? 'shield'}`, 40); b.classList.add('worn'); b.style.backgroundImage = `linear-gradient(rgba(34, 38, 46, .8), rgba(34, 38, 46, .8)), url(${c.toDataURL()})`; five.append(b);
+    }
+    this.suit.append(five, this.stops);
     const main = el('div', { className: 'places nine' }), bar = el('div', { className: 'places nine hot' });
     for (let i = 9; i < PLACES; i++) main.append(place(i)); for (let i = 0; i < 9; i++) bar.append(place(i));
     this.result.onpointerdown = e => { e.preventDefault(); if (e.button === 0) move(['make', e.shiftKey || this.open]); };
     this.toss.onclick = () => move(['throw', HAND, true]);
     this.craft.append(this.grid, el('div', { className: 'arrow', textContent: '➜' }), this.result);
     this.root = el('div', { className: 'screen', id: 'bag' }, el('div', { className: 'panel' }, el('div', { className: 'head' }, this.title, this.tip, this.toss, this.turn, el('button', { className: 'close', textContent: '✕', title: 'Close', onclick: close })),
-      el('div', { className: 'sides' }, el('div', {}, this.craft, this.oven, this.crate), this.own, this.book)));
+      el('div', { className: 'sides' }, el('div', {}, this.craft, this.oven, this.crate, this.suit), this.own, this.book)));
     this.own.append(main, bar);
     this.root.addEventListener('pointerdown', e => { if (e.target === this.root) { if (bag().s[HAND]) move(['throw', HAND, e.button !== 2]); else close(); } });
     this.root.addEventListener('contextmenu', e => e.preventDefault());
@@ -77,6 +83,8 @@ export class BagWindow {
     const b = this.bag(), h = b.s[HAND], size = this.phone() ? 32 : 40; this.hand.hidden = !open || !h || this.phone(); if (!open) return;
     const oven = b.oven; this.title.textContent = oven ? 'Furnace' : b.crate ? 'Crate' : b.wide ? 'Workbench' : 'Bag'; this.craft.hidden = !!b.crate; this.crate.hidden = !b.crate || oven; this.oven.hidden = !oven; this.grid.classList.toggle('two', !b.wide);
     for (const [i, e] of this.places) { if (i < CRATE || b.crate) showSlot(e, b.get(i), size); }
+    this.suit.hidden = !!b.crate; const worn = wornOf(b), part = Math.round(stops(worn) * 100); this.stops.textContent = part ? `Armour: stops ${part} %` : 'Armour: none';
+    for (const [i, e] of this.places) if (i >= WORN && i <= OFF) { e.classList.toggle('full', !!b.s[i]); if (!b.s[i]) e.title = i === OFF ? 'Second hand: a shield' : `Here goes: ${PIECES[i - WORN].label}`; }
     this.turn.hidden = !!b.crate; this.turn.classList.toggle('on', this.open); const book = this.open && !b.crate; this.book.hidden = !book; this.own.hidden = book;
     if (book) for (const { b: e, i } of this.entries) e.classList.toggle('can', b.can(i));
     const r = b.result; showSlot(this.result, r, size); showSlot(this.hand, h, 40); this.toss.hidden = !h;
@@ -111,7 +119,7 @@ export class BagWindow {
   }
   private readonly fires = el('div');
   private sort(): void {
-    const rank = (i: number): number => { const id = RECIPES[i].out[0], k = FIRST.indexOf(id); return k >= 0 ? k : itemOf(id)?.tool ? 50 : 99; }; this.entries.sort((a, z) => rank(a.i) - rank(z.i) || a.i - z.i);
+    const rank = (i: number): number => { const id = RECIPES[i].out[0], k = FIRST.indexOf(id); return k >= 0 ? k : itemOf(id)?.tool ? 50 : itemOf(id)?.armour ? 60 : 99; }; this.entries.sort((a, z) => rank(a.i) - rank(z.i) || a.i - z.i);
     const b = this.bag(), now = this.entries.filter(e => b.can(e.i)), rest = this.entries.filter(e => !now.includes(e)), part = (t: string, l: typeof now): HTMLElement[] => l.length ? [el('h3', { textContent: t }), el('div', { className: 'grid' }, ...l.map(e => e.b))] : [];
     this.recipes.replaceChildren(...part('You can make now', now), ...part(now.length ? 'Everything else' : 'Everything', rest), this.fires); this.recipes.scrollTop = 0;
   }

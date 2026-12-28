@@ -3,18 +3,19 @@
 import type { Game } from './game.ts';
 import type { Site, SiteKind } from './gen/sites.ts';
 import { villagersOf, type Villager } from './gen/village.ts';
-import { DAY_PART, DAY_SECONDS, FULL, isNight, type Health, type Survival as Start, type ToBrowser, type ToServer } from './net/protocol.ts';
+import { type Does, type Pvp, DAY_PART, DAY_SECONDS, FULL, isNight, type Health, type Survival as Start, type ToBrowser, type ToServer } from './net/protocol.ts';
 import { shirtOf, type Beast, type Dart, type Person } from './render/people.ts';
 import type { Extras, Lying } from './render/renderer.ts';
 import { ANIMALS, BEAR, BOAR } from './sim/animals.ts';
 import { arrowAt, arrowWay, DRAW, isWeapon, LEAST, solidAt, type Flight } from './sim/arrow.ts';
-import { Bag, CRATE, HAND, type Op } from './sim/bag.ts';
+import { isShield, RAISE, shieldAt, stops, wornOf } from './sim/armour.ts';
+import { Bag, CRATE, HAND, OFF, PLACES, type Op } from './sim/bag.ts';
 import { trade, type Mood } from './sim/trade.ts';
 import { isLoose } from './sim/falling.ts';
 import { digTime, FIRE, gives, itemOf, labelOf, MELT, MIX, READY, type Slot } from './sim/items.ts';
 import type { Intent } from './sim/player.ts';
 import { TUNE } from './sim/player.ts';
-import { BagWindow } from './ui/bagWindow.ts';
+import { BagWindow, showSlot } from './ui/bagWindow.ts';
 import { TradeWindow } from './ui/tradeWindow.ts';
 import { Hud } from './ui/hud.ts';
 import type { Label } from './ui/labels.ts';
@@ -64,11 +65,13 @@ export class Life {
   // fighting
   private readonly arrows = new Map<number, Shot>(); private readonly hurtAt = new Map<number, number>(); /** Drawing the bow: seconds, and the way it pointed last. */ private pull = 0; private way: Ray = [0, 0, -1];
   private gone = new Set<string>(); private readonly moods = new Map<number, Mood>(); private warned: { who: Villager; at: number } | null = null; private readonly folkHurt = new Map<string, number>();
+  /** Where players may hurt each other. */ pvp: Pvp = 'on';
+  /** What the others hold and wear. swing: a blow, 0 to 1; draw: how far their bow is drawn; guard: how far their shield is up. */ private readonly looks = new Map<number, { held: string; does: Does; worn: string[]; off: string; swing: number; draw: number; guard: number }>(); /** The shield is up; and how far, for the picture; until when an axe keeps it down. */ private guard = false; private raised = 0; private downUntil = 0; private told2 = ''; private toldAt = 0;
   // villagers
   private looked = -1e9; private readonly heads = new Map<Villager, number>(); private readonly talk = new Map<Villager, { text: string; until: number }>();
 
   constructor(g: Game, start: Start) {
-    this.g = g; this.grave = start.grave; this.me = start.me; this.clockAt = start.clock; this.bag.s = start.s; this.folk(start);
+    this.g = g; this.grave = start.grave; this.me = start.me; this.clockAt = start.clock; this.bag.s = start.s; this.pvp = start.pvp; this.folk(start);
     this.hud = new Hud(t => g.net!.say({ t: 'say', text: t }), () => g.back(), () => { this.askedLife = performance.now(); g.net!.say({ t: 'respawn' }); g.back(); });
     this.window = new BagWindow(() => this.bag, o => this.op(o), () => g.back(), () => g.phone);
     this.stall = new TradeWindow(() => this.bag, (what, sell, of) => this.trade(what, sell, of), () => g.back());
@@ -85,11 +88,26 @@ export class Life {
   /** Was this player hit just now? */
   struck(id: number): boolean { return performance.now() - (this.hurtAt.get(id) ?? -1e9) < 300; }
 
+  /** How another player looks in this picture: called once for every picture. */
+  pose(id: number, dt: number): { held?: string; swing: number; draw: number; guard: number; worn?: string[]; off?: string; offGuard?: number } {
+    const o = this.looks.get(id); if (!o) return { swing: 1, draw: 0, guard: 0 };
+    if (o.swing >= 1 && o.does === 1) o.swing = 0; else o.swing = Math.min(1, o.swing + dt / SWING);
+    o.draw = o.does === 2 ? Math.min(1, o.draw + dt / .25) : Math.max(0, o.draw - dt / .15);
+    o.guard = Math.max(0, Math.min(1, o.guard + (o.does === 3 ? dt : -dt) / .12)); const right = isShield([o.held, 1]);
+    return { held: o.held || undefined, swing: o.swing, draw: o.draw, guard: right ? o.guard : 0, worn: o.worn, off: o.off || undefined, offGuard: right ? 0 : o.guard };
+  }
+  /** Tells the server what is in your hand and what your arm does; a blow is kept for a moment, so that nobody misses it. */
+  private show(now: number): void {
+    const does: Does = this.guard ? 3 : this.pull > 0 ? 2 : this.swing < 1 ? 1 : 0, k = `${this.g.slot} ${does}`;
+    if (k === this.told2 || !this.online || (now - this.toldAt < 250 && this.told2.startsWith(`${this.g.slot} `) && does === 0)) return;
+    this.told2 = k; this.toldAt = now; this.g.net!.say({ t: 'hold', slot: this.g.slot, does });
+  }
+
   // ---------- from the server ----------
   hear(m: ToBrowser): void {
     if (m.t === 'resume') {
       const l = m.life; if (!l) return;
-      this.n = 0; this.bag.s = l.s; this.bag.crate = null; this.bag.wide = false; this.me = l.me; this.setClock(l.clock); this.mobs.clear(); this.things.clear(); this.fires.clear(); this.arrows.clear(); this.folk(l);
+      this.n = 0; this.bag.s = l.s; this.bag.crate = null; this.bag.wide = false; this.me = l.me; this.setClock(l.clock); this.mobs.clear(); this.things.clear(); this.fires.clear(); this.arrows.clear(); this.pvp = l.pvp; this.folk(l); this.told2 = '';
       this.wasOpen = false; if (this.g.ui.screen === 'bag' || this.g.ui.screen === 'trade') this.g.back();                      // the server has closed it too
       this.health(); this.redraw();
     } else if (m.t === 'bag') { if (m.n !== this.n) return; this.bag.s = m.s; this.bag.crate = m.crate; this.redraw(); }
@@ -118,6 +136,9 @@ export class Life {
     else if (m.t === 'stuck') { const a = this.arrows.get(m.id); if (!a) return; this.sound(m.block ? 'arrow' : 'hit', ...m.at); if (!m.block) { this.arrows.delete(m.id); return; } a.t = (performance.now() - a.since) / 1000; a.at = m.at; a.gone = performance.now() + 6000; }
     else if (m.t === 'push') { const p = this.g.player; p.vx += m.v[0]; p.vz += m.v[2]; if (!p.inWater) p.vy = Math.max(p.vy, m.v[1]); p.onGround = false; }
     else if (m.t === 'struck') { this.hurtAt.set(m.id, performance.now()); const o = this.g.net!.others.get(m.id)?.to; if (o) this.sound('hit', o[0], o[1], o[2]); }
+    else if (m.t === 'blocked') { if (m.down && m.id === this.g.net!.world.you) this.knocked(m.down); const o = this.g.net!.others.get(m.id)?.to; const s = m.down ? 'smash' : 'shield'; if (o) this.sound(s, o[0], o[1], o[2]); else this.sound(s); }
+    else if (m.t === 'looks') for (const [id, held, does, worn, off] of m.l) { const o = this.looks.get(id); this.looks.set(id, { held, does, worn, off, swing: o?.swing ?? 1, draw: o?.draw ?? 0, guard: o?.guard ?? 0 }); }
+    else if (m.t === 'rules') { this.pvp = m.pvp; this.g.ui.rulesChanged(); }
     else if (m.t === 'moods') this.folk({ gone: [...this.gone], moods: m.l });
     else if (m.t === 'folk') {
       this.gone = new Set(m.gone); if (!m.hit) return; const v = this.villagers.find(q => `${q.home}/${q.n}` === m.hit); if (!v) return;
@@ -134,7 +155,15 @@ export class Life {
     for (let i = 0; i < e.length; i += 4) if (w.ready(e[i], e[i + 2])) { const was = w.get(e[i], e[i + 1], e[i + 2]); if (defOf(was).kind === 'liquid' || defOf(e[i + 3]).kind === 'liquid') continue; if (idOf(was) !== idOf(e[i + 3])) { this.sound(e[i + 3] ? 'put' : 'dig', e[i], e[i + 1], e[i + 2]); return; } } }
 
   // ---------- the bag ----------
-  redraw(): void { this.window.show(this.g.ui.screen === 'bag'); if (this.g.ui.screen === 'trade') this.stall.show(); this.g.ui.slots(this.bag.s.slice(0, 9), this.g.slot, this.named); this.named = false; }
+  redraw(): void { this.window.show(this.g.ui.screen === 'bag'); if (this.g.ui.screen === 'trade') this.stall.show(); this.g.ui.slots(this.bag.s.slice(0, 9), this.g.slot, this.named, this.bag.s[OFF]); this.named = false;
+    const i = shieldAt(this.bag, this.g.slot), T = this.g.touch; T.shielded(i >= 0); if (i >= 0) showSlot(T.shield, this.bag.s[i], 44); }
+  /** An axe hit your shield: it stays down for a while. */
+  private knocked(s: number): void { this.downUntil = performance.now() + s * 1000; this.guard = this.kept = false; this.told = 0; this.note(`An axe knocked your shield down for ${s} seconds`); }
+  /** The shield into the second hand, or back out of it. */
+  private swap(place: number): void {
+    const s = this.bag.get(place); if (!s && !this.bag.s[OFF]) return; if (s && !isShield(s)) { this.note('Only a shield goes into your second hand'); return; }
+    this.op(['swap', place]); this.sound('tap');
+  }
   select(): void { this.named = true; this.redraw(); }
   private op(o: Op): void {
     if (o[0] === 'click' && this.bag.oven && o[1] >= CRATE && this.bag.s[HAND]?.[0] === 'aluminium_ore') this.note('This fire is not hot enough for aluminium. That needs electricity.');
@@ -151,7 +180,7 @@ export class Life {
   /** A key while playing. */
   key(code: string): void {
     if (this.me.dead) return;
-    if (code === 'KeyE') { this.bag.wide = false; this.openBag(); } else if (code === 'KeyT' || code === 'Enter') this.openChat(); else if (code === 'KeyQ') { if (this.held && this.free) this.op(['throw', this.g.slot, false]); }
+    if (code === 'KeyE') { this.bag.wide = false; this.openBag(); } else if (code === 'KeyT' || code === 'Enter') this.openChat(); else if (code === 'KeyQ') { if (this.held && this.free) this.op(['throw', this.g.slot, false]); } else if (code === 'KeyF') { if (this.free) this.swap(this.g.slot); }
   }
   /** A key while a window is open. */
   menuKey(code: string, e: KeyboardEvent): boolean {
@@ -159,6 +188,7 @@ export class Life {
     if (s === 'bag') {
       const o = this.window.over;
       if (code === 'Escape' || code === 'KeyE') { e.preventDefault(); this.g.back(); } else if (code === 'KeyQ' && o >= 0 && this.bag.get(o)) this.op(['throw', o, false]);
+      else if (code === 'KeyF' && o >= 0 && o < PLACES && !this.bag.s[HAND]) this.swap(o);
       else if (/^Digit[1-9]$/.test(code) && o >= 0 && !this.bag.s[HAND]) { this.op(['click', o, false]); this.op(['click', +code[5] - 1, false]); if (this.bag.s[HAND]) this.op(['click', o, false]); }
       return true;
     }
@@ -170,6 +200,8 @@ export class Life {
   pick(): void { const h = this.aim.hit, n = h && defOf(h.cell).name, i = this.bag.s.findIndex((s, k) => k < 9 && s?.[0] === n); if (i >= 0) this.g.select(i); }
 
   // ---------- hands ----------
+  /** Does what you look at answer to a click: somebody from the village, a crate, a door? */
+  private answers(a: Aim): boolean { return !!a.who || (!!a.hit && !this.g.player.sneaking && (USABLE.has(defOf(a.hit.cell).name) || useEdits(this.g.world, a.hit).length > 0)); }
   private get free(): boolean { return this.online && !this.me.dead && !this.me.asleep; }
   private act(what: Act['what'], h: Hit, edits: Edit[]): void {
     this.n++; this.g.world.apply(edits);
@@ -209,7 +241,8 @@ export class Life {
     const g = this.g, held = this.held, item = held && itemOf(held[0]);
     if (a.who) { if (first) this.speak(a.who); return; }
     if ((a.mob || a.man) && finger) { this.strike(a, 0, true); return; }
-    if (this.bow) { if (finger && first) this.note('Hold your finger still to draw the bow, lift it to shoot'); if (!(a.hit && USABLE.has(defOf(a.hit.cell).name))) return; }
+    if (this.bow) { if (finger && first) this.note('Hold your finger still to draw the bow, lift it to shoot'); if (!this.answers(a)) return; }
+    if (isShield(held) && !this.answers(a)) { if (finger && first) { this.swap(g.slot); this.note('The shield is in your other hand. Hold its button to block.'); } return; }
     const h = a.man ? g.cast(d) : a.hit;
     if (h && !g.player.sneaking) {
       const e = useEdits(g.world, h);
@@ -217,6 +250,7 @@ export class Life {
       if (USABLE.has(defOf(h.cell).name)) { if (first) { this.wave(); this.n++; g.net!.say({ t: 'touch', n: this.n, x: h.x, y: h.y, z: h.z, slot: g.slot }); } return; }
     }
     if (item?.food) { if (finger) this.eat(); return; }
+    if (item?.armour) { if (first) { this.op(['wear', g.slot]); this.sound('tap'); this.note(`${item.label} on: your armour stops ${Math.round(stops(wornOf(this.bag)) * 100)} %`); } return; }
     if (held && BUCKETS[held[0]]) { if (first) this.pour(held[0], d); return; }
     if (h && item?.block) {
       const p = g.player, e = placeEdits(g.world, h, item.block, g.controls.yaw, { x: p.x, y: p.y, z: p.z, half: TUNE.half, tall: TUNE.tall });
@@ -244,25 +278,40 @@ export class Life {
     const p = Math.min(1, this.pull / DRAW); this.pull = 0; if (p < LEAST) return null;
     this.n++; this.bag.take(this.bag.s.findIndex(s => s?.[0] === 'arrow')); this.g.net!.say({ t: 'shoot', n: this.n, slot: this.g.slot, pull: p, d: [this.way[0], this.way[1], this.way[2]] }); this.swing = 0; this.redraw(); return null;
   }
-  tap(d: Ray, long: boolean): void { if (!long && this.free) this.use(this.seen(d), true, true, d); }
+  tap(d: Ray, long: boolean): void { if (!long && this.free && !this.guard) this.use(this.seen(d), true, true, d); }
+  /** The right button is still held since the shield went up: then it stays up, whatever you look at. */
+  private kept = false;
+  /** Do you hold the shield up? Its button, or a finger that stays while it is in the hand; with the mouse the right button, when there is nothing else for it to do. */
+  private hides(finger: boolean, right: boolean): boolean {
+    const i = shieldAt(this.bag, this.g.slot), c = this.g.controls, held = this.held, item = held && itemOf(held[0]);
+    if (i < 0 || performance.now() < this.downUntil || !c.held.right) this.kept = false; if (i < 0 || performance.now() < this.downUntil) return false;
+    if (this.g.touch.guard || (finger && i !== OFF)) return true;
+    if (!c.held.right || this.kept) return this.kept; if (this.pull || this.answers(this.aim)) return false;
+    const busy = i === OFF && !!item && held !== null && (this.bow || !!item.armour || held[0] in BUCKETS || (!!item.food && (this.me.food < FULL || this.me.hp < FULL)) || (!!item.block && !(right && !this.aim.hit)));
+    return this.kept = !busy;
+  }
   private hands(dt: number, playing: boolean): number | null {
     const c = this.g.controls, T = this.g.touch, left = c.pressed.left > 0, right = c.pressed.right > 0; c.pressed.left = c.pressed.right = 0;
     this.rest -= dt; this.wait -= dt; this.swing = Math.min(1, this.swing + dt / SWING);
-    const finger = c.touching ? T.dig : null; let done: number | null = null;
+    this.guard = false; const finger = c.touching ? T.dig : null; let done: number | null = null;
     if (!playing || !this.free) { this.at = ''; this.eating = 0; this.pull = 0; this.hud.progress(null); if ((left || right) && playing && !this.online) this.note('No connection'); return null; }
     this.aim = this.seen(finger ? this.g.ray(...finger) : this.g.ray(0, 0));
-    if (this.bow) {                                                           // right button, or a finger that stays; people and crates still answer to a click
-      const busy = this.aim.who || (this.aim.hit && USABLE.has(defOf(this.aim.hit.cell).name) && !this.g.player.sneaking); if (right && busy && !this.pull) { this.use(this.aim, true, false, this.g.ray(0, 0)); return null; }
+    this.guard = this.hides(!!finger, right); if (this.guard) { this.at = ''; this.eating = this.pull = 0; this.hud.progress(null); return null; }          // hitting and hiding at once is not possible
+    if (this.bow) {                                                           // right button, or a finger that stays; people, crates and doors still answer to a click
+      const busy = this.answers(this.aim); if (right && busy && !this.pull) { this.use(this.aim, true, false, this.g.ray(0, 0)); return null; }
       if (c.held.left || left) this.strike(this.aim, dt, left); else this.at = '';
       const q = this.draw(!!finger || (c.held.right && !(busy && !this.pull)), finger ? this.g.ray(...finger) : this.g.ray(0, 0), dt), spot = finger; this.eating = 0;
       if (spot && q !== null) this.hud.progress(q, (spot[0] + 1) / 2 * innerWidth, (1 - spot[1]) / 2 * innerHeight, true); else this.hud.progress(q); return null;
     }
     this.pull = 0;
+    if (isShield(this.held)) {                                                // it is down: nobody digs with it by holding a finger
+      this.eating = 0; this.hud.progress(null); if (right) this.use(this.aim, true, false, this.g.ray(0, 0)); else if (c.held.left || left) return this.strike(this.aim, dt, left); this.at = ''; return null;
+    }
     if (c.held.left || left || finger) done = this.strike(this.aim, dt, left); else this.at = '';
     if (!c.held.left && (right || c.held.right)) {
       const food = this.held && itemOf(this.held[0])?.food;
       if (right || this.wait <= 0) { this.wait = right ? 0.3 : 0.2; this.use(this.aim, right, false, this.g.ray(0, 0)); }
-      const eats = c.held.right && food && !this.aim.who && !(this.aim.hit && !this.g.player.sneaking && (USABLE.has(defOf(this.aim.hit.cell).name) || useEdits(this.g.world, this.aim.hit).length));
+      const eats = c.held.right && food && !this.answers(this.aim);
       if (eats) { if (this.me.food >= FULL && this.me.hp >= FULL) { this.note('You are not hungry'); this.eating = 0; } else if ((this.eating += dt) > EAT) { this.eating = 0; this.eat(); } } else this.eating = 0;
     } else this.eating = 0;
     if (finger && done !== null) this.hud.progress(done, (finger[0] + 1) / 2 * innerWidth, (1 - finger[1]) / 2 * innerHeight, true); else this.hud.progress(done ?? (this.eating ? this.eating / EAT : null));
@@ -347,10 +396,10 @@ export class Life {
       const s = q.at ? q.t : (now - q.since) / 1000; let at = q.at ?? arrowAt(q.f, s); if (!q.at && solidAt(g.world, at[0], at[1], at[2])) at = arrowAt(q.f, Math.max(0, s - dt));          // the server is about to say that it is stuck
       const [yaw, pitch] = arrowWay(q.f, s); arrows.push({ x: at[0], y: at[1], z: at[2], yaw, pitch, light: g.lightAt(at[0], at[1] + .2, at[2]) });
     }
-    let crack: Extras['crack'] = null;
+    p.guarding = this.guard; this.raised = Math.max(0, Math.min(1, this.raised + (this.guard ? dt / RAISE : -dt / .12))); this.show(now); const T = g.touch, low = now < this.downUntil; T.shield.classList.toggle('low', low); g.ui.off.classList.toggle('low', low); let crack: Extras['crack'] = null;
     if (a && done !== null) { const b = boxesOf(a.cell, (x, y, z) => g.world.get(a.x + x, a.y + y, a.z + z)), o = [a.x, a.y, a.z]; if (b.length) crack = { lo: o.map((v, i) => v + Math.min(...b.map(q => q[i])) / 16), hi: o.map((v, i) => v + Math.max(...b.map(q => q[i + 3])) / 16), done }; }
-    const h = this.held;
-    return { extras: { beasts, arrows, things, crack, hand: h && !this.me.dead && !this.me.asleep ? { item: h[0], swing: this.pull ? .25 * Math.min(1, this.pull / DRAW) : this.swing, light: g.lightAt(p.x, p.y + 1.5, p.z) } : null }, people, labels };
+    const h = this.held, off = this.bag.s[OFF], mine = isShield(h);
+    return { extras: { beasts, arrows, things, crack, hand: (h || off) && !this.me.dead && !this.me.asleep ? { item: h?.[0] ?? '', off: off?.[0], offGuard: mine ? 0 : this.raised, swing: this.pull ? .25 * Math.min(1, this.pull / DRAW) : this.swing, guard: mine ? this.raised : 0, light: g.lightAt(p.x, p.y + 1.5, p.z) } : null }, people, labels };
   }
   /** For the line on top: which day it is, and the time. */
   get time(): string { const c = this.clock, f = c / DAY_SECONDS % 1, h = f < DAY_PART ? 6 + 14 * f / DAY_PART : (20 + 10 * (f - DAY_PART) / (1 - DAY_PART)) % 24; return `Day ${Math.floor(c / DAY_SECONDS) + 1}  ${String(Math.floor(h)).padStart(2, '0')}:${String(Math.floor(h * 6 % 6) * 10).padStart(2, '0')}${isNight(c) ? ' (night)' : ''}`; }

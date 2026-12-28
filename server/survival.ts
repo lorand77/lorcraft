@@ -4,9 +4,10 @@ import { partOf } from '../src/gen/city.ts';
 import { growEdits, WOODS } from '../src/gen/trees.ts';
 import { START_Z } from '../src/gen/village.ts';
 import { hash, Rng } from '../src/gen/noise.ts';
-import { DAY_PART, DAY_SECONDS, FULL, isNight, type Health, type Place, type Survival as Start, type ToBrowser, type ToServer } from '../src/net/protocol.ts';
+import { DAY_PART, DAY_SECONDS, FULL, isNight, PVPS, type Does, type Health, type Looks, type Place, type Pvp, type Survival as Start, type ToBrowser, type ToServer } from '../src/net/protocol.ts';
 import { ANIMALS, WOLF } from '../src/sim/animals.ts';
-import { Bag, CRATE_SIZE, validOp } from '../src/sim/bag.ts';
+import { shieldAt, stops, through, wearArmour, wornOf } from '../src/sim/armour.ts';
+import { Bag, CRATE_SIZE, OFF, validOp } from '../src/sim/bag.ts';
 import { cleanStack, digTime, dropsOf, FIRE, FUEL, hasRoom, itemOf, labelOf, melts, OVEN_SIZE, READY, SMELT_SECONDS, type Oven, type Slot, type Stack } from '../src/sim/items.ts';
 import { trade } from '../src/sim/trade.ts';
 import { Falling, isLoose } from '../src/sim/falling.ts';
@@ -29,9 +30,9 @@ export interface Host {
   place(id: number): Place | null;
   move(id: number, p: Place, why: string): void;
 }
-export interface Rules { /** What happens to your things when you die. */ death: 'grave' | 'keep'; /** Test commands in the chat, for whoever runs the server. */ test: boolean; /** May players hurt each other (never in villages)? */ pvp?: boolean }
+export interface Rules { /** What happens to your things when you die. */ death: 'grave' | 'keep'; /** Test commands in the chat, for whoever runs the server. */ test: boolean; /** Where players may hurt each other, until whoever runs the server chooses something else in the settings. */ pvp?: Pvp }
 type Thing = { k: 'crate'; s: Slot[] } | ({ k: 'furnace' } & Oven) | { k: 'grave'; name: string; s: Stack[] } | { k: 'bush'; t: number } | { k: 'sapling'; t: number; /** For tests: always this same tree. */ as?: number };
-export interface Body { /** What villages hold against this player (sim/trade.ts), and what they were last told about it. */ anger: Map<number, { v: number; at: number }>; mood: string; /** Nothing hurts them until then, and when they last shot. */ safe: number; shot: number; id: number; name: string; admin: boolean; bag: Bag; n: number; me: Health; bed: [number, number, number] | null; dug: number; ate: number; hits: number; heal: number; tired: number; moved: number; wet: number; burn: number; open: string | null; dirty: boolean; mobs: Map<number, number>; things: Set<number>; fires: Set<string>; talk: number; /** Told that the bag is full: when, and for which things on the ground. */ full: number; told: Set<number> }
+export interface Body { /** What is in the hand, what the arm does, and how the others last saw all of it; what is left of a blow after rounding. */ slot: number; does: Does; looks: string; rest: number; /** When the shield went up, and until when an axe keeps it down. */ up: number; down: number; /** What villages hold against this player (sim/trade.ts), and what they were last told about it. */ anger: Map<number, { v: number; at: number }>; mood: string; /** Nothing hurts them until then, and when they last shot. */ safe: number; shot: number; id: number; name: string; admin: boolean; bag: Bag; n: number; me: Health; bed: [number, number, number] | null; dug: number; ate: number; hits: number; heal: number; tired: number; moved: number; wet: number; burn: number; open: string | null; dirty: boolean; mobs: Map<number, number>; things: Set<number>; fires: Set<string>; talk: number; /** Told that the bag is full: when, and for which things on the ground. */ full: number; told: Set<number> }
 interface Lying { id: number; x: number; y: number; z: number; /** The height it fell from, and when. */ from: number; born: number; s: Stack; until: number; not: number; free: number }
 
 const key = (x: number, y: number, z: number): string => `${x},${y},${z}`;
@@ -56,7 +57,7 @@ export class Survival {
   readonly world: ServerWorld; private readonly store: Store; readonly host: Host; readonly rules: Rules; readonly fight: Fight;
 
   constructor(world: ServerWorld, store: Store, host: Host, rules: Rules) {
-    this.world = world; this.store = store; this.host = host; this.rules = { pvp: true, ...rules }; this.animals = new Animals(world, store); this.fight = new Fight(this, JSON.parse(store.meta('folk') ?? '[]')); this.animals.onBite = (who, a) => this.fight.bitten(who, a); this.flow = new Flow(world); this.falling = new Falling(world);
+    this.world = world; this.store = store; this.host = host; this.rules = { pvp: 'on', ...rules }; const chosen = store.meta('pvp') as Pvp; if (PVPS.includes(chosen)) this.rules.pvp = chosen; this.animals = new Animals(world, store); this.fight = new Fight(this, JSON.parse(store.meta('folk') ?? '[]')); this.animals.onBite = (who, a) => this.fight.bitten(who, a); this.flow = new Flow(world); this.falling = new Falling(world);
     this.flow.load(JSON.parse(store.meta('flow') ?? '[]'));
     this.time = Number(store.meta('time') ?? 30); this.falling.load(JSON.parse(store.meta('falling') ?? 'null'), this.time);
     for (const r of store.all<{ x: number; y: number; z: number; data: string }>('SELECT * FROM things')) {
@@ -77,11 +78,12 @@ export class Survival {
     let b = this.bodies.get(id);
     if (!b) {
       const v = (life ? JSON.parse(life) : {}) as { me?: Health; bag?: unknown; bed?: [number, number, number] | null; anger?: [number, { v: number; at: number }][] };
-      b = { anger: new Map(v.anger ?? []), mood: '', safe: 0, shot: 0, id, name, admin, bag: Bag.from(v.bag), n: 0, me: { hp: FULL, food: FULL, air: 15, dead: null, ...v.me, asleep: false }, bed: v.bed ?? null, dug: 0, ate: 0, hits: 0, heal: 0, tired: 0, moved: 0, wet: 0, burn: 0, open: null, dirty: !life, mobs: new Map(), things: new Set(), fires: new Set(), talk: 5, full: -99, told: new Set() };
+      b = { slot: 0, does: 0, looks: '', rest: 0, up: 0, down: 0, anger: new Map(v.anger ?? []), mood: '', safe: 0, shot: 0, id, name, admin, bag: Bag.from(v.bag), n: 0, me: { hp: FULL, food: FULL, air: 15, dead: null, ...v.me, asleep: false }, bed: v.bed ?? null, dug: 0, ate: 0, hits: 0, heal: 0, tired: 0, moved: 0, wet: 0, burn: 0, open: null, dirty: !life, mobs: new Map(), things: new Set(), fires: new Set(), talk: 5, full: -99, told: new Set() };
       this.bodies.set(id, b);
     }
     this.shut(b); b.n = 0; b.mobs.clear(); b.things.clear(); b.fires.clear(); b.safe = Math.max(b.safe, seconds() + SAFE_JOIN); const moods = this.fight.moods(b); b.mood = JSON.stringify(moods);
-    return { me: b.me, n: 0, s: b.bag.s, clock: this.time, said: this.said.slice(-8), grave: this.rules.death === 'grave', gone: this.fight.gone, moods };
+    for (const o of this.bodies.values()) o.looks = '';                         // so the new one hears what everybody looks like
+    return { pvp: this.rules.pvp!, me: b.me, n: 0, s: b.bag.s, clock: this.time, said: this.said.slice(-8), grave: this.rules.death === 'grave', gone: this.fight.gone, moods };
   }
   /** Puts away what was in the hand and closes the crate. */
   private shut(b: Body): void { for (const s of b.bag.do(['close'])) this.toss(b, s); b.open = null; b.dirty = true; }
@@ -104,6 +106,8 @@ export class Survival {
     if ('n' in m) { if (!Number.isSafeInteger(m.n)) return false; b.n = m.n; }
     if (m.t === 'respawn') { this.respawn(b); return true; }
     if (m.t === 'say') { this.chat(b, m.text); return true; }
+    if (m.t === 'rule') { if (!PVPS.includes(m.pvp)) return false; this.rule(b, m.pvp); return true; }
+    if (m.t === 'hold') { if (![0, 1, 2, 3].includes(m.does)) return false; const was = b.slot; b.slot = slot(m.slot); if (m.does === 3 && (b.does !== 3 || b.slot !== was)) b.up = seconds(); b.does = m.does; return true; }
     if (b.me.dead) { if (m.t === 'act') this.host.refuse(id, m.seq, m.e, 'You are dead'); if ('n' in m) this.bagTo(b); return true; }
     if (m.t === 'act') this.act(b, m, slot(m.slot));
     else if (m.t === 'op') { if (!validOp(m.op)) return false; this.op(b, m.op); }
@@ -159,7 +163,7 @@ export class Survival {
     if (m.what === 'put' && held && BUCKETS[held[0]]) { const left = b.bag.turn(slot, BUCKETS[held[0]].becomes(cell)); if (left) this.toss(b, left); this.bagTo(b); return; }
     if (m.what === 'put') { b.bag.take(slot); if (idOf(edits[0].to) === CRATE) this.setThing(x + nx, y + ny, z + nz, { k: 'crate', s: Array.from({ length: CRATE_SIZE }, () => null) }, edits[0]); else if (SAPLINGS.has(idOf(edits[0].to))) this.setThing(0, 0, 0, { k: 'sapling', t: this.time + growTime() }, edits[0]); this.bagTo(b); return; }
     for (const q of edits) { for (const s of this.inside(q.x, q.y, q.z, q.from)) this.pop(q.x, q.y, q.z, s); for (const s of dropsOf(q.from, held, Math.random)) this.pop(q.x, q.y, q.z, s); }
-    if (digTime(cell, null) > 0 && held && b.bag.wear(slot)) this.say(b, `Your ${labelOf(held).toLowerCase()} broke`);
+    if (digTime(cell, null) > 0 && held && itemOf(held[0])?.tool && b.bag.wear(slot)) this.say(b, `Your ${labelOf(held).toLowerCase()} broke`);
     this.bagTo(b);
   }
 
@@ -246,6 +250,12 @@ export class Survival {
     if (f && now - b.ate > 0.7 && (b.me.food < FULL || b.me.hp < FULL)) { b.ate = now; b.me.food = Math.min(FULL, b.me.food + f); b.bag.take(slot); this.meTo(b); }
     this.bagTo(b);
   }
+  /** Something hits somebody from outside: armour takes its part, and wears. */
+  strike(b: Body, n: number, why: string): void {
+    if (b.me.dead) return; const q = through(b.bag, n, b.rest); b.rest = q.rest;
+    if (stops(wornOf(b.bag))) { for (const s of wearArmour(b.bag)) this.say(b, `Your ${s} broke`); this.bagTo(b); }
+    this.hurt(b, q.hurt, why);
+  }
   hurt(b: Body, n: number, why: string): void {
     if (b.me.dead) return;
     b.me.hp = Math.max(0, b.me.hp - n); if (b.me.asleep) this.wake(b);
@@ -295,7 +305,7 @@ export class Survival {
     const at = (u: number): number => idOf(this.world.get(Math.floor(p[0]), Math.floor(p[1] + u), Math.floor(p[2])));
     if (!this.world.inside(Math.floor(p[0]), Math.floor(p[1]), Math.floor(p[2]))) { if (p[1] < -64) this.hurt(b, 99, 'fell out of the world'); return; }
     if (at(0.1) === LAVA || at(1) === LAVA) { b.burn -= dt; if (b.burn <= 0) { b.burn = 0.5; this.hurt(b, 4, 'burned in lava'); if (m.dead) return; } } else b.burn = Math.max(0, b.burn - dt);
-    if (b.burn <= 0 && [[.4, 0], [-.4, 0], [0, .4], [0, -.4]].some(([a, c]) => [0.2, 1.2].some(u => idOf(this.world.get(Math.floor(p[0] + a), Math.floor(p[1] + u), Math.floor(p[2] + c))) === CACTUS))) { b.burn = 0.8; this.hurt(b, 1, 'was pricked by a cactus'); if (m.dead) return; }
+    if (b.burn <= 0 && [[.4, 0], [-.4, 0], [0, .4], [0, -.4]].some(([a, c]) => [0.2, 1.2].some(u => idOf(this.world.get(Math.floor(p[0] + a), Math.floor(p[1] + u), Math.floor(p[2] + c))) === CACTUS))) { b.burn = 0.8; this.strike(b, 1, 'was pricked by a cactus'); if (m.dead) return; }
     if (defOf(at(1.6)).name === 'water') { b.wet += dt; if (b.wet >= 1) { b.wet = 0; if (m.air > 0) { m.air--; this.meTo(b); } else this.hurt(b, 2, 'drowned'); } } else if (m.air < 15) { m.air = 15; b.wet = 0; this.meTo(b); }
     if (now - b.moved < 10) { b.tired += dt; if (b.tired > 50) { b.tired = 0; if (m.food > 0) { m.food--; this.meTo(b); if (m.food === 4 || m.food === 0) this.say(b, m.food ? 'You are getting hungry' : 'You are hungry: you don\'t heal until you eat', !m.food); } } }
     if (m.hp < FULL && m.food > 0) { b.heal += dt; if (b.heal > 3) { b.heal = 0; m.hp++; b.tired += 12; this.meTo(b); } } else b.heal = 0;
@@ -342,6 +352,22 @@ export class Survival {
     }
   }
 
+  /** Tells everybody who holds or wears something else now. */
+  private showLooks(): void {
+    const l: Looks[] = [];
+    for (const b of this.bodies.values()) {
+      const busy = b.me.dead !== null || b.me.asleep, held = busy ? null : b.bag.s[b.slot], q: Looks = [b.id, held?.[0] ?? '', (b.does === 2 && held?.[0] !== 'bow') || (b.does === 3 && (busy || b.down > seconds() || shieldAt(b.bag, b.slot) < 0)) ? 0 : b.does, wornOf(b.bag).map(s => s?.[0] ?? ''), busy ? '' : b.bag.s[OFF]?.[0] ?? ''], k = JSON.stringify(q);
+      if (k !== b.looks) { b.looks = k; l.push(q); }
+    }
+    if (l.length && this.bodies.size > 1) this.host.tell({ t: 'looks', l });
+  }
+  /** Whoever runs the server decides where players may hurt each other. It is remembered. */
+  private rule(b: Body, pvp: Pvp): void {
+    if (!b.admin || pvp === this.rules.pvp) { this.host.send(b.id, { t: 'rules', pvp: this.rules.pvp! }); return; }
+    this.rules.pvp = pvp; this.store.setMeta('pvp', pvp); this.host.tell({ t: 'rules', pvp });
+    this.speak('', pvp === 'on' ? 'Players can hurt each other everywhere now' : pvp === 'villages' ? 'Players can hurt each other now, but not in villages' : 'Players can\'t hurt each other any more');
+  }
+
   // ---------- talking ----------
   speak(name: string, text: string): void { this.said.push([name, text]); if (this.said.length > 30) this.said.shift(); this.host.tell({ t: 'said', name, text }); this.store.run('INSERT INTO chat VALUES (?, ?, ?)', Date.now(), name, text); }
   private chat(b: Body, v: unknown): void {
@@ -372,6 +398,7 @@ export class Survival {
     this.animals.tick(dt, prey, isNight(this.time)); this.fight.tick(dt, n);
     if (n % 100 === 50 && isNight(this.time) && prey.length) { const p = prey[Math.floor(Math.random() * prey.length)]; if (p.ok && Math.random() < WOLVES) this.animals.prowl(p); }
     for (const b of [...this.bodies.values()]) { b.talk = Math.min(5, b.talk + dt); this.body(b, dt, now); }
+    this.showLooks();
     if (n % 2 === 0) { this.pick(now); this.show(); this.night(dt * 2); }
     if (n % 2 === 0) this.run(WATER); if (n % 10 === 0) this.run(LAVA);
     this.fall(this.falling.drop((x, y, z) => this.somebody(x, y, z))); if (n % 5 === 0) this.fall(this.falling.rot(this.time));

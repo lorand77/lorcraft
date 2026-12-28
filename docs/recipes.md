@@ -482,6 +482,175 @@ M
 /
 ```
 
+**Wooden shield**: M = any planks, P = any planks, L = leather
+
+```
+M P M
+P L P
+. M .
+```
+
+**Iron shield**: M = iron ingot, P = any planks, L = leather
+
+```
+M P M
+P L P
+. M .
+```
+
+**Steel shield**: M = steel ingot, P = any planks, L = leather
+
+```
+M P M
+P L P
+. M .
+```
+
+**Leather helmet**: M = leather, L = any cloth
+
+```
+M M M
+L . L
+```
+
+**Leather body armour**: M = leather, L = any cloth
+
+```
+M . M
+M L M
+M L M
+```
+
+**Leather leg armour**: M = leather, L = any cloth
+
+```
+M L M
+M . M
+```
+
+**Leather boots**: M = leather, L = any cloth
+
+```
+M . M
+L . L
+```
+
+**Copper helmet**: M = copper ingot, L = leather
+
+```
+M M M
+L . L
+```
+
+**Copper body armour**: M = copper ingot, L = leather
+
+```
+M . M
+M L M
+M L M
+```
+
+**Copper leg armour**: M = copper ingot, L = leather
+
+```
+M L M
+M . M
+```
+
+**Copper boots**: M = copper ingot, L = leather
+
+```
+M . M
+L . L
+```
+
+**Iron helmet**: M = iron ingot, L = leather
+
+```
+M M M
+L . L
+```
+
+**Iron body armour**: M = iron ingot, L = leather
+
+```
+M . M
+M L M
+M L M
+```
+
+**Iron leg armour**: M = iron ingot, L = leather
+
+```
+M L M
+M . M
+```
+
+**Iron boots**: M = iron ingot, L = leather
+
+```
+M . M
+L . L
+```
+
+**Steel helmet**: M = steel ingot, L = leather
+
+```
+M M M
+L . L
+```
+
+**Steel body armour**: M = steel ingot, L = leather
+
+```
+M . M
+M L M
+M L M
+```
+
+**Steel leg armour**: M = steel ingot, L = leather
+
+```
+M L M
+M . M
+```
+
+**Steel boots**: M = steel ingot, L = leather
+
+```
+M . M
+L . L
+```
+
+**Nickel steel helmet**: M = nickel steel ingot, L = leather
+
+```
+M M M
+L . L
+```
+
+**Nickel steel body armour**: M = nickel steel ingot, L = leather
+
+```
+M . M
+M L M
+M L M
+```
+
+**Nickel steel leg armour**: M = nickel steel ingot, L = leather
+
+```
+M L M
+M . M
+```
+
+**Nickel steel boots**: M = nickel steel ingot, L = leather
+
+```
+M . M
+L . L
+```
+
 **Copper block**: M = copper ingot
 
 ```

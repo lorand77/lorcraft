@@ -5,13 +5,15 @@ import { BLOCKS, defOf, idOf, prop } from '../world/blocks.ts';
 /** Name, how many, and for tools how worn it is. */
 export type Stack = [id: string, n: number, wear?: number];
 export type Slot = Stack | null;
-export type ToolKind = 'pickaxe' | 'axe' | 'shovel' | 'sword' | 'bow';
+export type ToolKind = 'pickaxe' | 'axe' | 'shovel' | 'sword' | 'bow' | 'shield';
 export interface Item {
   id: string; label: string; max: number;
   /** Its picture. Blocks have none: they are drawn as a block. */
   tex?: string;
   block?: number;
   tool?: { kind: ToolKind; tier: number; speed: number; uses: number; damage: number };
+  /** Worn on: 0 head, 1 body, 2 legs, 3 feet. stops: the part of a blow it takes away, 0 to 1. */
+  armour?: { on: number; of: string; stops: number; uses: number };
   /** How filling it is, of 20. */
   food?: number;
 }
@@ -41,6 +43,22 @@ export const TIERS: { id: string; label: string; from: string; tier: number; spe
   { id: 'nickel_steel', label: 'Nickel steel', from: 'nickel_steel_ingot', tier: 5, speed: 9.5, uses: 950, damage: 9 }];
 export const TOOLS: ToolKind[] = ['pickaxe', 'axe', 'shovel', 'sword'];
 for (const t of TIERS) for (const k of TOOLS) add(`${t.id}_${k}`, `${t.label} ${k}`, { max: 1, tool: { kind: k, tier: t.tier, speed: t.speed, uses: t.uses, damage: k === 'sword' ? t.damage : k === 'axe' ? t.damage - 1 : 2 } });
+
+/** Shields: held in the hand, hold to block (sim/armour.ts). uses: how much hurt they stop until they break. */
+export const SHIELDS: { id: string; label: string; from: string; uses: number }[] = [
+  { id: 'wooden_shield', label: 'Wooden shield', from: '#planks', uses: 90 }, { id: 'iron_shield', label: 'Iron shield', from: 'iron_ingot', uses: 300 }, { id: 'steel_shield', label: 'Steel shield', from: 'steel_ingot', uses: 650 }];
+for (const s of SHIELDS) add(s.id, s.label, { max: 1, tool: { kind: 'shield', tier: 0, speed: 1, uses: s.uses, damage: 1 } });
+
+/** Armour. stops: all four pieces together; uses: how many blows a piece takes. */
+export const SUITS: { id: string; label: string; from: string; lining: string; stops: number; uses: number }[] = [
+  { id: 'leather', label: 'Leather', from: 'leather', lining: '#cloth', stops: .15, uses: 80 },
+  { id: 'copper', label: 'Copper', from: 'copper_ingot', lining: 'leather', stops: .24, uses: 120 },
+  { id: 'iron', label: 'Iron', from: 'iron_ingot', lining: 'leather', stops: .34, uses: 180 },
+  { id: 'steel', label: 'Steel', from: 'steel_ingot', lining: 'leather', stops: .43, uses: 320 },
+  { id: 'nickel_steel', label: 'Nickel steel', from: 'nickel_steel_ingot', lining: 'leather', stops: .52, uses: 560 }];
+/** The pieces from top to bottom, and their share of what the whole suit stops. */
+export const PIECES: { id: string; label: string; share: number }[] = [{ id: 'helmet', label: 'helmet', share: .2 }, { id: 'body_armour', label: 'body armour', share: .4 }, { id: 'leg_armour', label: 'leg armour', share: .25 }, { id: 'boots', label: 'boots', share: .15 }];
+for (const s of SUITS) PIECES.forEach((p, on) => add(`${s.id}_${p.id}`, `${s.label} ${p.label}`, { max: 1, armour: { on, of: s.id, stops: s.stops * p.share, uses: s.uses } }));
 
 export const itemOf = (id: string): Item | undefined => ITEMS.get(id);
 export const allItems = (): Item[] => [...ITEMS.values()];
@@ -94,6 +112,8 @@ export function dropsOf(cell: number, held: Slot, chance: () => number): Stack[]
   if (d.kind === 'slab' && prop(cell, 'part') === 2) return [[n, 2]];
   return ITEMS.has(n) ? [[n, 1]] : [];
 }
+/** How often a tool or a piece of armour can be used. 0: it doesn't wear. */
+export const usesOf = (id: string): number => { const i = ITEMS.get(id); return i?.tool?.uses ?? i?.armour?.uses ?? 0; };
 /** The hurt a hit with this does, of 20. */
 export const damageOf = (held: Slot): number => (held && ITEMS.get(held[0])?.tool?.damage) || 1;
 
@@ -128,5 +148,5 @@ export const hasRoom = (s: readonly Slot[], out: string): boolean => !s[READY] |
 export function cleanStack(v: unknown): Slot {
   if (!Array.isArray(v) || typeof v[0] !== 'string') return null;
   const i = ITEMS.get(v[0]), n = Math.floor(Number(v[1])); if (!i || !(n > 0)) return null;
-  return i.tool ? [i.id, 1, Math.max(0, Math.floor(Number(v[2]) || 0))] : [i.id, Math.min(n, i.max)];
+  return i.tool || i.armour ? [i.id, 1, Math.max(0, Math.floor(Number(v[2]) || 0))] : [i.id, Math.min(n, i.max)];
 }

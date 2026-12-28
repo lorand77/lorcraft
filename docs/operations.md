@@ -53,9 +53,26 @@ pm2 logs lorcraft --lines 20                     # a NEW invite code, the new na
 
 Everybody makes a new account; the owner first. The world's name and its houses are fixed at that first start: later changes to a design don't touch it.
 
-## Trying a new world
+## A new test world on the live server
 
-A world keeps the designs it had at its first start: an older one has a lost city without pyramids, and the old houses. To look at a new one without
+When the old one may go. As `lorcraft`, in `~/lorcraft`, after the new code is on GitHub:
+
+```sh
+git pull && npm ci --ignore-scripts && npm run build
+cp designs/{long-house,square-house,churchwithbell,well,maya-pyramid}.json data/designs/     # a world gets its houses at its first start, and never again
+sed -i 's/^LORCRAFT_WORLD=.*/LORCRAFT_WORLD=test2/' .env                                    # other land. Not the name the real world will have
+pm2 stop lorcraft                                                                            # saves first; `stop` keeps --test
+mv data/online data/online-old-$(date +%F)                                                   # out of the way, not yet deleted
+pm2 start lorcraft
+pm2 logs lorcraft --lines 30                                                                 # "TEST COMMANDS ON", the name test2, no WARNING, and the new invite code
+```
+
+Everybody makes a new account with that code; **whoever joins first is the admin**. When the new world runs well: `rm -r data/online-old-DATE` with the date it
+got (the hourly copies of that world are in it too; the nightly ones stay in `~/backups` and B2).
+
+## Trying a new world here
+
+On your own computer. A world keeps the designs it had at its first start: an older one has a lost city without pyramids, and the old houses. To look at a new one without
 touching the old one, stop the server (Ctrl+C) and start it with another folder. It asks for a new account; the invite code is in the terminal.
 
 ```sh

@@ -1,6 +1,6 @@
 // The recipes. A grid of 3 x 3 (2 x 2 without a workbench): the shape counts, not where in the grid it is.
 import { BLOCKS } from '../world/blocks.ts';
-import { TIERS, type Slot, type Stack } from './items.ts';
+import { SHIELDS, SUITS, TIERS, type Slot, type Stack } from './items.ts';
 
 export interface Recipe {
   /** Rows of letters, and what each letter stands for; or just a list, in any order. */
@@ -39,6 +39,11 @@ for (const t of TIERS) {
   const key = { M: t.from, '/': 'stick' };
   shape([`${t.id}_pickaxe`, 1], ['MMM', ' / ', ' / '], key); shape([`${t.id}_axe`, 1], ['MM', 'M/', ' /'], key);
   shape([`${t.id}_shovel`, 1], ['M', '/', '/'], key); shape([`${t.id}_sword`, 1], ['M', 'M', '/'], key);
+}
+for (const s of SHIELDS) shape([s.id, 1], ['MPM', 'PLP', ' M '], { M: s.from, P: '#planks', L: 'leather' });
+for (const s of SUITS) {                                                       // armour: the metal outside, leather inside
+  const key = { M: s.from, L: s.lining };
+  shape([`${s.id}_helmet`, 1], ['MMM', 'L L'], key); shape([`${s.id}_body_armour`, 1], ['M M', 'MLM', 'MLM'], key); shape([`${s.id}_leg_armour`, 1], ['MLM', 'M M'], key); shape([`${s.id}_boots`, 1], ['M M', 'L L'], key);
 }
 for (const m of ['copper', 'iron', 'gold', 'silver', 'nickel']) { shape([`${m}_block`, 1], ['MMM', 'MMM', 'MMM'], { M: `${m}_ingot` }); mix([`${m}_ingot`, 9], `${m}_block`); }
 for (const m of ['coal', 'emerald', 'diamond']) { shape([`${m}_block`, 1], ['MMM', 'MMM', 'MMM'], { M: m }); mix([m, 9], `${m}_block`); }

@@ -17,6 +17,10 @@ Name decided 2026-12-27 (it had another one before): **LorCraft** in the game an
 | **The builder** | Building, archery, a fair game (hates seed maps) | Blueprints, own world generator (no seed maps), prospecting instead of x-ray |
 | **The fighter** | Melee, loot, endgame gear | Dangerous wildlife from v1, vault ruins, legendary weapons, PvP, hell, a craftable glider |
 
+**The builder and the fighter are Minecraft veterans, so the basic features must feel similar** (the owner, 2026-12-28): digging, building, the bag, crafting,
+fighting and the keys work the way they already know, unless this file says otherwise and why. A new feature is first compared with Minecraft, and the
+owner hears what differs. That goes for rules and controls only: looks, names, sounds and code are our own.
+
 Without any fantasy, the fighter would score the game about 3/10. Vault ruins, legendary weapons and hell are what keep the fighter playing.
 
 ## Tech stack
@@ -96,8 +100,24 @@ feel like a phone game to them, and finding recipes by trying shapes is part of 
 - **Bow:** three sticks and one leather; six arrows from a cobblestone, a stick and a feather. Hold (the right button, or a finger on the screen), let
   go to shoot. A ring shows how far it is drawn, 0.9 seconds for all of it; a weak pull flies less far and hurts less (1 to 8). Arrows fall in a
   curve; the server decides whom they hit. They always break (`src/sim/arrow.ts`).
-- **Player against player** is on, everywhere except within 50 blocks of the middle of a village. Weapons hurt people 0.6 times as much as animals: about five
-  blows of an iron sword. After dying you are safe for 12 seconds, after joining for 8, or until you hit somebody yourself. `LORCRAFT_PVP=off` switches it off.
+- **Player against player** is on everywhere, also in villages (the owner, 2026-12-28; first it was not near them). Whoever runs the server chooses in
+  Settings: everywhere, not within 50 blocks of the middle of a village, or nowhere. It is remembered, everybody reads it in the chat, and the others see the rule
+  in their settings. `LORCRAFT_PVP` only says how a server starts until somebody has chosen.
+- Weapons hurt people 0.6 times as much as animals: five blows of an iron sword without armour. After dying you are safe for 12 seconds, after joining
+  for 8, or until you hit somebody yourself.
+- **Armour** (the owner wanted all four pieces, 2026-12-28): helmet, body armour, leg armour and boots, of leather, copper, iron, steel or nickel steel (metal
+  outside, leather inside; leather ones are lined with cloth). A whole suit stops 15, 24, 34, 43 or 52 % of every blow, arrow, bite and cactus: 6, 7, 8, 9 or
+  11 blows of an iron sword instead of 5. Nothing against falls, lava, water and hunger. Each blow wears every piece (80 to 560 blows). It is put on in the bag, or
+  with a right click or a tap while you hold it. It goes into the grave with everything else. Light aluminium armour comes with electricity. `src/sim/armour.ts`.
+- **Shield** (the owner, 2026-12-28): of wood, iron or steel, with boards and leather. It goes into the **second hand** (F, Shift + click, or on phones a tap), so that
+  the sword stays in the other one; it also works in the hand itself. Hold it up with the right button, when that has nothing else to do (eat, build, open, draw a
+  bow), or with its own button on phones; a finger on that button also turns you. It stops everything from the front half, blows, arrows and bites, after a
+  quarter of a second, and wears as much as it stops (90, 300 or 650), but not from blows under 3. Behind it you walk as slowly as when sneaking and can't hit.
+- **An axe knocks a raised shield down** for five seconds; that blow itself is still stopped.
+- As in Minecraft: all of the above. Different: three kinds, a blocked blow still pushes a little, no mending, no pattern of your own, and only shields go
+  into the second hand (TODO 33).
+- **What the others see:** the thing in your hand, your arm when you hit or dig, a bow being drawn, the shield in your other hand, whether it is up, and your armour. The browser only says which place of the
+  hotbar is in the hand; the server looks into the real bag, so nobody can pretend.
 - **Villagers** have 20 health and heal. The first blow is only a warning in the browser: hit again to mean it. Each village remembers for each player:
   after one blow its traders ask half as much again and pay less, for about 3 minutes; after a killing they don't trade for about 18
   minutes and are dear for 15 more. The others can still trade. Everybody reads in the chat who killed whom. Two game days later somebody new, with the same name,
@@ -259,7 +279,7 @@ Size limits (each design must fit its site):
   with the ground.)
 - The code adds what lies between them: a worn square with broken pillars, streets, up to twelve ruined houses, trees, and moss, grass and ferns on the
   pyramids. The design itself is not changed.
-- No pyramid has an open way in: you have to find it or dig. Inside are the lava, the water and the crates of the design.
+- No pyramid has an open way in (confirmed by the owner, 2026-12-28): you have to dig. Inside are the lava, the water and the crates of the design.
 - Crates: gold, silver, emeralds and diamonds in the big pyramid; copper, iron, coal, food and now and then an emerald in the rest.
 - A larger design for the middle (up to 30 × 30) goes into `CITY_DESIGNS`, before 4 January: the largest stands in the middle, without the extra base.
 - `4thofmayapyramid`, `partofship` and `stones` were only helpers while building (the owner): they never appear in the world.

@@ -1,18 +1,23 @@
 // What a player carries, and every move they can make with it. The browser does a move at once and tells the server,
 // which does the same move on the real bag: same file, same result.
 import { crafted, groupOf, is, layout, RECIPES } from './craft.ts';
-import { cleanStack, FIRE, FUEL, itemOf, MELT, MIX, OVEN_SIZE, ovenTakes, READY, type Slot, type Stack } from './items.ts';
+import { cleanStack, FIRE, FUEL, itemOf, MELT, MIX, OVEN_SIZE, ovenTakes, READY, usesOf, type Slot, type Stack } from './items.ts';
 
-/** Places: 0-8 hotbar, 9-35 bag, 36-44 crafting grid, 45 in the hand (on the mouse), 46-72 the open crate, or 46-49 the open furnace. */
-export const PLACES = 36, GRID = 36, HAND = 45, SIZE = 46, CRATE = 46, CRATE_SIZE = 27;
+/** Places: 0-8 hotbar, 9-35 bag, 36-44 crafting grid, 45 in the hand (on the mouse), 46-49 what you wear (head, body, legs, feet), 50 the second hand (a shield), 51-77 the open crate, or 51-54 the open furnace. */
+export const PLACES = 36, GRID = 36, HAND = 45, WORN = 46, WEAR = 4, OFF = 50, SIZE = 51, CRATE = 51, CRATE_SIZE = 27;
 export type Op =
   | ['click', place: number, right: boolean]                               // pick up, put down, swap; right: half, or just one
   | ['quick', place: number]                                               // straight to the other side
+  | ['wear', place: number]                                                // puts armour on, and what you wore there back into its place
+  | ['swap', place: number]                                                // a shield into the second hand, and what was there back into its place
   | ['make', all: boolean]
   | ['lay', recipe: number]                                                // puts the things for a recipe into the grid; once more: for one more
   | ['throw', place: number, all: boolean]
   | ['close'];                                                             // everything in the grid and the hand goes back
 const same = (a: Slot, b: Slot): boolean => !!a && !!b && a[0] === b[0] && itemOf(a[0])!.max > 1;
+const shield = (s: Slot): boolean => !!s && itemOf(s[0])?.tool?.kind === 'shield';
+/** May this go there? Armour only where it belongs, and only a shield into the second hand. */
+const fits = (i: number, s: Slot): boolean => i < WORN || i >= CRATE || !s || (i === OFF ? shield(s) : itemOf(s[0])?.armour?.on === i - WORN);
 const maxOf = (s: Stack): number => itemOf(s[0])!.max;
 
 export class Bag {
@@ -29,7 +34,7 @@ export class Bag {
   private usable(i: number): boolean {
     if (!Number.isInteger(i) || i < 0) return false;
     if (i >= CRATE) return !!this.crate && i < CRATE + this.crate.length;
-    return i < GRID || (i < HAND && (this.wide || [0, 1, 3, 4].includes(i - GRID)));
+    return i < GRID || i >= WORN || (i < HAND && (this.wide || [0, 1, 3, 4].includes(i - GRID)));
   }
   get result(): Stack | null { return crafted(this.s.slice(GRID, HAND)); }
 
@@ -67,17 +72,17 @@ export class Bag {
   /** Could the grid be filled for this recipe now? */
   can(i: number): boolean { const b = new Bag(); b.s = this.s.slice(); b.wide = this.wide; return b.lay(i); }
 
-  /** One more use of a tool. Returns true when it breaks. */
+  /** One more use of a tool, or one more blow on armour. Returns true when it breaks. */
   wear(i: number): boolean {
-    const q = this.get(i), t = q && itemOf(q[0])?.tool; if (!q || !t) return false;
-    const w = (q[2] ?? 0) + 1; this.set(i, w >= t.uses ? null : [q[0], 1, w]); return w >= t.uses;
+    const q = this.get(i), uses = q ? usesOf(q[0]) : 0; if (!q || !uses) return false;
+    const w = (q[2] ?? 0) + 1; this.set(i, w >= uses ? null : [q[0], 1, w]); return w >= uses;
   }
 
   /** Does a move. Returns what falls on the ground. */
   do(o: Op): Stack[] {
     const out: Stack[] = [], hand = this.s[HAND];
     if (o[0] === 'click') {
-      const i = o[1], q = this.get(i); if (!this.usable(i)) return out;
+      const i = o[1], q = this.get(i); if (!this.usable(i) || !fits(i, hand)) return out;
       if (hand && this.oven && i >= CRATE && !ovenTakes(i - CRATE, hand[0])) {            // only to take more of what is ready
         if (i === CRATE + READY && same(q, hand)) { const n = Math.min(o[2] ? 1 : q![1], maxOf(hand) - hand[1]); if (n > 0) { this.set(HAND, [hand[0], hand[1] + n]); this.take(i, n); } }
       } else if (!hand) { if (q) { const n = o[2] ? Math.ceil(q[1] / 2) : q[1]; this.set(HAND, [q[0], n, ...q.slice(2)] as Stack); this.take(i, n); } }
@@ -90,8 +95,16 @@ export class Bag {
         for (const k of to) if (left) left = this.fill(left, CRATE + k, CRATE + k + 1);
         this.set(i, left); if (to.length) return out;
       }
+      const on = i < GRID && !this.crate ? itemOf(q[0])?.armour?.on : undefined; if (on !== undefined && !this.s[WORN + on]) { this.s[WORN + on] = q; this.set(i, null); return out; }
+      if (i < GRID && !this.crate && shield(q) && !this.s[OFF]) { this.s[OFF] = q; this.set(i, null); return out; }
       const [a, b] = i >= GRID ? [0, PLACES] : this.crate && !this.oven ? [CRATE, CRATE + CRATE_SIZE] : i < 9 ? [9, PLACES] : [0, 9];
       this.set(i, null); const left = this.fill(q, a, b); this.set(i, left);
+    } else if (o[0] === 'wear') {
+      const i = o[1], q = this.get(i), on = q && itemOf(q[0])?.armour?.on; if (!q || on === null || on === undefined || i >= PLACES || !this.usable(i)) return out;
+      const was = this.s[WORN + on]; this.s[WORN + on] = q; this.set(i, was);
+    } else if (o[0] === 'swap') {
+      const i = o[1], q = this.get(i); if (!Number.isInteger(i) || i < 0 || i >= PLACES || !fits(OFF, q)) return out;
+      const was = this.s[OFF]; this.s[OFF] = q; this.set(i, was);
     } else if (o[0] === 'make') {
       for (let n = 0; n < (o[1] ? 64 : 1); n++) {
         const r = this.result, h = this.s[HAND]; if (!r) break;
@@ -113,5 +126,5 @@ export class Bag {
 export function validOp(o: unknown): o is Op {
   if (!Array.isArray(o)) return false;
   const [k, a, b] = o as unknown[];
-  return k === 'close' || (k === 'make' && typeof a === 'boolean') || ((k === 'quick' || k === 'lay') && Number.isInteger(a)) || ((k === 'click' || k === 'throw') && Number.isInteger(a) && typeof b === 'boolean');
+  return k === 'close' || (k === 'make' && typeof a === 'boolean') || ((k === 'quick' || k === 'lay' || k === 'wear' || k === 'swap') && Number.isInteger(a)) || ((k === 'click' || k === 'throw') && Number.isInteger(a) && typeof b === 'boolean');
 }

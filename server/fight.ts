@@ -4,13 +4,14 @@ import type { Site } from '../src/gen/sites.ts';
 import { DAY_SECONDS, type Place, type ToServer } from '../src/net/protocol.ts';
 import { animalDrops, ANIMALS } from '../src/sim/animals.ts';
 import { arrowAt, arrowHurt, DRAW, isWeapon, LEAST, shootFrom, solidAt, toPeople, type Flight } from '../src/sim/arrow.ts';
+import { covers, DOWN, RAISE, shieldAt, SMALL } from '../src/sim/armour.ts';
 import { damageOf, itemOf, labelOf } from '../src/sim/items.ts';
 import { ANGER, FORGET, moodOf, type Mood } from '../src/sim/trade.ts';
 import type { Animal } from './animals.ts';
 import type { Body, Survival } from './survival.ts';
 
 const HIT = 6, seconds = (): number => performance.now() / 1000;
-/** Nobody hurts players or is hurt by them this near to the middle of a village. */
+/** With the rule 'villages' nobody hurts players or is hurt by them this near to the middle of a village. */
 export const PEACE = 50;
 /** Seconds without danger after coming back from the dead, and after joining (a phone is still loading then). */
 export const SAFE_BACK = 12, SAFE_JOIN = 8;
@@ -45,8 +46,8 @@ export class Fight {
   peace(p: readonly number[]): boolean { return this.l.world.maker.sites.closest('village', p[0], p[2], PEACE) !== null; }
   /** May a hurt b? If not: why. */
   private banned(a: Body, b: Body, p: Place, q: Place): string | null {
-    if (!this.l.rules.pvp) return 'Players can\'t hurt each other in this world';
-    if (this.peace(p) || this.peace(q)) return 'No fighting between players in a village';
+    if (this.l.rules.pvp === 'off') return 'Players can\'t hurt each other in this world';
+    if (this.l.rules.pvp === 'villages' && (this.peace(p) || this.peace(q))) return 'No fighting between players in a village';
     return b.safe > seconds() ? `${b.name} has only just come back` : null;
   }
   /** Is there no wall between two places? */
@@ -56,7 +57,16 @@ export class Fight {
     const p = this.l.host.place(b.id); if (!p || b.me.dead) return; const dx = p[0] - x, dz = p[2] - z, d = Math.hypot(dx, dz) || 1;
     this.l.host.send(b.id, { t: 'push', v: [dx / d * hard, 2.5 + hard * .3, dz / d * hard] });
   }
-  private harm(b: Body, n: number, why: string, x: number, z: number, hard: number): void { this.push(b, x, z, hard); this.l.host.tell({ t: 'struck', id: b.id }); this.l.hurt(b, n, why); }
+  /** Does a raised shield stop this? Then it wears instead; an axe also knocks it down for a while. */
+  private blocked(b: Body, n: number, x: number, z: number, axe: boolean): boolean {
+    const p = this.l.host.place(b.id), i = shieldAt(b.bag, b.slot), now = seconds(); if (b.does !== 3 || !p || i < 0 || b.down > now || now - b.up < RAISE || !covers(p, p[3], x, z)) return false;
+    const name = labelOf(b.bag.s[i]!).toLowerCase(); let broke = false; for (let k = 0; k < n && n >= SMALL && !broke; k++) broke = b.bag.wear(i);
+    if (broke) this.l.say(b, `Your ${name} broke`, true); if (axe) b.down = now + DOWN;
+    this.l.bagTo(b); this.l.host.tell(axe ? { t: 'blocked', id: b.id, down: DOWN } : { t: 'blocked', id: b.id }); return true;
+  }
+  private harm(b: Body, n: number, why: string, x: number, z: number, hard: number, axe = false): void {
+    if (this.blocked(b, n, x, z, axe)) { this.push(b, x, z, hard * .35); return; }
+    this.push(b, x, z, hard); this.l.host.tell({ t: 'struck', id: b.id }); this.l.strike(b, n, why); }
 
   /** An animal bit somebody. */
   bitten(who: number, a: Animal): void { const b = this.l.bodies.get(who), f = ANIMALS[a.kind].fierce; if (b && f && b.safe < seconds()) this.harm(b, f.bite, f.did, a.x, a.z, f.push); }
@@ -64,6 +74,7 @@ export class Fight {
   // ---------- by hand ----------
   hit(b: Body, m: Extract<ToServer, { t: 'hit' }>, slot: number): void {
     const p = this.l.host.place(b.id), now = seconds(), held = b.bag.s[slot], eye = p && [p[0], p[1] + 1.5, p[2]]; if (!p || !eye || now - b.hits < 0.3) return;
+    if (b.does === 3) b.does = 1;                                             // nobody hits from behind a raised shield: it goes down
     let done = false;
     if (m.what === 'animal') { const a = this.l.animals.all.get(m.id); if (a && Math.hypot(a.x - p[0], a.y - p[1], a.z - p[2]) <= HIT) { done = true; this.hurtAnimal(a, p[0], p[2], damageOf(held), b.id); } }
     else if (m.what === 'folk') { const v = this.near(p).find(q => q.home === m.home && q.n === m.id); if (v && Math.hypot(v.x - p[0], v.y - p[1], v.z - p[2]) <= HIT && this.clear(eye, [v.x, v.y + 1, v.z])) { done = true; this.hurtFolk(b, v, damageOf(held)); } }
@@ -71,7 +82,7 @@ export class Fight {
       const o = this.l.bodies.get(m.id), q = o && this.l.host.place(o.id); if (!o || !q || o === b || o.me.dead || !isWeapon(held) || Math.hypot(q[0] - p[0], q[1] - p[1], q[2] - p[2]) > HIT) return;
       if (!this.clear(eye, [q[0], q[1] + 1, q[2]]) && !this.clear(eye, [q[0], q[1] + 1.6, q[2]])) return;
       const no = this.banned(b, o, p, q); if (no) { b.hits = now + 1; this.l.say(b, no); return; }
-      done = true; this.harm(o, toPeople(damageOf(held)), `was killed by ${b.name}`, p[0], p[2], 7);
+      done = true; this.harm(o, toPeople(damageOf(held)), `was killed by ${b.name}`, p[0], p[2], 7, itemOf(held![0])?.tool?.kind === 'axe');
     }
     if (!done) return;
     b.hits = now; b.safe = 0;                                                 // whoever fights is not under protection any more

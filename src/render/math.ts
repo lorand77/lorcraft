@@ -33,6 +33,13 @@ export function boxVisible(planes: number[][], x: number, y: number, z: number, 
   return true;
 }
 /** A small thing at (x, y, z): turned by yaw, then tilted, then made `size` times as big, around its own middle (0.5, 0.5, 0.5). */
+/** A flat picture (a sword, a pickaxe) in somebody's hand. at: the hand; yaw: the way they look; lean: how far the picture is turned, 0: its right side points forward;
+ *  px, py: the place in the picture, 0 to 1, that lies in the hand. */
+export function inHand(at: readonly number[], yaw: number, lean: number, size: number, px: number, py: number): Mat4 {
+  const c = Math.cos(yaw), s = Math.sin(yaw), a = Math.cos(lean) * size, b = Math.sin(lean) * size;
+  const x = [a * s, b, -a * c], y = [-b * s, a, b * c], z = [c * size, 0, s * size], o = at.map((v, i) => v - x[i] * px - y[i] * py - z[i] * .5);
+  return new Float32Array([...x, 0, ...y, 0, ...z, 0, ...o, 1]);
+}
 export function placed(x: number, y: number, z: number, size: number, yaw: number, tilt = 0, roll = 0): Mat4 {
   const c = Math.cos(yaw), s = Math.sin(yaw), a = Math.cos(tilt), b = Math.sin(tilt), p = Math.cos(roll), q = Math.sin(roll), k = size;
   const turn = new Float32Array([c, 0, -s, 0, 0, 1, 0, 0, s, 0, c, 0, x, y, z, 1]), lean = new Float32Array([1, 0, 0, 0, 0, a, b, 0, 0, -b, a, 0, 0, 0, 0, 1]);

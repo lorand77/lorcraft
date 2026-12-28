@@ -27,5 +27,5 @@ export const arrowHurt = (pull: number): number => Math.round(1 + 7 * pull);
 
 /** Only these hurt people: so that nobody hits a friend by accident with a block or a bare hand. */
 export const isWeapon = (s: Slot): boolean => { const k = s && itemOf(s[0])?.tool?.kind; return k === 'sword' || k === 'axe'; };
-/** People hurt each other less than they hurt animals: nobody has armour yet. */
+/** People hurt each other less than they hurt animals, also without armour (sim/armour.ts takes away more). */
 export const toPeople = (hurt: number): number => Math.max(1, Math.round(hurt * 0.6));
