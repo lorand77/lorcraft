@@ -80,9 +80,47 @@ def play(browser, start_server, invite, watch):
         q = pg(f"(() => {{ const g = game.world, id = (x, y, z) => g.get(x, y, z) & 1023; let best = null, most = 0; for (let x = -24; x <= 24; x++) for (let z = -24; z <= 24; z++) for (let y = -45; y < 50; y++) {{ const a = {gx} + x, c = {gz} + z; if (Math.hypot(a - game.player.x, c - game.player.z) > 34 || id(a, y, c) || id(a, y + 1, c) || !id(a, y - 1, c) || id(a, y - 1, c) === 10) continue; let free = 0; while (free < 6 && !id(a, y + 1, c - free)) free++; if (free < 6) continue; let n = 0; for (let u = -4; u <= 4; u++) for (let v = {near}; v < {far}; v++) for (let h = 0; h < {dy} + 3; h++) if (id(a + u, y + h, c - v) === {want}) n++; if (n > most) {{ most = n; best = [a, y, c, n]; }} }} return best; }})()")
         print(name, q); check(f"there are {name}", q and q[3] > 3); pc.wait_for_timeout(6000); look(q[0] + .5, q[1] + .05, q[2] + .5, 0, pitch); puntil(SETTLED, 6); check("and the server lets me go there", pg(f"Math.hypot(game.player.x - {q[0]}, game.player.z - {q[2]}) < 3"));      # the wait: the server only allows as much way as there was time for
         shot(pc, f"12-{name}")
+    wrecks(pc, ph, f, shot, say, hold)
     m = pg("(() => { const s = game.maker.sites, p = s.spawn(), l = s.near('mine', p.x - 500, p.z - 500, p.x + 500, p.z + 500).sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z)); return l.length ? [l[0].x, l[0].y, l[0].z] : null; })()"); print("mine:", m)
     n = pg("(async () => { let n = 0; const t = performance.now(); while (performance.now() - t < 1000) { await new Promise(requestAnimationFrame); n++; } return n; })()"); print("pictures per second (PC size):", n)
     return m
+
+
+def wrecks(pc, ph, f, shot, say, hold):
+    """A shipwreck and a buried treasure: the phone dives and opens a crate, the PC digs."""
+    crate = int(subprocess.run(["node", "-e", "import('./src/world/blocks.ts').then(b => console.log(b.blockId('crate')))"], cwd=ROOT, capture_output=True, text=True, check=True).stdout)
+    pg, prun, puntil = tools(pc); hg, hrun, huntil = tools(ph); water = 9
+    say("/time day"); say("/ship"); pc.wait_for_timeout(1500); puntil(SETTLED, 20); huntil(SETTLED, 20)
+    site = lambda k, far: hg(f"(() => {{ const s = game.maker.sites.closest('{k}', game.player.x, game.player.z, {far}); return s && [s.x, s.y, s.z]; }})()")
+    s = site("ship", 40); check("everybody is taken to a shipwreck", s and pg(f"Math.hypot(game.player.x - {s[0]}, game.player.z - {s[2]}) < 30"), s)
+    # a free place in the water with a crate two or three blocks in front of it, and nothing in between
+    q = hg(f"(() => {{ const g = game.world, id = (x, y, z) => g.get(x, y, z) & 1023; for (let y = {s[1]}; y < {s[1]} + 9; y++) for (let x = {s[0]} - 14; x < {s[0]} + 15; x++) for (let z = {s[2]} - 14; z < {s[2]} + 15; z++) if (id(x, y, z) === {crate}) for (const [i, a, c] of [[0, 0, 1], [1, 1, 0], [2, 0, -1], [3, -1, 0]]) for (const far of [3, 2]) {{ let ok = true; for (let n = 1; n <= far; n++) for (const u of [0, 1]) if (id(x + a * n, y + u, z + c * n) !== {water}) ok = false; if (ok) return [x, y, z, x + a * far + .5, z + c * far + .5, [0, -Math.PI / 2, Math.PI, Math.PI / 2][i]]; }} return null; }})()")
+    check("a crate in the ship can be reached", q is not None, q)
+    hrun("window.up = setInterval(() => game.player.teleport(game.player.x, 63, game.player.z), 30)"); check("a head above the water breathes", huntil("game.life.me.air === 15", 4)); hrun("clearInterval(window.up)")
+    hrun(f"game.player.teleport({q[3]}, {q[1]}.05, {q[4]}); game.controls.yaw = {q[5]}; game.controls.pitch = -.35"); ph.wait_for_timeout(500); shot(ph, "13-phone-ship")
+    spot = lambda x, y, z: hg(f"(() => {{ for (let sy = -0.9; sy < .9; sy += .04) for (let sx = -.6; sx < .6; sx += .04) {{ const q = game.hitAt(sx, sy), px = (sx + 1) / 2 * innerWidth, py = (1 - sy) / 2 * innerHeight; if (q && q.x === {x} && q.y === {y} && q.z === {z} && [[0, 0], [-14, 0], [14, 0], [0, -14], [0, 14]].every(([i, j]) => document.elementFromPoint(px + i, py + j)?.tagName === 'CANVAS')) return [px, py]; }} return null; }})()")
+    at = spot(*q[:3]); check("the phone sees it under water", at is not None and hg("game.renderer.under"), q); f.tap(*at); check("a tap opens it", huntil("game.life.bag.crate", 3)); ph.wait_for_timeout(200); shot(ph, "14-phone-ship-crate")
+    check("the breath runs out down there", huntil("game.life.me.air < 15 && game.life.me.air > 0", 4), hg("game.life.me")); ph.tap("#bag .close"); ph.wait_for_timeout(200)
+    say("/heal"); say("/give iron_shovel"); say("/give iron_pickaxe"); say("/treasure"); pc.wait_for_timeout(1500); puntil(SETTLED, 20); huntil(SETTLED, 20)
+    s = site("treasure", 20); top = pg(f"game.maker.ground({s[0]}, {s[2]})") if s else 0; check("and to a treasure", s and pg(f"Math.hypot(game.player.x - {s[0]}, game.player.z - {s[2]}) < 12"), s)
+    prun(f"const p = game.player; p.teleport({s[0]} + 3.6, {top} + 2.2, {s[2]} + 4.2); game.controls.yaw = Math.atan2(-3.1, 3.7); game.controls.pitch = -.4"); pc.wait_for_timeout(500); shot(pc, "15-cairn")
+    c = pg(f"(() => {{ for (let y = {top}; y > {top} - 6; y--) if ((game.world.get({s[0]}, y, {s[2]}) & 1023) === {crate}) return y; return null; }})()"); check("the crate lies under the cairn", c is not None and c < top, [c, top])
+    def aim(y):                                                        # from a side where one can stand and sees the block
+        for a, b in ((1.32, .5), (-.32, .5), (.5, 1.32), (.5, -.32)):
+            prun(f"const p = game.player, x = {s[0]} + {a}, z = {s[2]} + {b}, g = game.world; let y = {top} + 4; while (y > {top} - 1 && g.get(Math.floor(x), y - 1, Math.floor(z)) === 0) y--; p.teleport(x, y, z)"); pc.wait_for_timeout(250)
+            for up in (.95, .25):                                       # .25: a slab is only half as high
+                prun(f"const p = game.player, x = {s[0]} + .5 - p.x, z = {s[2]} + .5 - p.z; game.controls.yaw = Math.atan2(x, -z); game.controls.pitch = Math.atan2({y} + {up} - p.y - 1.62, Math.hypot(x, z))"); pc.wait_for_timeout(120)
+                if pg(f"game.hit && game.hit.x === {s[0]} && game.hit.y === {y} && game.hit.z === {s[2]}"):
+                    return True
+        return False
+    pc.mouse.move(640, 360); pc.wait_for_timeout(80)
+    for y in range(top + 4, c, -1):                                    # from the top of the cairn down to the crate, by really digging
+        if pg(f"game.world.get({s[0]}, {y}, {s[2]})") == 0:
+            continue
+        hold("iron_pickaxe" if y > top else "iron_shovel", 1 if y > top else 2); seen = aim(y)
+        pc.mouse.down(); ok = puntil(f"game.world.get({s[0]}, {y}, {s[2]}) === 0", 6); pc.mouse.up(); pc.wait_for_timeout(150); check(f"dug {top + 1 - y} below the sand's top" if y <= top else "a stone of the cairn is gone", seen and ok, pg("game.hit && [game.hit.x, game.hit.y, game.hit.z]"))
+    prun(f"game.player.teleport({s[0]} + .5, {c + 1}.02, {s[2]} + .5); game.controls.pitch = -1.5"); pc.wait_for_timeout(300)      # into the hole, like anybody would
+    check("the crate is at the bottom of the hole", pg(f"game.hit && game.hit.x === {s[0]} && game.hit.y === {c} && game.hit.z === {s[2]}")); shot(pc, "16-dug"); pc.mouse.click(640, 360, button="right"); check("the treasure opens, with coins in it", puntil("game.life.bag.crate && game.life.bag.crate.some(s => s && s[0] === 'coin' && s[1] >= 12)", 3), pg("[game.life.bag.crate, game.hit && [game.hit.x, game.hit.y, game.hit.z]]")); pc.wait_for_timeout(200); shot(pc, "17-treasure"); pc.keyboard.press("e") if pg("!!game.life.bag.crate") else None; pc.wait_for_timeout(200)
 
 
 if __name__ == "__main__":

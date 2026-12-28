@@ -25,8 +25,8 @@ const VILLAGE_SITES = ['house', 'church', 'well', 'stall'];
 /** The saved designs that villages are built from, by name (the owner, 2026-12-28). Everything else in designs/ stays out of the world. */
 export const VILLAGE_DESIGNS = ['long-house', 'square-house', 'churchwithbell', 'well'];
 export const inVillages = (name: string, site: string): boolean => VILLAGE_DESIGNS.includes(name) && VILLAGE_SITES.includes(site);
-export interface Buildings { house: Design[]; church: Design[]; well: Design[]; stall: Design[]; pyramid: Design[] }
-export const noBuildings = (): Buildings => ({ house: [], church: [], well: [], stall: [], pyramid: [] });
+export interface Buildings { house: Design[]; church: Design[]; well: Design[]; stall: Design[]; pyramid: Design[]; ship: Design[]; treasure: Design[] }
+export const noBuildings = (): Buildings => ({ house: [], church: [], well: [], stall: [], pyramid: [], ship: [], treasure: [] });
 interface Lot { d: Design | null; pick: number; x: number; z: number; front: number }
 interface Plan { houses: Lot[]; stalls: Lot[]; well: Lot; church: Lot | null }
 function plan(s: Site, b: Buildings): Plan {

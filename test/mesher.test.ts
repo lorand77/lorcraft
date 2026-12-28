@@ -34,6 +34,10 @@ test('a section is built quickly', () => {
   const t = performance.now(); for (let i = 0; i < 20; i++) meshSection(w, 0, 4, 0);
   const ms = (performance.now() - t) / 20; console.log(`busy section: ${ms.toFixed(2)} ms`); assert.ok(ms < 30);
 });
+test('stairs deep under water show no walls of water around them, but those at the surface do', () => {
+  const water = (high: number): number => { const w = new World(32, 0, 128); for (let x = 4; x < 7; x++) for (let z = 4; z < 7; z++) for (let y = 68; y < 68 + high; y++) put(w, x, y, z, x === 5 && z === 5 && y === 68 ? 'oak_stairs' : 'water'); return meshSection(w, 0, 4, 0).blend.length / 8; };
+  const outside = 3 * 3 * 2 + 4 * 3; assert.equal(water(1), outside - 2 + 4, 'at the surface'); assert.equal(water(2), outside + 4 * 3 - 1, 'below it: only the outside of the water');
+});
 test('ice is solid, and there is no second wall or gap between ice and water', () => {
   const w = new World(32, 0, 128);
   put(w, 5, 70, 5, 'ice'); put(w, 5, 69, 5, 'water'); put(w, 6, 70, 5, 'water');

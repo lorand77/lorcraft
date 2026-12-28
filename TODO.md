@@ -46,3 +46,5 @@ From the owner's testing on 27 December.
     animals, and never climb or swim after you.
 33. Basic things Minecraft veterans will miss: torches, food and blocks in the second hand (now only a shield goes there); mending worn tools, armour and
     shields; picking up arrows; a pattern of your own on a shield.
+34. Simplified in shipwrecks and treasure (28 December): one ship design and one treasure design (a second ship: **world**, so before 4 January); crates
+    instead of chests (26); stairs and slabs under water hold no water; nothing guards them.

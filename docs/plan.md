@@ -38,6 +38,7 @@ reserved (design.md, "Reserved sites").
 | 5 ✅ | 28 Dec (planned 1 Jan) | Metals core + **traders** | Copper, iron, steel (iron + coal), nickel steel; one simple coin; traders buy and sell metals for coins (gold, silver and cupronickel coins and minting come with the market, milestone 7) | 2–4 |
 | 8 ✅ | 28 Dec (planned 2 Jan) | Basic combat (moved forward) + **dangerous wildlife** | Melee and bow against animals and players; PvP rules; reputation when villagers are hurt; wolves, bears and boars that attack (see "Dangerous wildlife") | 4–7 |
 | + ✅ | 28 Dec | **Lost city** on the surface (moved forward from 12: it changes the land) | Five pyramids, ruins, crates (design.md, "The lost city") | — |
+| + ✅ | 28 Dec | **Shipwrecks and buried treasure** (moved forward from 10: they change the sea floor and the beaches) | Wrecks to dive to, cairns on beaches, coins in both (design.md, "Shipwrecks and buried treasure") | — |
 | – | 3 Jan | Buffer | Bug fixes, whatever ran over | — |
 | 6 | 4 Jan | **Playtest** | A full survival session with all three, on PC and phone | 3–5 |
 
@@ -49,7 +50,7 @@ Milestone numbers are fixed names; the table is in the order of the dates.
 |---|---|---|
 | 7 | Market and claims: live prices, mining claims, prospecting; gold, silver and cupronickel coins and minting; **crops and farming** (moved from v1, decided 2026-12-23) | 4–7 |
 | 9 | Vault ruins (the trial-chamber replacement, see "Vault ruins in detail"); legendary weapons; fuller combat | 5–8 |
-| 10 | Blueprint structures: merchant shipwrecks, buried treasure, Egyptian-style tombs, ghost towns | 3–5 |
+| 10 | Blueprint structures: Egyptian-style tombs, ghost towns (shipwrecks and buried treasure are built) | 2–4 |
 | 11 | Late extras: abandoned castles, walking villagers (if wanted), hang glider, electricity (copper wire), polish, phone tuning (speed, battery, small screens) | 7–12 |
 | 12 | **Hell, last:** the way in, hell generation, layers, demon market towns, citadels, hell metal | 8–14 |
 
@@ -71,6 +72,6 @@ Measured so far: milestones 1 to 4 were planned for 24 to 31 December and were b
 
 ## Every milestone ends with
 
-- `npm test`, `npm run typecheck` and all six play tests pass, and the pictures in `shots/` were looked at.
+- `npm test`, `npm run typecheck` and all seven play tests pass, and the pictures in `shots/` were looked at.
 - It works by touch, not only with a mouse, and from milestone 5 on a real phone has tried it.
 - The docs are up to date, and the owner has played it.

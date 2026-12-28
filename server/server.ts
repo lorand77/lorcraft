@@ -7,8 +7,7 @@ import { extname, join, resolve, sep } from 'node:path';
 import { WebSocketServer } from 'ws';
 import { MAX_MESSAGE, type Mode, type Pvp } from '../src/net/protocol.ts';
 import { CITY_DESIGNS } from '../src/gen/city.ts';
-import { inWorld } from '../src/gen/generate.ts';
-import { VILLAGE_DESIGNS } from '../src/gen/village.ts';
+import { inWorld, WORLD_DESIGNS } from '../src/gen/generate.ts';
 import { fileToDesign, type DesignFile } from '../src/world/design.ts';
 import { Accounts, Limiter, Refused } from './accounts.ts';
 import { Live } from './live.ts';
@@ -49,7 +48,7 @@ export async function startServer(o: Options): Promise<Running> {
   const fresh = !store.meta('world');
   const world = new ServerWorld(store, o.world ?? 'lorcraft', houses), live = new Live(world, store, o.mode ?? 'survival', { death: o.death ?? 'grave', test: o.test ?? false, pvp: o.pvp ?? 'on' }), accounts = new Accounts(store, invite), saves = new Limiter(60, 10 * 60e3);
   // A world keeps the designs of its first start for good, so a forgotten one can never be added.
-  const lacks = [...VILLAGE_DESIGNS, ...CITY_DESIGNS].filter(n => !world.houses.some(d => d.name === n));
+  const lacks = WORLD_DESIGNS.filter(n => !world.houses.some(d => d.name === n));
   if (lacks.length) say(`WARNING: the world "${world.name}" ${fresh ? 'begins' : 'began'} without ${lacks.join(', ')}, so they will never appear in it${CITY_DESIGNS.some(n => lacks.includes(n)) ? ' (a lost city without pyramids)' : ''}. Only a new world can have them: see "Trying a new world" in docs/operations.md.`);
 
   const api = async (path: string, req: IncomingMessage, res: ServerResponse): Promise<void> => {

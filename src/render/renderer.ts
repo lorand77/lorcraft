@@ -31,7 +31,7 @@ const BLOCK_FS = `#version 300 es
 precision highp float; precision mediump sampler2DArray;
 in highp vec3 vTex; in vec4 vLight; in vec3 vPos; in highp vec3 vSh; flat in vec3 vN;
 uniform highp sampler2D uSunMap; uniform float uShadowOn;
-uniform sampler2DArray uTex; uniform vec3 uFog; uniform float uFogEnd; uniform float uAlpha; uniform vec4 uTint; uniform vec3 uDay, uSunColor; uniform float uRun;
+uniform sampler2DArray uTex; uniform vec3 uFog; uniform float uFogEnd; uniform float uAlpha; uniform vec4 uTint; uniform vec3 uDay, uSunColor, uLeast; uniform float uRun;
 out vec4 o;
 float curve(float x) { float c = x / (4.0 - 3.0 * x); return mix(c, 1.0 - pow(1.0 - c, 4.0), 0.55); }        // how bright a light level looks
 // The distance from the sun is kept in the colours of a plain picture. Not in a depth texture: only reading one makes the
@@ -58,7 +58,7 @@ void main() {
   float direct = vLight.w > 0.0 && vLight.x > 0.3 ? 0.45 * vLight.w * sunny() * smoothstep(0.3, 0.8, vLight.x) : 0.0;
   vec3 day = curve(vLight.x) * shade * uDay + direct * uSunColor;
   vec3 lamp = curve(vLight.y) * vec3(1.0, 0.84, 0.62) * (0.7 + 0.3 * shade);
-  vec3 light = vLight.x < 0.0 ? vec3(1.08) : max(max(day, lamp), vec3(0.06)) * vLight.z;
+  vec3 light = vLight.x < 0.0 ? vec3(1.08) : max(max(day, lamp), uLeast) * vLight.z;
   vec3 c = mix(t.rgb * light, uTint.rgb, uTint.a);
   float f = smoothstep(uFogEnd * 0.55, uFogEnd, length(vPos.xz));
   o = vec4(mix(c, uFog, f), uAlpha);
@@ -189,6 +189,8 @@ export class Renderer {
   faces = 0;
   fogEnd = 110;
   shadows = true;
+  /** Is your head under water? Then your eyes see more in the dark, but not far: everything ends in blue haze. */
+  under = false;
   /** Picture points per screen point, at most. Fewer = faster. */
   sharp = 2;
   private readonly sunCast; private readonly sunMap: WebGLTexture; private readonly sunFrame: WebGLFramebuffer; private sunDrawn = ''; private sunWhen = 0; private sunAt = [0, 0, 0]; private sunMatrix: Mat4 = new Float32Array(16);
@@ -277,18 +279,19 @@ export class Renderer {
     gl.viewport(0, 0, w, h);
     const view = viewRotation(cam.yaw, cam.pitch), mvp = multiply(perspective(cam.fov, w / h, 0.05, 600), view), planes = frustum(mvp);
 
+    const lit = .35 + .65 * L.dim, haze = this.under ? [.13 * lit, .33 * lit, .56 * lit] : L.horizon, far = this.under ? Math.min(this.fogEnd, 46) : this.fogEnd;
     gl.clear(gl.DEPTH_BUFFER_BIT); gl.disable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE); gl.disable(gl.BLEND);
     const S = this.sky, th = Math.tan(cam.fov / 2), tw = th * w / h;
     gl.useProgram(S.p); gl.bindVertexArray(this.empty);
     gl.uniform3f(S.u('uRight'), view[0] * tw, view[4] * tw, view[8] * tw); gl.uniform3f(S.u('uUp'), view[1] * th, view[5] * th, view[9] * th);
     gl.uniform3f(S.u('uFwd'), -view[2], -view[6], -view[10]);
     gl.uniform3fv(S.u('uHor'), L.horizon); gl.uniform3fv(S.u('uZen'), L.zenith); gl.uniform3fv(S.u('uSun'), SUN); gl.uniform3fv(S.u('uGlow'), L.glow); gl.uniform1f(S.u('uNight'), L.night);
-    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    if (this.under) { gl.clearColor(haze[0], haze[1], haze[2], 1); gl.clear(gl.COLOR_BUFFER_BIT); } else gl.drawArrays(gl.TRIANGLES, 0, 3);
 
     gl.enable(gl.DEPTH_TEST); gl.enable(gl.CULL_FACE); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
     const B = this.block;
-    gl.useProgram(B.p); gl.uniformMatrix4fv(B.u('uMVP'), false, mvp); gl.uniform3fv(B.u('uSun'), SUN); gl.uniform3fv(B.u('uFog'), L.horizon); gl.uniform3fv(B.u('uDay'), L.day); gl.uniform3fv(B.u('uSunColor'), L.sunColor);
-    gl.uniform1f(B.u('uFogEnd'), this.fogEnd); gl.uniform1f(B.u('uAlpha'), 1); gl.uniform4f(B.u('uTint'), 0, 0, 0, 0);
+    gl.useProgram(B.p); gl.uniformMatrix4fv(B.u('uMVP'), false, mvp); gl.uniform3fv(B.u('uSun'), SUN); gl.uniform3fv(B.u('uFog'), haze); if (this.under) gl.uniform3f(B.u('uLeast'), .56 * lit, .64 * lit, .68 * lit); else gl.uniform3f(B.u('uLeast'), .06, .06, .06); gl.uniform3fv(B.u('uDay'), L.day); gl.uniform3fv(B.u('uSunColor'), L.sunColor);
+    gl.uniform1f(B.u('uFogEnd'), far); gl.uniform1f(B.u('uAlpha'), 1); gl.uniform4f(B.u('uTint'), 0, 0, 0, 0);
     gl.uniform1i(B.u('uSunMap'), 1); gl.uniform1f(B.u('uShadowOn'), shadows ? 1 : 0); gl.uniformMatrix4fv(B.u('uShadow'), false, this.sunMatrix);
     gl.uniform3f(B.u('uShadowAt'), cam.x - this.sunAt[0], cam.y - this.sunAt[1], cam.z - this.sunAt[2]);
     this.faces = 0;

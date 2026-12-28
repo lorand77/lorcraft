@@ -29,7 +29,7 @@ import { GROUND, History, lightFlatWorld, makeFlatWorld, World, type Edit } from
 const HOTBAR = ['oak_planks', 'oak_log', 'plaster', 'cobblestone', 'glass_pane', 'oak_door', 'roof_tiles_stairs', 'roof_tiles_slab', 'torch'];
 const REACH = 6, REACH_FLYING = 12, REACH_DESIGN = 60;
 const FOV = 72 * Math.PI / 180;
-const VISIT: SiteKind[] = ['village', 'mine', 'crater', 'geode', 'fossil', 'city'];           // what G shows
+const VISIT: SiteKind[] = ['village', 'mine', 'crater', 'geode', 'fossil', 'city', 'ship', 'treasure'];           // what G shows
 interface Held { design: Design; view: WorldView; clear: boolean; up: number }
 
 export class Game {
@@ -364,7 +364,7 @@ export class Game {
     return out;
   }
   /** How bright something at a place looks. */
-  lightAt(x: number, y: number, z: number): number { const l = this.world.light(Math.floor(x), Math.floor(y), Math.floor(z)), q = Math.max((l >> 4) * this.renderer.dim, l & 15) / 15; return .1 + .95 * q * q; }
+  lightAt(x: number, y: number, z: number): number { const l = this.world.light(Math.floor(x), Math.floor(y), Math.floor(z)), q = Math.max((l >> 4) * this.renderer.dim, l & 15) / 15; return Math.max(this.renderer.under ? .4 * this.renderer.dim : 0, .1 + .95 * q * q); }
   /** The biome, looked up twice a second. */
   private where(x: number, z: number, t: number): string {
     if (this.maker && t - this.biomeAt > 500) { this.biomeAt = t; const a = Math.floor(x), b = Math.floor(z), l = this.maker.land; this.biome = `${BIOMES[l.biome(l.at(a, b, this.spot), a, b, 0)]}   `; }
@@ -420,7 +420,7 @@ export class Game {
     if (at) { const d = this.held!.design; boxes.push({ lo: at, hi: [at[0] + d.w, at[1] + d.h, at[2] + d.l], color: bad ? [1, .2, .15, 1] : [.4, .8, 1, 1] }); }
     const cam = { x, y, z, yaw: this.controls.yaw, pitch: this.controls.pitch, fov: this.tall }, people = this.people(t, dt);
     const names = people.map(q => ({ key: q.name, x: q.x, y: q.y + (q.lying ? .9 : 2.25) - (q.sneaking ? .25 : 0), z: q.z, text: q.name, color: shirtOf(q.name) }));
-    this.renderer.draw(cam, this.view, at ? { view: this.held!.view, at, bad } : null, boxes, L ? people.concat(L.people) : people, L?.extras ?? null);
+    this.renderer.under = p.eyesInWater; this.renderer.draw(cam, this.view, at ? { view: this.held!.view, at, bad } : null, boxes, L ? people.concat(L.people) : people, L?.extras ?? null);
     this.labels.show(L ? names.concat(L.labels) : names, cam);
 
     this.ui.setWater(p.eyesInWater);

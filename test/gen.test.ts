@@ -7,6 +7,7 @@ import { MIN_Y, MAX_Y, SEA } from '../src/gen/land.ts';
 import { layers2, noise2, noise3, seedOf } from '../src/gen/noise.ts';
 import { RULES, type SiteKind } from '../src/gen/sites.ts';
 import { inVillages, VILLAGE_DESIGNS } from '../src/gen/village.ts';
+import { SHIP_DESIGNS, TREASURE_DESIGNS, wreck } from '../src/gen/wreck.ts';
 import { BLOCKS, blockId, defOf, OPAQUE, textToCell } from '../src/world/blocks.ts';
 import { fileToDesign, rotateDesign, type Design } from '../src/world/design.ts';
 
@@ -121,6 +122,38 @@ test('a lost city: five pyramids on flat ground, gold and silver only in the big
     for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) for (let k = 0; k < 12; k++) { const o = 13 - k, x = s.x + (dx > 0 ? o : dx < 0 ? -o - 1 : 0), z = s.z + (dz > 0 ? o : dz < 0 ? -o - 1 : 0), y = s.y + 1 + k; assert.equal(defOf(get(x, y, z)).name, 'cobblestone_stairs', `${name} ${dx} ${dz} step ${k}`); for (const u of [1, 2]) assert.ok([undefined, 'plant'].includes(get(x, y + u, z) ? defOf(get(x, y + u, z)).kind : undefined), 'room to walk'); }
   }
   console.log(`cities ${cities}, blocks from the first village: ${far.join(', ')}`);
+});
+
+test('shipwrecks: broken but with all their crates, full of water, on the sea floor and not far away', () => {
+  const read = (n: string): Design => fileToDesign(JSON.parse(readFileSync(new URL(`../designs/${n}.json`, import.meta.url), 'utf8'))), l = SHIP_DESIGNS.map(read), d = l[0], CRATE = blockId('crate'), WATER = blockId('water');
+  assert.ok(inWorld('ship', d.site) && !inWorld('castle', 'castle')); const count = (q: Design): number => q.cells.filter(c => c === CRATE).length, wood = d.cells.filter(c => c && c !== CRATE).length, left: number[] = [], shapes = new Set<number>();
+  for (let k = 0; k < 40; k++) { const q = wreck(d, k * 77 + 1); assert.equal(count(q), count(d)); left.push(q.cells.filter(c => c && c !== CRATE).length / wood); shapes.add(sum(q.cells)); for (const c of q.cells) if (defOf(c).kind === 'bed') { assert.equal([...q.cells].filter(e => defOf(e).kind === 'bed').length, 2); break; } }
+  left.sort((a, b) => a - b); assert.equal(shapes.size, 40, 'no two alike'); assert.ok(left[0] > .55 && left[39] < .97, `${left[0]} ${left[39]}`);
+  let seen = 0, masts = 0; const far: number[] = [];
+  for (const name of ['lorcraft', 'second', 'w4', 'w7']) {
+    const m = new WorldMaker(seedOf(name)); m.setHouses(l); assert.equal(m.buildings.ship.length, 1); const v = m.sites.spawn(), all = m.sites.near('ship', v.x - 1500, v.z - 1500, v.x + 1500, v.z + 1500).sort((a, b) => Math.hypot(a.x - v.x, a.z - v.z) - Math.hypot(b.x - v.x, b.z - v.z)); far.push(Math.round(Math.hypot(all[0].x - v.x, all[0].z - v.z)));
+    for (const s of all.slice(0, 5)) {
+      const at = new Map<string, Uint16Array>(), get = (x: number, y: number, z: number): number => { const k = `${x >> 4},${z >> 4}`; let c = at.get(k); if (!c) at.set(k, c = m.column(x >> 4, z >> 4).cells); return c[(x & 15) | (z & 15) << 4 | (y - MIN_Y) << 8] ?? 0; };
+      seen++; let crates = 0, high = 0; for (let x = s.x - 15; x <= s.x + 15; x++) for (let z = s.z - 15; z <= s.z + 15; z++) for (let y = s.y - 1; y < s.y + 12; y++) {
+        const c = get(x, y, z), q = defOf(c).name; if (c === CRATE) crates++; if (/^spruce/.test(q)) high = Math.max(high, y); if (c === 0) assert.ok(y > SEA, `air under water: ${name} ${x} ${y} ${z}`);
+        if (/^spruce/.test(q) && y === s.y) assert.notEqual(get(x, y - 1, z), WATER, 'it lies on something');
+      }
+      assert.equal(crates, count(d), `${name} ${s.x} ${s.z}`); if (high > SEA) masts++;
+    }
+  }
+  console.log(`wood left ${left[0].toFixed(2)} to ${left[39].toFixed(2)}; ${seen} ships, mast above the water: ${masts}; the nearest from the first village: ${far.join(', ')}`); assert.ok(seen >= 16 && masts > 0);
+});
+
+test('buried treasure: a crate two blocks under the sand, below a pile of stones', () => {
+  const read = (n: string): Design => fileToDesign(JSON.parse(readFileSync(new URL(`../designs/${n}.json`, import.meta.url), 'utf8'))), l = TREASURE_DESIGNS.map(read), far: number[] = []; assert.ok(inWorld('treasure', l[0].site)); let seen = 0;
+  for (const name of ['lorcraft', 'second', 'w4', 'w7']) {
+    const m = new WorldMaker(seedOf(name)); m.setHouses(l); const v = m.sites.spawn(), all = m.sites.near('treasure', v.x - 1500, v.z - 1500, v.x + 1500, v.z + 1500); far.push(Math.round(Math.min(...all.map(s => Math.hypot(s.x - v.x, s.z - v.z)))));
+    for (const s of all.slice(0, 8)) {
+      const g = m.ground(s.x, s.z), get = (y: number): string => defOf(m.column(s.x >> 4, s.z >> 4).cells[(s.x & 15) | (s.z & 15) << 4 | (y - MIN_Y) << 8] ?? 0).name; seen++;
+      assert.deepEqual([get(g - 2), get(g - 1), get(g + 2), get(g + 3)], ['crate', 'sand', 'cobblestone', 'cobblestone_slab'], `${name} ${s.x} ${s.z}`); assert.match(get(g + 1), /cobblestone$/); assert.ok(g >= SEA);
+    }
+  }
+  console.log(`${seen} treasures, the nearest from the first village: ${far.join(', ')}`); assert.ok(seen >= 16);
 });
 
 test('ores: all nine, the common ones common, the rare ones deep', () => {

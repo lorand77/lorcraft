@@ -191,8 +191,8 @@ Decided 2026-12-22 after scoring each structure on the players' wishes, how ofte
 | Trial chamber | **Vault ruins:** traps and puzzles give keys; each player can open each vault once; reward: a legendary weapon or rare metal | 9 |
 | Mineshaft | **Abandoned mines:** leftover ore, old tools, collapsing supports; **railways in the tunnels** (see below) | 2 |
 | Desert pyramid | **Egyptian-style tombs, cheap** (2–3 h): a "valley of the kings" in deserts, tomb doors cut into the cliffs; inside, a corridor, a hidden pit trap and a burial chamber with a sarcophagus, gold and painted walls. Blueprints, our own look. | 10 |
-| Buried treasure | **Super cheap** (about 1 h): a chest buried a few blocks under a beach, marked by a small stone cairn. No maps. | 10 |
-| Shipwreck | **Merchant shipwrecks** with coins (no treasure maps) | 10 |
+| Buried treasure | **Built 2026-12-28:** a crate two blocks under a beach, marked by a small stone cairn. No maps. See "Shipwrecks and buried treasure" | built |
+| Shipwreck | **Merchant shipwrecks** with coins (no treasure maps), built 2026-12-28 | built |
 | Woodland mansion | **Abandoned castle** (blueprint, the builder can make it) | 11 |
 | — | **Ghost towns:** the village generator without villagers, with damaged houses | 10 |
 | Fossils | **Fossils** that traders buy | 2 |
@@ -245,6 +245,8 @@ Guaranteed start: a village near the start, and one vault ruin, one crater and o
 As built in milestone 2, measured over 12 worlds, per km² including the sea: fossils 75, geodes 44, mines 19, villages 2.9,
 shipwrecks 2.8, buried treasure 2.5, vault ruins 1.6, craters 0.8, ghost towns 0.4, tomb valleys 0.3, castles 0.1. Lost
 cities 0.2 (28 December): in 16 worlds the nearest was 650 to 2000 blocks from the first village, usually about 1200.
+Shipwrecks since 28 December 2.0 (only where the sea floor is flat enough) and treasures 2.6; in 4 worlds the nearest of each was 250 to 460 blocks
+from the first village.
 
 ### Reserved sites (decided 2026-12-23)
 
@@ -282,8 +284,24 @@ Size limits (each design must fit its site):
 - No pyramid has an open way in (confirmed by the owner, 2026-12-28): you have to dig. Inside are the lava, the water and the crates of the design.
 - Crates: gold, silver, emeralds and diamonds in the big pyramid; copper, iron, coal, food and now and then an emerald in the rest.
 - A larger design for the middle (up to 30 × 30) goes into `CITY_DESIGNS`, before 4 January: the largest stands in the middle, without the extra base.
-- `4thofmayapyramid`, `partofship` and `stones` were only helpers while building (the owner): they never appear in the world.
+- `4thofmayapyramid`, `partofship`, `stones`, `small-tower`, `larger-tower` and `partofcastle` were only helpers for copying while building (the owner):
+  they never appear in the world.
 - Simplified: nobody lives there and nothing guards it.
+
+### Shipwrecks and buried treasure (built 2026-12-28)
+
+- Both come from the owner's designs `ship` (7 × 26 × 11) and `treasure` (3 × 3 × 3), by name (`SHIP_DESIGNS`, `TREASURE_DESIGNS` in
+  `src/gen/wreck.ts`). They change the sea floor and the beaches, so they had to be there before 4 January.
+- **The ship is saved whole; the code breaks it**, every one differently: holes in the wood, one mast end broken off, turned one of four ways, sand
+  drifted in. What stands in it (crates, bed, table) keeps the floor below it, and nothing floats without a hold.
+- A ship lies on a fairly flat piece of sea floor, 5 to 20 blocks under the surface, so one breath (15 seconds) is enough to reach it, and at least
+  110 blocks from a village. About one in five has a mast that stands out of the water; the rest are found by looking down or diving.
+- Crates in ships: coins, copper, cloth, iron, leather, arrows, apples, torches, some silver and now and then gold.
+- The treasure lies two blocks under the sand. The only sign is a small pile of stones with a slab on top. In it: 12 to 30 coins, and usually gold,
+  silver, emeralds or a diamond.
+- **Seeing under water:** it was almost black a few blocks down. Now it never gets darker than about half as bright, at night less, and everything fades
+  into blue about 46 blocks away.
+- Simplified: a crate instead of a chest (TODO 26); one ship and one treasure design; no water inside stairs and slabs; nothing guards them.
 
 ### Who designs the structures (decided 2026-12-23)
 
@@ -311,7 +329,7 @@ What is needed when:
 |---|---|
 | Milestone 4 (Dec 30) | Village: 3–5 house types, a well, 2–3 market stalls, a market square; a bed, a bench |
 | Milestone 9 (after the break) | Vault ruin rooms: arrow corridor, pit room, collapsing bridge, lever puzzle, weight puzzle, storeroom, vault hall, entrance stairway |
-| Milestone 10 | Egyptian tomb (corridor, pit trap, burial chamber), 2 shipwrecks, the buried-treasure cairn |
+| Milestone 10 | Egyptian tomb (corridor, pit trap, burial chamber); the ship and the treasure are done |
 | Milestone 11 | Abandoned castle |
 | Milestone 12 | Demon market town buildings, citadel, the hell side of the well |
 

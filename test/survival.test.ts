@@ -174,3 +174,9 @@ test('the crates of a lost city: gold and silver only in the big pyramid', () =>
   const big: string[] = [], rest: string[] = []; for (let k = -10; k < 10; k++) { big.push(...loot(c.x + k, c.z + 1)); rest.push(...loot(c.x + k, c.z + 34), ...loot(c.x + 30, c.z + k + 20)); }
   for (const m of ['gold_ingot', 'silver_ingot']) { assert.ok(big.includes(m)); assert.ok(!rest.includes(m)); } assert.ok(rest.includes('copper_ingot')); assert.ok(!loot(v.x, v.z).includes('gold_ingot'), 'houses stay as they were');
 });
+
+test('coins in the crates of ships and in buried treasure, gold and silver above all in the treasure', () => {
+  const m = s.world.maker, v = m.sites.spawn(), a = m.sites.closest('ship', v.x, v.z, 6000)!, b = m.sites.closest('treasure', v.x, v.z, 6000)!, loot = (x: number, y: number, z: number): Slot[] => (life() as unknown as { loot(x: number, y: number, z: number): Slot[] }).loot(x, y, z).filter(q => q);
+  let coins = 0, full = 0; for (let k = 0; k < 40; k++) { const l = loot(a.x + k % 7 - 3, a.y + 1, a.z + Math.floor(k / 7)); if (l.length) full++; coins += l.reduce((n, q) => n + (q![0] === 'coin' ? q![1] : 0), 0); assert.ok(!l.some(q => q![0].endsWith('pickaxe'))); } assert.ok(full > 34 && coins > 60 && coins < 260, `${full} ${coins}`);
+  const t = loot(b.x, m.ground(b.x, b.z) - 2, b.z); assert.ok(t.some(q => q![0] === 'coin' && q![1] >= 12)); assert.ok(!loot(a.x, 20, a.z).some(q => q![0] === 'white_cloth'), 'a mine under a ship is still a mine');
+});

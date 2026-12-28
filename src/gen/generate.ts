@@ -6,8 +6,9 @@ import { chanceAt, hash, mix, noise2, noise3, Rng, smooth } from './noise.ts';
 import { Sites, type Site } from './sites.ts';
 import { cellNamed as c, drawFossil, drawGeode, drawMeteorite, drawMine, type Pen } from './structures.ts';
 import { drawTree, LEAF, LOG } from './trees.ts';
-import { BIG, CITY, drawCity, inCity } from './city.ts';
-import { drawVillage, forgetTurned, inVillages, noBuildings, type Buildings } from './village.ts';
+import { BIG, CITY, CITY_DESIGNS, drawCity, inCity } from './city.ts';
+import { drawVillage, forgetTurned, inVillages, noBuildings, VILLAGE_DESIGNS, type Buildings } from './village.ts';
+import { drawShip, drawTreasure, inWreck, SHIP, SHIP_DESIGNS, TREASURE_DESIGNS } from './wreck.ts';
 
 const STONE = c('stone'), GRANITE = c('granite'), LIMESTONE = c('limestone'), BASALT = c('basalt'), DEEP = c('deep_rock');
 const GRASS = c('grass'), DIRT = c('dirt'), SAND = c('sand'), SANDSTONE = c('sandstone'), GRAVEL = c('gravel'), CLAY = c('clay'), SNOWB = c('snow'), ICE = c('ice');
@@ -37,7 +38,9 @@ function isCave(a: number, b: number, hall: number, depth: number, y: number, do
 }
 
 /** The saved designs that structures are built from. Everything else in designs/ stays out of the world. */
-export const inWorld = (name: string, site: string): boolean => inVillages(name, site) || inCity(name, site);
+export const inWorld = (name: string, site: string): boolean => inVillages(name, site) || inCity(name, site) || inWreck(name, site);
+/** The names of all of them: a world without one never gets it. */
+export const WORLD_DESIGNS = [...VILLAGE_DESIGNS, ...CITY_DESIGNS, ...SHIP_DESIGNS, ...TREASURE_DESIGNS];
 
 export interface Column { cells: Uint16Array }
 const H = MAX_Y - MIN_Y;
@@ -48,10 +51,10 @@ export class WorldMaker {
   buildings: Buildings = noBuildings();
   private readonly o = spot();
   constructor(seed: number) { this.seed = seed; this.land = new Land(seed); this.sites = new Sites(this.land); }
-  /** Saved designs for the villages (houses, churches, wells, stalls) and the lost cities (pyramids). */
+  /** Saved designs for the villages (houses, churches, wells, stalls) the lost cities (pyramids), wrecks and treasure. */
   setHouses(d: Design[]): void {
     const fit = (site: string, n: number): Design[] => d.filter(q => q.site === site && q.w <= n && q.l <= n && q.h > 1);
-    this.buildings = { house: fit('house', 9), church: d.filter(q => q.site === 'church' && q.h > 1 && fitsSite('church', q.w, q.h, q.l)), well: fit('well', 5), stall: fit('stall', 3), pyramid: fit('city', BIG) }; forgetTurned();
+    this.buildings = { house: fit('house', 9), church: d.filter(q => q.site === 'church' && q.h > 1 && fitsSite('church', q.w, q.h, q.l)), well: fit('well', 5), stall: fit('stall', 3), pyramid: fit('city', BIG), ship: d.filter(q => q.site === 'shipwreck' && q.h > 1 && fitsSite('shipwreck', q.w, q.h, q.l)), treasure: fit('treasure', 3) }; forgetTurned();
   }
 
   /** Sites that change the ground or keep trees away, near a rectangle. */
@@ -149,6 +152,8 @@ export class WorldMaker {
     for (const s of near('mine', 58)) drawMine(pen, s, Math.floor(this.height(s.x, s.z, this.shapers(s.x, s.z, s.x, s.z))));
     this.moss(cx, cz, T);
     for (const s of shapers) if (s.kind === 'crater') drawMeteorite(pen, s, Math.floor(this.height(s.x, s.z, [s])));
+    for (const s of near('ship', SHIP)) drawShip(pen, s, this.buildings.ship);
+    for (const s of near('treasure', 3)) drawTreasure(pen, s, this.buildings.treasure, this.ground(s.x, s.z));
     this.trees(pen, shapers);
     this.plants(x0, z0, T, biome, shapers);
     for (const s of shapers) if (s.kind === 'village') drawVillage(pen, s, this.buildings); else if (s.kind === 'city') drawCity(pen, s, this.buildings.pyramid);

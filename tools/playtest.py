@@ -193,6 +193,11 @@ def play_world(page):
             run("const p = game.player, w = game.world; for (const [a, b] of [[0, 2], [2, 0], [-2, 0], [0, -2]]) { const c = [Math.floor(p.x) + a, Math.floor(p.y), Math.floor(p.z) + b]; if (!w.get(...c)) { w.apply([{ x: c[0], y: c[1], z: c[2], from: 0, to: game.hotbar[8] }]); break; } }"); wait(200)
         shot(f"3-{k}")
 
+    # a shipwreck, from beside it under water and from above, and the cairn of a treasure
+    run("game.visit('ship'); const p = game.player, s = game.maker.sites.closest('ship', p.x, p.z, 300); window.wreck = s; p.teleport(s.x - 11, s.y + 7, s.z + 12); game.controls.yaw = Math.atan2(11, 12); game.controls.pitch = -.2"); wait(300); settle(); check("one can see under water", g("game.renderer.under")); shot("7-ship")
+    run("const p = game.player, s = window.wreck; p.teleport(s.x + 14, 76, s.z + 18); game.controls.yaw = Math.atan2(-14, 18); game.controls.pitch = -.5"); wait(200); settle(); shot("7-ship-above")
+    run("game.visit('treasure'); const p = game.player, s = game.maker.sites.closest('treasure', p.x, p.z, 300); p.teleport(s.x + 4.5, game.maker.ground(s.x, s.z) + 3, s.z + 5.5); game.controls.yaw = Math.atan2(-4, 5); game.controls.pitch = -.3"); wait(300); settle(); shot("7-treasure")
+
     # the lost city, from the air, from the square and from the top of the big pyramid
     run("game.visit('city')"); wait(300); settle(); shot("6-city")
     run("const m = game.maker, p = game.player, s = m.sites.closest('city', p.x, p.z, 200); window.city = s; p.teleport(s.x + 62, s.y + 34, s.z + 62); game.controls.yaw = -.785; game.controls.pitch = -.5"); wait(200); settle(); shot("6-city-corner")

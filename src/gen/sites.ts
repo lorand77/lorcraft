@@ -23,8 +23,8 @@ export const RULES: Record<SiteKind, Rule> = {
   fossil: { grid: 100, tries: 1, label: 'Fossil', built: true },
   vault: { grid: 600, tries: 4, label: 'Vault ruin (reserved)', built: false },
   tombs: { grid: 620, tries: 8, label: 'Tomb valley (reserved)', built: false },
-  ship: { grid: 400, tries: 4, label: 'Shipwreck (reserved)', built: false },
-  treasure: { grid: 300, tries: 10, label: 'Buried treasure (reserved)', built: false },
+  ship: { grid: 400, tries: 14, label: 'Shipwreck', built: true },
+  treasure: { grid: 300, tries: 10, label: 'Buried treasure', built: true },
   ghost: { grid: 1100, tries: 24, label: 'Ghost town (reserved)', built: false },
   castle: { grid: 3300, tries: 24, label: 'Castle (reserved)', built: false },
   city: { grid: 2200, tries: 300, label: 'Lost city', built: true },
@@ -97,8 +97,11 @@ export class Sites {
         }
         return doors.length >= 3 ? site(doors[0].y, 80, { doors }) : null;
       }
-      case 'ship': { const h = this.h(x, z); return h > 34 && h < 57 && this.o.land < 0 && this.biome(x, z) === OCEAN ? site(Math.floor(h), 15) : null; }
-      case 'treasure': return this.biome(x, z) === BEACH ? site(Math.floor(this.h(x, z)), 2) : null;
+      case 'ship': {                                                         // on a fairly flat piece of the sea floor, not so deep that nobody gets there with one breath
+        const h = this.h(x, z); if (h < 42 || h > 57 || this.o.land >= 0 || this.biome(x, z) !== OCEAN) return null;
+        const a = this.around(x, z, [6, 13]); return a.hi - a.lo < 4.5 && a.hi < 59 && !this.taken(['village', 'ghost', 'castle'], x, z, 110) ? site(Math.floor(a.mid), 15) : null;
+      }
+      case 'treasure': return this.biome(x, z) === BEACH && !this.taken(['village', 'ghost'], x, z, 60) ? site(Math.floor(this.h(x, z)), 2) : null;
       case 'mine': {
         const h = this.h(x, z);
         if (h < 67 || h > 130 || this.o.river < 0.065 || this.biome(x, z) === RIVER) return null;

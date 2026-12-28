@@ -49,6 +49,8 @@ const CROSS = [[2, 2, 14, 14], [14, 14, 2, 2], [2, 14, 14, 2], [14, 2, 2, 14]];
 const IS_LEAF = BLOCKS.map(b => b.name.endsWith('_leaves'));
 // Ice is drawn solid: see-through faces are not sorted within a section, and its dark underside showed through the top.
 const IS_BLEND = BLOCKS.map(b => b.name === 'water');
+/** Things that don't fill their cell and are no wall of a tank: under water nobody sees the water end at them. */
+const SOAKS = BLOCKS.map(b => !['cube', 'log', 'liquid', 'pane', 'door'].includes(b.kind));
 
 class Out {
   a = new Uint32Array(1 << 14); n = 0;
@@ -118,6 +120,7 @@ export function meshPadded(cells: Uint16Array, light: Uint8Array, sx: number, sy
         if (OPAQUE[c]) continue;
         if (idOf(c) === id && (full ? !IS_LEAF[id] : def.kind === 'liquid')) continue;   // no walls inside glass, ice and water
         if (id === WATER && idOf(c) === ICE) continue;                      // the ice shows its own side
+        if (id === WATER && SOAKS[idOf(c)] && (idOf(pad[here + P * P]) === WATER || idOf(pad[here + STEP[d] + P * P]) === WATER)) continue;      // deep under water there is no air around stairs and chairs
       }
       // corner darkening: blocks around the corner, in front of the face (or beside it for faces inside the block)
       const base = here + (flush ? STEP[d] : 0), u = axis === 0 ? 2 : 0, v = axis === 1 ? 2 : 1;   // the two axes along the face
