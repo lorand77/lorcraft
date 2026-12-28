@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { WorldMaker } from '../src/gen/generate.ts';
+import { CITY_DESIGNS, partOf } from '../src/gen/city.ts';
+import { inWorld, WorldMaker } from '../src/gen/generate.ts';
 import { MIN_Y, MAX_Y, SEA } from '../src/gen/land.ts';
 import { layers2, noise2, noise3, seedOf } from '../src/gen/noise.ts';
 import { RULES, type SiteKind } from '../src/gen/sites.ts';
@@ -99,6 +100,26 @@ test('villages are built from the chosen designs only, and those fit', () => {
   const m = new WorldMaker(seedOf('lorcraft')); m.setHouses(l); assert.deepEqual([m.buildings.house.length, m.buildings.church.length, m.buildings.well.length], [2, 1, 1], 'none is too big for its place');
   const s = m.sites.spawn(), n = new Map<string, number>(); for (let a = (s.x - 48) >> 4; a <= (s.x + 48) >> 4; a++) for (let b = (s.z - 48) >> 4; b <= (s.z + 48) >> 4; b++) for (const c of m.column(a, b).cells) { const q = defOf(c).name; n.set(q, (n.get(q) ?? 0) + 1); }
   assert.equal(n.get('bell'), 2, 'one in the church, one over the well'); assert.ok(n.get('bed')! >= 8); assert.ok(!n.has('thatch') && !n.has('roof_tiles'), 'nothing of the placeholders');
+});
+
+test('a lost city: five pyramids on flat ground, gold and silver only in the big one, away from villages, and near enough', () => {
+  const read = (n: string): Design => fileToDesign(JSON.parse(readFileSync(new URL(`../designs/${n}.json`, import.meta.url), 'utf8'))), l = CITY_DESIGNS.map(read), d = l[0];
+  assert.ok(inWorld('maya-pyramid', d.site) && ['4thofmayapyramid', 'partofship', 'stones'].every(n => !inWorld(n, read(n).site)), 'the helpers stay out of the world');
+  const count = (n: string): number => d.cells.filter(c => defOf(c).name === n).length, far: number[] = []; let cities = 0;
+  for (const name of ['lorcraft', 'second', 'w4', 'w7']) {
+    const m = new WorldMaker(seedOf(name)); m.setHouses(l); assert.equal(m.buildings.pyramid.length, 1); const v = m.sites.spawn(), s = m.sites.closest('city', v.x, v.z, 2600)!; assert.ok(s, name); cities++; far.push(Math.round(Math.hypot(s.x - v.x, s.z - v.z)));
+    for (const k of ['village', 'ghost', 'castle', 'crater'] as const) assert.equal(m.sites.closest(k, s.x, s.z, 180), null, k);
+    const at = new Map<string, Uint16Array>(), get = (x: number, y: number, z: number): number => { const k = `${x >> 4},${z >> 4}`; let c = at.get(k); if (!c) at.set(k, c = m.column(x >> 4, z >> 4).cells); return c[(x & 15) | (z & 15) << 4 | (y - MIN_Y) << 8] ?? 0; };
+    const n: Record<string, number> = {}, add = (k: string): void => { n[k] = (n[k] ?? 0) + 1; };
+    for (let x = s.x - 48; x <= s.x + 48; x++) for (let z = s.z - 48; z <= s.z + 48; z++) {
+      if ((x - s.x) ** 2 + (z - s.z) ** 2 > 47 ** 2) continue; assert.equal(m.ground(x, z), s.y, 'flat'); for (let u = -5; u <= 0; u++) assert.ok(get(x, s.y + u, z) !== 0, `a hole in the ground at ${x - s.x} ${u} ${z - s.z}`);
+      for (let y = s.y; y < s.y + 20; y++) { const q = defOf(get(x, y, z)).name; if (/^(gold|silver)_block$/.test(q)) { add(q); assert.equal(partOf(s, x, z), 'big', `${q} at ${x - s.x} ${z - s.z}`); } else if (q === 'lava' || q === 'spruce_trapdoor') add(q); else if (q === 'crate') add(partOf(s, x, z)); }
+    }
+    assert.deepEqual([n.gold_block, n.silver_block, n.lava, n.spruce_trapdoor], [count('gold_block'), count('silver_block'), 5 * count('lava'), 5 * count('spruce_trapdoor')], 'five whole pyramids, one of them rich'); assert.equal(n.big, count('crate')); assert.ok(n.rest >= 4 * count('crate'));
+    // A stair goes up the middle of all four sides of the big one, one block at a time, from the ground to the top.
+    for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) for (let k = 0; k < 11; k++) { const o = 13 - k, x = s.x + (dx > 0 ? o : dx < 0 ? -o - 1 : 0), z = s.z + (dz > 0 ? o : dz < 0 ? -o - 1 : 0), y = s.y + k; assert.equal(defOf(get(x, y, z)).name, 'cobblestone_stairs', `${name} ${dx} ${dz} step ${k}`); for (const u of [1, 2]) assert.ok([undefined, 'plant'].includes(get(x, y + u, z) ? defOf(get(x, y + u, z)).kind : undefined), 'room to walk'); }
+  }
+  console.log(`cities ${cities}, blocks from the first village: ${far.join(', ')}`);
 });
 
 test('ores: all nine, the common ones common, the rare ones deep', () => {

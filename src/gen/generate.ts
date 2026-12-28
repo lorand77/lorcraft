@@ -6,7 +6,8 @@ import { chanceAt, hash, mix, noise2, noise3, Rng, smooth } from './noise.ts';
 import { Sites, type Site } from './sites.ts';
 import { cellNamed as c, drawFossil, drawGeode, drawMeteorite, drawMine, type Pen } from './structures.ts';
 import { drawTree, LEAF, LOG } from './trees.ts';
-import { drawVillage, forgetTurned, noBuildings, type Buildings } from './village.ts';
+import { BIG, CITY, drawCity, inCity } from './city.ts';
+import { drawVillage, forgetTurned, inVillages, noBuildings, type Buildings } from './village.ts';
 
 const STONE = c('stone'), GRANITE = c('granite'), LIMESTONE = c('limestone'), BASALT = c('basalt'), DEEP = c('deep_rock');
 const GRASS = c('grass'), DIRT = c('dirt'), SAND = c('sand'), SANDSTONE = c('sandstone'), GRAVEL = c('gravel'), CLAY = c('clay'), SNOWB = c('snow'), ICE = c('ice');
@@ -35,6 +36,9 @@ function isCave(a: number, b: number, hall: number, depth: number, y: number, do
   return a * a + b * b < w * w || hall > 0.6 + 0.25 * smooth(14, 40, y) + 0.12 * smooth(0, -35, y);
 }
 
+/** The saved designs that structures are built from. Everything else in designs/ stays out of the world. */
+export const inWorld = (name: string, site: string): boolean => inVillages(name, site) || inCity(name, site);
+
 export interface Column { cells: Uint16Array }
 const H = MAX_Y - MIN_Y;
 const all = new Uint16Array(256 * H), idx = (x: number, y: number, z: number): number => x | z << 4 | (y - MIN_Y) << 8;
@@ -44,15 +48,15 @@ export class WorldMaker {
   buildings: Buildings = noBuildings();
   private readonly o = spot();
   constructor(seed: number) { this.seed = seed; this.land = new Land(seed); this.sites = new Sites(this.land); }
-  /** Saved designs for the villages: houses, churches, wells, stalls. */
+  /** Saved designs for the villages (houses, churches, wells, stalls) and the lost cities (pyramids). */
   setHouses(d: Design[]): void {
     const fit = (site: string, n: number): Design[] => d.filter(q => q.site === site && q.w <= n && q.l <= n && q.h > 1);
-    this.buildings = { house: fit('house', 9), church: d.filter(q => q.site === 'church' && q.h > 1 && fitsSite('church', q.w, q.h, q.l)), well: fit('well', 5), stall: fit('stall', 3) }; forgetTurned();
+    this.buildings = { house: fit('house', 9), church: d.filter(q => q.site === 'church' && q.h > 1 && fitsSite('church', q.w, q.h, q.l)), well: fit('well', 5), stall: fit('stall', 3), pyramid: fit('city', BIG) }; forgetTurned();
   }
 
   /** Sites that change the ground or keep trees away, near a rectangle. */
   private shapers(x0: number, z0: number, x1: number, z1: number): Site[] {
-    return (['village', 'ghost', 'castle', 'crater'] as const).flatMap(k => this.sites.near(k, x0 - 90, z0 - 90, x1 + 90, z1 + 90));
+    return (['village', 'ghost', 'castle', 'crater', 'city'] as const).flatMap(k => this.sites.near(k, x0 - 90, z0 - 90, x1 + 90, z1 + 90));
   }
   /** The land with room made for towns and castles, and craters dug. Leaves the climate in this.o. */
   height(x: number, z: number, shapers: readonly Site[]): number {
@@ -89,7 +93,7 @@ export class WorldMaker {
     const y = this.ground(x, z), b = this.land.biome(this.land.at(x, z, this.o), x, z, 0);
     if (y < SEA + 3 || y > 110 || b < PLAINS || b > DESERT || b === SNOW || this.entrance(x, z) > 0.25) return null;
     for (const [a, d] of [[7, 0], [-7, 0], [0, 7], [0, -7]]) if (Math.abs(this.ground(x + a, z + d) - y) > 3) return null;
-    if (this.sites.openMine(x, z, 30) || this.sites.closest('village', x, z, 135)) return null;
+    if (this.sites.openMine(x, z, 30) || this.sites.closest('village', x, z, 135) || this.sites.closest('city', x, z, 75)) return null;
     let wet = 0; for (let k = 1; k < 40; k++) if (this.land.at(v.x + (x - v.x) * k / 40, v.z + (z - v.z) * k / 40, this.o).h < SEA + 1 && ++wet > 5) return null;
     const out: [number, number, number][] = [], made = new Map<string, Uint16Array>();
     for (const q of [0, 1, -1, 2, -2]) {
@@ -123,7 +127,7 @@ export class WorldMaker {
     const T = (x: number, z: number): number => top[(x + 1) + (z + 1) * 18];
 
     // rock that must stay whole, for structures built later
-    const keep = (['vault', 'city'] as const).flatMap(k => this.sites.near(k, x0 - 70, z0 - 70, x0 + 85, z0 + 85)).map(s => s.box!);
+    const keep = this.sites.near('vault', x0 - 70, z0 - 70, x0 + 85, z0 + 85).map(s => s.box!);
     const kept = (x: number, y: number, z: number): boolean => keep.some(b => x >= b[0] - 2 && x <= b[3] + 2 && y >= b[1] - 2 && y <= b[4] + 2 && z >= b[2] - 2 && z <= b[5] + 2);
 
     this.rock(x0, z0, highest, T, (x, y, z) => keep.length > 0 && kept(x, y, z));
@@ -147,7 +151,7 @@ export class WorldMaker {
     for (const s of shapers) if (s.kind === 'crater') drawMeteorite(pen, s, Math.floor(this.height(s.x, s.z, [s])));
     this.trees(pen, shapers);
     this.plants(x0, z0, T, biome, shapers);
-    for (const s of shapers) if (s.kind === 'village') drawVillage(pen, s, this.buildings);
+    for (const s of shapers) if (s.kind === 'village') drawVillage(pen, s, this.buildings); else if (s.kind === 'city') drawCity(pen, s, this.buildings.pyramid);
 
     let end = all.length;
     while (end > 256 && all[end - 1] === AIR) end--;
@@ -296,7 +300,7 @@ export class WorldMaker {
 
   /** Near a town, castle or crater nothing grows wild. A village with a church reaches further north. */
   private built(x: number, z: number, shapers: readonly Site[], extra: number): boolean {
-    return shapers.some(s => { const dx = x - s.x, dz = z - s.z, r = (s.kind !== 'village' ? s.r : dz < 0 && this.buildings.church.length ? 41 : 34) + extra; return dx * dx + dz * dz < r * r; });
+    return shapers.some(s => { const dx = x - s.x, dz = z - s.z, r = (s.kind === 'city' ? CITY : s.kind !== 'village' ? s.r : dz < 0 && this.buildings.church.length ? 41 : 34) + extra; return dx * dx + dz * dz < r * r; });
   }
 
   /** At most one tree per 5 x 5 square; every column draws the parts of all trees that reach into it. */

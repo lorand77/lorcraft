@@ -162,7 +162,7 @@ Decided 2026-12-22 after scoring each structure on the players' wishes, how ofte
 | — | **Ghost towns:** the village generator without villagers, with damaged houses | 10 |
 | Fossils | **Fossils** that traders buy | 2 |
 | Geodes | **Geodes, crystal caves, meteorite craters** (craters are the nickel source) | 2 |
-| Ancient city | **Lost underground city** above hell (optional) | 12 |
+| Ancient city | **Lost city** on the surface, taken back by the forest: **five pyramids**, a big one with the gold and silver and four around it (decided by the owner and built, 2026-12-28; before that: one underground city, above hell). See "The lost city" | built |
 | Pillager outpost | **Dropped** (bandit camps: PvP is the combat) | — |
 | Jungle temple | **Dropped** (lost temple) | — |
 | Trail ruins | **Dropped** (dig sites) | — |
@@ -202,14 +202,14 @@ than in Minecraft. Counts are per 1 km × 1 km.
 | Egyptian tomb valleys | one per desert | 0–1 | Deserts, 3–6 tombs each |
 | Ghost towns | 1–1.5 km | 0–1 | Like villages |
 | Castle | 3–4 km | 0.1 | Hills |
-| Lost underground city | 3 km | 0.1 | Deep, above hell |
+| Lost city | 2.2 km | 0.2 | On fairly flat green land, 180 blocks or more from any village, ghost town, castle or crater |
 | Hell: demon markets / citadels | 500 m / one per layer | 2–3 / 1 | Hell |
 
 Guaranteed start: a village near the start, and one vault ruin, one crater and one open mine within about 1 km of it (tested on 12 worlds).
 
 As built in milestone 2, measured over 12 worlds, per km² including the sea: fossils 75, geodes 44, mines 19, villages 2.9,
-shipwrecks 2.8, buried treasure 2.5, vault ruins 1.6, craters 0.8, ghost towns 0.4, tomb valleys 0.3, castles 0.1, lost
-cities 0.1.
+shipwrecks 2.8, buried treasure 2.5, vault ruins 1.6, craters 0.8, ghost towns 0.4, tomb valleys 0.3, castles 0.1. Lost
+cities 0.2 (28 December): in 16 worlds the nearest was 650 to 2000 blocks from the first village, usually about 1200.
 
 ### Reserved sites (decided 2026-12-23)
 
@@ -217,7 +217,7 @@ Because the Jan 4 world is kept, structures finished after the break would other
 land. So in milestone 2 the generator already picks every structure site (where each vault ruin, shipwreck, tomb
 valley and so on will go), with a size limit. As built: a site follows from the world's seed alone, so nothing has to be
 stored, but the rules in `src/gen/sites.ts` must never change once the real world exists. When a structure type is finished later, the server
-builds it into the existing world at its saved sites: always for underground ones (vault ruins, the lost city: solid
+builds it into the existing world at its saved sites: always for underground ones (vault ruins: solid
 rock nobody has dug through), and for surface ones only where players haven't built or dug (otherwise that site is
 skipped). About 3–5 h, in milestone 2.
 
@@ -233,7 +233,20 @@ Size limits (each design must fit its site):
 | Buried treasure | 3 × 3 × 4 (chest plus cairn) |
 | Ghost town | the same as a village |
 | Abandoned castle | 40 × 40 × 30 |
-| Lost underground city | 100 × 100 × 40 |
+| Lost city | pyramids up to 30 × 30 × 40 (the middle one) and 20 × 20 × 40 (the four around it) |
+
+### The lost city (decided and built 2026-12-28)
+
+- On the surface, so it had to be there before 4 January. About 96 blocks across, flat, in plains, woods or spruce forest. `src/gen/city.ts`.
+- All five pyramids are the owner's `maya-pyramid` (20 × 20 × 8). The middle one stands on a base of four more layers that carries its steps and
+  stairs on, so it is 28 × 28 and 12 high. **Gold and silver blocks only in the middle one** (the owner); in the other four they are cobblestone.
+- The code adds what lies between them: a worn square with broken pillars, streets, up to twelve ruined houses, trees, and moss, grass and ferns on the
+  pyramids. The design itself is not changed.
+- No pyramid has an open way in: you have to find it or dig. Inside are the lava, the water and the crates of the design.
+- Crates: gold, silver, emeralds and diamonds in the big pyramid; copper, iron, coal, food and now and then an emerald in the rest.
+- A larger design for the middle (up to 30 × 30) goes into `CITY_DESIGNS`, before 4 January: the largest stands in the middle, without the extra base.
+- `4thofmayapyramid`, `partofship` and `stones` were only helpers while building (the owner): they never appear in the world.
+- Simplified: nobody lives there and nothing guards it.
 
 ### Who designs the structures (decided 2026-12-23)
 
@@ -439,7 +452,7 @@ General information, not legal advice.
   market. Cut mining claims, prospecting, ore quality, deposits that run out. Saves about 20–30 h. (Dig sites are already dropped.)
 - The fighter: simple combat (sword, axe, bow, one armour per metal). Saves about 5–10 h. (Bandit camps are already dropped.)
 - **Hell: not simplified (decided 2026-12-23).** It comes last, after the break, so it doesn't affect v1; it keeps all
-  its layers, demon markets, citadels, creatures and the optional lost underground city.
+  its layers, demon markets, citadels and creatures. (The lost city is on the surface since 2026-12-28.)
 - Structures: already decided (see "Structures").
 
 ## Risks

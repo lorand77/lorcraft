@@ -1,7 +1,7 @@
 // Where every structure goes, also the ones that are built later (the plan's "Reserved sites"). A site follows from the
 // seed alone, so nothing has to be stored: a structure finished after the break finds its place waiting in every world.
 // Each kind has its own invisible grid with at most one site per square. ONCE THE REAL WORLD EXISTS, DON'T CHANGE A RULE.
-import { BEACH, DESERT, MOUNTAIN, OCEAN, PEAK, PLAINS, RIVER, SEA, SNOW, spot, type Land } from './land.ts';
+import { BEACH, DESERT, MOUNTAIN, OCEAN, PEAK, PLAINS, RIVER, SEA, SNOW, spot, TAIGA, type Land } from './land.ts';
 import { hash, Rng } from './noise.ts';
 
 export type SiteKind = 'village' | 'ghost' | 'castle' | 'city' | 'vault' | 'tombs' | 'crater' | 'ship' | 'treasure' | 'mine' | 'geode' | 'fossil';
@@ -27,7 +27,7 @@ export const RULES: Record<SiteKind, Rule> = {
   treasure: { grid: 300, tries: 10, label: 'Buried treasure (reserved)', built: false },
   ghost: { grid: 1100, tries: 24, label: 'Ghost town (reserved)', built: false },
   castle: { grid: 3300, tries: 24, label: 'Castle (reserved)', built: false },
-  city: { grid: 3000, tries: 1, label: 'Lost city (reserved)', built: false },
+  city: { grid: 2200, tries: 300, label: 'Lost city', built: true },
 };
 const KINDS = Object.keys(RULES) as SiteKind[];
 const RING = [[1, 0], [0.707, 0.707], [0, 1], [-0.707, 0.707], [-1, 0], [-0.707, -0.707], [0, -1], [0.707, -0.707]];
@@ -73,7 +73,12 @@ export class Sites {
         if (a.lo < 73 || a.hi > 128 || a.hi - a.lo > 24 || this.taken(['village', 'ghost', 'castle'], x, z, 120)) return null;
         return site(Math.round(a.mid), size);
       }
-      case 'city': return site(-58, 50, { box: [x - 50, -58, z - 50, x + 49, -19, z + 49] });
+      case 'city': {                                                         // on the surface (the owner, 2026-12-28), in green country
+        const a = this.around(x, z, [18, 36, 54, 70]), b = this.biome(x, z);
+        if (a.lo < 65 || a.hi > 104 || a.hi - a.lo > 23 || b < PLAINS || b > TAIGA) return null;
+        if (this.taken(['village', 'ghost', 'castle', 'crater'], x, z, 180) || this.openMine(x, z, 75)) return null;
+        return site(Math.round(a.mid), 56);
+      }
       case 'vault': {
         const a = this.around(x, z, [30, 50, 66]);
         if (a.lo < 64) return null;

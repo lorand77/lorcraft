@@ -168,3 +168,9 @@ test('chat reaches everybody, animals can be hit, a restart keeps everything', a
   life().bodies.get(1)!.bag.s[0] = ['iron_sword', 1]; A.say({ t: 'hit', id, slot: 0 }); await new Promise(r => setTimeout(r, 150)); assert.ok(!life().animals.all.has(id)); 
   await A.give('gold_ingot', 7); const time = life().time, animals = life().animals.all.size; await s.stop(); await boot(); A = await enter(ann, 0); assert.equal(A.count('gold_ingot'), 7); assert.ok(Math.abs(life().time - time) < 5); assert.ok(life().animals.all.size >= animals - 1); assert.equal(idOf(world().get(X, Y, Z + 2)), textToCell('furnace')); assert.deepEqual((life()['things'].get(`${X},${Y},${Z + 2}`) as { s: Slot[] }).s, [null, null, ['coal', 7], null]);
 });
+
+test('the crates of a lost city: gold and silver only in the big pyramid', () => {
+  const v = s.world.maker.sites.spawn(), c = s.world.maker.sites.closest('city', v.x, v.z, 6000)!, loot = (x: number, z: number): string[] => (life() as unknown as { loot(x: number, y: number, z: number): Slot[] }).loot(x, c.y + 8, z).flatMap(q => q ? [q[0]] : []);
+  const big: string[] = [], rest: string[] = []; for (let k = -10; k < 10; k++) { big.push(...loot(c.x + k, c.z + 1)); rest.push(...loot(c.x + k, c.z + 34), ...loot(c.x + 30, c.z + k + 20)); }
+  for (const m of ['gold_ingot', 'silver_ingot']) { assert.ok(big.includes(m)); assert.ok(!rest.includes(m)); } assert.ok(rest.includes('copper_ingot')); assert.ok(!loot(v.x, v.z).includes('gold_ingot'), 'houses stay as they were');
+});

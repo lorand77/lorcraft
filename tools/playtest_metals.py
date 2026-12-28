@@ -62,7 +62,8 @@ def play(browser, start_server, invite, watch):
     prun("game.controls.yaw = .9"); pc.wait_for_timeout(150); lay("cobblestone"); prun("game.controls.pitch = -.52"); pc.wait_for_timeout(150); _, wrong = lay("oak_sapling"); check("not on stone, and it says why", not wrong and "needs grass or dirt" in pc.inner_text("#notes"), pc.inner_text("#notes"))
     prun("game.controls.yaw = 0; game.controls.pitch = -.52"); pc.wait_for_timeout(150); d = pg("[game.hit.x, game.hit.y, game.hit.z]")
     prun(f"const p = game.player; game.controls.pitch = Math.atan2({d[1]} + 1 - p.y - 1.62, Math.hypot({d[0]} + .5 - p.x, {d[2]} + .5 - p.z))"); pc.wait_for_timeout(150); q, planted = lay("oak_sapling"); check("a sapling can be planted on dirt", ok and planted, [low, q]); shot(pc, "06-sapling")
-    stand(prun, pc, q[0], q[2] - 9, .12); prun("game.controls.yaw = Math.PI"); say("/grow"); top = f"game.world.get({q[0]}, {q[1]} + 5, {q[2]})"; check("and becomes a tree", puntil(f"{top} !== 0", 8), pg(top)); pc.wait_for_timeout(500); shot(pc, "07-tree")
+    stand(prun, pc, q[0], q[2] - 9, .12); prun("game.controls.yaw = Math.PI"); say("/grow 1");      # tree 1 is an ordinary oak: a big one has branches, and those hold its leaves
+    top = f"game.world.get({q[0]}, {q[1]} + 5, {q[2]})"; check("and becomes a tree", puntil(f"{top} !== 0", 8), pg(top)); pc.wait_for_timeout(500); shot(pc, "07-tree")
 
     # cut it down: the leaves go by themselves
     log = pg(f"game.world.get({q[0]}, {q[1]} + 1, {q[2]})"); near = f"(() => {{ let n = 0; for (let x = -5; x <= 5; x++) for (let z = -5; z <= 5; z++) for (let y = 3; y < 14; y++) {{ const c = game.world.get({q[0]} + x, {q[1]} + y, {q[2]} + z); if (c && c !== {log}) n++; }} return n; }})()"

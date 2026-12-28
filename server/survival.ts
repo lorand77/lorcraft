@@ -1,5 +1,6 @@
 // Survival, decided by the server: bags, digging and building with what you have, health and hunger, crates, furnaces,
 // graves, beds, day and night, animals, things on the ground. The browser shows its own moves at once and is corrected.
+import { partOf } from '../src/gen/city.ts';
 import { growEdits, WOODS } from '../src/gen/trees.ts';
 import { START_Z, villagersOf, type Villager } from '../src/gen/village.ts';
 import { hash, Rng } from '../src/gen/noise.ts';
@@ -28,7 +29,7 @@ export interface Host {
   move(id: number, p: Place, why: string): void;
 }
 export interface Rules { /** What happens to your things when you die. */ death: 'grave' | 'keep'; /** Test commands in the chat, for whoever runs the server. */ test: boolean }
-type Thing = { k: 'crate'; s: Slot[] } | ({ k: 'furnace' } & Oven) | { k: 'grave'; name: string; s: Stack[] } | { k: 'bush'; t: number } | { k: 'sapling'; t: number };
+type Thing = { k: 'crate'; s: Slot[] } | ({ k: 'furnace' } & Oven) | { k: 'grave'; name: string; s: Stack[] } | { k: 'bush'; t: number } | { k: 'sapling'; t: number; /** For tests: always this same tree. */ as?: number };
 interface Body { id: number; name: string; admin: boolean; bag: Bag; n: number; me: Health; bed: [number, number, number] | null; dug: number; ate: number; hits: number; heal: number; tired: number; moved: number; wet: number; burn: number; open: string | null; dirty: boolean; mobs: Map<number, number>; things: Set<number>; fires: Set<string>; talk: number; /** Told that the bag is full: when, and for which things on the ground. */ full: number; told: Set<number> }
 interface Lying { id: number; x: number; y: number; z: number; /** The height it fell from, and when. */ from: number; born: number; s: Stack; until: number; not: number; free: number }
 
@@ -168,11 +169,13 @@ export class Survival {
     for (const o of this.bodies.values()) if (o.open === k) { o.open = null; o.bag.crate = null; this.host.send(o.id, { t: 'open', what: 'none' }); this.bagTo(o); }
     return (t.s as Slot[]).filter(s => s !== null);
   }
-  /** What is in a crate nobody has opened yet: old tools and metal in mines, food and cloth in houses. */
+  /** What is in a crate nobody has opened yet: old tools and metal in mines, food and cloth in houses; in a lost city the best is in the big pyramid. */
   private loot(x: number, y: number, z: number): Slot[] {
-    const r = new Rng(hash(this.world.maker.seed + 900, x, y, z)), s: Slot[] = Array.from({ length: CRATE_SIZE }, () => null), mine = y < 60;
+    const r = new Rng(hash(this.world.maker.seed + 900, x, y, z)), s: Slot[] = Array.from({ length: CRATE_SIZE }, () => null), mine = y < 60, city = mine ? null : this.world.maker.sites.closest('city', x, z, 70), part = city && partOf(city, x, z);
     const put = (id: string, n: number, wear?: number): void => { s[r.int(CRATE_SIZE)] = wear === undefined ? [id, n] : [id, n, wear]; };
     const list: [string, number, number, number][] = mine ? [['coal', 0.8, 2, 9], ['torch', 0.7, 2, 8], ['copper_ingot', 0.5, 1, 5], ['iron_ingot', 0.45, 1, 4], ['rail', 0.5, 4, 14], ['stick', 0.4, 2, 6], ['silver_ingot', 0.2, 1, 3], ['gold_ingot', 0.15, 1, 3], ['apple', 0.3, 1, 3], ['diamond', 0.03, 1, 1], ['bucket', 0.15, 1, 1]]
+      : part === 'big' ? [['gold_ingot', 0.9, 2, 6], ['silver_ingot', 0.9, 3, 8], ['emerald', 0.6, 1, 4], ['diamond', 0.35, 1, 2], ['iron_ingot', 0.5, 2, 6], ['torch', 0.5, 2, 8]]
+      : part ? [['copper_ingot', 0.6, 2, 6], ['iron_ingot', 0.4, 1, 4], ['emerald', 0.15, 1, 2], ['coal', 0.6, 2, 8], ['torch', 0.6, 2, 8], ['leather', 0.4, 1, 4], ['berries', 0.4, 2, 6]]
       : [['apple', 0.7, 1, 4], ['berries', 0.5, 2, 6], ['stick', 0.5, 2, 8], ['oak_planks', 0.5, 4, 12], ['white_cloth', 0.35, 1, 4], ['coal', 0.4, 1, 4], ['cooked_mutton', 0.3, 1, 2], ['leather', 0.25, 1, 3]];
     for (const [id, luck, a, b] of list) if (r.chance(luck)) put(id, r.range(a, b));
     if (mine) for (const [id, luck] of [['stone_pickaxe', 0.4], ['copper_pickaxe', 0.25], ['iron_pickaxe', 0.12], ['iron_shovel', 0.12], ['iron_sword', 0.08]] as const) if (r.chance(luck)) { const u = itemOf(id)!.tool!.uses; put(id, 1, Math.floor(u * (0.4 + r.next() * 0.5))); }
@@ -225,11 +228,11 @@ export class Survival {
 
   // ---------- saplings and traders ----------
   /** A sapling's time has come. Without room, or with somebody in the way, it waits. */
-  private grow(k: string, t: { k: 'sapling'; t: number }): void {
+  private grow(k: string, t: { k: 'sapling'; t: number; as?: number }): void {
     const [x, y, z] = k.split(',').map(Number), wood = SAPLINGS.get(idOf(this.world.get(x, y, z))); if (!wood) { this.setThing(x, y, z, null); return; }      // washed away
     const by = (a: number, b: number, c: number): boolean => Math.abs(a - x - .5) < 1.1 && Math.abs(c - z - .5) < 1.1 && b > y - 2 && b < y + 14;
     if ([...this.bodies.keys()].some(id => { const p = this.host.place(id); return p && by(p[0], p[1], p[2]); }) || [...this.animals.all.values()].some(a => by(a.x, a.y, a.z))) { t.t = this.time + 5; return; }
-    const e = growEdits(this.world, x, y, z, wood, Math.floor(Math.random() * 2 ** 31));
+    const e = growEdits(this.world, x, y, z, wood, t.as ?? Math.floor(Math.random() * 2 ** 31));
     if (!e || this.commit(0, 0, e.flatMap(q => [q.x, q.y, q.z, q.from, q.to]), false)) t.t = this.time + 60; else this.setThing(x, y, z, null);
   }
   private readonly folk = new Map<number, Villager[]>();
@@ -365,9 +368,9 @@ export class Survival {
     else if (what === 'time' && (a === 'day' || a === 'night')) { this.time = Math.ceil(this.time / DAY_SECONDS) * DAY_SECONDS + (a === 'day' ? 60 : DAY_SECONDS * DAY_PART + 20); this.host.tell({ t: 'clock', at: this.time }); }
     else if (what === 'heal') { b.me.hp = b.me.food = FULL; this.meTo(b); } else if (what === 'hurt') this.hurt(b, Number(a) || 1, 'tested the pain');
     else if (what === 'animal') { const p = this.host.place(b.id), k = ANIMALS.findIndex(q => q.name.toLowerCase() === a); if (p && k >= 0) this.animals.add(k, p[0] + Math.sin(p[3]) * 3, p[1] + 0.5, p[2] - Math.cos(p[3]) * 3); }
-    else if (what === 'village') { const m = this.world.maker, s = m.sites.spawn(); let k = 0; for (const q of this.bodies.values()) { const x = s.x + [0, 1, -1, 2, -2][k++ % 5]; this.host.move(q.id, [x + 0.5, m.ground(x, s.z + START_Z) + 1, s.z + START_Z + 0.5, 0, 0, 0], ''); } }      // everybody
-    else if (what === 'grow') { for (const t of this.things.values()) if (t.k === 'sapling') t.t = 0; }
-    else { this.say(b, 'Test commands: /give iron_ingot 10, /time night, /time day, /heal, /hurt 5, /animal cow, /village, /grow'); return; }
+    else if (what === 'village' || what === 'city') { const m = this.world.maker, v = m.sites.spawn(), s = what === 'city' ? m.sites.closest('city', v.x, v.z, 6000) ?? v : v, far = what === 'city' ? 19 : START_Z; let k = 0; for (const q of this.bodies.values()) { const x = s.x + [0, 1, -1, 2, -2][k++ % 5]; this.host.move(q.id, [x + 0.5, m.ground(x, s.z + far) + 1, s.z + far + 0.5, 0, 0, 0], ''); } }      // everybody
+    else if (what === 'grow') { for (const t of this.things.values()) if (t.k === 'sapling') { t.t = 0; if (Number(a) > 0) t.as = Math.floor(Number(a)); } }
+    else { this.say(b, 'Test commands: /give iron_ingot 10, /time night, /time day, /heal, /hurt 5, /animal cow, /village, /city, /grow'); return; }
     this.bagTo(b);
   }
 

@@ -1,8 +1,8 @@
 // Ties everything together: the frame loop, breaking and placing, the structure designer, saving.
-import { WorldMaker } from './gen/generate.ts';
+import { inWorld, WorldMaker } from './gen/generate.ts';
 import { BIOMES, MAX_Y, MIN_Y, spot } from './gen/land.ts';
 import { seedOf } from './gen/noise.ts';
-import { inVillages, START_Z, startX } from './gen/village.ts';
+import { START_Z, startX } from './gen/village.ts';
 import { RULES, type Site, type SiteKind } from './gen/sites.ts';
 import { Controls } from './input/controls.ts';
 import { Touch } from './input/touch.ts';
@@ -29,7 +29,7 @@ import { GROUND, History, lightFlatWorld, makeFlatWorld, World, type Edit } from
 const HOTBAR = ['oak_planks', 'oak_log', 'plaster', 'cobblestone', 'glass_pane', 'oak_door', 'roof_tiles_stairs', 'roof_tiles_slab', 'torch'];
 const REACH = 6, REACH_FLYING = 12, REACH_DESIGN = 60;
 const FOV = 72 * Math.PI / 180;
-const VISIT: SiteKind[] = ['village', 'mine', 'crater', 'geode', 'fossil'];           // what G shows
+const VISIT: SiteKind[] = ['village', 'mine', 'crater', 'geode', 'fossil', 'city'];           // what G shows
 interface Held { design: Design; view: WorldView; clear: boolean; up: number }
 
 export class Game {
@@ -115,7 +115,7 @@ export class Game {
   /** Saved houses, so that villages are built from them. Online everybody has the same ones: the server's. */
   private async houses(): Promise<DesignFile[]> {
     if (this.net) return this.net.world.houses;
-    try { return await Promise.all((await store.listDesigns()).filter(d => inVillages(d.name, d.site)).map(d => store.loadDesign(d.name))); } catch { return []; }
+    try { return await Promise.all((await store.listDesigns()).filter(d => inWorld(d.name, d.site)).map(d => store.loadDesign(d.name))); } catch { return []; }
   }
 
   async start(): Promise<void> {

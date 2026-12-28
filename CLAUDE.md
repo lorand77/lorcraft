@@ -60,7 +60,7 @@ npm run design      # for designing: a finished copy on http://localhost:5175 th
 npm run dev         # for coding: http://localhost:5174, reloads on every change
 npm run online      # builds and starts the game server on http://localhost:5180 (-- --host: also from other machines)
 npm start           # the same without building; docs/setup.md has the real server
-                    # -- --build: no survival, everybody builds freely   -- --test: test commands in the chat (/give /time /heal /hurt /animal /village /grow)
+                    # -- --build: no survival, everybody builds freely   -- --test: test commands in the chat (/give /time /heal /hurt /animal /village /city /grow)
 npm test            # rules, physics, faces, server (node --test)
 npm run typecheck
 npm run playtest    # real browser, real keys, about 30 s; pictures in shots/; never touches designs/ or data/
@@ -95,7 +95,7 @@ In survival the server puts you back after a jump of more than about 40 blocks: 
 src/world/    blocks.ts (list, states), shapes.ts (boxes of stairs, fences...), world.ts (sections, undo),
               light.ts (daylight and lamps), raycast.ts (aiming), placement.ts (break, place, open), design.ts (design files, turning, pasting)
 src/gen/      noise.ts, land.ts (heights, climate, biomes), sites.ts (where structures go, also later ones, the first village),
-              trees.ts (their shapes, also from saplings), structures.ts (mines, geodes, craters, fossils), village.ts (villages and who lives there), generate.ts (makes one 16x16 column; `start`: where players begin)
+              trees.ts (their shapes, also from saplings), structures.ts (mines, geodes, craters, fossils), village.ts (villages and who lives there), city.ts (the lost city: pyramids and ruins), generate.ts (makes one 16x16 column; `start`: where players begin)
 src/sim/      player.ts (walk, jump, swim, climb, fly; 60 steps a second), items.ts (items, tools, digging, furnace, alloys), craft.ts (recipes),
               trade.ts (what traders buy and sell),
               bag.ts (every move in the bag), animals.ts (kinds),

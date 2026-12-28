@@ -13,7 +13,7 @@ export const SITES: { id: string; label: string; size: [number, number, number] 
   { id: 'shipwreck', label: 'Merchant shipwreck', size: [10, 30, 12] },
   { id: 'treasure', label: 'Buried treasure', size: [3, 3, 4] },
   { id: 'castle', label: 'Abandoned castle', size: [40, 40, 30] },
-  { id: 'city', label: 'Lost underground city', size: [100, 100, 40] },
+  { id: 'city', label: 'Pyramid for the lost city', size: [30, 30, 40] },
   { id: 'other', label: 'Something else (no limit)', size: null },
 ];
 /** Does a box fit the site, turned either way? */

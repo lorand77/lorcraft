@@ -1,6 +1,6 @@
 # TODO
 
-Fixes and wishes, numbered for good. Finishing one deletes it in the same commit; a new one takes the next free number (30).
+Fixes and wishes, numbered for good. Finishing one deletes it in the same commit; a new one takes the next free number (31).
 The milestones are in [docs/plan.md](docs/plan.md). **world** = changes the land, so it must be done before 4 January 2027 or never.
 
 ## Before 4 January
@@ -38,3 +38,5 @@ From the owner's testing on 27 December.
     light, and its leaves may grow into a room with an open side.
 29. Simplified in falling things (28 December): only sand and gravel fall, one block at a time (it looks a little jerky) and never onto a person; sand the
     world was made with hangs until somebody changes the block below it. A trunk cut at the bottom stays in the air, and so do the leaves its logs hold.
+30. Simplified in the lost city (28 December): nothing guards it, nobody lives there, and all five pyramids are the same design. A larger one for the middle
+    (up to 30 × 30) or a ruined house of the owner's own: **world**, so before 4 January.

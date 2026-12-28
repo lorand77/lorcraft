@@ -6,7 +6,9 @@ import type { AddressInfo } from 'node:net';
 import { extname, join, resolve, sep } from 'node:path';
 import { WebSocketServer } from 'ws';
 import { MAX_MESSAGE, type Mode } from '../src/net/protocol.ts';
-import { inVillages } from '../src/gen/village.ts';
+import { CITY_DESIGNS } from '../src/gen/city.ts';
+import { inWorld } from '../src/gen/generate.ts';
+import { VILLAGE_DESIGNS } from '../src/gen/village.ts';
 import { fileToDesign, type DesignFile } from '../src/world/design.ts';
 import { Accounts, Limiter, Refused } from './accounts.ts';
 import { Live } from './live.ts';
@@ -43,7 +45,9 @@ export async function startServer(o: Options): Promise<Running> {
   if (!invite) { const L = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; invite = Array.from({ length: 8 }, () => L[randomInt(L.length)]).join(''); store.setMeta('invite', invite); }
   const readDesign = (n: string): DesignFile & { by?: string } => JSON.parse(readFileSync(join(o.designs, `${n}.json`), 'utf8')) as DesignFile;
   const designNames = (): string[] => existsSync(o.designs) ? readdirSync(o.designs).filter(f => f.endsWith('.json') && NAME.test(f.slice(0, -5))).map(f => f.slice(0, -5)).sort() : [];
-  const houses = designNames().flatMap(n => { try { const d = readDesign(n); fileToDesign(d); return inVillages(n, d.site) ? [d] : []; } catch { say(`Skipped a damaged design: ${n}`); return []; } });
+  const houses = designNames().flatMap(n => { try { const d = readDesign(n); fileToDesign(d); return inWorld(n, d.site) ? [d] : []; } catch { say(`Skipped a damaged design: ${n}`); return []; } });
+  // A world keeps the designs of its first start for good, so a forgotten one can never be added.
+  if (!store.meta('world')) for (const n of [...VILLAGE_DESIGNS, ...CITY_DESIGNS]) if (!houses.some(d => d.name === n)) say(`WARNING: the design ${n} is missing, so this new world will never have it. Stop, copy it to ${o.designs}, delete the new world and start again.`);
   const world = new ServerWorld(store, o.world ?? 'lorcraft', houses), live = new Live(world, store, o.mode ?? 'survival', { death: o.death ?? 'grave', test: o.test ?? false }), accounts = new Accounts(store, invite), saves = new Limiter(60, 10 * 60e3);
 
   const api = async (path: string, req: IncomingMessage, res: ServerResponse): Promise<void> => {

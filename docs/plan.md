@@ -18,7 +18,7 @@ Decisions and reasons are in [design.md](design.md), the open fixes and later wi
 That world is **kept, never reset** (decided 2026-12-23). Land that exists is not made again, so before that day:
 
 - [ ] Everything in TODO.md marked **world** is done or dropped.
-- [ ] The owner's house and church designs are final and in `designs/`: a world remembers the houses it began with.
+- [ ] The owner's house, church and pyramid designs are final and in `designs/`: a world remembers the houses it began with.
 - [ ] `G` (visit the next structure) is only in the designer's worlds, not in the online game (so it is today).
 - [ ] The fingerprints in `test/gen.test.ts` are final. **From then on they never change**, nor do the rules in `src/gen/`; block ids are only added at the end.
 - [ ] The server starts with a **new, empty data folder** and **without `--test`** ([operations.md](operations.md), "Starting the real world").
@@ -37,6 +37,7 @@ reserved (design.md, "Reserved sites").
 | 4 ✅ | 25 Dec (planned 30–31) | Survival basics + **first-hour essentials** + **village buildings** | Inventory, **grid crafting** (see "Crafting"), tools, a simple furnace (ore and fuel in, ingots out after a few seconds; no slots), health, **simple hunger** (eat now and then, or you stop healing; gentler than Minecraft's), day and night; bare-minimum sounds, simple animals (cows, sheep, chickens), apples and berries for food (crops come later, milestone 7), beds and respawn, death rules (server setting), chat; villages (houses, roads, well, market square) generated from blueprints, with villagers who stand or sit | 10–15 |
 | 5 ✅ | 28 Dec (planned 1 Jan) | Metals core + **traders** | Copper, iron, steel (iron + coal), nickel steel; one simple coin; traders buy and sell metals for coins (gold, silver and cupronickel coins and minting come with the market, milestone 7) | 2–4 |
 | 8 | 2 Jan | Basic combat (moved forward) + **dangerous wildlife** | Melee and bow against animals and players; PvP rules; reputation when villagers are hurt; wolves, bears and boars that attack (see "Dangerous wildlife") | 4–7 |
+| + ✅ | 28 Dec | **Lost city** on the surface (moved forward from 12: it changes the land) | Five pyramids, ruins, crates (design.md, "The lost city") | — |
 | – | 3 Jan | Buffer | Bug fixes, whatever ran over | — |
 | 6 | 4 Jan | **Playtest** | A full survival session with all three, on PC and phone | 3–5 |
 
@@ -50,7 +51,7 @@ If time runs short, leave out the wildlife (part of 8). Milestone numbers are fi
 | 9 | Vault ruins (the trial-chamber replacement, see "Vault ruins in detail"); legendary weapons; fuller combat | 5–8 |
 | 10 | Blueprint structures: merchant shipwrecks, buried treasure, Egyptian-style tombs, ghost towns | 3–5 |
 | 11 | Late extras: abandoned castles, walking villagers (if wanted), hang glider, electricity (copper wire), polish, phone tuning (speed, battery, small screens) | 7–12 |
-| 12 | **Hell, last:** the way in, hell generation, layers, demon market towns, citadels, hell metal; the lost underground city (optional) | 8–14 |
+| 12 | **Hell, last:** the way in, hell generation, layers, demon market towns, citadels, hell metal | 8–14 |
 
 The whole game: roughly 69–114 hours.
 

@@ -193,6 +193,13 @@ def play_world(page):
             run("const p = game.player, w = game.world; for (const [a, b] of [[0, 2], [2, 0], [-2, 0], [0, -2]]) { const c = [Math.floor(p.x) + a, Math.floor(p.y), Math.floor(p.z) + b]; if (!w.get(...c)) { w.apply([{ x: c[0], y: c[1], z: c[2], from: 0, to: game.hotbar[8] }]); break; } }"); wait(200)
         shot(f"3-{k}")
 
+    # the lost city, from the air, from the square and from the top of the big pyramid
+    run("game.visit('city')"); wait(300); settle(); shot("6-city")
+    run("const m = game.maker, p = game.player, s = m.sites.closest('city', p.x, p.z, 200); window.city = s; p.teleport(s.x + 62, s.y + 34, s.z + 62); game.controls.yaw = -.785; game.controls.pitch = -.5"); wait(200); settle(); shot("6-city-corner")
+    run("const s = window.city, p = game.player; p.teleport(s.x + 18.5, s.y + 1, s.z + 18.5); game.controls.yaw = -.7; game.controls.pitch = .12"); wait(200); settle(); shot("6-city-square")
+    run("const s = window.city, p = game.player; p.teleport(s.x, s.y + 13, s.z); game.controls.yaw = 2.6; game.controls.pitch = -.25"); wait(200); settle(); shot("6-city-top")
+    run("const s = window.city, p = game.player; p.teleport(s.x + 24, s.y + 1, s.z + 23.5); game.controls.yaw = 2.4; game.controls.pitch = 0"); wait(200); settle(); shot("6-city-ruins")
+
     # sights: the first place of each kind of land near the start, seen from the air
     for name in ["mountains", "desert", "spruce forest", "snowfield", "birch forest", "forest", "river", "beach"]:
         at = page.evaluate("""name => { const m = window.game.maker, s = m.sites.spawn(), o = { h: 0 }; const { BIOMES } = window.lm;
