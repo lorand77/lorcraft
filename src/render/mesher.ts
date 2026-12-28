@@ -14,7 +14,7 @@ export interface SectionMesh { solid: Uint32Array; blend: Uint32Array; dark: boo
 
 const P = 18, at = (x: number, y: number, z: number): number => (x + 1) + (z + 1) * P + (y + 1) * P * P;
 let pad: Uint16Array = new Uint16Array(0), lit: Uint8Array = new Uint8Array(0);
-const BOTTOM = blockId('deep_rock'), WATER = blockId('water'), ICE = blockId('ice'), WORMS = blockId('glow_worms'), MOSS = blockId('glow_moss');
+const BOTTOM = blockId('deep_rock'), WATER = blockId('water'), ICE = blockId('ice'), WORMS = blockId('glow_worms'), MOSS = blockId('glow_moss'), REEDS = blockId('reeds');
 /** The section plus one block around it: cells and light. */
 export function copyPadded(w: World, sx: number, sy: number, sz: number, pad: Uint16Array, lit: Uint8Array): void {
   for (let y = -1; y <= 16; y++) for (let z = -1; z <= 16; z++) {
@@ -65,8 +65,12 @@ export function meshSection(w: World, sx: number, sy: number, sz: number): Secti
 }
 const own = new Uint16Array(P * P * P), ownLight = new Uint8Array(P * P * P);
 export const PADDED = P * P * P;
-/** Four sides, above and below. */
-const BESIDE = [1, -1, P, -P, P * P, -P * P];
+/** Do these boxes fill this whole side of their block? (Boxes of one block never overlap.) */
+function closed(boxes: readonly Box[], d: number): boolean {
+  const a = d >> 1, u = a === 0 ? 1 : 0, v = a === 2 ? 1 : 2; let area = 0;
+  for (const b of boxes) if (d & 1 ? b[a] === 0 : b[a + 3] === 16) area += (b[u + 3] - b[u]) * (b[v + 3] - b[v]);
+  return area >= 256;
+}
 /** Which face of moss is drawn: the one away from what it grows on (floor, ceiling, north, east, south, west). */
 const MOSS_FACE = [2, 3, 4, 1, 5, 0];
 const wave = [0, 0, 0, 0];
@@ -85,21 +89,22 @@ export function meshPadded(cells: Uint16Array, light: Uint8Array, sx: number, sy
   pad = cells; lit = light;
   solid.n = blend.n = 0;
   let dark = true;
-  // Stairs and slabs let no light through, but are open on some sides: they borrow the light next to them.
-  for (let i = P * P; i < P * P * (P - 1); i++) if (STOPS[pad[i]] === 15 && !OPAQUE[pad[i]]) {
-    let s = 0, l = 0;
-    for (const d of BESIDE) { const j = i + d; if (STOPS[pad[j]] < 15) { s = Math.max(s, lit[j] >> 4); l = Math.max(l, lit[j] & 15); } }
-    lit[i] = s << 4 | l;
-  }
   let here = 0;
   const near = (dx: number, dy: number, dz: number): number => pad[here + dx + dz * P + dy * P * P];
+  // Stairs and slabs let no light through, but are open on some sides: they borrow the light there. Never through a closed side, or a torch in a
+  // house would shine on the outside of its roof.
+  for (let i = P * P; i < P * P * (P - 1); i++) if (STOPS[pad[i]] === 15 && !OPAQUE[pad[i]]) {
+    let s = 0, l = 0; here = i; const boxes = boxesOf(pad[i], near);
+    for (let d = 0; d < 6; d++) { if (closed(boxes, d)) continue; const j = i + STEP[d]; if (STOPS[pad[j]] < 15) { s = Math.max(s, lit[j] >> 4); l = Math.max(l, lit[j] & 15); } }
+    lit[i] = s << 4 | l;
+  }
   for (let y = 0; y < 16; y++) for (let z = 0; z < 16; z++) for (let x = 0; x < 16; x++) {
     here = at(x, y, z);
     const cell = pad[here];
     if (cell === 0) continue;
     if (OPAQUE[cell] && OPAQUE[pad[here + 1]] && OPAQUE[pad[here - 1]] && OPAQUE[pad[here + P]] && OPAQUE[pad[here - P]] && OPAQUE[pad[here + P * P]] && OPAQUE[pad[here - P * P]]) continue;
     if (defOf(cell).kind === 'plant' || idOf(cell) === WORMS || (idOf(cell) === MOSS && !(cell >> 10 & 7))) {         // two crossing pictures, seen from both sides
-      const l = lit[here], b = LAYER[idOf(cell)][1] | GLOWS[idOf(cell)] << 20 | (l >> 4) << 22 | (l & 15) << 27;
+      const l = lit[here], b = LAYER[idOf(cell)][idOf(cell) === REEDS && idOf(pad[here + P * P]) !== REEDS ? 0 : 1] | GLOWS[idOf(cell)] << 20 | (l >> 4) << 22 | (l & 15) << 27;
       if (l >> 4) dark = false;
       for (const [x0, z0, x1, z1] of CROSS) for (const [q, r, u, v] of [[x0, z0, 0, 16], [x1, z1, 16, 16], [x1, z1, 16, 0], [x0, z0, 0, 0]])
         solid.push((x * 16 + q | (y * 16 + 16 - v) << 9 | (z * 16 + r) << 18 | 2 << 27 | 3 << 30) >>> 0, (b | u << 10 | v << 15) >>> 0);
@@ -108,10 +113,12 @@ export function meshPadded(cells: Uint16Array, light: Uint8Array, sx: number, sy
     const id = idOf(cell), def = defOf(cell), out = IS_BLEND[id] ? blend : solid, layers = LAYER[id];
     const boxes: readonly Box[] = boxesOf(cell, near), full = boxes.length === 1 && def.kind !== 'liquid' && isFull(boxes[0]);
     const wx = sx * 16 + x, wy = sy * 16 + y, wz = sz * 16 + z;
+    let shut = 0; if (STOPS[cell] === 15 && !OPAQUE[cell]) for (let d = 0; d < 6; d++) if (closed(boxes, d)) shut |= 1 << d;       // stairs and slabs: no light from behind these sides
     const slope = def.kind === 'liquid' && boxes[0][4] < 16; if (slope) corners(here, id);
     const logAxis = def.kind === 'log' ? cell >> 10 & 3 : 0;
     for (let i = 0; i < boxes.length; i++) for (let b = boxes[i], part = PARTS[id]?.[i] ?? -1, d = 0; d < 6; d++) {
       if (def.kind === 'rail' && d !== 2) continue;                       // flat: only its picture from above
+      if (def.kind === 'lily' && d >> 1 !== 1) continue;                  // from above, and from under water
       if (def.kind === 'moss' && d !== MOSS_FACE[cell >> 10 & 7]) continue;
       const n = DIR[d], axis = d >> 1, up = !(d & 1);
       const flush = up ? b[axis + 3] === 16 : b[axis] === 0;             // on the block's outside: the neighbour may hide it
@@ -159,9 +166,10 @@ export function meshPadded(cells: Uint16Array, light: Uint8Array, sx: number, sy
         // soft light: the average of the open cells that touch this corner
         let s = lit[base] >> 4, l = lit[base] & 15, n = 1;
         const more = (j: number): void => { if (!OPAQUE[pad[j]]) { s += lit[j] >> 4; l += lit[j] & 15; n++; } };
-        if (eu) more(base + eu);
-        if (ev) more(base + ev);
-        if (eu && ev && !(s1 && s2)) more(base + eu + ev);
+        const nu = !flush && eu !== 0 && (shut >> (u * 2 + (eu < 0 ? 1 : 0)) & 1) !== 0, nv = !flush && ev !== 0 && (shut >> (v * 2 + (ev < 0 ? 1 : 0)) & 1) !== 0;
+        if (eu && !nu) more(base + eu);
+        if (ev && !nv) more(base + ev);
+        if (eu && ev && !(s1 && s2) && !nu && !nv) more(base + eu + ev);
         sky[k] = Math.round(s * 2 / n); lamp[k] = Math.round(l * 2 / n);
         if (s || idOf(pad[base]) === WATER) dark = false;                  // the sea floor is no cave: it shows from afar
         let tu: number, tv: number;

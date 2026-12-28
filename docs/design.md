@@ -283,7 +283,7 @@ Size limits (each design must fit its site):
   pyramids. The design itself is not changed.
 - No pyramid has an open way in (confirmed by the owner, 2026-12-28): you have to dig. Inside are the lava, the water and the crates of the design.
 - Crates: gold, silver, emeralds and diamonds in the big pyramid; copper, iron, coal, food and now and then an emerald in the rest.
-- A larger design for the middle (up to 30 × 30) goes into `CITY_DESIGNS`, before 4 January: the largest stands in the middle, without the extra base.
+- No larger design for the middle and no ruined houses of the owner's own: the city is good as it is (the owner, 2026-12-28).
 - `4thofmayapyramid`, `partofship`, `stones`, `small-tower`, `larger-tower` and `partofcastle` were only helpers for copying while building (the owner):
   they never appear in the world.
 - Simplified: nobody lives there and nothing guards it.
@@ -301,7 +301,22 @@ Size limits (each design must fit its site):
   silver, emeralds or a diamond.
 - **Seeing under water:** it was almost black a few blocks down. Now it never gets darker than about half as bright, at night less, and everything fades
   into blue about 46 blocks away.
-- Simplified: a crate instead of a chest (TODO 26); one ship and one treasure design; no water inside stairs and slabs; nothing guards them.
+- Simplified: a crate instead of a chest (TODO 26); one ship and one treasure design (enough, says the owner); no water inside stairs and slabs; nothing guards them.
+
+### More that grows wild (built 2026-12-28)
+
+It changes the land, so it had to be there before 4 January. The rules are Minecraft's where there is something like it, the looks are ours.
+
+| Plant | Where | What for | Like in Minecraft |
+|---|---|---|---|
+| Daisy, marigold | In the flower patches, with poppies, buttercups and cornflowers | Marigold: orange cloth | Flowers |
+| Lavender | Whole fields in plains and mountains | Purple cloth | Flowers |
+| Foxglove | Oak and birch forests | Pink cloth (new) | Flowers |
+| Brown mushroom, fly agaric | Forests | Fried mushrooms from the furnace (food 4); red cloth | Mushrooms, but no soup |
+| Reeds | On the bank, water right beside them, up to three high | Four make two thatch | Sugar cane: cut the upper ones and the lowest grows on (a block in 10 to 20 minutes); water doesn't wash them away |
+| Water lily | Rivers and ponds, never the sea | Walking over water | Lily pads: aim at still water |
+| Ivy | Old oaks, the ruins of lost cities | Climbing | Vines, but it needs a full block behind it and breaks by hand |
+| Maple | Groves in forests, plains and birch forests | A fourth wood, red-brown, with everything the others have | No model: autumn colours all year |
 
 ### Who designs the structures (decided 2026-12-23)
 

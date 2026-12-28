@@ -2,7 +2,7 @@
 // stairs face, whether a door is open, ...). Ids follow the order of the list below: only ever ADD AT THE END
 // once a real world is stored (milestone 3). Design files store names, not numbers, so they are always safe.
 
-export type Kind = 'cube' | 'log' | 'slab' | 'stairs' | 'fence' | 'gate' | 'door' | 'pane' | 'torch' | 'ladder' | 'liquid' | 'plant' | 'cactus' | 'bed' | 'furnace' | 'rail' | 'grave' | 'moss' | 'bell' | 'lantern' | 'sign' | 'trapdoor' | 'table' | 'chair' | 'wall';
+export type Kind = 'cube' | 'log' | 'slab' | 'stairs' | 'fence' | 'gate' | 'door' | 'pane' | 'torch' | 'ladder' | 'liquid' | 'plant' | 'cactus' | 'bed' | 'furnace' | 'rail' | 'grave' | 'moss' | 'bell' | 'lantern' | 'sign' | 'trapdoor' | 'table' | 'chair' | 'wall' | 'lily';
 /** How a face's picture may be turned at random, so big surfaces show no grid. */
 export type Turn = 'all' | 'mirror' | 'none';
 export type Group = 'Nature' | 'Stone' | 'Wood' | 'Building' | 'Ores and metals' | 'Colours';
@@ -141,6 +141,33 @@ add('stone_bricks_wall', 'Stone brick wall', 'Stone', 'wall', 'stone_bricks');
 
 for (const [w, W] of WOODS) add(`${w}_sapling`, `${W} sapling`, 'Nature', 'plant', `${w}_sapling`);      // grows into a tree in survival (gen/trees.ts)
 
+// ---------- more that grows wild, and a fourth wood (28 December) ----------
+add('white_flower', 'Daisy', 'Nature', 'plant', 'white_flower');
+add('pink_flower', 'Foxglove', 'Nature', 'plant', 'pink_flower');
+add('purple_flower', 'Lavender', 'Nature', 'plant', 'purple_flower');
+add('orange_flower', 'Marigold', 'Nature', 'plant', 'orange_flower');
+add('brown_mushroom', 'Brown mushroom', 'Nature', 'plant', 'brown_mushroom');
+add('red_mushroom', 'Fly agaric', 'Nature', 'plant', 'red_mushroom');
+add('reeds', 'Reeds', 'Nature', 'plant', ['reeds_top', 'reeds', 'reeds']);        // up to three high, only beside water; grow again (server/survival.ts)
+add('water_lily', 'Water lily', 'Nature', 'lily', 'water_lily', { turn: 'all' });  // lies on still water
+add('ivy', 'Ivy', 'Nature', 'ladder', 'ivy');                                      // on walls and trunks; one can climb it
+add('maple_log', 'Maple log', 'Wood', 'log', ['maple_log_top', 'maple_log', 'maple_log_top']);
+add('maple_planks', 'Maple planks', 'Wood', 'cube', 'maple_planks');
+add('maple_leaves', 'Maple leaves', 'Wood', 'cube', 'maple_leaves', { opaque: false, turn: 'all' });
+add('maple_fence', 'Maple fence', 'Wood', 'fence', 'maple_planks');
+add('maple_gate', 'Maple fence gate', 'Wood', 'gate', 'maple_planks');
+add('maple_door', 'Maple door', 'Wood', 'door', ['maple_door_upper', 'maple_door_lower', 'maple_door_lower']);
+add('maple_stairs', 'Maple stairs', 'Wood', 'stairs', 'maple_planks');
+add('maple_slab', 'Maple slab', 'Wood', 'slab', 'maple_planks');
+add('maple_trapdoor', 'Maple trapdoor', 'Wood', 'trapdoor', 'maple_trapdoor');
+add('maple_table', 'Maple table', 'Wood', 'table', 'maple_planks');
+add('maple_chair', 'Maple chair', 'Wood', 'chair', 'maple_planks');
+add('maple_sapling', 'Maple sapling', 'Nature', 'plant', 'maple_sapling');
+add('pink_cloth', 'Pink cloth', 'Colours', 'cube', 'pink_cloth', { turn: 'mirror' });
+
+/** Every kind of wood. */
+export const WOOD_IDS = ['oak', 'birch', 'spruce', 'maple'] as const;
+
 export const defOf = (cell: number): BlockDef => BLOCKS[cell & ID_MASK] ?? BLOCKS[0];
 export function blockId(name: string): number {
   const d = byName.get(name);
@@ -156,7 +183,7 @@ export const DX = [0, 1, 0, -1], DZ = [-1, 0, 1, 0];
 export const SIGNS = ['blank', 'coin', 'bread', 'hammer', 'sword', 'bed', 'left', 'right'] as const;
 const FACE: [string, readonly string[]] = ['facing', FACINGS];
 export const PROPS: Record<Kind, [string, readonly string[]][]> = {
-  cube: [], fence: [], pane: [], plant: [], cactus: [], grave: [], table: [], wall: [],
+  cube: [], fence: [], pane: [], plant: [], cactus: [], grave: [], table: [], wall: [], lily: [],
   liquid: [['level', ['0', '1', '2', '3', '4', '5', '6', '7', 'fall']]],      // 0: a spring, which stays; 1-7: how far it ran (sim/flow.ts); fall: running down
   moss: [['on', ['floor', 'ceiling', ...FACINGS]]],   // the side it grows on
   log: [['axis', ['y', 'x', 'z']]],

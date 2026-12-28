@@ -21,7 +21,7 @@ import { play, wakeSound } from './ui/sound.ts';
 import { Ui, type Screen } from './ui/ui.ts';
 import { blockId, defOf, FACINGS, hasBlock, idOf } from './world/blocks.ts';
 import { boxOf, copyDesign, designToFile, fileToDesign, loadWorldFile, pasteEdits, pushSide, rotateDesign, sideAt, worldToFile, type Corner, type Design, type DesignFile, type Side } from './world/design.ts';
-import { breakEdits, facingOf, placeEdits, useEdits } from './world/placement.ts';
+import { breakEdits, facingOf, placeEdits, placeSees, useEdits } from './world/placement.ts';
 import { raycast, type Hit } from './world/raycast.ts';
 import { boxesOf } from './world/shapes.ts';
 import { GROUND, History, lightFlatWorld, makeFlatWorld, World, type Edit } from './world/world.ts';
@@ -374,7 +374,7 @@ export class Game {
   readonly eyeAt = [0, 0, 0];
   /** The field of view from top to bottom, wider when a phone is held upright. */
   private tall = FOV;
-  cast([dx, dy, dz]: readonly number[], liquids: boolean | ((cell: number) => boolean) = !this.life && defOf(this.hotbar[this.slot]).kind === 'liquid'): Hit | null {
+  cast([dx, dy, dz]: readonly number[], liquids: boolean | ((cell: number) => boolean) = !this.life && (defOf(this.hotbar[this.slot]).kind === 'liquid' || (placeSees(this.hotbar[this.slot]) ?? false))): Hit | null {
     const reach = this.life ? REACH_LIFE : this.held ? REACH_DESIGN : this.player.flying ? REACH_FLYING : REACH;
     return raycast(this.world, this.eyeAt[0], this.eyeAt[1], this.eyeAt[2], dx, dy, dz, reach, liquids);
   }

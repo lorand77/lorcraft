@@ -1,7 +1,7 @@
 """Running water and lava, buckets, the recipe book, things on the ground, and light in caves and mines, in real (headless)
 browsers: a PC and a phone on the real server. Pictures shots/f-*.png. Run: npm run playtest:water. Temporary data only.
 """
-import subprocess
+import json, subprocess
 
 from playtest_online import ROOT, Fingers, SETTLED, SHOTS, URL, check, main, tools
 
@@ -81,6 +81,7 @@ def play(browser, start_server, invite, watch):
         print(name, q); check(f"there are {name}", q and q[3] > 3); pc.wait_for_timeout(6000); look(q[0] + .5, q[1] + .05, q[2] + .5, 0, pitch); puntil(SETTLED, 6); check("and the server lets me go there", pg(f"Math.hypot(game.player.x - {q[0]}, game.player.z - {q[2]}) < 3"));      # the wait: the server only allows as much way as there was time for
         shot(pc, f"12-{name}")
     wrecks(pc, ph, f, shot, say, hold)
+    plants(pc, ph, f, shot, say, hold)
     m = pg("(() => { const s = game.maker.sites, p = s.spawn(), l = s.near('mine', p.x - 500, p.z - 500, p.x + 500, p.z + 500).sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z)); return l.length ? [l[0].x, l[0].y, l[0].z] : null; })()"); print("mine:", m)
     n = pg("(async () => { let n = 0; const t = performance.now(); while (performance.now() - t < 1000) { await new Promise(requestAnimationFrame); n++; } return n; })()"); print("pictures per second (PC size):", n)
     return m
@@ -121,6 +122,49 @@ def wrecks(pc, ph, f, shot, say, hold):
         pc.mouse.down(); ok = puntil(f"game.world.get({s[0]}, {y}, {s[2]}) === 0", 6); pc.mouse.up(); pc.wait_for_timeout(150); check(f"dug {top + 1 - y} below the sand's top" if y <= top else "a stone of the cairn is gone", seen and ok, pg("game.hit && [game.hit.x, game.hit.y, game.hit.z]"))
     prun(f"game.player.teleport({s[0]} + .5, {c + 1}.02, {s[2]} + .5); game.controls.pitch = -1.5"); pc.wait_for_timeout(300)      # into the hole, like anybody would
     check("the crate is at the bottom of the hole", pg(f"game.hit && game.hit.x === {s[0]} && game.hit.y === {c} && game.hit.z === {s[2]}")); shot(pc, "16-dug"); pc.mouse.click(640, 360, button="right"); check("the treasure opens, with coins in it", puntil("game.life.bag.crate && game.life.bag.crate.some(s => s && s[0] === 'coin' && s[1] >= 12)", 3), pg("[game.life.bag.crate, game.hit && [game.hit.x, game.hit.y, game.hit.z]]")); pc.wait_for_timeout(200); shot(pc, "17-treasure"); pc.keyboard.press("e") if pg("!!game.life.bag.crate") else None; pc.wait_for_timeout(200)
+
+
+def plants(pc, ph, f, shot, say, hold):
+    """With fingers: a lily on the water, reeds on the bank, ivy on a wall and up it."""
+    pg, prun, puntil = tools(pc); hg, hrun, huntil = tools(ph); water = 9
+    ids = json.loads(subprocess.run(["node", "-e", "import('./src/world/blocks.ts').then(b => console.log(JSON.stringify(Object.fromEntries(b.BLOCKS.map(q => [q.name, q.id])))))"], cwd=ROOT, capture_output=True, text=True, check=True).stdout)
+    # a small pond of our own: flat ground, two blocks dug out, two buckets of water
+    q = pg(f"(() => {{ const g = game.world, id = (x, y, z) => g.get(x, y, z) & 1023, X = Math.floor(game.player.x), Z = Math.floor(game.player.z), soil = [{ids['sand']}, {ids['grass']}, {ids['dirt']}]; let best = null, near = 30; for (let x = X - 28; x < X + 29; x++) for (let z = Z - 28; z < Z + 29; z++) {{ const d = Math.hypot(x - X, z - Z); if (d > near) continue; for (let y = 62; y < 90; y++) {{ let ok = true; for (let k = -3; k < 5 && ok; k++) for (let i = -1; i < 2 && ok; i++) {{ if (!soil.includes(id(x + i, y, z + k)) || !id(x + i, y - 1, z + k)) ok = false; for (let u = 1; u < 4; u++) if (id(x + i, y + u, z + k)) ok = false; }} if (ok) {{ best = [x, y, z]; near = d; }} }} }} return best; }})()")
+    check("there is flat ground for a pond", q is not None, q); x, y, z = q
+    for i in ("iron_shovel", "water_bucket", "water_bucket", "water_lily 2", "reeds 3", "ivy 4", "stone 8"):
+        say(f"/give {i}")
+    pc.wait_for_timeout(3000); pc.mouse.move(640, 360); pc.wait_for_timeout(80); prun(f"game.player.teleport({x} + .5, {y + 1}.02, {z} + .5); game.controls.yaw = 0"); pc.wait_for_timeout(400); hold("iron_shovel", 1)
+    for d in (1, 2):
+        prun(f"game.controls.pitch = Math.atan2(-1.6, {d})"); pc.wait_for_timeout(200); pc.mouse.down(); puntil(f"game.world.get({x}, {y}, {z - d}) === 0", 5); pc.mouse.up(); pc.wait_for_timeout(150)
+    for d in (1, 2):
+        hold("water_bucket", 1 + d); prun(f"game.controls.pitch = Math.atan2(-2.6, {d})"); pc.wait_for_timeout(200); pc.mouse.click(640, 360, button="right"); pc.wait_for_timeout(300)
+    check("a pond", puntil(f"game.world.get({x}, {y}, {z - 1}) === {water} && game.world.get({x}, {y}, {z - 2}) === {water}", 3), pg(f"[1, 2].map(d => game.world.get({x}, {y}, {z} - d))"))
+    pc.wait_for_timeout(500); prun(f"game.player.teleport({x} + .5, {y + 1}.02, {z} + 2.5); game.controls.yaw = 0; game.controls.pitch = -1.4"); hrun(f"game.player.teleport({x} + .5, {y + 1}.02, {z} + 1.6); game.controls.yaw = 0; game.controls.pitch = -.75"); pc.wait_for_timeout(600)
+    for i in ("water_lily", "reeds", "ivy", "stone"):
+        prun(f"game.life.op(['throw', game.life.bag.s.findIndex(s => s && s[0] === '{i}'), true])"); pc.wait_for_timeout(150)
+    check("the phone has the plants", all(huntil(f"game.life.bag.s.some(s => s && s[0] === '{i}')", 6) for i in ("water_lily", "reeds", "ivy", "stone")), hg("game.life.bag.s.filter(s => s)")); prun(f"game.player.teleport({x} + .5, {y + 1}.02, {z} + 5.5)")
+
+    def hand(i):
+        k = hg(f"game.life.bag.s.findIndex(s => s && s[0] === '{i}')"); hrun(f"for (const o of [['click', {k}, false], ['click', 0, false], ['click', {k}, false], ['close']]) if ({k}) game.life.op(o); game.select(0)"); ph.wait_for_timeout(250)
+
+    def tap(seen, cond, name):                                          # a free place on the screen where the finger points at what `seen` asks for
+        at = hg(f"(() => {{ for (let sy = -.85; sy < .9; sy += .05) for (let sx = -.5; sx < .5; sx += .05) {{ const h = {seen}, px = (sx + 1) / 2 * innerWidth, py = (1 - sy) / 2 * innerHeight; if (h && ({cond}) && [[0, 0], [-10, 0], [10, 0], [0, -10], [0, 10]].every(([i, j]) => document.elementFromPoint(px + i, py + j)?.tagName === 'CANVAS')) return [px, py]; }} return null; }})()")
+        check(f"the finger can point at {name}", at is not None); f.tap(*at); ph.wait_for_timeout(350)
+    hand("water_lily"); tap("game.cast(game.ray(sx, sy), true)", f"h.x === {x} && h.z === {z - 2} && h.ny === 1", "the water"); check("a tap lays a lily on the water", huntil(f"(game.world.get({x}, {y + 1}, {z - 2}) & 1023) === {ids['water_lily']}", 3) and puntil(f"(game.world.get({x}, {y + 1}, {z - 2}) & 1023) === {ids['water_lily']}", 3))
+    hand("reeds"); tap("game.hitAt(sx, sy)", f"h.x === {x} && h.y === {y} && h.z === {z} && h.ny === 1", "the bank"); check("and plants reeds beside it", huntil(f"(game.world.get({x}, {y + 1}, {z}) & 1023) === {ids['reeds']}", 3)); shot(ph, "18-phone-plants")
+    say("/grow"); check("reeds grow", huntil(f"(game.world.get({x}, {y + 2}, {z}) & 1023) === {ids['reeds']}", 5))
+    hrun(f"game.player.teleport({x} + .5, {y + 1}.2, {z} - 1.5)"); ph.wait_for_timeout(700); check("a lily carries you", hg(f"game.player.onGround && Math.abs(game.player.y - {y + 1}.0625) < .02"), hg("[game.player.x, game.player.y, game.player.z]"))
+    # a wall of two stones with ivy on it, to climb
+    hrun(f"game.player.teleport({x} + .5, {y + 1}.02, {z} + 2.5); game.controls.yaw = Math.PI; game.controls.pitch = -.75"); prun(f"game.player.teleport({x} + 3.5, {y + 1}.02, {z} + 2.5)"); ph.wait_for_timeout(400); hand("stone")
+    w = hg(f"(() => {{ const h = game.hitAt(0, 0); return h && h.ny === 1 ? [h.x, h.y + 1, h.z] : null; }})()"); check("a place for a wall", w is not None, w); a, b, c = w
+    for k in range(3):
+        hrun(f"game.controls.pitch = Math.atan2({b + k} - game.player.y - 1.62 - .02, {c} + .5 - game.player.z)"); ph.wait_for_timeout(150); tap("game.hitAt(sx, sy)", f"h.x === {a} && h.y === {b + k - 1} && h.z === {c} && h.ny === 1" if k < 2 else f"h.x === {a} && h.y === {b + 1} && h.z === {c}", f"stone {k + 1}") if k < 2 else None
+    check("two stones stand", hg(f"game.world.get({a}, {b}, {c}) !== 0 && game.world.get({a}, {b + 1}, {c}) !== 0")); hand("ivy")
+    for k in (0, 1):
+        hrun(f"game.controls.pitch = Math.atan2({b + k} + .5 - game.player.y - 1.62, {c} - game.player.z)"); ph.wait_for_timeout(150); tap("game.hitAt(sx, sy)", f"h.x === {a} && h.y === {b + k} && h.z === {c} && h.nz === -1", "the wall")
+    check("ivy hangs on it", hg(f"[0, 1].every(k => (game.world.get({a}, {b} + k, {c - 1}) & 1023) === {ids['ivy']})")); shot(ph, "19-phone-ivy")
+    hrun(f"game.player.teleport({a} + .5, {b}.02, {c} - .45); game.controls.yaw = Math.PI"); ph.wait_for_timeout(200); y0 = hg("game.player.y");
+    j = ph.locator("#touch .big").bounding_box(); f.put(6, j["x"] + j["width"] / 2, j["y"] + j["height"] / 2); up = huntil(f"game.player.onLadder && game.player.y > {y0} + 1.3", 3); f.lift(6); check("and one can climb it", up, [y0, hg("game.player.y")])
 
 
 if __name__ == "__main__":

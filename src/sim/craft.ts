@@ -1,5 +1,5 @@
 // The recipes. A grid of 3 x 3 (2 x 2 without a workbench): the shape counts, not where in the grid it is.
-import { BLOCKS } from '../world/blocks.ts';
+import { BLOCKS, WOOD_IDS } from '../world/blocks.ts';
 import { SHIELDS, SUITS, TIERS, type Slot, type Stack } from './items.ts';
 
 export interface Recipe {
@@ -8,7 +8,7 @@ export interface Recipe {
   out: Stack;
 }
 /** #name = any of these. */
-const GROUPS: Record<string, string[]> = { '#planks': ['oak_planks', 'birch_planks', 'spruce_planks'], '#cloth': BLOCKS.filter(b => b.name.endsWith('_cloth')).map(b => b.name) };
+const GROUPS: Record<string, string[]> = { '#planks': WOOD_IDS.map(w => `${w}_planks`), '#cloth': BLOCKS.filter(b => b.name.endsWith('_cloth')).map(b => b.name) };
 export const groupOf = (want: string): string[] => GROUPS[want] ?? [want];
 export const is = (id: string | undefined, want: string): boolean => id !== undefined && (GROUPS[want]?.includes(id) ?? id === want);
 
@@ -16,7 +16,7 @@ export const RECIPES: Recipe[] = [];
 const shape = (out: Stack, rows: string[], key: Record<string, string>): void => { RECIPES.push({ rows, key, out }); };
 const mix = (out: Stack, ...any: string[]): void => { RECIPES.push({ any, out }); };
 
-for (const w of ['oak', 'birch', 'spruce']) {
+for (const w of WOOD_IDS) {
   const p = `${w}_planks`; mix([p, 4], `${w}_log`);
   shape([`${w}_fence`, 3], ['P/P', 'P/P'], { P: p, '/': 'stick' }); shape([`${w}_gate`, 1], ['/P/', '/P/'], { P: p, '/': 'stick' }); shape([`${w}_door`, 1], ['PP', 'PP', 'PP'], { P: p });
   shape([`${w}_trapdoor`, 2], ['PPP', 'PPP'], { P: p }); shape([`${w}_table`, 1], ['PPP', '/ /', '/ /'], { P: p, '/': 'stick' }); shape([`${w}_chair`, 2], ['P ', 'PP', '//'], { P: p, '/': 'stick' });
@@ -50,7 +50,7 @@ for (const m of ['coal', 'emerald', 'diamond']) { shape([`${m}_block`, 1], ['MMM
 shape(['bow', 1], ['/ ', 'L/', '/ '], { '/': 'stick', L: 'leather' }); shape(['arrow', 6], ['S', '/', 'F'], { S: 'cobblestone', '/': 'stick', F: 'feather' });
 // building
 const four = (out: Stack, from: string): void => shape(out, ['MM', 'MM'], { M: from });
-four(['stone_bricks', 4], 'stone'); four(['sandstone', 1], 'sand'); four(['sandstone_bricks', 4], 'sandstone'); four(['roof_tiles', 4], 'bricks'); four(['thatch', 1], 'tall_grass');
+four(['stone_bricks', 4], 'stone'); four(['sandstone', 1], 'sand'); four(['sandstone_bricks', 4], 'sandstone'); four(['roof_tiles', 4], 'bricks'); four(['thatch', 1], 'tall_grass'); four(['thatch', 2], 'reeds');
 mix(['mossy_cobblestone', 1], 'cobblestone', 'tall_grass'); mix(['plaster', 2], 'limestone', 'sand'); mix(['plaster_ochre', 1], 'plaster', 'yellow_flower'); mix(['path', 2], 'dirt', 'gravel');
 shape(['glass_pane', 16], ['GGG', 'GGG'], { G: 'glass' }); shape(['iron_bars', 16], ['III', 'III'], { I: 'iron_ingot' });
 for (const b of BLOCKS) if (b.kind === 'stairs' || b.kind === 'slab') {
@@ -61,6 +61,7 @@ for (const b of BLOCKS) if (b.kind === 'stairs' || b.kind === 'slab') {
 const dye = (c: string, ...from: string[]): void => mix([`${c}_cloth`, 1], 'white_cloth', ...from);
 dye('red', 'red_flower'); dye('yellow', 'yellow_flower'); dye('blue', 'blue_flower'); dye('orange', 'red_flower', 'yellow_flower'); dye('green', 'blue_flower', 'yellow_flower');
 dye('purple', 'red_flower', 'blue_flower'); dye('black', 'coal'); dye('brown', 'dry_bush');
+dye('orange', 'orange_flower'); dye('purple', 'purple_flower'); dye('pink', 'pink_flower'); dye('red', 'red_mushroom');
 
 /** What the grid (9 places, row by row) makes, or null. */
 export function crafted(grid: readonly Slot[]): Stack | null {

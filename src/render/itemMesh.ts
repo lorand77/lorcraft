@@ -6,9 +6,9 @@ import { World } from '../world/world.ts';
 import { meshSection } from './mesher.ts';
 import { layerOf, textureImage, TS } from './textures.ts';
 
-const FLAT = new Set<Kind>(['door', 'torch', 'ladder', 'pane', 'plant', 'rail', 'moss', 'sign']);
+const FLAT = new Set<Kind>(['door', 'torch', 'ladder', 'pane', 'plant', 'rail', 'moss', 'sign', 'lily']);
 /** The picture of an item that is not drawn as a block. */
-export function flatPicture(id: string): string | null { const i = itemOf(id); if (!i) return null; if (i.tex) return i.tex; const d = defOf(i.block!); return FLAT.has(d.kind) ? d.kind === 'door' || d.kind === 'moss' ? d.top : d.side : null; }
+export function flatPicture(id: string): string | null { const i = itemOf(id); if (!i) return null; if (i.tex) return i.tex; const d = defOf(i.block!); return FLAT.has(d.kind) ? d.kind === 'door' || d.kind === 'moss' || d.name === 'reeds' ? d.top : d.side : null; }
 /** Front and back of the board. */
 const NEAR = 9, FAR = 7;
 /** The faces of a picture as a solid thing: front, back, and an edge wherever a pixel has nothing beside it (one long face for a whole row).

@@ -1,8 +1,9 @@
 """Milestone 3 in real (headless) browsers: a PC and a phone (real touches) on the real server. Pictures shots/o-*.png.
 Run: npm run playtest:online. Builds into a temporary folder and never touches dist/, designs/ or data/.
 """
-import json
+import json, socket
 import os
+import socket
 import re
 import shutil
 import subprocess
@@ -199,6 +200,9 @@ def main(play=play, title="o", mode="build", flags=()):
     def start_server():
         if running:
             running[0].terminate(); check("the server stops cleanly", running.pop().wait(10) == 0)
+        with socket.socket() as q:
+            if q.connect_ex(("127.0.0.1", PORT)) == 0:
+                raise SystemExit(f"FAIL  port {PORT} is taken by another program: try again later")
         running.append(subprocess.Popen(["node", "server/main.ts", *flags], cwd=ROOT, env=env, stdout=log, stderr=subprocess.STDOUT))
         for _ in range(100):
             try:

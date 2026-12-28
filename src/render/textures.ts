@@ -194,7 +194,8 @@ function makeAll(): Map<string, Img> {
   const wood: [string, RGB, RGB, RGB, RGB?][] = [
     ['oak', [172, 136, 84], [104, 80, 50], [78, 122, 44]],
     ['birch', [206, 188, 138], [216, 214, 204], [116, 150, 66], [62, 60, 56]],
-    ['spruce', [118, 84, 52], [70, 50, 34], [48, 86, 58]]];
+    ['spruce', [118, 84, 52], [70, 50, 34], [48, 86, 58]],
+    ['maple', [178, 104, 72], [120, 108, 98], [186, 82, 44], [84, 74, 68]]];
   for (const [w, plank, bark, leaf, marks] of wood) {
     T.set(`${w}_planks`, planks(`${w}_planks`, plank));
     T.set(`${w}_log`, logSide(`${w}_log`, bark, marks));
@@ -242,6 +243,10 @@ function makeAll(): Map<string, Img> {
     for (let x = 0; x < 16; x++) { put(t, x, 7, [255, 236, 150]); put(t, x, 8, [252, 190, 70]); put(t, x, 6, [255, 226, 130]); }
     T.set('torch', t);
   }
+  { // maple leaves are not all red: some have turned only half
+    const i = T.get('maple_leaves')!, r = new Rng('autumn');
+    for (let k = 0; k < 26; k++) { let x = r.int(16), y = r.int(16); const c: RGB = r.next() < .6 ? [216, 138, 52] : [150, 50, 38]; for (let m = 0; m < 1 + r.int(3); m++) { if (i[px(x, y) + 3]) put(i, x, y, shade(c, r.between(.88, 1.1))); x += r.int(3) - 1; y += r.int(2); } }
+  }
   // ---------- milestone 2: the wild world ----------
   T.set('granite', speckle('granite', [[104, 78, 70], [128, 96, 86], [146, 112, 100], [160, 126, 113], [178, 146, 132], [204, 180, 168]], 2.5, 1.2, 26, .8));
   T.set('limestone', (() => { const i = speckle('limestone', family([186, 178, 154], .5), 2.5, 1.6, 10, .4); return each(i, (x, y) => shade(get(i, x, y), y % 5 === 4 && (x * 7 + y * 3) % 11 > 2 ? .9 : 1)); })());
@@ -282,6 +287,52 @@ function makeAll(): Map<string, Img> {
     }
     T.set(name, f);
   };
+  flower('white_flower', [236, 236, 230], [232, 186, 48], [[4, 9], [11, 7]]);
+  flower('orange_flower', [236, 132, 34], [160, 74, 22], [[7, 7], [12, 10], [3, 11]]);
+  { // foxglove: a tall stalk with bells down one side and the other; lavender: a bunch of thin stalks with purple tips
+    const f = blades('pink_flower', 7, 2, 5, green), pink = family([206, 96, 150]);
+    for (let y = 1; y < 16; y++) put(f, 8, y, green[y < 4 ? 3 : 1]);
+    for (let y = 2, k = 0; y < 12; y += 2, k++) { const w = y < 5 ? 1 : 2; for (const q of [-1, 1]) for (let a = 1; a <= w; a++) { put(f, 8 + q * a, y + (q > 0 ? 1 : 0), pink[a === 1 ? 2 : 4]); if (y > 4) put(f, 8 + q * a, y + 1 + (q > 0 ? 1 : 0), pink[a === 1 ? 1 : 3]); } }
+    T.set('pink_flower', f);
+    const l = blank(), r = new Rng('lavender'), stalk = family([112, 146, 96]), violet = family([136, 104, 196]);
+    for (const [x0, top, lean] of [[2, 5, 0], [4, 2, 0], [7, 4, 0], [9, 1, 0], [11, 5, 1], [13, 3, 0], [6, 7, -1]]) for (let y = 15; y >= top; y--) {
+      const x = x0 + (y < 9 ? lean : 0), tip = y < top + 6; put(l, x, y, tip ? violet[1 + r.int(4)] : stalk[1 + r.int(3)]); if (tip && y > top && (y - top) % 2) put(l, x + ((y >> 1) & 1 ? 1 : -1), y, violet[2 + r.int(3)]);
+    }
+    T.set('purple_flower', l);
+  }
+  { // mushrooms: a few caps on short stalks
+    const cap = (i: Img, x: number, y: number, w: number, c: RGB, spots: boolean): void => {
+      for (let k = y; k < 16; k++) { put(i, x, k, [226, 214, 190]); put(i, x + 1, k, [186, 172, 146]); }
+      for (let b = 0; b <= Math.ceil(w * .8); b++) { const q = Math.round(w * Math.sqrt(1 - (1 - (b + .6) / (w * .8 + 1)) ** 2)); for (let a = -q; a <= q + 1; a++) put(i, x + a, y - Math.ceil(w * .8) + b, spots && (a * 3 + b * 5 + 40) % 7 === 0 ? [244, 238, 226] : shade(c, b === 0 ? 1.18 : a < 0 ? 1.04 : a > w - 1 ? .72 : .9)); }
+    };
+    const b = blank(), r = blank(); cap(b, 5, 10, 3, [150, 106, 68], false); cap(b, 11, 13, 2, [164, 120, 80], false); T.set('brown_mushroom', b);
+    cap(r, 7, 9, 4, [200, 44, 34], true); cap(r, 12, 14, 1, [208, 56, 40], false); T.set('red_mushroom', r);
+  }
+  { // reeds: stalks that run through from block to block; on top brown heads and leaves
+    const stalk = family([134, 158, 82]), stems: [number, number][] = [[2, 0], [5, 5], [8, 2], [11, 7], [14, 3]], mid = blank(), top = blank(), brown = family([112, 74, 44]);
+    for (const [x, o] of stems) for (let y = 0; y < 16; y++) {
+      const joint = (y + o) % 8 === 0, c = stalk[joint ? 0 : 2 + ((y + o) >> 2) % 3]; put(mid, x, y, c); if (joint) put(mid, x + (o & 1 ? 1 : -1), (y + 15) % 16, stalk[4]);
+      const from = [6, 3, 1, 4, 7][stems.findIndex(s => s[0] === x)]; if (y < from) continue;
+      if (y < from + 5) { put(top, x, y, brown[y === from ? 1 : 3]); if (y > from) put(top, x - 1, y, brown[4]); } else put(top, x, y, c);
+    }
+    for (const [x0, y0, way] of [[2, 12, 1], [8, 11, -1], [11, 13, 1], [14, 14, -1], [5, 14, 1]]) for (let k = 0; k < 6; k++) put(top, Math.max(0, Math.min(15, x0 + way * (k >> 1))), y0 - k, stalk[4]);
+    T.set('reeds', mid); T.set('reeds_top', top);
+  }
+  { // a water lily: a round leaf with a slit, and a white blossom on it
+    const leaf = family([70, 126, 66]), i = blank(), r = new Rng('water_lily');
+    for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+      const a = x - 7.5, b = y - 7.5, d = Math.hypot(a, b); if (d > 6.9 || (b > .5 && Math.abs(a - .5) < b * .22)) continue;
+      put(i, x, y, d > 6 ? leaf[1] : Math.abs(Math.sin(Math.atan2(b, a) * 4.5)) < .22 && d > 1.5 ? leaf[4] : leaf[2 + r.int(2)]);
+    }
+    for (const [a, b] of [[0, 0], [1, 0], [0, 1], [1, 1], [-1, 0], [-1, 1], [2, 0], [2, 1], [0, -1], [1, -1], [0, 2], [1, 2]]) put(i, 4 + a, 5 + b, (a === 0 || a === 1) && (b === 0 || b === 1) ? [244, 206, 84] : (a + b) & 1 ? [250, 240, 244] : [240, 206, 222]);
+    T.set('water_lily', i);
+  }
+  { // ivy: small pointed leaves on thin runners, open in between
+    const i = blank(), r = new Rng('ivy'), pal = family([58, 104, 52]);
+    for (const x0 of [3, 8, 13]) for (let y = 0; y < 16; y++) put(i, x0 + Math.round(Math.sin((y + x0) * Math.PI / 8) * 1.4), y, [92, 76, 50]);
+    for (let k = 0; k < 24; k++) { const x = r.int(16), y = r.int(16), c = 1 + r.int(3); for (const [a, b, q] of [[0, 0, 1], [-1, 0, 0], [1, 0, 0], [0, 1, 0], [0, -1, 1], [-1, -1, 1]]) if (q || r.next() < .85) put(i, x + a, y + b, pal[c + q]); }
+    T.set('ivy', i);
+  }
   flower('red_flower', [204, 48, 40], [40, 28, 34], [[8, 6]]);
   flower('yellow_flower', [240, 206, 60], [214, 150, 34], [[5, 8], [11, 6]]);
   flower('blue_flower', [84, 110, 212], [58, 60, 140], [[5, 6], [11, 9]]);
@@ -338,7 +389,7 @@ function makeAll(): Map<string, Img> {
     T.set('bare_bush', bush.slice() as Img);
     // saplings: a thin stem with the leaves of the tree it will be; round, slender, or pointed
     for (const [w, leaf, bark, shape] of [['oak', [70, 116, 48], [112, 82, 50], (x: number, y: number) => Math.hypot(x / 5.2, (y - 5.5) / 4.6)], ['birch', [122, 158, 66], [206, 204, 194], (x: number, y: number) => Math.hypot(x / 3.4, (y - 5.5) / 5.4)],
-      ['spruce', [48, 86, 58], [88, 62, 40], (x: number, y: number) => y < 1 || y > 12 ? 9 : Math.abs(x) / (.7 + (y - 1) * .36 + (y % 4 === 0 ? 1.1 : 0))]] as [string, RGB, RGB, (x: number, y: number) => number][]) {
+      ['spruce', [48, 86, 58], [88, 62, 40], (x: number, y: number) => y < 1 || y > 12 ? 9 : Math.abs(x) / (.7 + (y - 1) * .36 + (y % 4 === 0 ? 1.1 : 0))], ['maple', [200, 78, 40], [120, 108, 98], (x: number, y: number) => Math.hypot(x / 5.6, (y - 6) / 4.2)]] as [string, RGB, RGB, (x: number, y: number) => number][]) {
       const s = blank(), r = new Rng(`${w}_sapling`), pal = family(leaf);
       for (let y = 8; y < 16; y++) { put(s, 7, y, bark); put(s, 8, y, shade(bark, .74)); }
       for (let y = 0; y < 14; y++) for (let x = 0; x < 16; x++) { const d = shape(x - 7.5, y); if (d < 1 && !(w !== 'spruce' && r.next() < .16) && !(d > .8 && r.next() < .3)) put(s, x, y, pal[Math.max(0, Math.min(5, 1 + r.int(3) + (x + y < 11 ? 1 : 0) - (d > .75 ? 1 : 0)))]); }
@@ -374,7 +425,7 @@ function makeAll(): Map<string, Img> {
       if (x === 5 || x === 10 || y === 7 || y === 13) return [104, 74, 50];
       const d = Math.hypot((x - 7.5) * 1.3, (y - 11) * .75); return d < 1.2 ? [255, 250, 214] : d < 2.4 ? [255, 222, 128] : [246, 178, 78];
     }));
-    for (const [w, c] of [['oak', [162, 124, 76]], ['birch', [206, 188, 136]], ['spruce', [104, 74, 44]]] as [string, RGB][]) {
+    for (const [w, c] of [['oak', [162, 124, 76]], ['birch', [206, 188, 136]], ['spruce', [104, 74, 44]], ['maple', [166, 94, 64]]] as [string, RGB][]) {
       const boards = planks(`${w}_trapdoor`, c);
       T.set(`${w}_trapdoor`, each(blank(), (x, y) => {
         const rim = x < 2 || x > 13 || y < 2 || y > 13, bar = Math.abs(x - y) < 2;                   // a frame and a slanting brace
@@ -403,7 +454,7 @@ function makeAll(): Map<string, Img> {
     ['nickel', [186, 180, 142]], ['aluminium', [178, 192, 204]], ['emerald', [44, 182, 96]], ['diamond', [118, 220, 222]]];
   for (const [m, c] of metals) { T.set(`${m}_ore`, ore(`${m}_ore`, c)); T.set(`${m}_block`, metal(`${m}_block`, m === 'iron' ? [204, 204, 206] : c)); }
   const cloth: [string, RGB][] = [['white', [232, 232, 230]], ['black', [38, 38, 42]], ['red', [172, 46, 42]], ['orange', [222, 126, 44]], ['yellow', [236, 198, 66]],
-    ['green', [84, 134, 56]], ['blue', [54, 84, 158]], ['purple', [118, 62, 146]], ['brown', [112, 76, 48]]];
+    ['green', [84, 134, 56]], ['blue', [54, 84, 158]], ['purple', [118, 62, 146]], ['brown', [112, 76, 48]], ['pink', [226, 142, 172]]];
   for (const [n, c] of cloth) {
     const r = new Rng(n);
     T.set(`${n}_cloth`, each(blank(), (x, y) => mix(shade(c, ((x + y) & 1 ? .93 : 1.04) * r.between(.95, 1.05)), [255, 255, 255], n === 'black' ? .03 : 0)));
@@ -474,6 +525,7 @@ function drawItems(T: Map<string, Img>): void {
   steak('beef', [190, 50, 48], [240, 206, 190]); steak('cooked_beef', [128, 74, 42], [172, 118, 72]); steak('mutton', [206, 92, 84], [244, 220, 200]); steak('cooked_mutton', [152, 96, 56], [196, 146, 92]);
   const leg = (n: string, c: RGB): void => { const i = blob(n, c, (x, y) => Math.hypot(x + 1.6, y + 1.4) / 4.6, 3); line(i, 10, 10, 13, 13, () => [236, 230, 214], 2); put(i, 14, 12, [236, 230, 214]); set(n, i); };
   leg('chicken', [236, 178, 160]); leg('cooked_chicken', [184, 116, 54]);
+  { const i = blank(); for (const [x, y, w] of [[4, 6, 3], [9, 4, 3], [7, 10, 4]]) { for (let b = 0; b < 3; b++) for (let a = -w + (b === 0 ? 1 : 0); a <= w - (b === 0 ? 1 : 0); a++) put(i, x + a, y + b, shade([168, 106, 56], b === 0 ? 1.3 : b === 2 ? .7 : 1)); for (const b of [3, 4]) for (const a of [-1, 0, 1]) put(i, x + a, y + b, shade([226, 190, 140], a > 0 ? .75 : 1)); } set('cooked_mushroom', i); }
   steak('pork', [214, 112, 104], [248, 224, 206]); steak('cooked_pork', [166, 100, 58], [208, 158, 100]);
   set('fur', blob('fur', [118, 98, 82], (x, y) => Math.max(Math.abs(x) / (Math.abs(y) > 3 ? 6.8 : 5), Math.abs(y + Math.sin(x * 2.1)) / 5.8), 34, 1.35));
   { const i = blank(); for (let k = 0; k <= 24; k++) { const q = k / 24, x = 4 + 8 * q, y = 12 - 9 * q * q - 1.5 * q, w = 2.3 * (1 - q) + .5; for (let a = -3; a <= 3; a++) for (let b = -3; b <= 3; b++) if (Math.hypot(a, b) <= w) put(i, Math.round(x + a), Math.round(y + b), shade([240, 232, 208], k < 5 ? .72 : a + b < 0 ? 1.08 : .9)); } set('tusk', i); }

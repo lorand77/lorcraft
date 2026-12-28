@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { meshSection } from '../src/render/mesher.ts';
+import { LAYERS, layerOf } from '../src/render/textures.ts';
+import { textToCell } from '../src/world/blocks.ts';
 import { World } from '../src/world/world.ts';
 import { flat, put } from './helpers.ts';
 const quads = (w: World, y = 4): number => meshSection(w, 0, y, 0).solid.length / 8;
@@ -47,4 +49,18 @@ test('ice is solid, and there is no second wall or gap between ice and water', (
   for (let i = 0; i < m.blend.length; i += 2) tops.push(m.blend[i] >> 9 & 511);
   assert.ok(tops.includes(6 * 16), 'water under ice reaches up to it');
   assert.equal(Math.max(...tops), 6 * 16 + 14);                           // open water stays a little lower
+});
+test('every phone can hold all the pictures', () => { assert.ok(LAYERS <= 256, `${LAYERS}: WebGL2 promises only 256 layers`); });
+test('a torch in a house does not shine through stairs and slabs in its roof', () => {
+  // A closed box of stone with a torch in it; one stone of its wall and one of its roof are a stair and a slab.
+  const lamps = (block: string, at: [number, number, number], outside: (x: number, y: number, z: number) => boolean): number[] => {
+    const w = new World(32, 0, 128); w.addColumn(0, 0, new Uint16Array(4096 * 6), new Uint8Array(4096 * 6)); const e = []; for (let x = 4; x < 9; x++) for (let y = 68; y < 73; y++) for (let z = 4; z < 9; z++) if ([x, y - 64, z].some(q => q === 4 || q === 8)) e.push({ x, y, z, from: 0, to: textToCell('stone') });
+    w.apply([...e, { x: 6, y: 69, z: 6, from: 0, to: textToCell('torch') }]); w.apply([{ x: at[0], y: at[1], z: at[2], from: textToCell('stone'), to: textToCell(block) }]);
+    const m = meshSection(w, 0, 4, 0).solid, layer = layerOf('cobblestone'), out: number[] = [];
+    for (let i = 0; i < m.length; i += 8) if ((m[i + 1] & 1023) === layer) { let x = 0, y = 0, z = 0, l = 0; for (let k = 0; k < 8; k += 2) { x += (m[i + k] & 511) / 64; y += (m[i + k] >>> 9 & 511) / 64; z += (m[i + k] >>> 18 & 511) / 64; l = Math.max(l, m[i + k + 1] >>> 26 & 31); } if (outside(x, y, z)) out.push(l); }
+    return out;
+  };
+  const roof = lamps('cobblestone_slab', [6, 72, 6], (_x, y) => y > 8.1), wall = lamps('cobblestone_stairs[facing=west,half=bottom]', [8, 70, 6], x => x > 8.1);
+  assert.ok(roof.length > 0 && wall.length > 0); assert.deepEqual([...roof, ...wall].filter(l => l > 0), [], 'dark outside');
+  const inside = lamps('cobblestone_stairs[facing=east,half=bottom]', [8, 70, 6], x => x < 8.6); assert.ok(inside.some(l => l > 10), `lit where it is open to the room: ${inside}`);
 });

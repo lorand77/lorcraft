@@ -1,5 +1,5 @@
 // Makes one 16 x 16 column of the world. The same seed, place and designs always give the same blocks, in any order.
-import { AIR, defOf, OPAQUE, withProp } from '../world/blocks.ts';
+import { AIR, defOf, DX, DZ, OPAQUE, withProp } from '../world/blocks.ts';
 import { fitsSite, type Design } from '../world/design.ts';
 import { BEACH, BIRCH, DESERT, FOREST, Land, MAX_Y, MIN_Y, MOUNTAIN, OCEAN, PEAK, PLAINS, RIVER, SEA, SNOW, spot, TAIGA } from './land.ts';
 import { chanceAt, hash, mix, noise2, noise3, Rng, smooth } from './noise.ts';
@@ -13,8 +13,10 @@ import { drawShip, drawTreasure, inWreck, SHIP, SHIP_DESIGNS, TREASURE_DESIGNS }
 const STONE = c('stone'), GRANITE = c('granite'), LIMESTONE = c('limestone'), BASALT = c('basalt'), DEEP = c('deep_rock');
 const GRASS = c('grass'), DIRT = c('dirt'), SAND = c('sand'), SANDSTONE = c('sandstone'), GRAVEL = c('gravel'), CLAY = c('clay'), SNOWB = c('snow'), ICE = c('ice');
 const WATER = c('water'), LAVA = c('lava'), SCORCHED = c('scorched_earth'), CACTUS = c('cactus'), BUSH = c('dry_bush'), TALL = c('tall_grass'), FERN = c('fern'), BERRIES = c('berry_bush');
-const FLOWERS = [c('red_flower'), c('yellow_flower'), c('blue_flower')];
+const FLOWERS = [c('red_flower'), c('yellow_flower'), c('blue_flower'), c('white_flower'), c('orange_flower')], FOXGLOVE = c('pink_flower'), LAVENDER = c('purple_flower');
+const BROWN_CAP = c('brown_mushroom'), RED_CAP = c('red_mushroom'), REEDS = c('reeds'), LILY = c('water_lily'), IVY = [0, 1, 2, 3].map(q => withProp(c('ivy'), 'wall', q));
 const MOSS = [0, 1, 2, 3, 4, 5].map(on => withProp(c('glow_moss'), 'on', on)), WORMS = withProp(c('glow_worms'), 'on', 1);
+const REED_BANK = new Set([GRASS, DIRT, SAND, GRAVEL, CLAY]);
 const LAVA_TOP = -54;
 
 /** Ore: veins per column, blocks per vein, lowest and highest level (most in the middle between them), only in mountains?
@@ -321,22 +323,44 @@ export class WorldMaker {
       if (luck >= dense || t < SEA + 1 || o.h < SEA + 1 || this.built(x, z, shapers, 5) || (t >= 70 && this.entrance(x, z) > 0.33)) continue;
       if (this.sites.near('mine', x - 8, z - 8, x + 8, z + 8).some(m => m.r)) continue;
       if (o.mountain > 0.12 && Math.abs(this.height(x + 1, z, shapers) - this.height(x - 1, z, shapers)) + Math.abs(this.height(x, z + 1, shapers) - this.height(x, z - 1, shapers)) > 4.4) continue;
-      const kind = b === BIRCH ? (r.chance(0.12) ? 'oak' : 'birch') : b === TAIGA || b === SNOW || b === MOUNTAIN ? 'spruce' : r.chance(b === FOREST ? 0.16 : 0.08) ? 'birch' : 'oak';
+      const maple = (b === FOREST || b === PLAINS || b === BIRCH) && noise2(seed + 97, x / 75, z / 75) > 0.36 && chanceAt(seed + 98, x, 0, z) < 0.85;      // groves in autumn colours
+      const kind = maple ? 'maple' : b === BIRCH ? (r.chance(0.12) ? 'oak' : 'birch') : b === TAIGA || b === SNOW || b === MOUNTAIN ? 'spruce' : r.chance(b === FOREST ? 0.16 : 0.08) ? 'birch' : 'oak';
       const green = LEAF[kind], log = LOG[kind];
-      drawTree(kind, b === PLAINS ? 0.45 : 0.14, r, s, x, t, z, (a, y, d) => { const w = p.get(a, y, d); if (w === AIR || defOf(w).kind === 'plant') p.put(a, y, d, green); }, (a, y, d) => p.put(a, y, d, log));
+      const tall = drawTree(kind, b === PLAINS ? 0.45 : 0.14, r, s, x, t, z, (a, y, d) => { const w = p.get(a, y, d); if (w === AIR || defOf(w).kind === 'plant') p.put(a, y, d, green); }, (a, y, d) => p.put(a, y, d, log));
+      if (kind === 'oak' && chanceAt(seed + 99, x, 0, z) < 0.2) for (let q = 0; q < 4; q++) {                             // ivy on some old trunks
+        const up = Math.floor(chanceAt(seed + 99, x, 1 + q, z) * (tall + 1)); for (let y = 1; y <= up; y++) if (p.get(x + DX[q], t + y, z + DZ[q]) === AIR) p.put(x + DX[q], t + y, z + DZ[q], IVY[(q + 2) & 3]);
+      }
       if (p.get(x, t, z) === GRASS) p.put(x, t, z, DIRT);
     }
   }
 
+  /** Is there open water, not ice, right beside this place on the bank? */
+  private shore(x: number, z: number, x0: number, z0: number, T: (x: number, z: number) => number): boolean {
+    for (let q = 0; q < 4; q++) { const a = x + DX[q], d = z + DZ[q]; if (T(a, d) < SEA && this.land.at(x0 + a, z0 + d, this.o).h < SEA + 1 && this.o.temp > -0.44) return true; }
+    return false;
+  }
   private plants(x0: number, z0: number, T: (x: number, z: number) => number, biome: Uint8Array, shapers: readonly Site[]): void {
     const seed = this.seed;
     for (let z = 0; z < 16; z++) for (let x = 0; x < 16; x++) {
       const t = T(x, z), wx = x0 + x, wz = z0 + z, on = all[idx(x, t, z)], b = biome[x | z << 4], r = chanceAt(seed + 90, wx, 0, wz);
-      if (t + 4 >= MAX_Y || all[idx(x, t + 1, z)] !== AIR) continue;
+      if (t + 4 >= MAX_Y) continue;
+      const luck = chanceAt(seed + 100, wx, 0, wz);
+      if (t < SEA && b === RIVER && all[idx(x, SEA, z)] === WATER) {                      // lilies on rivers and ponds, never at sea
+        if (all[idx(x, SEA + 1, z)] === AIR && luck < 0.16 && noise2(seed + 101, wx / 15, wz / 15) > 0.3) all[idx(x, SEA + 1, z)] = LILY;
+        continue;
+      }
+      if (all[idx(x, t + 1, z)] !== AIR) continue;
+      if (t === SEA && REED_BANK.has(on) && luck < 0.55 && noise2(seed + 102, wx / 17, wz / 17) > 0.05 && this.shore(x, z, x0, z0, T)) {
+        const high = 1 + Math.floor(chanceAt(seed + 103, wx, 0, wz) * 2.7); for (let y = 1; y <= high; y++) if (all[idx(x, t + y, z)] === AIR) all[idx(x, t + y, z)] = REEDS; else break;
+        continue;
+      }
       let cell = AIR;
       if (on === GRASS) {
         const lush = noise2(seed + 91, wx / 30, wz / 30), bloom = noise2(seed + 92, wx / 21, wz / 21);
-        if (bloom > 0.5 && r < 0.14) cell = FLOWERS[Math.floor((noise2(seed + 93, wx / 55, wz / 55) + 1) * 1.5 + r * 5) % 3];
+        if (bloom > 0.5 && r < 0.14) cell = FLOWERS[Math.floor((noise2(seed + 93, wx / 55, wz / 55) + 1) * 5 + r * 11) % FLOWERS.length];
+        else if ((b === PLAINS || b === MOUNTAIN) && luck < 0.42 && noise2(seed + 104, wx / 26, wz / 26) > 0.66) cell = LAVENDER;            // whole fields of it
+        else if ((b === FOREST || b === BIRCH) && luck < 0.12 && noise2(seed + 105, wx / 14, wz / 14) > 0.56) cell = FOXGLOVE;
+        else if ((b === FOREST || b === BIRCH || b === TAIGA) && luck > 0.93 && noise2(seed + 106, wx / 10, wz / 10) > 0.5) cell = luck > 0.978 ? RED_CAP : BROWN_CAP;
         else if (r > (b === PLAINS ? 0.9993 : b === SNOW ? 1 : 0.996)) cell = BERRIES;
         else if (r < (b === PLAINS ? 0.16 : 0.09) * (1 + lush)) cell = b === TAIGA && r < 0.05 ? FERN : TALL;
       } else if (on === SAND && b === DESERT && !this.built(wx, wz, shapers, 0)) {

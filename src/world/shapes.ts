@@ -70,7 +70,7 @@ function mask(kind: Kind, near: Near): number {
   return m || (kind === 'pane' ? 15 : 0);                                   // a pane on its own: a cross, or you'd hardly see it
 }
 
-const RAIL: readonly Box[] = [[0, 0, 0, 16, 1, 16]], GRAVE: readonly Box[] = [[2, 0, 2, 14, 2, 14], [3, 2, 6, 13, 13, 9], [5, 13, 6, 11, 15, 9]];
+const RAIL: readonly Box[] = [[0, 0, 0, 16, 1, 16]], LILY: readonly Box[] = [[1, 0, 1, 15, 1, 15]], GRAVE: readonly Box[] = [[2, 0, 2, 14, 2, 14], [3, 2, 6, 13, 13, 9], [5, 13, 6, 11, 15, 9]];
 const BED: readonly Box[] = [[0, 0, 0, 16, 9, 16]];
 const PLANT: readonly Box[] = [[2, 0, 2, 14, 13, 14]], CACTUS: readonly Box[] = [[1, 0, 1, 15, 16, 15]];
 // Rim, body and crown of the bell, clapper, hanger, then the frame it stands in. The clapper leans to the side it rang last.
@@ -104,6 +104,7 @@ export function boxesOf(cell: number, near: Near): readonly Box[] {
     case 'ladder': return LADDER[prop(cell, 'wall')];
     case 'plant': return PLANT;                                              // to aim at; drawn as a cross (mesher)
     case 'cactus': return CACTUS;
+    case 'lily': return LILY;
     case 'bed': return BED;
     case 'rail': return RAIL;
     case 'grave': return GRAVE;

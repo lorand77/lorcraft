@@ -39,6 +39,7 @@ reserved (design.md, "Reserved sites").
 | 8 ✅ | 28 Dec (planned 2 Jan) | Basic combat (moved forward) + **dangerous wildlife** | Melee and bow against animals and players; PvP rules; reputation when villagers are hurt; wolves, bears and boars that attack (see "Dangerous wildlife") | 4–7 |
 | + ✅ | 28 Dec | **Lost city** on the surface (moved forward from 12: it changes the land) | Five pyramids, ruins, crates (design.md, "The lost city") | — |
 | + ✅ | 28 Dec | **Shipwrecks and buried treasure** (moved forward from 10: they change the sea floor and the beaches) | Wrecks to dive to, cairns on beaches, coins in both (design.md, "Shipwrecks and buried treasure") | — |
+| + ✅ | 28 Dec | **More that grows wild** (it changes the land) | Four flowers, mushrooms, reeds, water lilies, ivy, maple groves with their own wood (design.md, "More that grows wild") | — |
 | – | 3 Jan | Buffer | Bug fixes, whatever ran over | — |
 | 6 | 4 Jan | **Playtest** | A full survival session with all three, on PC and phone | 3–5 |
 

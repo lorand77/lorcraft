@@ -1,12 +1,12 @@
 // The shapes of trees: the ones that stand in the world from the start, and the ones that grow from saplings.
-import { AIR, blockId, defOf } from '../world/blocks.ts';
+import { AIR, blockId, defOf, WOOD_IDS } from '../world/blocks.ts';
 import type { Cells } from '../world/placement.ts';
 import type { Edit } from '../world/world.ts';
 import { chanceAt, Rng } from './noise.ts';
 
-export type Wood = 'oak' | 'birch' | 'spruce';
-export const WOODS: Wood[] = ['oak', 'birch', 'spruce'];
-export const LOG = { oak: blockId('oak_log'), birch: blockId('birch_log'), spruce: blockId('spruce_log') }, LEAF = { oak: blockId('oak_leaves'), birch: blockId('birch_leaves'), spruce: blockId('spruce_leaves') };
+export type Wood = typeof WOOD_IDS[number];
+export const WOODS: readonly Wood[] = WOOD_IDS;
+export const LOG = { oak: blockId('oak_log'), birch: blockId('birch_log'), spruce: blockId('spruce_log'), maple: blockId('maple_log') }, LEAF = { oak: blockId('oak_leaves'), birch: blockId('birch_leaves'), spruce: blockId('spruce_leaves'), maple: blockId('maple_leaves') };
 type Put = (x: number, y: number, z: number) => void;
 
 /** A tree on the ground block x, t, z. big: how likely an oak is a big old one. Returns how tall its trunk is. */
@@ -27,6 +27,7 @@ export function drawTree(kind: Wood, big: number, r: Rng, s: number, x: number, 
       for (let a = -n; a <= n; a++) for (let d = -n; d <= n; d++) if (a * a + d * d <= w * w + 0.3) leafAt(x + a, t + y, z + d);
     }
   } else if (kind === 'birch') { tall = r.range(6, 9); crown(x, t + tall - 0.5, z, 2.3, 3); }
+  else if (kind === 'maple') { tall = r.range(5, 8); crown(x, t + tall - 0.4, z, 2.9 + r.next() * 0.5, 2.9); crown(x, t + tall + 1.6, z, 1.7, 1.6); }       // broad below, a round top
   else if (r.chance(big)) {                                                 // a big old oak: several crowns on branches
     tall = r.range(7, 9);
     for (let k = 0; k < 4; k++) {

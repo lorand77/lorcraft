@@ -123,6 +123,15 @@ test('a sapling grows into a tree, but not on stone, not under a roof and not in
   B.say({ t: 'at', p: was }); await new Promise(r => setTimeout(r, 150)); soon(); await wait(); for (let u = 0; u < 6; u++) assert.equal(world().get(at[0], Y + u, at[2]), textToCell('birch_log')); assert.equal(world().get(at[0], Y - 1, at[2]), textToCell('dirt')); assert.ok(![...life()['things'].values()].some(q => q.k === 'sapling'));
   const e: number[] = []; for (let x = -6; x <= 6; x++) for (let z = -6; z <= 6; z++) for (let u = 0; u < 14; u++) { const c = world().get(at[0] + x, Y + u, at[2] + z); if (/^birch_(log|leaves)$/.test(defOf(c).name)) e.push(at[0] + x, Y + u, at[2] + z, c, AIR); } assert.equal(s.world.change(e, 0), null);
 });
+test('reeds: cut ones grow again, up to three high, and all that falls can be picked up', async () => {
+  const x = X + 5, z = Z - 4, R = textToCell('reeds'), W = world(), set = (dx: number, dy: number, id: string): void => { assert.equal(s.world.change([x + dx, Y + dy, z, W.get(x + dx, Y + dy, z), textToCell(id)], 0), null); }, wait = (): Promise<unknown> => new Promise(r => setTimeout(r, 700));
+  const soon = (): void => { for (const t of life()['things'].values()) if (t.k === 'reeds') t.t = 0; }, high = (): number => { let n = 0; while (W.get(x, Y + n, z) === R) n++; return n; }, was = [W.get(x, Y - 1, z), W.get(x + 1, Y - 1, z)], n0 = A.count('reeds');
+  set(0, -1, 'sand'); await A.give('reeds', 2); await A.act('put', x, Y - 1, z, 'reeds'); assert.equal(high(), 0, 'no water'); set(1, -1, 'water'); await A.act('put', x, Y - 1, z, 'reeds'); assert.equal(high(), 1);
+  soon(); await wait(); assert.equal(high(), 2); soon(); await wait(); assert.equal(high(), 3); soon(); await wait(); assert.equal(high(), 3); assert.ok(![...life()['things'].values()].some(q => q.k === 'reeds'), 'done');
+  await A.act('dig', x, Y + 1, z); assert.equal(high(), 1); await A.fetch(x, z); assert.equal(A.count('reeds'), n0 + 3); assert.ok([...life()['things'].values()].some(q => q.k === 'reeds'), 'the stump grows on');
+  soon(); await wait(); assert.equal(high(), 2); await A.act('dig', x, Y, z); assert.equal(high(), 0); soon(); await wait(); assert.equal(high(), 0);
+  assert.equal(s.world.change([x, Y - 1, z, W.get(x, Y - 1, z), was[0], x + 1, Y - 1, z, W.get(x + 1, Y - 1, z), was[1]], 0), null);
+});
 test('sand falls on the server for everybody, but not on people; a cut tree loses its leaves; both go on after a restart', async () => {
   const wait = (ms: number): Promise<unknown> => new Promise(r => setTimeout(r, ms)), W = world(), x = X - 5, z = Z - 5, set = (...l: [number, number, number, string][]): void => { assert.equal(life()['commit'](0, 0, l.flatMap(([a, b, c, t]) => [a, b, c, W.get(a, b, c), textToCell(t)])), null); };
   set([x, Y + 6, z, 'stone'], [x, Y + 7, z, 'sand'], [x, Y, z, 'red_flower']); await wait(250); assert.equal(W.get(x, Y + 7, z), textToCell('sand')); B.got = []; set([x, Y + 6, z, 'air']); await wait(1300);

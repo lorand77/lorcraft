@@ -1,6 +1,6 @@
 // Everything you can carry: every block, and tools, metals, food... Used by the server (which decides) and the browser.
 // Items are stored by name, so this list may change freely; only renaming needs care once the real world exists.
-import { BLOCKS, defOf, idOf, prop } from '../world/blocks.ts';
+import { BLOCKS, defOf, idOf, prop, WOOD_IDS } from '../world/blocks.ts';
 
 /** Name, how many, and for tools how worn it is. */
 export type Stack = [id: string, n: number, wear?: number];
@@ -30,7 +30,7 @@ add('coin', 'Coin', { max: 100 });
 add('bucket', 'Bucket', { max: 16 }); add('water_bucket', 'Bucket of water', { max: 1 }); add('lava_bucket', 'Bucket of lava', { max: 1 });
 add('fur', 'Fur'); add('tusk', 'Boar tusk'); add('arrow', 'Arrow');
 add('bow', 'Bow', { max: 1, tool: { kind: 'bow', tier: 0, speed: 1, uses: 220, damage: 1 } });
-add('apple', 'Apple', { food: 4 }); add('berries', 'Berries', { food: 2 });
+add('apple', 'Apple', { food: 4 }); add('berries', 'Berries', { food: 2 }); add('cooked_mushroom', 'Fried mushrooms', { food: 4 });
 for (const [m, L, raw, cooked] of [['beef', 'Beef', 3, 9], ['mutton', 'Mutton', 2, 7], ['chicken', 'Chicken', 2, 6], ['pork', 'Boar meat', 3, 9]] as const) { add(m, `Raw ${L.toLowerCase()}`, { food: raw }); add(`cooked_${m}`, L, { food: cooked }); }
 
 /** Wood, stone, copper, iron, steel, nickel steel. Diamond-tipped tools may come later. */
@@ -69,9 +69,9 @@ export const labelOf = (s: Stack): string => ITEMS.get(s[0])?.label ?? s[0];
 interface Hard { hard: number; tool: ToolKind | null; need: number }
 const HARD: Hard[] = BLOCKS.map(b => {
   const n = b.name, h = (hard: number, tool: ToolKind | null = null, need = -1): Hard => ({ hard, tool, need });
-  if (b.kind === 'plant' || b.kind === 'torch' || b.kind === 'moss') return h(0);
+  if (b.kind === 'plant' || b.kind === 'torch' || b.kind === 'moss' || b.kind === 'lily') return h(0);
   if (/^(dirt|sand|gravel|clay|snow|grass|path|scorched_earth)$/.test(n)) return h(0.5, 'shovel');
-  if (n.endsWith('_leaves') || n === 'thatch') return h(0.25, 'axe');
+  if (n.endsWith('_leaves') || n === 'thatch' || n === 'ivy') return h(0.25, 'axe');
   if (n === 'glass' || n === 'glass_pane') return h(0.3);
   if (n.endsWith('_cloth') || n === 'bed') return h(0.6);
   if (n === 'cactus' || n === 'ladder' || n === 'grave') return h(0.4);
@@ -121,11 +121,11 @@ export const damageOf = (held: Slot): number => (held && ITEMS.get(held[0])?.too
 export const SMELT: Record<string, string> = {
   copper_ore: 'copper_ingot', iron_ore: 'iron_ingot', gold_ore: 'gold_ingot', silver_ore: 'silver_ingot', nickel_ore: 'nickel_ingot',
   sand: 'glass', cobblestone: 'stone', clay: 'bricks', stone_bricks: 'cracked_stone_bricks', limestone: 'marble',
-  beef: 'cooked_beef', mutton: 'cooked_mutton', chicken: 'cooked_chicken', pork: 'cooked_pork',
+  beef: 'cooked_beef', mutton: 'cooked_mutton', chicken: 'cooked_chicken', pork: 'cooked_pork', brown_mushroom: 'cooked_mushroom',
 };
 /** How many things one piece of fuel melts or cooks. */
 export const FUEL: Record<string, number> = { coal: 8, coal_block: 80, stick: 1 };
-for (const w of ['oak', 'birch', 'spruce']) { FUEL[`${w}_log`] = 4; FUEL[`${w}_planks`] = 2; }
+for (const w of WOOD_IDS) { FUEL[`${w}_log`] = 4; FUEL[`${w}_planks`] = 2; }
 export const SMELT_SECONDS = 4;
 /** Two things melted together. */
 export const ALLOYS: { of: [string, string]; out: string }[] = [

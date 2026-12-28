@@ -1,6 +1,6 @@
 # TODO
 
-Fixes and wishes, numbered for good. Finishing one deletes it in the same commit; a new one takes the next free number (34).
+Fixes and wishes, numbered for good. Finishing one deletes it in the same commit; a new one takes the next free number (36).
 The milestones are in [docs/plan.md](docs/plan.md). **world** = changes the land, so it must be done before 4 January 2027 or never.
 
 ## Before 4 January
@@ -27,9 +27,8 @@ From the owner's testing on 27 December.
     sounds are a few made by the code, nearly the same for every block; villagers never move from their place.
 23. Sitting on chairs and benches. Now only villagers sit.
 24. Signs with your own words. Now they show one of eight pictures. Needs storing on the server and in designs.
-25. Blocks still missing: chain, flower pot, carpet, stained glass, chimney smoke; vines, reeds, mushrooms, water lilies, more trees and flowers
-    (growing wild: **world**, so before 4 January or never); double crate, barrel, campfire, anvil; stairs and slabs of plain stone and
-    plaster; pink, grey and light blue. Crops come with milestone 7, levers and pressure plates with 9.
+25. Blocks still missing: chain, flower pot, carpet, stained glass, chimney smoke; double crate, barrel, campfire, anvil; stairs and slabs of plain stone and
+    plaster; grey and light blue. Crops come with milestone 7, levers and pressure plates with 9.
 26. A chest: curved lid, metal bands, faces you, 27 places like the crate. For the treasure, vault ruins and tombs, so with milestones 9 and 10. The
     crate stays the ordinary storage; no locks.
 27. Diamond-tipped tools, the level above nickel steel (design.md, "Metals"). Not in milestone 5.
@@ -38,13 +37,14 @@ From the owner's testing on 27 December.
     light, and its leaves may grow into a room with an open side.
 29. Simplified in falling things (28 December): only sand and gravel fall, one block at a time (it looks a little jerky) and never onto a person; sand the
     world was made with hangs until somebody changes the block below it. A trunk cut at the bottom stays in the air, and so do the leaves its logs hold.
-30. Simplified in the lost city (28 December): nothing guards it, nobody lives there, and all five pyramids are the same design. A larger one for the middle
-    (up to 30 × 30) or a ruined house of the owner's own: **world**, so before 4 January.
+30. Simplified in the lost city (28 December): nothing guards it, nobody lives there, and all five pyramids are the same design (the owner: good as it is).
 31. Simplified in fighting (28 December): what others hold is only seen in survival, not on `--build` servers, and not what villagers or sleepers hold; you
     don't see your own armour; armour makes nobody slower; arrows always break and can't
     be picked up; villagers neither run away nor fight back; bears have no caves; wolves, bears and boars only go after players, never after other
     animals, and never climb or swim after you.
 33. Basic things Minecraft veterans will miss: torches, food and blocks in the second hand (now only a shield goes there); mending worn tools, armour and
     shields; picking up arrows; a pattern of your own on a shield.
-34. Simplified in shipwrecks and treasure (28 December): one ship design and one treasure design (a second ship: **world**, so before 4 January); crates
+34. Simplified in shipwrecks and treasure (28 December): one ship design and one treasure design (the owner: enough); crates
     instead of chests (26); stairs and slabs under water hold no water; nothing guards them.
+35. Simplified in the wild plants (28 December): only reeds grow again; flowers, mushrooms, lilies and ivy don't spread, so what is picked is gone there
+    (berries come back). Mushrooms don't become giant ones, there is no soup, and the fly agaric only gives red colour. Ivy doesn't grow longer by itself.

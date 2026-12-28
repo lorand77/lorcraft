@@ -61,6 +61,13 @@ M M
 M M
 ```
 
+**Thatch** (2): M = reeds
+
+```
+M M
+M M
+```
+
 ## At the workbench (3 x 3)
 
 **Oak fence** (3): P = oak planks, / = stick
@@ -191,6 +198,51 @@ P P P
 ```
 
 **Spruce chair** (2): P = spruce planks, / = stick
+
+```
+P .
+P P
+/ /
+```
+
+**Maple fence** (3): P = maple planks, / = stick
+
+```
+P / P
+P / P
+```
+
+**Maple fence gate**: P = maple planks, / = stick
+
+```
+/ P /
+/ P /
+```
+
+**Maple door**: P = maple planks
+
+```
+P P
+P P
+P P
+```
+
+**Maple trapdoor** (2): P = maple planks
+
+```
+P P P
+P P P
+```
+
+**Maple table**: P = maple planks, / = stick
+
+```
+P P P
+/ . /
+/ . /
+```
+
+**Maple chair** (2): P = maple planks, / = stick
 
 ```
 P .
@@ -885,6 +937,20 @@ M M M
 M M M
 ```
 
+**Maple stairs** (4): M = maple planks
+
+```
+M . .
+M M .
+M M M
+```
+
+**Maple slab** (6): M = maple planks
+
+```
+M M M
+```
+
 ## In any order
 
 Up to 4 things also in the bag.
@@ -892,6 +958,7 @@ Up to 4 things also in the bag.
 - **Oak planks** (4): oak log
 - **Birch planks** (4): birch log
 - **Spruce planks** (4): spruce log
+- **Maple planks** (4): maple log
 - **Copper ingot** (9): copper block
 - **Iron ingot** (9): iron block
 - **Gold ingot** (9): gold block
@@ -912,6 +979,10 @@ Up to 4 things also in the bag.
 - **Purple cloth**: white cloth + poppy + cornflower
 - **Black cloth**: white cloth + coal
 - **Brown cloth**: white cloth + dry bush
+- **Orange cloth**: white cloth + marigold
+- **Purple cloth**: white cloth + lavender
+- **Pink cloth**: white cloth + foxglove
+- **Red cloth**: white cloth + fly agaric
 
 ## Furnace
 
@@ -934,5 +1005,6 @@ Two things side by side melt together.
 - Raw mutton → Mutton
 - Raw chicken → Chicken
 - Raw boar meat → Boar meat
+- Brown mushroom → Fried mushrooms
 
-Fuel, and for how many things one piece lasts: coal 8, coal block 80, stick 1, oak log 4, oak planks 2, birch log 4, birch planks 2, spruce log 4, spruce planks 2.
+Fuel, and for how many things one piece lasts: coal 8, coal block 80, stick 1, oak log 4, oak planks 2, birch log 4, birch planks 2, spruce log 4, spruce planks 2, maple log 4, maple planks 2.

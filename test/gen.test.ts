@@ -38,8 +38,21 @@ test('this exact world must never change once it is real', () => {
   const m = new WorldMaker(seedOf('lorcraft')), got = [[0, 0], [-9, -43], [100, 7], [-300, 250]].map(([x, z]) => sum(m.column(x, z).cells));
   assert.deepEqual(got, FINGERPRINTS, got.join(', '));
 });
-const FINGERPRINTS = [655108556, 1212083732, 1508870254, 1130010819];
+const FINGERPRINTS = [2638552876, 1212083732, 1508870254, 1130010819];
 
+test('reeds on banks, lilies on rivers, ivy on something solid, and maple groves', () => {
+  const m = new WorldMaker(seedOf('lorcraft')), v = m.sites.spawn(), n: Record<string, number> = {}, LILY = blockId('water_lily'), REEDS = blockId('reeds'), WATER = blockId('water');
+  for (let i = -30; i < 30; i += 3) for (let j = -30; j < 30; j += 3) {
+    const cx = (v.x >> 4) + i, cz = (v.z >> 4) + j, { cells } = m.column(cx, cz), get = (x: number, y: number, z: number): number => cells[x | z << 4 | (y - MIN_Y) << 8] ?? 0;
+    for (let z = 0; z < 16; z++) for (let x = 0; x < 16; x++) for (let y = SEA - 4; y < 130; y++) {
+      const c = get(x, y, z), q = defOf(c).name, id = c & 1023; if (!c) continue; if (/flower|mushroom|reeds|lily|ivy|maple_log/.test(q)) n[q] = (n[q] ?? 0) + 1;
+      if (id === LILY) assert.equal(get(x, y - 1, z), WATER);
+      if (id === REEDS && get(x, y - 1, z) !== REEDS) { assert.ok(/^(grass|dirt|sand|gravel|clay)$/.test(defOf(get(x, y - 1, z)).name) && y === SEA + 1); if (x > 0 && z > 0 && x < 15 && z < 15) assert.ok([[1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, b]) => get(x + a, y - 1, z + b) === WATER)); }
+      if (q === 'ivy') { const k = c >> 10 & 3, a = x + [0, 1, 0, -1][k], b = z + [-1, 0, 1, 0][k]; if (a >= 0 && b >= 0 && a < 16 && b < 16) assert.ok(OPAQUE[get(a, y, b)], `ivy at ${x} ${y} ${z}`); }
+    }
+  }
+  console.log(JSON.stringify(n)); for (const k of ['white_flower', 'orange_flower', 'pink_flower', 'purple_flower', 'red_mushroom', 'brown_mushroom', 'reeds', 'water_lily', 'ivy', 'maple_log']) assert.ok(n[k] > 5, `${k} ${n[k]}`);
+});
 test('no water hangs over caves, trees stand on ground, no holes in the bottom', () => {
   const WATER = blockId('water'), air = (c: number): boolean => c === 0; let water = 0, leaks = 0, logs = 0, floating = 0;
   for (const name of ['lorcraft', 'second']) {

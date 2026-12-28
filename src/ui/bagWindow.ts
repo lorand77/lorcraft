@@ -25,7 +25,7 @@ function flames(): HTMLCanvasElement {
 /** What the window needs to know about the open furnace. since: when it was told (performance.now()). */
 export interface Fire { fuel: number; left: number; since: number }
 /** What everybody needs comes first in the recipe book, then tools, then the rest. */
-const FIRST = ['workbench', 'stick', 'torch', 'furnace', 'crate', 'bed', 'bucket', 'ladder', 'rail', 'oak_planks', 'birch_planks', 'spruce_planks'];
+const FIRST = ['workbench', 'stick', 'torch', 'furnace', 'crate', 'bed', 'bucket', 'ladder', 'rail', 'oak_planks', 'birch_planks', 'spruce_planks', 'maple_planks'];
 export class BagWindow {
   readonly root: HTMLElement;
   private readonly places: [i: number, b: HTMLElement][] = []; private readonly result = el('button', { className: 'place result', title: '' });

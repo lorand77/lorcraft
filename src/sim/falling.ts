@@ -1,14 +1,15 @@
 // Sand and gravel that fall, and leaves that go when their tree is cut. Only survival, only on the server, and only next to
 // something that changed: loose sand the world was made with stays until somebody touches it.
-import { AIR, blockId, defOf, idOf, prop } from '../world/blocks.ts';
+import { AIR, blockId, defOf, idOf, prop, WOOD_IDS } from '../world/blocks.ts';
 import { breakEdits, type Cells } from '../world/placement.ts';
 import type { Edit } from '../world/world.ts';
 
+const REEDS = blockId('reeds');
 const LOOSE = new Set([blockId('sand'), blockId('gravel')]);
 export const isLoose = (c: number): boolean => LOOSE.has(idOf(c));
 /** Loose blocks fall through these. Plants break; anything else holds them up. */
-const opens = (c: number): boolean => { const k = defOf(c).kind; return c === AIR || k === 'liquid' || k === 'plant' || k === 'moss'; };
-const LEAF_OF = new Map(['oak', 'birch', 'spruce'].map(w => [blockId(`${w}_log`), blockId(`${w}_leaves`)])), LOG_OF = new Map([...LEAF_OF].map(([a, b]) => [b, a]));
+const opens = (c: number): boolean => { const k = defOf(c).kind; return c === AIR || k === 'liquid' || (k === 'plant' && idOf(c) !== REEDS) || k === 'moss' || k === 'lily'; };
+const LEAF_OF = new Map(WOOD_IDS.map(w => [blockId(`${w}_log`), blockId(`${w}_leaves`)])), LOG_OF = new Map([...LEAF_OF].map(([a, b]) => [b, a]));
 /** How many steps through leaves (also across corners) a log holds them. */
 export const HOLDS = 4;
 const wild = (c: number, leaf: number): boolean => idOf(c) === leaf && !prop(c, 'placed');

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { AIR, BLOCKS, cellToText, ID_MASK, makeCell, prop, rotateCell, textToCell, validCell } from '../src/world/blocks.ts';
 import { copyDesign, designToFile, fileToDesign, fitsSite, loadWorldFile, pasteEdits, pushSide, rotateDesign, sideAt, worldToFile } from '../src/world/design.ts';
-import { breakEdits, placeEdits, useEdits } from '../src/world/placement.ts';
+import { breakEdits, bucketEdits, placeEdits, placeSees, useEdits } from '../src/world/placement.ts';
 import { raycast, type Hit } from '../src/world/raycast.ts';
 import { boxesOf, solidBoxesOf } from '../src/world/shapes.ts';
 import { History, type World } from '../src/world/world.ts';
@@ -126,4 +126,23 @@ test('the autosaved world comes back the same', () => {
   loadWorldFile(w2, f);
   assert.equal(w2.get(-5, 70, 7), w.get(-5, 70, 7)); assert.equal(w2.get(3, 63, 3), AIR);
   assert.equal(w2.edited.size, w.edited.size);
+});
+test('reeds stand on banks and on each other, and come down together', () => {
+  const w = flat(), R = blockId('reeds'), on = (x: number, y: number, z: number, nx = 0, ny = 1, nz = 0): Hit => ({ x, y, z, cell: w.get(x, y, z), nx, ny, nz, fx: .5, fy: .5, fz: .5, dist: 1 }), go = (h: Hit) => placeEdits(w, h, R, 0, far);
+  for (const soil of ['grass', 'dirt', 'sand', 'gravel', 'clay', 'stone']) { put(w, 8, 63, 8, soil); assert.equal(go(on(8, 63, 8)).length, 0, `${soil}, dry`); put(w, 9, 63, 8, 'water'); assert.equal(go(on(8, 63, 8)).length, soil === 'stone' ? 0 : 1, soil); put(w, 9, 63, 8, 'stone'); }
+  put(w, 8, 63, 8, 'sand'); put(w, 9, 63, 8, 'water'); w.apply(go(on(8, 63, 8))); w.apply(go(on(8, 64, 8, 1, 0))); w.apply(go(on(8, 64, 8, 0, 0, 1)));       // clicked at the foot: the new one goes on top
+  assert.deepEqual([64, 65, 66, 67].map(y => w.get(8, y, 8)), [R, R, R, AIR]);
+  assert.deepEqual(placeEdits(w, on(8, 64, 8, 0, 0, 1), blockId('stone'), 0, far).map(e => [e.x, e.y, e.z]), [[8, 64, 9]], 'nothing takes their place');
+  assert.deepEqual(breakEdits(w, on(8, 65, 8)).map(e => e.y), [65, 66]); assert.deepEqual(breakEdits(w, on(8, 63, 8)).map(e => e.y), [63, 64, 65, 66]);
+});
+test('a water lily lies on still water, carries people, and goes with its water', () => {
+  const w = flat(), L = blockId('water_lily'), hit = (y: number, ny = 1): Hit => ({ x: 8, y, z: 8, cell: w.get(8, y, 8), nx: 0, ny, nz: 0, fx: .5, fy: 1, fz: .5, dist: 1 }), sees = placeSees(L)!;
+  assert.ok(sees(textToCell('water')) && !sees(textToCell('water[level=3]')) && !sees(textToCell('stone'))); assert.equal(placeSees(blockId('stone')), null);
+  assert.equal(placeEdits(w, hit(63), L, 0, far).length, 0, 'not on land'); put(w, 8, 63, 8, 'water[level=2]'); assert.equal(placeEdits(w, hit(63), L, 0, far).length, 0, 'not on running water');
+  put(w, 8, 63, 8, 'water'); const e = placeEdits(w, hit(63), L, 0, far); assert.deepEqual(e.map(q => [q.x, q.y, q.z, q.to]), [[8, 64, 8, L]]); w.apply(e);
+  assert.equal(solidBoxesOf(L, near(w, 8, 64, 8)).length, 1); assert.deepEqual(bucketEdits(w, hit(63), 'bucket').map(q => [q.y, q.to]), [[63, AIR], [64, AIR]]);
+});
+test('ivy hangs on walls and falls with them', () => {
+  const w = flat(); put(w, 8, 65, 8, 'stone'); const e = placeEdits(w, { x: 8, y: 65, z: 8, cell: w.get(8, 65, 8), nx: 1, ny: 0, nz: 0, fx: 1, fy: .5, fz: .5, dist: 1 }, blockId('ivy'), 0, far); assert.equal(cellToText(e[0].to), 'ivy[wall=west]'); w.apply(e);
+  assert.equal(breakEdits(w, { x: 8, y: 65, z: 8, cell: w.get(8, 65, 8), nx: 0, ny: 1, nz: 0, fx: .5, fy: 1, fz: .5, dist: 1 }).length, 2);
 });

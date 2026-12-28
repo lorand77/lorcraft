@@ -1,7 +1,7 @@
 // The lost city: a big pyramid on a square, four smaller ones around it, and between them ruins that the forest took back.
 // The pyramids are a saved design. The middle one stands on a base that goes on with its steps, so that it is the biggest;
 // only there are the gold and silver blocks of the design real, in the others they are cobblestone.
-import { AIR, idOf, textToCell } from '../world/blocks.ts';
+import { AIR, DX, DZ, idOf, OPAQUE, textToCell, withProp } from '../world/blocks.ts';
 import { rotateDesign, type Design } from '../world/design.ts';
 import { chanceAt, hash, noise2, noise3, Rng } from './noise.ts';
 import type { Site } from './sites.ts';
@@ -10,7 +10,7 @@ import { drawTree, LEAF, LOG } from './trees.ts';
 
 const c = (name: string): number => textToCell(name);
 const COBBLE = c('cobblestone'), MOSSY = c('mossy_cobblestone'), BRICKS = c('stone_bricks'), CRACKED = c('cracked_stone_bricks'), SLAB = c('cobblestone_slab'), STONE = c('stone');
-const GRASS = c('grass'), DIRT = c('dirt'), PATH = c('path'), GRAVEL = c('gravel'), CRATE = c('crate'), TALL = c('tall_grass'), FERN = c('fern');
+const GRASS = c('grass'), DIRT = c('dirt'), PATH = c('path'), GRAVEL = c('gravel'), CRATE = c('crate'), TALL = c('tall_grass'), FERN = c('fern'), IVY = [0, 1, 2, 3].map(q => withProp(c('ivy'), 'wall', q));
 const RICH = [c('gold_block'), c('silver_block')];
 const STAIRS = ['south', 'west', 'north', 'east'].map(f => c(`cobblestone_stairs[facing=${f}]`));      // on the north, east, south and west side: they go up to the middle
 
@@ -100,6 +100,9 @@ export function drawCity(p: Pen, s: Site, pyramids: readonly Design[]): void {
       const door = [z === z0, x === x1, z === z1, x === x0][q.door] && (q.door & 1 ? z === s.z + q.z : x === s.x + q.x);
       const tall = door ? 0 : Math.max(0, Math.min(4, Math.round(2.1 + noise2(s.seed + 5, x / 4, z / 4) * 3.4 + (ex && ez ? 1.2 : 0))));
       for (let u = 0; u <= tall; u++) if (u !== 2 || (ex && ez) || tall < 3 || (x + z & 3)) p.put(x, y + u, z, q.bricks && u ? rnd(x, u, z, 6) < 0.45 ? CRACKED : BRICKS : old(x, y + u, z));
+    });
+    each(x0 - 1, z0 - 1, x1 + 1, z1 + 1, (x, z) => {                         // ivy on what is left of the walls
+      for (let k = 0; k < 4; k++) { const a = x + DX[k], b = z + DZ[k]; if (a < x0 || a > x1 || b < z0 || b > z1 || rnd(a, 8, b, k) > 0.34) continue; for (let u = 1; u < 6 && p.get(x, y + u, z) === AIR && OPAQUE[p.get(a, y + u, b)]; u++) p.put(x, y + u, z, IVY[k]); }
     });
     if (q.crate) p.put(x0 + 1, y, z0 + 1, COBBLE), p.put(x0 + 1, y + 1, z0 + 1, CRATE);
   }

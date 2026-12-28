@@ -21,7 +21,7 @@ import { Hud } from './ui/hud.ts';
 import type { Label } from './ui/labels.ts';
 import { play, type Sound } from './ui/sound.ts';
 import { defOf, idOf } from './world/blocks.ts';
-import { breakEdits, bucketEdits, BUCKETS, bucketSees, placeEdits, useEdits } from './world/placement.ts';
+import { breakEdits, bucketEdits, BUCKETS, bucketSees, placeEdits, placeSees, useEdits } from './world/placement.ts';
 import type { Hit } from './world/raycast.ts';
 import { boxesOf } from './world/shapes.ts';
 import type { Edit } from './world/world.ts';
@@ -243,7 +243,7 @@ export class Life {
     if ((a.mob || a.man) && finger) { this.strike(a, 0, true); return; }
     if (this.bow) { if (finger && first) this.note('Hold your finger still to draw the bow, lift it to shoot'); if (!this.answers(a)) return; }
     if (isShield(held) && !this.answers(a)) { if (finger && first) { this.swap(g.slot); this.note('The shield is in your other hand. Hold its button to block.'); } return; }
-    const h = a.man ? g.cast(d) : a.hit;
+    const sees = item?.block ? placeSees(item.block) : null, h = sees ? g.cast(d, sees) : a.man ? g.cast(d) : a.hit;
     if (h && !g.player.sneaking) {
       const e = useEdits(g.world, h);
       if (e.length) { if (first) { this.wave(); this.act('use', h, e); this.sound(defOf(h.cell).kind === 'bell' ? 'bell' : 'tap'); } return; }
@@ -256,6 +256,8 @@ export class Life {
       const p = g.player, e = placeEdits(g.world, h, item.block, g.controls.yaw, { x: p.x, y: p.y, z: p.z, half: TUNE.half, tall: TUNE.tall });
       if (e.length) { this.swing = 0; this.act('put', h, e); this.bag.take(g.slot); this.sound('put'); this.redraw(); }
       else if (first && held![0].endsWith('_sapling')) this.note('A sapling needs grass or dirt to grow on');
+      else if (first && sees) this.note('It lies on still water: aim at that');
+      else if (first && held![0] === 'reeds') this.note('Reeds grow on earth, sand or clay right beside water');
     } else if (h && finger) this.note('Hold your finger still to dig');
   }
   /** Fill a bucket or pour it out. It is aimed at water and lava, which hands otherwise reach through. */
