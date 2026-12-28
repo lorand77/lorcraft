@@ -15,7 +15,7 @@ import { Live } from './live.ts';
 import { Store, type PlayerRow } from './store.ts';
 import { ServerWorld } from './world.ts';
 
-export interface Options { data: string; designs: string; dist: string; port: number; host: string; world?: string; quiet?: boolean; mode?: Mode; death?: 'grave' | 'keep'; test?: boolean }
+export interface Options { data: string; designs: string; dist: string; port: number; host: string; world?: string; quiet?: boolean; mode?: Mode; death?: 'grave' | 'keep'; test?: boolean; /** false: players can't hurt each other. */ pvp?: boolean }
 export interface Running { port: number; invite: string; store: Store; world: ServerWorld; live: Live; stop(): Promise<void> }
 const NAME = /^[a-z0-9][a-z0-9-]{0,48}$/, COOKIE = 'lorcraft';
 const TYPES: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.png': 'image/png', '.svg': 'image/svg+xml', '.webmanifest': 'application/manifest+json' };
@@ -46,9 +46,11 @@ export async function startServer(o: Options): Promise<Running> {
   const readDesign = (n: string): DesignFile & { by?: string } => JSON.parse(readFileSync(join(o.designs, `${n}.json`), 'utf8')) as DesignFile;
   const designNames = (): string[] => existsSync(o.designs) ? readdirSync(o.designs).filter(f => f.endsWith('.json') && NAME.test(f.slice(0, -5))).map(f => f.slice(0, -5)).sort() : [];
   const houses = designNames().flatMap(n => { try { const d = readDesign(n); fileToDesign(d); return inWorld(n, d.site) ? [d] : []; } catch { say(`Skipped a damaged design: ${n}`); return []; } });
+  const fresh = !store.meta('world');
+  const world = new ServerWorld(store, o.world ?? 'lorcraft', houses), live = new Live(world, store, o.mode ?? 'survival', { death: o.death ?? 'grave', test: o.test ?? false, pvp: o.pvp ?? true }), accounts = new Accounts(store, invite), saves = new Limiter(60, 10 * 60e3);
   // A world keeps the designs of its first start for good, so a forgotten one can never be added.
-  if (!store.meta('world')) for (const n of [...VILLAGE_DESIGNS, ...CITY_DESIGNS]) if (!houses.some(d => d.name === n)) say(`WARNING: the design ${n} is missing, so this new world will never have it. Stop, copy it to ${o.designs}, delete the new world and start again.`);
-  const world = new ServerWorld(store, o.world ?? 'lorcraft', houses), live = new Live(world, store, o.mode ?? 'survival', { death: o.death ?? 'grave', test: o.test ?? false }), accounts = new Accounts(store, invite), saves = new Limiter(60, 10 * 60e3);
+  const lacks = [...VILLAGE_DESIGNS, ...CITY_DESIGNS].filter(n => !world.houses.some(d => d.name === n));
+  if (lacks.length) say(`WARNING: the world "${world.name}" ${fresh ? 'begins' : 'began'} without ${lacks.join(', ')}, so they will never appear in it${CITY_DESIGNS.some(n => lacks.includes(n)) ? ' (a lost city without pyramids)' : ''}. Only a new world can have them: see "Trying a new world" in docs/operations.md.`);
 
   const api = async (path: string, req: IncomingMessage, res: ServerResponse): Promise<void> => {
     const send = (code: number, v: unknown, more: Record<string, string> = {}): void => { res.writeHead(code, { 'content-type': 'application/json', 'cache-control': 'no-store', ...more }); res.end(JSON.stringify(v)); };

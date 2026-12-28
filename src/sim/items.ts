@@ -5,7 +5,7 @@ import { BLOCKS, defOf, idOf, prop } from '../world/blocks.ts';
 /** Name, how many, and for tools how worn it is. */
 export type Stack = [id: string, n: number, wear?: number];
 export type Slot = Stack | null;
-export type ToolKind = 'pickaxe' | 'axe' | 'shovel' | 'sword';
+export type ToolKind = 'pickaxe' | 'axe' | 'shovel' | 'sword' | 'bow';
 export interface Item {
   id: string; label: string; max: number;
   /** Its picture. Blocks have none: they are drawn as a block. */
@@ -26,8 +26,10 @@ for (const m of METALS) add(`${m}_ingot`, `${m[0].toUpperCase()}${m.slice(1).rep
 /** Nobody can make coins: they only come from selling to traders (sim/trade.ts). */
 add('coin', 'Coin', { max: 100 });
 add('bucket', 'Bucket', { max: 16 }); add('water_bucket', 'Bucket of water', { max: 1 }); add('lava_bucket', 'Bucket of lava', { max: 1 });
+add('fur', 'Fur'); add('tusk', 'Boar tusk'); add('arrow', 'Arrow');
+add('bow', 'Bow', { max: 1, tool: { kind: 'bow', tier: 0, speed: 1, uses: 220, damage: 1 } });
 add('apple', 'Apple', { food: 4 }); add('berries', 'Berries', { food: 2 });
-for (const [m, L, raw, cooked] of [['beef', 'Beef', 3, 9], ['mutton', 'Mutton', 2, 7], ['chicken', 'Chicken', 2, 6]] as const) { add(m, `Raw ${L.toLowerCase()}`, { food: raw }); add(`cooked_${m}`, L, { food: cooked }); }
+for (const [m, L, raw, cooked] of [['beef', 'Beef', 3, 9], ['mutton', 'Mutton', 2, 7], ['chicken', 'Chicken', 2, 6], ['pork', 'Boar meat', 3, 9]] as const) { add(m, `Raw ${L.toLowerCase()}`, { food: raw }); add(`cooked_${m}`, L, { food: cooked }); }
 
 /** Wood, stone, copper, iron, steel, nickel steel. Diamond-tipped tools may come later. */
 export const TIERS: { id: string; label: string; from: string; tier: number; speed: number; uses: number; damage: number }[] = [
@@ -99,7 +101,7 @@ export const damageOf = (held: Slot): number => (held && ITEMS.get(held[0])?.too
 export const SMELT: Record<string, string> = {
   copper_ore: 'copper_ingot', iron_ore: 'iron_ingot', gold_ore: 'gold_ingot', silver_ore: 'silver_ingot', nickel_ore: 'nickel_ingot',
   sand: 'glass', cobblestone: 'stone', clay: 'bricks', stone_bricks: 'cracked_stone_bricks', limestone: 'marble',
-  beef: 'cooked_beef', mutton: 'cooked_mutton', chicken: 'cooked_chicken',
+  beef: 'cooked_beef', mutton: 'cooked_mutton', chicken: 'cooked_chicken', pork: 'cooked_pork',
 };
 /** How many things one piece of fuel melts or cooks. */
 export const FUEL: Record<string, number> = { coal: 8, coal_block: 80, stick: 1 };

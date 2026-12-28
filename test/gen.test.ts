@@ -112,12 +112,13 @@ test('a lost city: five pyramids on flat ground, gold and silver only in the big
     const at = new Map<string, Uint16Array>(), get = (x: number, y: number, z: number): number => { const k = `${x >> 4},${z >> 4}`; let c = at.get(k); if (!c) at.set(k, c = m.column(x >> 4, z >> 4).cells); return c[(x & 15) | (z & 15) << 4 | (y - MIN_Y) << 8] ?? 0; };
     const n: Record<string, number> = {}, add = (k: string): void => { n[k] = (n[k] ?? 0) + 1; };
     for (let x = s.x - 48; x <= s.x + 48; x++) for (let z = s.z - 48; z <= s.z + 48; z++) {
-      if ((x - s.x) ** 2 + (z - s.z) ** 2 > 47 ** 2) continue; assert.equal(m.ground(x, z), s.y, 'flat'); for (let u = -5; u <= 0; u++) assert.ok(get(x, s.y + u, z) !== 0, `a hole in the ground at ${x - s.x} ${u} ${z - s.z}`);
+      if ((x - s.x) ** 2 + (z - s.z) ** 2 > 47 ** 2) continue; assert.equal(m.ground(x, z), s.y, 'flat'); assert.notEqual(defOf(get(x, s.y, z)).kind, 'stairs', 'no stairs sunk into the ground'); for (let u = -5; u <= 0; u++) assert.ok(get(x, s.y + u, z) !== 0, `a hole in the ground at ${x - s.x} ${u} ${z - s.z}`);
       for (let y = s.y; y < s.y + 20; y++) { const q = defOf(get(x, y, z)).name; if (/^(gold|silver)_block$/.test(q)) { add(q); assert.equal(partOf(s, x, z), 'big', `${q} at ${x - s.x} ${z - s.z}`); } else if (q === 'lava' || q === 'spruce_trapdoor') add(q); else if (q === 'crate') add(partOf(s, x, z)); }
     }
     assert.deepEqual([n.gold_block, n.silver_block, n.lava, n.spruce_trapdoor], [count('gold_block'), count('silver_block'), 5 * count('lava'), 5 * count('spruce_trapdoor')], 'five whole pyramids, one of them rich'); assert.equal(n.big, count('crate')); assert.ok(n.rest >= 4 * count('crate'));
     // A stair goes up the middle of all four sides of the big one, one block at a time, from the ground to the top.
-    for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) for (let k = 0; k < 11; k++) { const o = 13 - k, x = s.x + (dx > 0 ? o : dx < 0 ? -o - 1 : 0), z = s.z + (dz > 0 ? o : dz < 0 ? -o - 1 : 0), y = s.y + k; assert.equal(defOf(get(x, y, z)).name, 'cobblestone_stairs', `${name} ${dx} ${dz} step ${k}`); for (const u of [1, 2]) assert.ok([undefined, 'plant'].includes(get(x, y + u, z) ? defOf(get(x, y + u, z)).kind : undefined), 'room to walk'); }
+    for (const [a, b] of [[0, -34], [34, 0], [0, 34], [-34, 0]]) for (const o of [9, -10]) for (const [x, z] of [[s.x + a + o, s.z + b], [s.x + a, s.z + b + o]]) assert.equal(defOf(get(x, s.y + 1, z)).name, 'cobblestone_stairs', 'the lowest step stands on the ground');
+    for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) for (let k = 0; k < 12; k++) { const o = 13 - k, x = s.x + (dx > 0 ? o : dx < 0 ? -o - 1 : 0), z = s.z + (dz > 0 ? o : dz < 0 ? -o - 1 : 0), y = s.y + 1 + k; assert.equal(defOf(get(x, y, z)).name, 'cobblestone_stairs', `${name} ${dx} ${dz} step ${k}`); for (const u of [1, 2]) assert.ok([undefined, 'plant'].includes(get(x, y + u, z) ? defOf(get(x, y + u, z)).kind : undefined), 'room to walk'); }
   }
   console.log(`cities ${cities}, blocks from the first village: ${far.join(', ')}`);
 });

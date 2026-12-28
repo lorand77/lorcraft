@@ -1,7 +1,7 @@
 // The window at a trader's stall: sell metals for coins, or buy them. Big buttons, the same with a mouse and with fingers.
 import type { Bag } from '../sim/bag.ts';
 import { labelOf } from '../sim/items.ts';
-import { has, PRICES } from '../sim/trade.ts';
+import { has, priceOf, PRICES, type Mood } from '../sim/trade.ts';
 import { el } from './el.ts';
 import { drawItemIcon } from './icons.ts';
 
@@ -12,7 +12,7 @@ export class TradeWindow {
   private readonly title = el('h2'); private readonly says = el('p'); private readonly coins = el('b'); private readonly rows: Row[] = [];
   /** How many at a time. */
   private many = 1; private readonly amounts: [number, HTMLElement][];
-  private readonly bag: () => Bag;
+  private readonly bag: () => Bag; private mood: Mood = 0;
 
   constructor(bag: () => Bag, deal: (what: string, sell: boolean, of: number) => void, close: () => void) {
     this.bag = bag;
@@ -27,14 +27,14 @@ export class TradeWindow {
     this.root.addEventListener('pointerdown', e => { if (e.target === this.root) close(); });
   }
   /** How many a button sells or buys now: what is chosen, or less if you have less. */
-  private count(id: string, sell: boolean): number { return Math.min(this.many, sell ? has(this.bag(), id) : Math.floor(has(this.bag(), 'coin') / PRICES[id].asks)); }
-  greet(name: string, text: string): void { this.title.textContent = name; this.says.textContent = text; }
+  private count(id: string, sell: boolean): number { return Math.min(this.many, sell ? has(this.bag(), id) : Math.floor(has(this.bag(), 'coin') / priceOf(id, this.mood).asks)); }
+  greet(name: string, text: string, mood: Mood = 0): void { this.mood = mood; this.title.textContent = name; this.says.textContent = text; }
   show(): void {
     const b = this.bag(); this.coins.textContent = String(has(b, 'coin')); for (const [n, e] of this.amounts) e.classList.toggle('on', n === this.many);
     for (const r of this.rows) {
       const have = has(b, r.id); r.have.textContent = have ? `you have ${have}` : '';
       for (const [e, sell] of [[r.sell, true], [r.buy, false]] as const) {
-        const n = this.count(r.id, sell), k = Math.max(1, n), t = `${sell ? 'Sell' : 'Buy'} ${k}|${k * (sell ? PRICES[r.id].gives : PRICES[r.id].asks)}`; e.disabled = !n;
+        const n = this.count(r.id, sell), k = Math.max(1, n), t = `${sell ? 'Sell' : 'Buy'} ${k}|${k * (sell ? priceOf(r.id, this.mood).gives : priceOf(r.id, this.mood).asks)}`; e.disabled = !n;
         if (e.dataset.t !== t) { e.dataset.t = t; const [word, price] = t.split('|'); e.replaceChildren(word, el('b', { textContent: `${sell ? '+' : '−'}${price}` }), picture('coin', 16)); }
       }
     }

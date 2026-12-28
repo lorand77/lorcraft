@@ -1,10 +1,12 @@
 // What the server and the browsers say to each other. Used by both sides.
 import type { Op } from '../sim/bag.ts';
+import type { Flight } from '../sim/arrow.ts';
 import type { Slot } from '../sim/items.ts';
+import type { Mood } from '../sim/trade.ts';
 import type { DesignFile, Packed } from '../world/design.ts';
 
 /** Goes up when old browsers would no longer understand the server: they reload. */
-export const VERSION = 6;
+export const VERSION = 7;
 /** Most blocks one action may change (placing a big design). */
 export const MAX_EDIT = 20000;
 export const MAX_MESSAGE = 1 << 20;
@@ -27,7 +29,10 @@ export type ToServer =
   /** Sell metal to the trader beside you, or buy it. of: how many. */
   | { t: 'trade'; n: number; what: string; sell: boolean; of: number }
   | { t: 'eat'; n: number; slot: number }
-  | { t: 'hit'; id: number; slot: number }
+  /** Hit an animal, another player, or a villager (home: their village, id: their number in it). */
+  | { t: 'hit'; what: 'animal' | 'player' | 'folk'; id: number; home: number; slot: number }
+  /** Shoot an arrow. d: the way it goes; pull: how far the bow is drawn, 0 to 1. */
+  | { t: 'shoot'; n: number; slot: number; pull: number; d: [number, number, number] }
   | { t: 'fall'; h: number }
   | { t: 'up' } | { t: 'respawn' } | { t: 'say'; text: string };
 
@@ -38,7 +43,7 @@ export const isNight = (clock: number): boolean => clock % DAY_SECONDS > DAY_SEC
 export interface Health { hp: number; food: number; air: number; dead: string | null; asleep: boolean }
 export const FULL = 20;
 /** What a new or returning player needs to know in survival. */
-export interface Survival { me: Health; n: number; s: Slot[]; clock: number; said: [name: string, text: string][]; /** Do your things wait in a grave when you die? */ grave: boolean }
+export interface Survival { me: Health; n: number; s: Slot[]; clock: number; said: [name: string, text: string][]; /** Do your things wait in a grave when you die? */ grave: boolean; /** Villagers who are dead (home/number), and villages that are angry with you. */ gone: string[]; moods: [home: number, mood: Mood][] }
 
 export type ToBrowser =
   | { t: 'welcome'; v: number; epoch: string; rev: number; you: number; name: string; admin: boolean; world: string; houses: DesignFile[]; at: Place | null;
@@ -60,12 +65,21 @@ export type ToBrowser =
   | { t: 'me'; me: Health; hurt?: string }
   | { t: 'clock'; at: number }
   | { t: 'sleep'; n: number; of: number }
-  /** Animals near you that moved, and the ones that are gone. hurt: 1 = just hit. */
+  /** Animals near you that moved, and the ones that are gone. hurt: 1 just hit, 2 growls, 3 both. */
   | { t: 'mobs'; l: [id: number, kind: number, x: number, y: number, z: number, yaw: number, hurt: number][]; gone: number[] }
   /** Things lying on the ground near you. from: the height they just fell from. */
   | { t: 'things'; l: [id: number, x: number, y: number, z: number, item: string, n: number, from: number][]; gone: number[] }
   /** A furnace near you: its places (sim/items.ts), how many things the fire is still good for, and seconds until the next one is ready (0: no fire). */
   | { t: 'fire'; x: number; y: number; z: number; s: Slot[]; fuel: number; left: number }
+  /** An arrow flies (sim/arrow.ts); it stops at a place, in a block or in somebody. */
+  | { t: 'shot'; id: number; f: Flight } | { t: 'stuck'; id: number; at: [number, number, number]; block: boolean }
+  /** You are thrown back: blocks a second. */
+  | { t: 'push'; v: [number, number, number] }
+  /** Somebody else was hurt: they turn red for a moment. */
+  | { t: 'struck'; id: number }
+  /** All dead villagers, and one who was just hit. */
+  | { t: 'folk'; gone: string[]; hit?: string }
+  | { t: 'moods'; l: [home: number, mood: Mood][] }
   | { t: 'tell'; text: string; bad?: boolean }
   | { t: 'said'; name: string; text: string }
   | { t: 'tick' };

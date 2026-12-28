@@ -3,7 +3,7 @@
 The milestones in order. Work on the first one that isn't done; when one is finished, mark it here in the same commit.
 Decisions and reasons are in [design.md](design.md), the open fixes and later wishes in [../TODO.md](../TODO.md).
 
-**Status 2026-12-28: milestones 1, 2, 3, 4 and 5 are built and pass all tests, about 4 to 6 days ahead of the dates below.**
+**Status 2026-12-28: milestones 1, 2, 3, 4, 5 and 8 are built and pass all tests, about 4 to 6 days ahead of the dates below.**
 **It is online** on lorcraft.lorand77.dev as a test world, with the nightly backup and the monitor, and the owner tried it on a real phone on
 27 December.
 
@@ -11,7 +11,7 @@ Decisions and reasons are in [design.md](design.md), the open fixes and later wi
 
 1. **Update the server** to the code of 28 December, with a new test world (a world keeps the houses it began with).
 2. **What is left in [../TODO.md](../TODO.md), "Before 4 January"**, and item 17 there (it changes the world).
-3. **Milestone 8**, combat and dangerous wildlife. Try milestone 5 (furnace, traders, saplings) on a real phone first.
+3. **Try milestones 5 and 8 on a real phone**: furnace, traders, saplings; the bow, wolves, bears and boars, fighting each other.
 
 ## 4 January 2027: the real world begins
 
@@ -36,12 +36,12 @@ reserved (design.md, "Reserved sites").
 | 3 ✅ | 25 Dec (planned 28–29) | Multiplayer building server + blueprint tool + **phone controls** | Friends join online and build together, on PC or phone; anyone can save blueprints (the milestone 1 command, now for all players). Phones: move and jump buttons, drag to look, tap to break, hold to place, a tappable hotbar; render distance and graphics presets. **Login and player names** (reusing the account code from LorChess / LorCiv / LorConquest), **automatic world backups** (the Jan 4 world is kept, so a bug or crash must never lose it), a **settings menu** (mouse and touch sensitivity, render distance, volume) | 10–16 |
 | 4 ✅ | 25 Dec (planned 30–31) | Survival basics + **first-hour essentials** + **village buildings** | Inventory, **grid crafting** (see "Crafting"), tools, a simple furnace (ore and fuel in, ingots out after a few seconds; no slots), health, **simple hunger** (eat now and then, or you stop healing; gentler than Minecraft's), day and night; bare-minimum sounds, simple animals (cows, sheep, chickens), apples and berries for food (crops come later, milestone 7), beds and respawn, death rules (server setting), chat; villages (houses, roads, well, market square) generated from blueprints, with villagers who stand or sit | 10–15 |
 | 5 ✅ | 28 Dec (planned 1 Jan) | Metals core + **traders** | Copper, iron, steel (iron + coal), nickel steel; one simple coin; traders buy and sell metals for coins (gold, silver and cupronickel coins and minting come with the market, milestone 7) | 2–4 |
-| 8 | 2 Jan | Basic combat (moved forward) + **dangerous wildlife** | Melee and bow against animals and players; PvP rules; reputation when villagers are hurt; wolves, bears and boars that attack (see "Dangerous wildlife") | 4–7 |
+| 8 ✅ | 28 Dec (planned 2 Jan) | Basic combat (moved forward) + **dangerous wildlife** | Melee and bow against animals and players; PvP rules; reputation when villagers are hurt; wolves, bears and boars that attack (see "Dangerous wildlife") | 4–7 |
 | + ✅ | 28 Dec | **Lost city** on the surface (moved forward from 12: it changes the land) | Five pyramids, ruins, crates (design.md, "The lost city") | — |
 | – | 3 Jan | Buffer | Bug fixes, whatever ran over | — |
 | 6 | 4 Jan | **Playtest** | A full survival session with all three, on PC and phone | 3–5 |
 
-If time runs short, leave out the wildlife (part of 8). Milestone numbers are fixed names; the table is in the order of the dates.
+Milestone numbers are fixed names; the table is in the order of the dates.
 
 ## After the break
 

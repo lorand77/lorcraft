@@ -8,7 +8,7 @@ const here = (p: string): string => fileURLToPath(new URL(`../${p}`, import.meta
 const open = process.argv.includes('--host'), host = open ? '0.0.0.0' : process.env.LORCRAFT_HOST ?? '127.0.0.1';
 const build = process.argv.includes('--build') || process.env.LORCRAFT_MODE === 'build', test = process.argv.includes('--test');
 const s = await startServer({ data: process.env.LORCRAFT_DATA ?? here('data/online'), designs: process.env.LORCRAFT_DESIGNS ?? here('designs'), dist: process.env.LORCRAFT_DIST ?? here('dist'), port: Number(process.env.PORT ?? 5180), host, world: process.env.LORCRAFT_WORLD,
-  mode: build ? 'build' : 'survival', death: process.env.LORCRAFT_DEATH === 'keep' ? 'keep' : 'grave', test });
+  mode: build ? 'build' : 'survival', death: process.env.LORCRAFT_DEATH === 'keep' ? 'keep' : 'grave', pvp: process.env.LORCRAFT_PVP !== 'off', test });
 console.log(`LorCraft, world "${s.world.name}", ${build ? 'building freely' : 'survival'}${test ? ', TEST COMMANDS ON: /give /time /heal /hurt /animal /village /city' : ''}\n  here:        http://localhost:${s.port}/`);
 if (open) for (const l of Object.values(networkInterfaces())) for (const a of l ?? []) if (a.family === 'IPv4' && !a.internal) console.log(`  from others: http://${a.address}:${s.port}/`);
 console.log(`  invite code for new players: ${s.invite}   (whoever joins first runs the server)`);

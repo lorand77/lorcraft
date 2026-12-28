@@ -4,7 +4,7 @@ import type { World } from '../world/world.ts';
 import { boxVisible, frustum, multiply, perspective, placed, viewRotation, type Mat4 } from './math.ts';
 import type { Pool } from '../stream.ts';
 import { copyPadded, meshSection, PADDED, type SectionMesh } from './mesher.ts';
-import { drawAnimal, drawPerson, PEOPLE_FS, PEOPLE_VS, type Beast, type Person } from './people.ts';
+import { drawAnimal, drawArrow, drawPerson, PEOPLE_FS, PEOPLE_VS, type Beast, type Dart, type Person } from './people.ts';
 import { skyAt } from './sky.ts';
 import { itemFaces } from './itemMesh.ts';
 import { LAYERS, texturePixels, TS } from './textures.ts';
@@ -173,7 +173,7 @@ export class WorldView {
 /** A thing lying on the ground, or in somebody's hand. */
 export interface Lying { item: string; x: number; y: number; z: number; yaw: number; size: number; light: number }
 /** Everything in the picture besides blocks. */
-export interface Extras { beasts: readonly Beast[]; things: readonly Lying[]; crack: { lo: readonly number[]; hi: readonly number[]; done: number } | null; hand: { item: string; swing: number; light: number } | null }
+export interface Extras { beasts: readonly Beast[]; arrows: readonly Dart[]; things: readonly Lying[]; crack: { lo: readonly number[]; hi: readonly number[]; done: number } | null; hand: { item: string; swing: number; light: number } | null }
 
 export class Renderer {
   /** Seconds since sunrise, or null: always a bright morning (while designing). */
@@ -297,9 +297,10 @@ export class Renderer {
       this.drawView(held.view, cam, planes, 'solid', held.at[0], held.at[1], held.at[2]);
       gl.uniform4f(B.u('uTint'), 0, 0, 0, 0);
     }
-    if (people.length || extras?.beasts.length) {
+    if (people.length || extras?.beasts.length || extras?.arrows.length) {
       const P = this.people; gl.useProgram(P.p); gl.bindVertexArray(this.cube); gl.disable(gl.CULL_FACE);
       for (const p of people) { const q = { ...p, x: p.x - cam.x, y: p.y - cam.y, z: p.z - cam.z }; if (Math.hypot(q.x, q.z) < this.fogEnd) drawPerson(gl, P.u, mvp, SUN, q, () => gl.drawArrays(gl.TRIANGLES, 24, 36)); }
+      for (const a of extras?.arrows ?? []) { const q = { ...a, x: a.x - cam.x, y: a.y - cam.y, z: a.z - cam.z }; if (Math.hypot(q.x, q.z) < this.fogEnd) drawArrow(gl, P.u, mvp, SUN, q, () => gl.drawArrays(gl.TRIANGLES, 24, 36)); }
       for (const a of extras?.beasts ?? []) { const q = { ...a, x: a.x - cam.x, y: a.y - cam.y, z: a.z - cam.z }; if (Math.hypot(q.x, q.z) < Math.min(this.fogEnd, 72) && boxVisible(planes, q.x - 1, q.y, q.z - 1, 2, 2, 2)) drawAnimal(gl, P.u, mvp, SUN, q, () => gl.drawArrays(gl.TRIANGLES, 24, 36)); }
       gl.enable(gl.CULL_FACE);
     }

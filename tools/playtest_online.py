@@ -16,7 +16,7 @@ from playwright.sync_api import sync_playwright
 
 ROOT = Path(__file__).resolve().parent.parent
 SHOTS = ROOT / "shots"
-PORT = 5192 if "metals" in sys.argv[0] else 5198 if "survival" in sys.argv[0] else 5194 if "water" in sys.argv[0] else 5196
+PORT = 5190 if "fight" in sys.argv[0] else 5192 if "metals" in sys.argv[0] else 5198 if "survival" in sys.argv[0] else 5194 if "water" in sys.argv[0] else 5196
 URL = f"http://localhost:{PORT}/"
 GPU = ["--use-gl=angle", "--use-angle=gl", "--ignore-gpu-blocklist"]
 fails = []

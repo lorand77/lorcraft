@@ -546,6 +546,22 @@ M M M
 M M M
 ```
 
+**Bow**: / = stick, L = leather
+
+```
+/ .
+L /
+/ .
+```
+
+**Arrow** (6): S = cobblestone, / = stick, F = feather
+
+```
+S
+/
+F
+```
+
 **Glass pane** (16): G = glass
 
 ```
@@ -748,5 +764,6 @@ Two things side by side melt together.
 - Raw beef → Beef
 - Raw mutton → Mutton
 - Raw chicken → Chicken
+- Raw boar meat → Boar meat
 
 Fuel, and for how many things one piece lasts: coal 8, coal block 80, stick 1, oak log 4, oak planks 2, birch log 4, birch planks 2, spruce log 4, spruce planks 2.

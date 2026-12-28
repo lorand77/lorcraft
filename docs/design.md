@@ -85,9 +85,24 @@ feel like a phone game to them, and finding recipes by trying shapes is part of 
 - **Day:** 20 minutes, 12 of them light. If at least half of the players are in bed, the night is skipped.
 - **Dying:** you wake up at your bed, or where everybody started (see below). Your things wait in a grave that anybody can open and that
   never disappears (`LORCRAFT_DEATH=keep`: you keep them instead).
-- **Animals** stay where they are when nobody is near, and are saved. Villagers can't be hurt until milestone 8. They tell
+- **Animals** stay where they are when nobody is near, and are saved. Villagers tell
   you which way the next open mine or crater is; distances are rounded to 50 and true.
 - Survival is only online. The designer and `--build` servers stay free building.
+
+## Fighting (milestone 8, built 2026-12-28; numbers chosen by Claude, the owner may change any of them)
+
+- **By hand:** everything hurts animals and villagers, but only a sword or an axe hurts another player. With anything else you reach past them, building
+  and digging. Not through walls. Who is hit is thrown back and turns red for a moment.
+- **Bow:** three sticks and one leather; six arrows from a cobblestone, a stick and a feather. Hold (the right button, or a finger on the screen), let
+  go to shoot. A ring shows how far it is drawn, 0.9 seconds for all of it; a weak pull flies less far and hurts less (1 to 8). Arrows fall in a
+  curve; the server decides whom they hit. They always break (`src/sim/arrow.ts`).
+- **Player against player** is on, everywhere except within 50 blocks of the middle of a village. Weapons hurt people 0.6 times as much as animals: about five
+  blows of an iron sword. After dying you are safe for 12 seconds, after joining for 8, or until you hit somebody yourself. `LORCRAFT_PVP=off` switches it off.
+- **Villagers** have 20 health and heal. The first blow is only a warning in the browser: hit again to mean it. Each village remembers for each player:
+  after one blow its traders ask half as much again and pay less, for about 3 minutes; after a killing they don't trade for about 18
+  minutes and are dear for 15 more. The others can still trade. Everybody reads in the chat who killed whom. Two game days later somebody new, with the same name,
+  stands in that place, so no village stays empty for good.
+- `server/fight.ts` decides all of this; the browser only shows it.
 
 ## Water, light and things on the ground (built 2026-12-25 and 26)
 
@@ -240,6 +255,8 @@ Size limits (each design must fit its site):
 - On the surface, so it had to be there before 4 January. About 96 blocks across, flat, in plains, woods or spruce forest. `src/gen/city.ts`.
 - All five pyramids are the owner's `maya-pyramid` (20 × 20 × 8). The middle one stands on a base of four more layers that carries its steps and
   stairs on, so it is 28 × 28 and 12 high. **Gold and silver blocks only in the middle one** (the owner); in the other four they are cobblestone.
+- A pyramid stands **on** the ground: the lowest layer of its design is the first one above the grass. (For houses the lowest layer is the floor, level
+  with the ground.)
 - The code adds what lies between them: a worn square with broken pillars, streets, up to twelve ruined houses, trees, and moss, grass and ferns on the
   pyramids. The design itself is not changed.
 - No pyramid has an open way in: you have to find it or dig. Inside are the lava, the water and the crates of the design.
@@ -334,7 +351,7 @@ saving about 15–20 hours compared with D:
 - Placed by the village generator: traders at stalls, others in doorways, on benches, around the well (1–2 h).
 - They turn their head toward a passing player (1 h).
 - Traders trade (2–3 h). **Built 2026-12-28 (milestone 5):** tap one and a window opens; see "Coin and prices".
-- They can be hit and killed, and reputation drops (1–2 h). Killings still make stories for the players' newspaper.
+- They can be hit and killed, and reputation drops (1–2 h). **Built 2026-12-28 (milestone 8):** see "Fighting". Killings still make stories for the players' newspaper.
 - Multiplayer cost is close to zero: the server only shares positions and whether each villager is alive.
 
 Walking villagers (C or D) can still be added later (about 10–20 hours more).
@@ -353,6 +370,18 @@ until after the break. Realistic animals, no monsters, so the overworld stays re
 - Built on the animal code from milestone 4 (movement, health, drops); adds an attack behaviour (chase, hit, flee),
   spawn rules (more at night, none inside lit areas near villages) and drops (hide, fur, meat, tusks for trade).
 - About 4–6 h, in milestone 8, so they are in the Jan 4 playtest.
+
+**Built 2026-12-28**, numbers chosen by Claude (`src/sim/animals.ts`, `server/animals.ts`):
+
+| | Health | Bite (of 20) | Where and when | What it does | Leaves |
+|---|---|---|---|---|---|
+| Wolf | 10 | 2 | Packs of 3, seldom 5, at night in woods and snow, one or two packs a night | Circles, dashes in, bites, jumps back. Runs when half of the pack is dead, gone in the morning | Fur |
+| Bear | 34 | 5 | Alone, by day too, in woods and mountains | Growls from 14 blocks, attacks from 7. Gives up when you are 20 away. A little slower than somebody running | Fur, leather |
+| Boar | 14 | 3 | One to three, in woods and plains | Stops, runs straight at you, throws you far, then rests: step aside | Meat, tusks |
+
+- None within 110 blocks of a village or 80 of where players begin, and no wolves where lamps burn. Sneaking halves how far they notice you. Walls keep them out.
+- Traders buy and sell fur (4 / 9) and tusks (5 / 11).
+- Three wolves cost somebody with a sword about half of their health; five can kill.
 
 ## Metals and economy
 

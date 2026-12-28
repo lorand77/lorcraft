@@ -88,6 +88,7 @@ From the environment, or from a file `.env` in the project folder (git-ignored; 
 | `LORCRAFT_WORLD` | `lorcraft` | the world's name = its seed; only used when a world begins |
 | `LORCRAFT_MODE` | survival | `build` (or `--build`): everybody builds freely, no survival |
 | `LORCRAFT_DEATH` | `grave` | your things wait in a grave when you die. `keep`: you keep them |
+| `LORCRAFT_PVP` | on | `off`: players can't hurt each other. On: everywhere except in villages |
 
 ## Putting it online
 

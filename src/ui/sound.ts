@@ -1,6 +1,6 @@
 // The few sounds of the plan: digging, building, hitting, being hurt, dying. Made here, no sound files.
 let ctx: AudioContext | null = null, noise: AudioBuffer | null = null;
-export type Sound = 'dig' | 'tap' | 'put' | 'hit' | 'hurt' | 'death' | 'pick' | 'eat' | 'break' | 'bell' | 'coin';
+export type Sound = 'dig' | 'tap' | 'put' | 'hit' | 'hurt' | 'death' | 'pick' | 'eat' | 'break' | 'bell' | 'coin' | 'bow' | 'arrow' | 'growl' | 'roar' | 'grunt';
 /** Browsers allow sound only after a click or tap. */
 export function wakeSound(): void {
   try {
@@ -10,7 +10,7 @@ export function wakeSound(): void {
 }
 /** volume 0..1; how far away it is, in blocks. */
 export function play(s: Sound, volume: number, far = 0): void {
-  const v = volume * Math.max(0, 1 - far / (s === 'bell' ? 100 : 20)); if (!ctx || !noise || ctx.state !== 'running' || v < 0.01) return;
+  const v = volume * Math.max(0, 1 - far / (s === 'bell' ? 100 : s === 'growl' || s === 'roar' ? 36 : 20)); if (!ctx || !noise || ctx.state !== 'running' || v < 0.01) return;
   const t = ctx.currentTime, c = ctx;
   const out = (loud: number, long: number, wait = 0): GainNode => { const g = c.createGain(); g.gain.setValueAtTime(loud * v, t + wait); g.gain.exponentialRampToValueAtTime(0.001, t + wait + long); g.connect(c.destination); return g; };
   const hiss = (pitch: number, loud: number, long: number, wait = 0): void => { const n = c.createBufferSource(), f = c.createBiquadFilter(); n.buffer = noise; n.playbackRate.value = 0.8 + Math.random() * 0.4; f.type = 'bandpass'; f.frequency.value = pitch * (0.85 + Math.random() * 0.3); f.Q.value = 0.9; n.connect(f).connect(out(loud, long, wait)); n.start(t + wait, Math.random() * 0.2, long); };
@@ -19,6 +19,10 @@ export function play(s: Sound, volume: number, far = 0): void {
   else if (s === 'tap') hiss(700, 0.28, 0.06); else if (s === 'dig') { hiss(520, 0.9, 0.16); tone(170, 70, 0.3, 0.1); }
   else if (s === 'put') { hiss(380, 0.7, 0.09); tone(210, 110, 0.35, 0.08); } else if (s === 'hit') { hiss(900, 0.6, 0.08); tone(260, 90, 0.5, 0.12); }
   else if (s === 'hurt') { tone(330, 150, 0.45, 0.2, 'sawtooth'); hiss(600, 0.4, 0.1); } else if (s === 'death') { tone(300, 60, 0.5, 0.9, 'sawtooth'); tone(200, 45, 0.4, 1.1, 'triangle', 0.1); }
+  else if (s === 'bow') { tone(190, 90, 0.4, 0.14, 'triangle'); hiss(1500, 0.35, 0.12); } else if (s === 'arrow') { hiss(420, 0.7, 0.07); tone(240, 120, 0.4, 0.07); }
+  else if (s === 'growl') { for (let k = 0; k < 7; k++) tone(118 - k * 4, 84, 0.3, 0.09, 'sawtooth', k * 0.075); hiss(300, 0.35, 0.5); }
+  else if (s === 'roar') { for (let k = 0; k < 9; k++) tone(92 - k * 4, 48, 0.42, 0.13, 'sawtooth', k * 0.09); hiss(220, 0.6, 0.5); hiss(180, 0.5, 0.45, 0.4); }
+  else if (s === 'grunt') { for (const w of [0, 0.17, 0.3]) { tone(170, 95, 0.4, 0.11, 'sawtooth', w); hiss(520, 0.3, 0.09, w); } }
   else if (s === 'coin') { tone(1900, 1860, 0.16, 0.12, 'sine'); tone(2540, 2500, 0.14, 0.22, 'sine', 0.06); }
   else if (s === 'pick') tone(520, 880, 0.18, 0.09, 'sine'); else if (s === 'eat') { hiss(1100, 0.4, 0.07); hiss(900, 0.4, 0.07, 0.13); hiss(1000, 0.35, 0.07, 0.26); } else if (s === 'break') { hiss(2200, 0.5, 0.12); tone(700, 200, 0.3, 0.15, 'square'); }
 }

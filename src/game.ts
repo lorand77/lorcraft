@@ -358,7 +358,7 @@ export class Game {
       const [x, y, z, yaw, pitch, flags] = o.from ? n.where(o, t) : o.to, d = Math.hypot(x - o.x, z - o.z);
       o.x = x; o.z = z; if (d < 3) o.walked += d;
       const speed = dt > 0 && d < 3 ? d / dt : 0; o.swing += (Math.min(1, speed / 4) * (flags & 1 ? .15 : 1) - o.swing) * Math.min(1, dt * 10);
-      if (Math.hypot(x - p.x, y - p.y, z - p.z) > .7) out.push({ x, y, z, yaw, pitch, stride: Math.sin(o.walked * 2.3) * o.swing, sneaking: (flags & 2) > 0, light: this.lightAt(x, y + 1, z), name: o.name, lying: (flags & 8) > 0 });
+      if (Math.hypot(x - p.x, y - p.y, z - p.z) > .7) out.push({ x, y, z, yaw, pitch, stride: Math.sin(o.walked * 2.3) * o.swing, sneaking: (flags & 2) > 0, light: this.lightAt(x, y + 1, z), name: o.name, lying: (flags & 8) > 0, hurt: this.life?.struck(o.id) });
     }
     return out;
   }

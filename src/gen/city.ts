@@ -69,6 +69,11 @@ export function drawCity(p: Pen, s: Site, pyramids: readonly Design[]): void {
     for (let x = Math.max(p.x0, x0); x <= Math.min(p.x0 + 15, x1); x++) for (let z = Math.max(p.z0, z0); z <= Math.min(p.z0 + 15, z1); z++) f(x, z);
   };
 
+  /** Puts a pyramid down. Its lowest layer is cleared too: no tall grass inside. */
+  const stand = (d: Design, x: number, u: number, z: number): void => {
+    const x0 = x - (d.w >> 1), z0 = z - (d.l >> 1); each(x0, z0, x0 + d.w - 1, z0 + d.l - 1, (a, b) => p.put(a, u, b, AIR)); stamp(p, d, x0, u, z0);
+  };
+
   // Solid ground, also where a cave would come out; then the square and the streets, half grown over.
   each(s.x - CITY, s.z - CITY, s.x + CITY, s.z + CITY, (x, z) => {
     const a = Math.abs(x + 0.5 - s.x), b = Math.abs(z + 0.5 - s.z); if (a * a + b * b > CITY * CITY) return;
@@ -99,24 +104,24 @@ export function drawCity(p: Pen, s: Site, pyramids: readonly Design[]): void {
     if (q.crate) p.put(x0 + 1, y, z0 + 1, COBBLE), p.put(x0 + 1, y + 1, z0 + 1, CRATE);
   }
 
-  const middle = [...pyramids].sort((a, b) => b.w * b.l * b.h - a.w * a.l * a.h)[0], others = pyramids.filter(d => d.w <= SMALL && d.l <= SMALL);
+  // Unlike a house, a pyramid stands on the ground: the lowest layer of the design is the first one above the grass (found by the owner, 2026-12-28).
+  const foot = y + 1, middle = [...pyramids].sort((a, b) => b.w * b.l * b.h - a.w * a.l * a.h)[0], others = pyramids.filter(d => d.w <= SMALL && d.l <= SMALL);
   if (middle) {
     const up = middle.w === middle.l && middle.w <= SMALL ? RAISE : 0, half = middle.w / 2, wide = half + up;
     // The base: two blocks up, two blocks in, grass on every step and a stair in the middle of each side, like the design.
     if (up) each(s.x - wide, s.z - wide, s.x + wide - 1, s.z + wide - 1, (x, z) => {
       const dx = x + 0.5 - s.x, dz = z + 0.5 - s.z, a = Math.abs(dx), b = Math.abs(dz), edge = half - 0.5 - Math.max(a, b);     // 0: the design's outermost row, -1: one further out
-      p.put(x, y + 1, z, AIR); if (edge >= 1) p.put(x, y + up, z, COBBLE);
       for (let k = 1; k <= up; k++) {
         const wall = 1 - 2 * Math.ceil(k / 2);
-        if (Math.min(a, b) < 1 && edge === -k) p.put(x, y + up - k, z, STAIRS[a < 1 ? dz < 0 ? 0 : 2 : dx > 0 ? 1 : 3]);
-        else if (edge >= wall) p.put(x, y + up - k, z, k & 1 && edge === wall + 1 ? GRASS : COBBLE);
+        if (Math.min(a, b) < 1 && edge === -k) p.put(x, foot + up - k, z, STAIRS[a < 1 ? dz < 0 ? 0 : 2 : dx > 0 ? 1 : 3]);
+        else if (edge >= wall) p.put(x, foot + up - k, z, k & 1 && edge === wall + 1 ? GRASS : COBBLE);
       }
     });
-    stamp(p, middle, s.x - (middle.w >> 1), y + up, s.z - (middle.l >> 1));
+    stand(middle, s.x, foot + up, s.z);
   }
   if (others.length) for (const [i, [a, b]] of AROUND.entries()) {
     const l = poor(others[hash(s.seed, i, 21) % others.length]), d = l[(hash(s.seed, i, 22)) & 3];
-    stamp(p, d, s.x + a - (d.w >> 1), y, s.z + b - (d.l >> 1));
+    stand(d, s.x + a, foot, s.z + b);
   }
 
   // Moss on the pyramids, and grass and ferns on their steps.

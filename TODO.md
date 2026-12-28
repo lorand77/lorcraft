@@ -1,6 +1,6 @@
 # TODO
 
-Fixes and wishes, numbered for good. Finishing one deletes it in the same commit; a new one takes the next free number (31).
+Fixes and wishes, numbered for good. Finishing one deletes it in the same commit; a new one takes the next free number (32).
 The milestones are in [docs/plan.md](docs/plan.md). **world** = changes the land, so it must be done before 4 January 2027 or never.
 
 ## Before 4 January
@@ -12,7 +12,7 @@ From the owner's testing on 27 December.
 ## Later
 
 9. World settings page for whoever runs the server: what happens when you die (grave for anybody, grave only for you, keep inventory), length of the
-   day, how many must sleep, hunger on or off, PvP (with milestone 8). `LORCRAFT_DEATH=keep` works already.
+   day, how many must sleep, hunger on or off, PvP. `LORCRAFT_DEATH=keep` and `LORCRAFT_PVP=off` work already.
 10. Mine carts to ride (milestone 11; the tracks are there).
 11. Walking villagers (milestone 11, if wanted).
 12. Finer 32 × 32 pictures for tools and other things.
@@ -20,7 +20,7 @@ From the owner's testing on 27 December.
 14. Boats.
 15. Weather.
 17. If iron and copper turn out worth too little: about a quarter less coal, iron and copper. **world**, so decide before 4 January.
-18. Smaller things that were left out on purpose, in case somebody misses them: double crates, more than three kinds of animals, footsteps and music.
+18. Smaller things that were left out on purpose, in case somebody misses them: double crates, more kinds of animals, footsteps and music.
 21. The animation of breaking a block is simplified: only thin black lines that grow, the same on every block. Wanted: proper cracks, and small
     pieces that fly off in the block's own colours, also when it breaks.
 22. Other things that were simplified: nothing flies or splashes anywhere (no smoke, sparks or drops of water); eating shows only a progress bar;
@@ -40,3 +40,6 @@ From the owner's testing on 27 December.
     world was made with hangs until somebody changes the block below it. A trunk cut at the bottom stays in the air, and so do the leaves its logs hold.
 30. Simplified in the lost city (28 December): nothing guards it, nobody lives there, and all five pyramids are the same design. A larger one for the middle
     (up to 30 × 30) or a ruined house of the owner's own: **world**, so before 4 January.
+31. Simplified in fighting (28 December): you don't see what the others hold in their hands, nor their bow being drawn; arrows always break and can't
+    be picked up; no armour and no shield; villagers neither run away nor fight back; bears have no caves; wolves, bears and boars only go after players, never
+    after other animals, and never climb or swim after you.

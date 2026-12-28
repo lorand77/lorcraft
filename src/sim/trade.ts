@@ -1,4 +1,4 @@
-// What traders buy and sell, and for how much. Fixed for now: living prices come with the market (milestone 7).
+// What traders buy and sell (metals, fur and tusks), and for how much. Fixed for now: living prices come with the market (milestone 7).
 // The browser does a trade at once and tells the server, which does the same on the real bag.
 import { PLACES, type Bag } from './bag.ts';
 
@@ -8,12 +8,19 @@ export const PRICES: Record<string, { gives: number; asks: number }> = {
   copper_ingot: { gives: 2, asks: 4 }, iron_ingot: { gives: 3, asks: 6 }, nickel_ingot: { gives: 5, asks: 9 },
   steel_ingot: { gives: 5, asks: 9 }, nickel_steel_ingot: { gives: 12, asks: 20 },
   silver_ingot: { gives: 8, asks: 14 }, gold_ingot: { gives: 15, asks: 25 },
+  fur: { gives: 4, asks: 9 }, tusk: { gives: 5, asks: 11 },
 };
+/** How a village thinks of you, after you hurt somebody there: 0 fine, 1 everything costs more and brings less, 2 nobody trades with you. */
+export type Mood = 0 | 1 | 2;
+/** How much a village holds against you, and from when it feels like what. A point is forgotten every FORGET seconds of play. */
+export const ANGER = { hit: 15, kill: 60, most: 150, dear: 5, refuse: 50 }, FORGET = 20;
+export const moodOf = (points: number): Mood => points >= ANGER.refuse ? 2 : points >= ANGER.dear ? 1 : 0;
+export function priceOf(id: string, mood: Mood): { gives: number; asks: number } { const p = PRICES[id]; return mood ? { gives: Math.max(1, Math.floor(p.gives * .6)), asks: Math.ceil(p.asks * 1.5) } : p; }
 export const has = (b: Bag, id: string): number => b.s.slice(0, PLACES).reduce((n, s) => n + (s?.[0] === id ? s[1] : 0), 0);
 function pay(b: Bag, id: string, n: number): void { for (let i = PLACES - 1; i >= 0 && n; i--) { const s = b.s[i]; if (s?.[0] === id) { const k = Math.min(n, s[1]); b.take(i, k); n -= k; } } }
 /** Sells or buys up to n. Returns how many it were; 0: nothing changed. */
-export function trade(b: Bag, id: string, sell: boolean, n: number): number {
-  const p = Object.hasOwn(PRICES, id) ? PRICES[id] : null; if (!p) return 0;
+export function trade(b: Bag, id: string, sell: boolean, n: number, mood: Mood = 0): number {
+  if (!Object.hasOwn(PRICES, id) || mood === 2) return 0; const p = priceOf(id, mood);
   for (n = Math.min(n, 64, sell ? has(b, id) : Math.floor(has(b, 'coin') / p.asks)); n > 0; n--) {
     const before = b.s.slice();
     if (sell) pay(b, id, n); else pay(b, 'coin', n * p.asks);

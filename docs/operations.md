@@ -53,10 +53,21 @@ pm2 logs lorcraft --lines 20                     # a NEW invite code, the new na
 
 Everybody makes a new account; the owner first. The world's name and its houses are fixed at that first start: later changes to a design don't touch it.
 
+## Trying a new world
+
+A world keeps the designs it had at its first start: an older one has a lost city without pyramids, and the old houses. To look at a new one without
+touching the old one, stop the server (Ctrl+C) and start it with another folder. It asks for a new account; the invite code is in the terminal.
+
+```sh
+LORCRAFT_DATA=data/online-new LORCRAFT_WORLD=lorcraft npm run online -- --host --test
+```
+
+Without those two words in front, the old world is back.
+
 ## Test commands
 
 Only when the server was started with `--test`, and only for the admin, in the chat: `/give iron_ingot 10`, `/time night`, `/time day`, `/heal`, `/hurt 5`,
-`/animal cow`, `/village` (takes everybody to the first village), `/city` (to the nearest lost city), `/grow` (every sapling becomes a tree; `/grow 1` always the same one). Never in the real world.
+`/animal cow`, `/animal bear 10` (ten blocks away), `/animal wolf 4` (a pack of four; by day they run away), `/village` (takes everybody to the first village), `/city` (to the nearest lost city), `/grow` (every sapling becomes a tree; `/grow 1` always the same one). Never in the real world.
 
 ## Backups and going back
 

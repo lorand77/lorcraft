@@ -165,7 +165,7 @@ test('two of two asleep: morning; and you come back at your bed', async () => {
 test('chat reaches everybody, animals can be hit, a restart keeps everything', async () => {
   B.got = []; A.say({ t: 'say', text: ' Hello <b>\n you ' }); assert.equal((await B.next('said')).text, 'Hello <b>  you');
   A.say({ t: 'at', p: life()['host'].place(1)! }); A.say({ t: 'say', text: '/animal chicken' }); const at = life()['host'].place(1)!, here = (l: number[]): boolean => l[1] === 2 && Math.hypot(l[2] - at[0], l[4] - at[2]) < 4.5, m = await A.next('mobs', q => q.l.some(here)), id = m.l.find(here)![0];
-  life().bodies.get(1)!.bag.s[0] = ['iron_sword', 1]; A.say({ t: 'hit', id, slot: 0 }); await new Promise(r => setTimeout(r, 150)); assert.ok(!life().animals.all.has(id)); 
+  life().bodies.get(1)!.bag.s[0] = ['iron_sword', 1]; A.say({ t: 'hit', what: 'animal', id, home: 0, slot: 0 }); await new Promise(r => setTimeout(r, 150)); assert.ok(!life().animals.all.has(id)); 
   await A.give('gold_ingot', 7); const time = life().time, animals = life().animals.all.size; await s.stop(); await boot(); A = await enter(ann, 0); assert.equal(A.count('gold_ingot'), 7); assert.ok(Math.abs(life().time - time) < 5); assert.ok(life().animals.all.size >= animals - 1); assert.equal(idOf(world().get(X, Y, Z + 2)), textToCell('furnace')); assert.deepEqual((life()['things'].get(`${X},${Y},${Z + 2}`) as { s: Slot[] }).s, [null, null, ['coal', 7], null]);
 });
 

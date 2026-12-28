@@ -86,11 +86,11 @@ export function drawVillage(p: Pen, s: Site, b: Buildings): void {
 }
 
 /** The people of a village. They stand or sit where they are, and turn their heads towards you. */
-export interface Villager { name: string; x: number; y: number; z: number; yaw: number; sitting: boolean; trader: boolean; seed: number }
+export interface Villager { /** The seed of their village, and their number in it. */ home: number; n: number; name: string; x: number; y: number; z: number; yaw: number; sitting: boolean; trader: boolean; seed: number }
 const NAMES = ['Alice', 'Arthur', 'Clara', 'Edith', 'Emma', 'Frank', 'George', 'Grace', 'Harry', 'Henry', 'Jack', 'Jane', 'Lucy', 'Martha', 'Molly', 'Oliver', 'Peter', 'Rose', 'Ruth', 'Sam', 'Simon', 'Thomas', 'Violet', 'William'];
 export function villagersOf(s: Site, b: Buildings): Villager[] {
   const v = plan(s, b), r = new Rng(hash(s.seed, 77)), out: Villager[] = [], first = r.int(NAMES.length);
-  const add = (a: number, up: number, d: number, way: number, sitting = false, trader = false): void => { out.push({ name: NAMES[(first + out.length * 5) % NAMES.length], x: s.x + a + 0.5, y: s.y + 1 + up, z: s.z + d + 0.5, yaw: way * Math.PI / 2, sitting, trader, seed: hash(s.seed, out.length, 3) }); };
+  const add = (a: number, up: number, d: number, way: number, sitting = false, trader = false): void => { out.push({ home: s.seed, n: out.length, name: NAMES[(first + out.length * 5) % NAMES.length], x: s.x + a + 0.5, y: s.y + 1 + up, z: s.z + d + 0.5, yaw: way * Math.PI / 2, sitting, trader, seed: hash(s.seed, out.length, 3) }); };
   for (const l of v.stalls) add(l.x, 0, l.z, l.front, false, true);
   for (const [a, d, back] of BENCHES) if (r.chance(0.75)) { const q = r.int(3) - 1; add(a + (DX[back] ? 0 : q), 0, d + (DX[back] ? q : 0), (back + 2) & 3, true); }
   for (const l of v.houses) if (l.d && r.chance(0.55)) add(l.x + DX[l.front] * 6 + (DX[l.front] ? 0 : 1), 0, l.z + DZ[l.front] * 6 + (DZ[l.front] ? 0 : 1), l.front);

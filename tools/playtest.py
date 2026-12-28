@@ -199,6 +199,8 @@ def play_world(page):
     run("const s = window.city, p = game.player; p.teleport(s.x + 18.5, s.y + 1, s.z + 18.5); game.controls.yaw = -.7; game.controls.pitch = .12"); wait(200); settle(); shot("6-city-square")
     run("const s = window.city, p = game.player; p.teleport(s.x, s.y + 13, s.z); game.controls.yaw = 2.6; game.controls.pitch = -.25"); wait(200); settle(); shot("6-city-top")
     run("const s = window.city, p = game.player; p.teleport(s.x + 24, s.y + 1, s.z + 23.5); game.controls.yaw = 2.4; game.controls.pitch = 0"); wait(200); settle(); shot("6-city-ruins")
+    run("const s = window.city, p = game.player; p.teleport(s.x + 3.5, s.y + 1, s.z + 21); game.controls.yaw = -.12; game.controls.pitch = -.12"); wait(200); settle(); shot("6-city-foot")
+    run("const s = window.city, p = game.player; p.teleport(s.x + 2.5, s.y + 1, s.z + 19); game.controls.yaw = 3.02; game.controls.pitch = -.2"); wait(200); settle(); shot("6-city-foot-small")
 
     # sights: the first place of each kind of land near the start, seen from the air
     for name in ["mountains", "desert", "spruce forest", "snowfield", "birch forest", "forest", "river", "beach"]:
