@@ -17,18 +17,27 @@ const SQUARE = 7;
 const PLOTS = [[-26, -8, 2], [-14, -8, 2], [14, -8, 2], [26, -8, 2], [-26, 8, 0], [-14, 8, 0], [14, 8, 0], [26, 8, 0], [-8, -21, 1], [8, -21, 3], [-8, 21, 1], [8, 21, 3]];
 const STALLS = [[-5, -5, 2], [5, -5, 2], [-5, 5, 0], [5, 5, 0]], BENCHES = [[0, -6, 0], [6, 0, 1], [-6, 0, 3]];
 
+/** The church stands at the end of the north road and looks down it to the well. This is its front row; from here it goes north. */
+const CHURCH = -27;
+
 /** The kinds of saved designs a village is built from. */
-export const VILLAGE_SITES = ['house', 'well', 'stall'];
-export interface Buildings { house: Design[]; well: Design[]; stall: Design[] }
-export const noBuildings = (): Buildings => ({ house: [], well: [], stall: [] });
+const VILLAGE_SITES = ['house', 'church', 'well', 'stall'];
+/** The saved designs that villages are built from, by name (the owner, 2026-12-28). Everything else in designs/ stays out of the world. */
+export const VILLAGE_DESIGNS = ['long-house', 'square-house', 'churchwithbell', 'well'];
+export const inVillages = (name: string, site: string): boolean => VILLAGE_DESIGNS.includes(name) && VILLAGE_SITES.includes(site);
+export interface Buildings { house: Design[]; church: Design[]; well: Design[]; stall: Design[] }
+export const noBuildings = (): Buildings => ({ house: [], church: [], well: [], stall: [] });
 interface Lot { d: Design | null; pick: number; x: number; z: number; front: number }
-interface Plan { houses: Lot[]; stalls: Lot[]; well: Lot }
+interface Plan { houses: Lot[]; stalls: Lot[]; well: Lot; church: Lot | null }
 function plan(s: Site, b: Buildings): Plan {
   const r = new Rng(s.seed), houses: Lot[] = [], stalls: Lot[] = [];
   const choose = (l: Design[]): { d: Design | null; pick: number } => { const pick = r.int(Math.max(1, l.length)); return { d: l[pick] ?? null, pick }; };
   for (const [x, z, front] of PLOTS) { const luck = r.next(), q = choose(b.house); if (luck <= 0.8) houses.push({ ...q, x, z, front }); }
   for (const [x, z, front] of STALLS) { const luck = r.next(), q = choose(b.stall); if (luck <= 0.75 || stalls.length < 1) stalls.push({ ...q, x, z, front }); }
-  return { houses, stalls, well: { ...choose(b.well), x: 0, z: 0, front: 2 } };
+  const well = { ...choose(b.well), x: 0, z: 0, front: 2 };
+  if (!b.church.length) return { houses, stalls, well, church: null };
+  const pick = new Rng(hash(s.seed, 78)).int(b.church.length), d = b.church[pick], deep = (2 - frontOf(d)) & 1 ? d.w : d.l;     // its own dice: a church moves nothing else
+  return { houses, stalls, well, church: { d, pick, x: 0, z: CHURCH + 1 - deep + (deep >> 1), front: 2 } };
 }
 
 /** Where a new player begins: on the road south of the square. */
@@ -43,15 +52,16 @@ function build(p: Pen, s: Site, kind: string, l: Lot, away: number): void {
   stamp(p, d, s.x + l.x - (d.w >> 1), s.y + away, s.z + l.z - (d.l >> 1));
 }
 export function drawVillage(p: Pen, s: Site, b: Buildings): void {
-  if (s.x + 33 < p.x0 || s.x - 33 > p.x0 + 15 || s.z + 33 < p.z0 || s.z - 33 > p.z0 + 15) return;
-  const y = s.y, rnd = (x: number, z: number): number => chanceAt(s.seed, x, 0, z), put = (a: number, u: number, d: number, cell: number): void => p.put(s.x + a, y + u, s.z + d, cell);
+  if (s.x + 33 < p.x0 || s.x - 33 > p.x0 + 15 || s.z + 33 < p.z0 || s.z - 40 > p.z0 + 15) return;
+  const v = plan(s, b), y = s.y, rnd = (x: number, z: number): number => chanceAt(s.seed, x, 0, z), put = (a: number, u: number, d: number, cell: number): void => p.put(s.x + a, y + u, s.z + d, cell);
   for (let x = Math.max(p.x0, s.x - 32); x <= Math.min(p.x0 + 15, s.x + 32); x++) for (let z = Math.max(p.z0, s.z - 32); z <= Math.min(p.z0 + 15, s.z + 32); z++) {
     const a = Math.abs(x - s.x), q = Math.abs(z - s.z), square = a <= SQUARE && q <= SQUARE;
+    if (v.church && z - s.z <= CHURCH) continue;
     if (!square && !((a <= 1 || q <= 1) && rnd(x, z) < 1.4 - Math.max(a, q) / 40)) continue;
     p.put(x, y, z, square && (a === SQUARE || q === SQUARE || rnd(x, z) < 0.14) ? COBBLE : PATH); if (p.get(x, y + 1, z) !== AIR) p.put(x, y + 1, z, AIR);
   }
   for (const a of [-SQUARE, SQUARE]) for (const d of [-SQUARE, SQUARE]) { put(a, 1, d, FENCE); put(a, 2, d, FENCE); put(a, 3, d, TORCH); }
-  const v = plan(s, b);
+  if (v.church) build(p, s, 'church', v.church, 0);
   if (v.well.d) build(p, s, 'well', v.well, 0);
   else {
     for (let a = -1; a <= 1; a++) for (let d = -1; d <= 1; d++) {

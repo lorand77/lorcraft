@@ -95,6 +95,19 @@ feel like a phone game to them, and finding recipes by trying shapes is part of 
   copies one behind the other. Finer 32 × 32 pictures were an option for later; real 3D models were not chosen.
 - **A full bag** says so once for each thing lying there, at most every 15 seconds; things on the ground are gone after 15 minutes.
 
+## Blocks for the villages (2026-12-28, the owner)
+
+Made before 4 January, because a kept world remembers the houses it began with, so they had to be there while the designs are finished.
+
+- **Bell:** stands in a frame or hangs. Use it: it rings for everybody within 100 blocks. Every ring changes a hidden state of the block, so the
+  ordinary message about changed blocks carries it, also on `--build` servers.
+- **Lantern:** stands or hangs, a little brighter than a torch. Our own shape: copper roof and four small windows.
+- **Sign:** on a wall or on a post, with **pictures instead of writing** (blank, coin, bread, hammer, sword, bed, arrow left, arrow right); using it shows
+  the next one. A block has room for 6 bits of state, not for text; pictures also work in designs and need no typing on a phone.
+- **Trapdoor, table, chair** in all three woods. Tables side by side grow together. Nobody can sit on a chair yet (TODO 23).
+- **Stone walls** of cobblestone and stone bricks: thick posts at ends and corners, smooth in between, too high to jump over.
+- Bells, lanterns and signs come down when what holds them goes.
+
 ## Where players start (the owner, 2026-12-27)
 
 About **200 blocks from the first village**, so that finding it is the first adventure: everybody next to each other, on dry, open, fairly
@@ -202,6 +215,7 @@ Size limits (each design must fit its site):
 | Structure | Site size (blocks, width × length × height) |
 |---|---|
 | Village house / shop | 9 × 9 × 10 (several per village) |
+| Village church | 9 × 13 × 20 (one in every village, at the end of the north road, its door towards the square; decided 2026-12-27) |
 | Vault ruin | 100 × 100 × 30, plus the entrance stairway (room to grow; whatever a design doesn't use is filled with stone) |
 | Egyptian tomb (one of 3–6 in a valley) | 15 × 25 × 10, cut into the cliff |
 | Merchant shipwreck | 10 × 30 × 12 |
@@ -214,6 +228,14 @@ Size limits (each design must fit its site):
 
 Rule for every design: the lowest layer is the floor, level with the ground. Its empty cells never dig; higher empty cells
 clear the land.
+
+Marking a design (decided 2026-12-27): mark any two blocks, then push the sides of the box out or in, one block at a time: look at a side
+(it turns white) and press R or T, or Bigger and Smaller on a phone. So a corner may be in the air. Not chosen: an invisible block (you would
+still have to build towers to put it up there) and marking the air itself (hard to judge how far away it is).
+
+**Which designs villages use (the owner, 2026-12-28):** only `long-house`, `square-house`, `churchwithbell` and `well`, by name (`VILLAGE_DESIGNS` in
+`src/gen/village.ts`). Everything else in `designs/` stays out of the world, also what players save online. The market stalls are still
+the simple ones made by code, until somebody designs them. A new design for villages must be added to that list, before 4 January.
 
 **The owner designs them in the game while Claude codes** (the "about 40–50% Claude coding" time in "What the hours
 mean"), so designing costs no extra hours. To make that possible from the start, milestone 1 includes a structure

@@ -167,7 +167,7 @@ export class Life {
     const h = a.hit;
     if (h && !g.player.sneaking) {
       const e = useEdits(g.world, h);
-      if (e.length) { if (first) { this.wave(); this.act('use', h, e); this.sound('tap'); } return; }
+      if (e.length) { if (first) { this.wave(); this.act('use', h, e); this.sound(defOf(h.cell).kind === 'bell' ? 'bell' : 'tap'); } return; }
       if (USABLE.has(defOf(h.cell).name)) { if (first) { this.wave(); this.n++; g.net!.say({ t: 'touch', n: this.n, x: h.x, y: h.y, z: h.z, slot: g.slot }); } return; }
     }
     if (item?.food) { if (finger) this.eat(); return; }

@@ -7,7 +7,7 @@ import type { World } from './world.ts';
 export const STOPS = new Uint8Array(65536);
 export const GLOW = new Uint8Array(65536);
 {
-  const glow: Record<string, number> = { torch: 14, lava: 15, amethyst_crystal: 7, glow_moss: 9, glow_worms: 11 };
+  const glow: Record<string, number> = { torch: 14, lantern: 15, lava: 15, amethyst_crystal: 7, glow_moss: 9, glow_worms: 11 };
   const stops = BLOCKS.map(b => b.kind === 'stairs' || b.kind === 'slab' ? 15 : b.name.endsWith('_leaves') || b.name === 'water' || b.name === 'ice' ? 1 : 0);
   for (let c = 0; c < 65536; c++) { const b = BLOCKS[c & ID_MASK]; if (b) { STOPS[c] = OPAQUE[c] ? 15 : stops[b.id]; GLOW[c] = b.kind === 'furnace' ? prop(c, 'lit') * 12 : glow[b.name] ?? 0; } }
 }

@@ -93,6 +93,7 @@ def play(page):
     go(.5, 64, 12.5); look(0, -.35); kb.press("b"); wait(400)
     page.click("text=placeholder-house"); wait(500)
     check("loaded design is in the hand", g("!!game.held") and g("game.controls.locked"))
+    mouse.move(640, 360); wait(60); look(0, -.35)                    # the way back from the list turned the view, further with every design in it
     kb.press("r"); wait(100); kb.press("r"); wait(100); kb.press("r"); wait(100); kb.press("r"); wait(80); mouse.wheel(0, 100); wait(150); shot("3-held")
     mouse.click(640, 360); wait(400)
     check("click places the design and marks it", g("!game.held") and g("game.corners.length") == 2, g("game.corners"))
@@ -118,6 +119,17 @@ def play(page):
     # marking a box by hand
     kb.press("x"); go(30.5, 64, 30.5); look(0, -.8); kb.press("c"); wait(60); look(1.2, -.6); kb.press("c"); wait(120)
     check("C marks two corners", "Marked" in page.inner_text("#hint"), page.inner_text("#hint"))
+    size = lambda: g("(() => { const [a, b] = game.corners; return [0, 1, 2].map(i => Math.abs(a[i] - b[i]) + 1); })()")
+    # moving its sides: the top from above, then the near side until it is behind you
+    run("game.corners = [[28, 64, 20], [32, 64, 24]]; game.player.flying = true;"); go(30.5, 70, 22.5); look(0, -1.5)
+    for _ in range(3): kb.press("r"); wait(40)
+    kb.press("t"); wait(60); check("R and T move the top of the box", size() == [5, 3, 5], size())
+    go(30.5, 64, 27.5); look(0, -.1)
+    for _ in range(5): kb.press("r"); wait(40)
+    check("the near side comes past you and stays the one that moves", g("game.corners") == [[28, 64, 20], [32, 66, 29]], g("game.corners"))
+    look(0, .1); look(0, -.1); kb.press("t"); wait(60); check("after looking away it is the side in front of you", g("game.corners[0][2]") == 21, g("game.corners"))
+    go(38.5, 70, 38.5); look(-.6, -.4); wait(150); shot("12-box"); run("game.player.flying = false;"); kb.press("x")
+    check("X removes the marks", g("game.corners.length") == 0)
 
     # every shape once, for the eye
     page.evaluate("""async () => { const { textToCell } = await import('/src/world/blocks.ts'); const w = window.game.world;

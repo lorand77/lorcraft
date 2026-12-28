@@ -5,6 +5,7 @@ import { cellIndex, VOL, type Edit, type SectionPos, type World } from './world.
 /** Structure sites and their size limits, from the plan ("Reserved sites"): width, length, height. */
 export const SITES: { id: string; label: string; size: [number, number, number] | null }[] = [
   { id: 'house', label: 'Village house or shop', size: [9, 9, 10] },
+  { id: 'church', label: 'Village church', size: [9, 13, 20] },
   { id: 'well', label: 'Village well', size: [5, 5, 8] },
   { id: 'stall', label: 'Market stall', size: [3, 3, 5] },
   { id: 'vault', label: 'Vault ruin (or a room of it)', size: [100, 100, 30] },
@@ -55,6 +56,28 @@ export type Corner = readonly [number, number, number];
 export function boxOf(a: Corner, b: Corner): { min: Corner; w: number; h: number; l: number } {
   const min: Corner = [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.min(a[2], b[2])];
   return { min, w: Math.abs(a[0] - b[0]) + 1, h: Math.abs(a[1] - b[1]) + 1, l: Math.abs(a[2] - b[2]) + 1 };
+}
+/** One side of a box: across which axis (0 x, 1 y, 2 z), and is it the far one (the bigger number)? */
+export interface Side { axis: number; far: boolean }
+/** The side of the box you look at. From outside the one in front of you, from inside the one behind which the world goes on. */
+export function sideAt(a: Corner, b: Corner, eye: readonly number[], dir: readonly number[]): Side | null {
+  const { min, w, h, l } = boxOf(a, b), size = [w, h, l];
+  let t0 = -Infinity, t1 = Infinity, a0 = 0, a1 = 0;
+  for (let k = 0; k < 3; k++) {
+    const lo = min[k] - eye[k], hi = lo + size[k];
+    if (Math.abs(dir[k]) < 1e-9) { if (lo > 0 || hi < 0) return null; continue; }
+    const n = Math.min(lo / dir[k], hi / dir[k]), f = Math.max(lo / dir[k], hi / dir[k]);
+    if (n > t0) { t0 = n; a0 = k; }
+    if (f < t1) { t1 = f; a1 = k; }
+  }
+  if (t0 > t1 || t1 < 0) return null;
+  return t0 >= 0 ? { axis: a0, far: dir[a0] < 0 } : { axis: a1, far: dir[a1] > 0 };
+}
+/** Moves one side of the box out (by > 0) or in. Never thinner than one block: then null. */
+export function pushSide(a: Corner, b: Corner, s: Side, by: number): [Corner, Corner] | null {
+  const { min, w, h, l } = boxOf(a, b), lo = [...min], hi = [min[0] + w - 1, min[1] + h - 1, min[2] + l - 1];
+  if (s.far) hi[s.axis] += by; else lo[s.axis] -= by;
+  return hi[s.axis] < lo[s.axis] ? null : [[lo[0], lo[1], lo[2]], [hi[0], hi[1], hi[2]]];
 }
 export function copyDesign(world: World, a: Corner, b: Corner, name: string, site: string): Design {
   const { min, w, h, l } = boxOf(a, b);

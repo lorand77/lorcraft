@@ -57,11 +57,14 @@ function connected(post: Box, arms: readonly Box[]): (readonly Box[])[] {
 const FENCE = connected([6, 0, 6, 10, 16, 10], [[7, 6, 0, 9, 9, 6], [7, 12, 0, 9, 15, 6]]);
 const FENCE_WALL = connected([6, 0, 6, 10, 24, 10], [[6, 0, 0, 10, 24, 6]]);               // too high to jump over
 const PANE = connected([7, 0, 7, 9, 16, 9], [[7, 0, 0, 9, 16, 7]]);
+// A low wall: thick posts at ends and corners, a straight run is smooth.
+const WALL = connected([4, 0, 4, 12, 16, 12], [[5, 0, 0, 11, 14, 4]]).map((b, m): readonly Box[] => m === 5 ? [[5, 0, 0, 11, 14, 16]] : m === 10 ? [[0, 0, 5, 16, 14, 11]] : b);
+const WALL_SOLID = connected([4, 0, 4, 12, 24, 12], [[5, 0, 0, 11, 24, 4]]).map((b, m): readonly Box[] => m === 5 ? [[5, 0, 0, 11, 24, 16]] : m === 10 ? [[0, 0, 5, 16, 24, 11]] : b);
 function mask(kind: Kind, near: Near): number {
   let m = 0;
   for (let q = 0; q < 4; q++) {
     const c = near([0, 1, 0, -1][q], 0, [-1, 0, 1, 0][q]), d = defOf(c);
-    const joins = OPAQUE[c] || d.kind === kind || (kind === 'fence' ? d.kind === 'gate' && ((prop(c, 'facing') ^ q) & 1) : d.name === 'glass');
+    const joins = OPAQUE[c] || d.kind === kind || (kind !== 'pane' ? d.kind === 'gate' && ((prop(c, 'facing') ^ q) & 1) : d.name === 'glass');
     if (joins) m |= 1 << q;
   }
   return m || (kind === 'pane' ? 15 : 0);                                   // a pane on its own: a cross, or you'd hardly see it
@@ -70,6 +73,16 @@ function mask(kind: Kind, near: Near): number {
 const RAIL: readonly Box[] = [[0, 0, 0, 16, 1, 16]], GRAVE: readonly Box[] = [[2, 0, 2, 14, 2, 14], [3, 2, 6, 13, 13, 9], [5, 13, 6, 11, 15, 9]];
 const BED: readonly Box[] = [[0, 0, 0, 16, 9, 16]];
 const PLANT: readonly Box[] = [[2, 0, 2, 14, 13, 14]], CACTUS: readonly Box[] = [[1, 0, 1, 15, 16, 15]];
+// Rim, body and crown of the bell, clapper, hanger, then the frame it stands in. The clapper leans to the side it rang last.
+const BELL = [0, 1].flatMap(swung => [0, 1].map(hang => { const c = swung ? 9 : 5; return turns([[4, 3, 4, 12, 5, 12], [5, 5, 5, 11, 10, 11], [6, 10, 6, 10, 12, 10], [7, 2, c, 9, 4, c + 2], [7, 12, 7, 9, hang ? 16 : 13, 9],
+  ...(hang ? [] : [[1, 0, 6, 3, 15, 10], [13, 0, 6, 15, 15, 10], [3, 13, 7, 13, 15, 9]] as Box[])]); }));
+const LANTERN = [14, 16].map((top): readonly Box[] => [[5, 2, 5, 11, 9, 11], [4, 0, 4, 12, 2, 12], [4, 9, 4, 12, 11, 12], [6, 11, 6, 10, 13, 10], [7, 13, 7, 9, top, 9]]);
+const SIGN = [turns([[1, 6, 14, 15, 15, 16]]), turns([[1, 6, 7, 15, 15, 9], [7, 0, 7, 9, 6, 9]])];
+const TRAP_CLOSED: readonly (readonly Box[])[] = [[[0, 0, 0, 16, 3, 16]], [[0, 13, 0, 16, 16, 16]]], TRAP_OPEN = turns([[0, 0, 0, 16, 16, 3]]);
+const CHAIR = turns([[3, 7, 3, 13, 9, 13], [3, 0, 3, 5, 7, 5], [11, 0, 3, 13, 7, 5], [3, 0, 11, 5, 7, 13], [11, 0, 11, 13, 7, 13], [3, 9, 11, 5, 16, 13], [11, 9, 11, 13, 16, 13], [5, 13, 11, 11, 15, 13], [5, 10, 11, 11, 12, 13]]);
+/** Tables beside each other grow together: a leg only at corners where neither side goes on. */
+const TABLE = Array.from({ length: 16 }, (_, m): readonly Box[] => [[0, 13, 0, 16, 16, 16], ...[0, 1, 2, 3].filter(q => !(m >> q & 1) && !(m >> ((q + 1) & 3) & 1)).map(q => turn([12, 0, 1, 15, 13, 4], q))]);
+function tables(near: Near): number { let m = 0; for (let q = 0; q < 4; q++) if (defOf(near([0, 1, 0, -1][q], 0, [-1, 0, 1, 0][q])).kind === 'table') m |= 1 << q; return m; }
 /** How high a liquid stands, by level: a spring, then lower and lower. */
 export const LIQUID_HIGH = [14, 12, 11, 9, 8, 6, 4, 3, 14];
 const LIQUIDS: readonly (readonly Box[])[] = LIQUID_HIGH.map(h => [[0, 0, 0, 16, h, 16]]);
@@ -94,6 +107,13 @@ export function boxesOf(cell: number, near: Near): readonly Box[] {
     case 'bed': return BED;
     case 'rail': return RAIL;
     case 'grave': return GRAVE;
+    case 'bell': return BELL[prop(cell, 'swung') * 2 + prop(cell, 'hang')][prop(cell, 'facing')];
+    case 'lantern': return LANTERN[prop(cell, 'hang')];
+    case 'sign': return SIGN[prop(cell, 'stand')][prop(cell, 'facing')];
+    case 'trapdoor': return prop(cell, 'open') ? TRAP_OPEN[prop(cell, 'facing')] : TRAP_CLOSED[prop(cell, 'half')];
+    case 'table': return TABLE[tables(near)];
+    case 'chair': return CHAIR[prop(cell, 'facing')];
+    case 'wall': return WALL[mask('wall', near)];
     case 'moss': return MOSS[prop(cell, 'on')];
     case 'liquid': { const a = defOf(near(0, 1, 0)); return a.id === d.id || a.name === 'ice' ? FULL : LIQUIDS[prop(cell, 'level')]; }      // water reaches up to the ice on it
   }
@@ -102,8 +122,9 @@ export function boxesOf(cell: number, near: Near): readonly Box[] {
 export function solidBoxesOf(cell: number, near: Near): readonly Box[] {
   if (cell === 0) return NONE;
   switch (defOf(cell).kind) {
-    case 'liquid': case 'torch': case 'ladder': case 'plant': case 'rail': case 'moss': return NONE;
+    case 'liquid': case 'torch': case 'ladder': case 'plant': case 'rail': case 'moss': case 'sign': return NONE;
     case 'fence': return FENCE_WALL[mask('fence', near)];
+    case 'wall': return WALL_SOLID[mask('wall', near)];
     case 'gate': return prop(cell, 'open') ? NONE : [turn([0, 0, 6, 16, 24, 10], prop(cell, 'facing'))];
     default: return boxesOf(cell, near);
   }

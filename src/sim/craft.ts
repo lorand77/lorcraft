@@ -19,6 +19,7 @@ const mix = (out: Stack, ...any: string[]): void => { RECIPES.push({ any, out })
 for (const w of ['oak', 'birch', 'spruce']) {
   const p = `${w}_planks`; mix([p, 4], `${w}_log`);
   shape([`${w}_fence`, 3], ['P/P', 'P/P'], { P: p, '/': 'stick' }); shape([`${w}_gate`, 1], ['/P/', '/P/'], { P: p, '/': 'stick' }); shape([`${w}_door`, 1], ['PP', 'PP', 'PP'], { P: p });
+  shape([`${w}_trapdoor`, 2], ['PPP', 'PPP'], { P: p }); shape([`${w}_table`, 1], ['PPP', '/ /', '/ /'], { P: p, '/': 'stick' }); shape([`${w}_chair`, 2], ['P ', 'PP', '//'], { P: p, '/': 'stick' });
 }
 shape(['stick', 4], ['P', 'P'], { P: '#planks' });
 shape(['workbench', 1], ['PP', 'PP'], { P: '#planks' });
@@ -30,6 +31,10 @@ shape(['bed', 1], ['WWW', 'PPP'], { W: '#cloth', P: '#planks' });
 shape(['bookshelf', 1], ['PPP', 'LLL', 'PPP'], { P: '#planks', L: 'leather' });
 shape(['rail', 16], ['I I', 'I/I', 'I I'], { I: 'iron_ingot', '/': 'stick' });
 shape(['bucket', 1], ['I I', ' I '], { I: 'iron_ingot' });
+shape(['bell', 1], [' / ', 'CCC', 'C C'], { C: 'copper_ingot', '/': 'stick' });
+shape(['lantern', 2], [' C ', 'GTG', ' C '], { C: 'copper_ingot', G: 'glass_pane', T: 'torch' });
+shape(['sign', 3], ['PPP', 'PPP', ' / '], { P: '#planks', '/': 'stick' });
+for (const m of ['cobblestone', 'stone_bricks']) shape([`${m}_wall`, 6], ['MMM', 'MMM'], { M: m });
 for (const t of TIERS) {
   const key = { M: t.from, '/': 'stick' };
   shape([`${t.id}_pickaxe`, 1], ['MMM', ' / ', ' / '], key); shape([`${t.id}_axe`, 1], ['MM', 'M/', ' /'], key);

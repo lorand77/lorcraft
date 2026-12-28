@@ -1,5 +1,5 @@
 // What breaking, placing and using do to the blocks. Every function returns the edits; the caller applies them.
-import { AIR, blockId, defOf, DX, DZ, idOf, makeCell, OPAQUE, prop, withProp } from './blocks.ts';
+import { AIR, blockId, defOf, DX, DZ, idOf, makeCell, OPAQUE, prop, SIGNS, withProp } from './blocks.ts';
 import type { Hit } from './raycast.ts';
 import { solidBoxesOf } from './shapes.ts';
 import type { Edit } from './world.ts';
@@ -31,6 +31,12 @@ export function breakEdits(w: Cells, h: Hit): Edit[] {
   const out = [edit(w, h.x, h.y, h.z, AIR)];
   if (defOf(h.cell).kind === 'door') { const y2 = doorOther(w, h.x, h.y, h.z); if (y2 !== null) out.push(edit(w, h.x, y2, h.z, AIR)); }
   if (defOf(h.cell).kind === 'bed') { const o = bedOther(w, h.x, h.y, h.z); if (o) out.push(edit(w, o[0], h.y, o[1], AIR)); }
+  if (!free(w, h.x, h.y, h.z)) {                                            // lanterns, bells and signs hold on to anything, also fences and stairs
+    const hangs = (y: number, on: number): boolean => { const c = w.get(h.x, y, h.z), k = defOf(c).kind; return k === 'lantern' || k === 'bell' ? prop(c, 'hang') === on : k === 'sign' && !on && prop(c, 'stand') === 1; };
+    if (hangs(h.y + 1, 0)) out.push(edit(w, h.x, h.y + 1, h.z, AIR));
+    if (hangs(h.y - 1, 1)) out.push(edit(w, h.x, h.y - 1, h.z, AIR));
+    for (let q = 0; q < 4; q++) { const x = h.x + DX[q], z = h.z + DZ[q], c = w.get(x, h.y, z); if (defOf(c).kind === 'sign' && !prop(c, 'stand') && prop(c, 'facing') === q) out.push(edit(w, x, h.y, z, AIR)); }
+  }
   if (OPAQUE[h.cell]) {                                                     // whatever stood or hung on it comes down too
     const above = w.get(h.x, h.y + 1, h.z), k = defOf(above).kind, below = w.get(h.x, h.y - 1, h.z);
     if (k === 'plant' || k === 'rail' || (k === 'torch' && prop(above, 'wall') === 0) || (k === 'moss' && prop(above, 'on') === 0)) out.push(edit(w, h.x, h.y + 1, h.z, AIR));
@@ -43,10 +49,12 @@ export function breakEdits(w: Cells, h: Hit): Edit[] {
   return out;
 }
 
-/** Right-click on something that reacts (doors, gates). Empty if it doesn't. */
+/** Right-click on something that reacts (doors, gates, trapdoors, bells, signs). Empty if it doesn't. */
 export function useEdits(w: Cells, h: Hit): Edit[] {
   const kind = defOf(h.cell).kind;
-  if (kind !== 'door' && kind !== 'gate') return [];
+  if (kind === 'bell') return [edit(w, h.x, h.y, h.z, withProp(h.cell, 'swung', prop(h.cell, 'swung') ^ 1))];
+  if (kind === 'sign') return [edit(w, h.x, h.y, h.z, withProp(h.cell, 'shows', (prop(h.cell, 'shows') + 1) % SIGNS.length))];
+  if (kind !== 'door' && kind !== 'gate' && kind !== 'trapdoor') return [];
   const open = prop(h.cell, 'open') ? 0 : 1, out = [edit(w, h.x, h.y, h.z, withProp(h.cell, 'open', open))];
   if (kind === 'door') {
     const y2 = doorOther(w, h.x, h.y, h.z);
@@ -108,6 +116,14 @@ export function placeEdits(w: Cells, h: Hit, id: number, yaw: number, body: Body
     case 'slab': cell = withProp(cell, 'part', upper); break;
     case 'stairs': cell = withProp(withProp(cell, 'facing', face), 'half', upper); break;
     case 'gate': cell = withProp(cell, 'facing', face); break;
+    case 'chair': cell = withProp(cell, 'facing', (face + 2) & 3); break;
+    case 'trapdoor': cell = withProp(withProp(cell, 'facing', ground ? face : wall), 'half', upper); break;
+    case 'sign': if (h.ny === -1 && (!inPlant || onMoss)) return []; cell = withProp(withProp(cell, 'facing', ground ? (face + 2) & 3 : (wall + 2) & 3), 'stand', ground ? 1 : 0); break;
+    case 'bell': case 'lantern': {                                          // stands on something or hangs from something
+      const under = !free(w, x, y - 1, z), over = !free(w, x, y + 1, z), hang = h.ny === -1 && !inPlant ? 1 : under ? 0 : 1;
+      if (hang ? !over : !under) return [];
+      cell = withProp(withProp(cell, 'hang', hang), 'facing', face); break;
+    }
     case 'furnace': cell = withProp(cell, 'facing', (face + 2) & 3); break;
     case 'torch': if (h.ny === -1 && (!inPlant || onMoss)) return []; cell = withProp(cell, 'wall', ground ? 0 : wall + 1); break;
     case 'ladder': if (h.ny || !OPAQUE[behind]) return []; cell = withProp(cell, 'wall', wall); break;

@@ -42,7 +42,7 @@ On 4 January 2027, once, and only after the list in [plan.md](plan.md) ("4 Janua
 pm2 delete lorcraft                              # saves and stops. Not `pm2 stop`: pm2 remembers `--test` and would start with it again
 mv data/online data/online-test-$(date +%F)      # keeps the test world; the next start makes a new, empty one
 nano .env                                        # LORCRAFT_WORLD: a new name, not the test world's, or the same land grows again
-ls data/designs                                  # exactly the houses, wells and stalls that villages should have
+ls data/designs                                  # long-house, square-house, churchwithbell and well must be there (VILLAGE_DESIGNS in src/gen/village.ts)
 pm2 start node --name lorcraft --kill-timeout 10000 -- --env-file-if-exists=.env server/main.ts      # without --test
 pm2 save                                         # or a reboot brings back the old command with --test
 pm2 logs lorcraft --lines 20                     # a NEW invite code, the new name; no "TEST COMMANDS ON"

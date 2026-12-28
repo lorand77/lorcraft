@@ -6,7 +6,7 @@ export interface TouchActions {
   look(dx: number, dy: number): void;
   /** Quick tap, or finger held still. nx, ny: the spot, -1..1 from the middle of the picture, up is positive. */
   tap(nx: number, ny: number, long: boolean, again: boolean): void;
-  press(what: 'menu' | 'blocks' | 'undo' | 'mark' | 'designs' | 'fly' | 'mode' | 'place' | 'turn' | 'higher' | 'lower' | 'away' | 'bag' | 'chat'): void;
+  press(what: 'menu' | 'blocks' | 'undo' | 'mark' | 'designs' | 'fly' | 'mode' | 'place' | 'turn' | 'higher' | 'lower' | 'away' | 'bigger' | 'smaller' | 'bag' | 'chat'): void;
 }
 const STILL = 12, HOLD = 330, REPEAT = 260;
 
@@ -21,7 +21,7 @@ export class Touch {
   dig: [number, number] | null = null;
   readonly root = document.createElement('div');
   private readonly knob = document.createElement('i'); private readonly mode: HTMLElement; private readonly fly: HTMLElement;
-  private readonly holding = document.createElement('div');
+  private readonly holding = document.createElement('div'); private readonly pushing = document.createElement('div');
 
   constructor(canvas: HTMLCanvasElement, a: TouchActions) {
     this.root.id = 'touch';
@@ -41,7 +41,9 @@ export class Touch {
     top.append(...([['Menu', 'menu'], ['Bag', 'bag'], ['Chat', 'chat'], ['Blocks', 'blocks'], ['Undo', 'undo'], ['Mark', 'mark'], ['Designs', 'designs']] as const).map(([t, w]) => click(el(`pill ${w}`, t), w)));
     this.holding.id = 'holding'; this.holding.hidden = true;
     this.holding.append(...([['Place here', 'place'], ['Turn', 'turn'], ['Higher', 'higher'], ['Lower', 'lower'], ['Put away', 'away']] as const).map(([t, w]) => click(el('pill', t), w)));
-    this.root.append(stick, right, top, this.holding); document.body.append(this.root);
+    this.pushing.id = 'pushing'; this.pushing.hidden = true;
+    this.pushing.append(...([['Bigger', 'bigger'], ['Smaller', 'smaller']] as const).map(([t, w]) => click(el('pill', t), w)));
+    this.root.append(stick, right, top, this.holding, this.pushing); document.body.append(this.root);
 
     const move = (e: PointerEvent): void => {
       const r = stick.getBoundingClientRect(), R = r.width / 2; let x = (e.clientX - r.left - R) / (R * .72), y = (e.clientY - r.top - R) / (R * .72);
@@ -83,8 +85,8 @@ export class Touch {
   }
   active = false;
   show(on: boolean): void { this.active = on; if (!on) { this.x = this.y = 0; this.up = this.down = false; this.finger = this.dig = null; } }
-  state(tapPlaces: boolean, flying: boolean, holding: boolean): void {
+  state(tapPlaces: boolean, flying: boolean, holding: boolean, marked: boolean): void {
     const t = tapPlaces ? 'Tap: place' : 'Tap: break'; if (this.mode.textContent !== t) this.mode.textContent = t;
-    this.fly.classList.toggle('on', flying); this.holding.hidden = !holding;
+    this.fly.classList.toggle('on', flying); this.holding.hidden = !holding; this.pushing.hidden = !marked;
   }
 }

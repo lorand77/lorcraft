@@ -142,10 +142,20 @@ def play(browser, start_server, invite, watch):
     hrun(f"game.player.teleport({door[0]}.5, {fy + 1.01}, {door[2] + 3}.5); game.controls.yaw = 0; game.controls.pitch = -.1"); ph.wait_for_timeout(300)
     is_open = f"(game.world.get({door[0]}, {door[1]}, {door[2]}) >> 13) & 1"; a = hg(is_open); f.tap(w * .5, h * .52); check("a tap opens the door for everybody", hg(is_open) != a and puntil(f"({is_open}) !== {a}", 2)); ph.screenshot(path=SHOTS / "o-10-phone-door.png")
 
+    # a bell: placed on the PC, rung by the phone, the PC hears of it
+    pc.keyboard.press("e"); pc.wait_for_timeout(200); pc.keyboard.type("bell"); pc.wait_for_timeout(100); pc.click(".cell[title=Bell]"); pc.wait_for_timeout(300)
+    bell = f"{sx + 7}, {fy + 1}, {sz - 7}"; prun(f"game.history.do([{{ x: {sx + 7}, y: {fy + 1}, z: {sz - 7}, from: game.world.get({bell}), to: game.hotbar[game.slot] }}])"); huntil(f"game.world.get({bell}) !== 0", 2)
+    hrun(f"game.player.teleport({sx + 7}.5, {fy + 1.01}, {sz - 5}.5); game.controls.yaw = 0; game.controls.pitch = -.62"); ph.wait_for_timeout(300); a = pg(f"game.world.get({bell})"); f.tap(w * .5, h * .5)
+    check("the phone rings the bell, the PC gets it", puntil(f"game.world.get({bell}) !== {a}", 2) and hg(f"game.world.get({bell}) & 1023") == a & 1023, [a, hg(f"game.world.get({bell})"), hg("game.hit && [game.hit.x, game.hit.y, game.hit.z]")]); ph.screenshot(path=SHOTS / "o-10b-phone-bell.png")
+    hrun(f"game.player.teleport({door[0]}.5, {fy + 1.01}, {door[2] + 3}.5); game.controls.yaw = 0; game.controls.pitch = -.1"); ph.wait_for_timeout(200)
+
     # block list, designs, back button
     ph.tap("#touch >> text=Blocks"); ph.wait_for_timeout(250); ph.screenshot(path=SHOTS / "o-11-phone-blocks.png"); ph.tap(".cell[title=Marble]"); ph.wait_for_timeout(250); check("phone: choosing a block", ph.inner_text("#name") == "Marble" and hg("game.controls.locked"))
     ph.tap("#touch >> text=Designs"); ph.wait_for_timeout(400); ph.tap("text=placeholder-house"); huntil("!!game.held", 4); hrun("game.controls.pitch = -.35"); ph.wait_for_timeout(300); ph.screenshot(path=SHOTS / "o-12-phone-held.png")
     before = hg("game.world.edited.size"); ph.tap("button:text-is('Turn')"); ph.tap("text=Place here"); ph.wait_for_timeout(400); c = hg("game.corners"); check("phone: placing a design", len(c) == 2 and not hg("!!game.held"), c)
+    hrun("const [a, b] = game.corners, e = game.eyeAt, [x, y, z] = [0, 1, 2].map(i => (a[i] + b[i] + 1) / 2 - e[i]); game.controls.yaw = Math.atan2(x, -z); game.controls.pitch = Math.atan2(y, Math.hypot(x, z));"); ph.wait_for_timeout(150); d = hg("game.corners"); q = hg("game.side()"); ph.tap("button:text-is('Bigger')"); ph.tap("button:text-is('Bigger')"); ph.wait_for_timeout(100); ph.screenshot(path=SHOTS / "o-12b-phone-box.png"); e = hg("game.corners")
+    grown = sum(abs(e[0][i] - e[1][i]) - abs(d[0][i] - d[1][i]) for i in range(3)) if q else 0; ph.tap("button:text-is('Smaller')"); ph.tap("button:text-is('Smaller')"); ph.wait_for_timeout(100)
+    check("phone: Bigger and Smaller move a side of the box", grown == 2 and hg("game.corners") == d, [d, q, e]); hrun("game.controls.yaw = 0; game.controls.pitch = -.35")
     mid = [(c[0][i] + c[1][i]) // 2 for i in (0, 2)]; check("the PC gets the whole design", puntil(f"game.world.get({mid[0]}, {c[0][1]}, {mid[1]}) !== 0", 3), before)
     ph.go_back(); ph.wait_for_timeout(200); check("the phone's back button opens the menu", ph.is_visible("#start") and hg("!game.controls.locked")); ph.tap("button:text-is('Play')"); ph.wait_for_timeout(200)
 

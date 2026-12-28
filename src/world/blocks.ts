@@ -2,7 +2,7 @@
 // stairs face, whether a door is open, ...). Ids follow the order of the list below: only ever ADD AT THE END
 // once a real world is stored (milestone 3). Design files store names, not numbers, so they are always safe.
 
-export type Kind = 'cube' | 'log' | 'slab' | 'stairs' | 'fence' | 'gate' | 'door' | 'pane' | 'torch' | 'ladder' | 'liquid' | 'plant' | 'cactus' | 'bed' | 'furnace' | 'rail' | 'grave' | 'moss';
+export type Kind = 'cube' | 'log' | 'slab' | 'stairs' | 'fence' | 'gate' | 'door' | 'pane' | 'torch' | 'ladder' | 'liquid' | 'plant' | 'cactus' | 'bed' | 'furnace' | 'rail' | 'grave' | 'moss' | 'bell' | 'lantern' | 'sign' | 'trapdoor' | 'table' | 'chair' | 'wall';
 /** How a face's picture may be turned at random, so big surfaces show no grid. */
 export type Turn = 'all' | 'mirror' | 'none';
 export type Group = 'Nature' | 'Stone' | 'Wood' | 'Building' | 'Ores and metals' | 'Colours';
@@ -13,6 +13,8 @@ export interface BlockDef {
   turn: Turn;
   opaque: boolean;                               // a full block that hides what is behind it
   breakable: boolean;
+  /** Other textures for some of its boxes, in the order of shapes.ts ('': the usual ones). */
+  parts?: readonly string[];
 }
 
 export const AIR = 0;
@@ -124,6 +126,19 @@ add('grave', 'Grave', 'Stone', 'grave', 'grave');
 add('glow_moss', 'Glow moss', 'Nature', 'moss', ['glow_moss', 'glow_moss_stalks', 'glow_moss'], { turn: 'all' });          // like goblin's gold, a real cave moss
 add('glow_worms', 'Glow-worms', 'Nature', 'moss', ['glow_worms', 'glow_worm_threads', 'glow_worms'], { turn: 'all' });      // like in New Zealand's caves: only on ceilings
 
+// ---------- for the villages (28 December) ----------
+const DARK = 'lantern_metal', POST = 'spruce_planks';
+add('bell', 'Bell', 'Building', 'bell', 'bell', { parts: ['', '', '', DARK, DARK, POST, POST, POST] });
+add('lantern', 'Lantern', 'Building', 'lantern', 'lantern', { parts: ['', DARK, DARK, DARK, DARK] });
+add('sign', 'Sign', 'Building', 'sign', 'sign_blank', { parts: ['', 'oak_planks'] });
+for (const [w, W] of WOODS) {
+  add(`${w}_trapdoor`, `${W} trapdoor`, 'Wood', 'trapdoor', `${w}_trapdoor`);
+  add(`${w}_table`, `${W} table`, 'Wood', 'table', `${w}_planks`);
+  add(`${w}_chair`, `${W} chair`, 'Wood', 'chair', `${w}_planks`);
+}
+add('cobblestone_wall', 'Cobblestone wall', 'Stone', 'wall', 'cobblestone');
+add('stone_bricks_wall', 'Stone brick wall', 'Stone', 'wall', 'stone_bricks');
+
 export const defOf = (cell: number): BlockDef => BLOCKS[cell & ID_MASK] ?? BLOCKS[0];
 export function blockId(name: string): number {
   const d = byName.get(name);
@@ -135,9 +150,11 @@ export const hasBlock = (name: string): boolean => byName.has(name);
 // ---------- states: named properties packed into the 6 state bits ----------
 export const FACINGS = ['north', 'east', 'south', 'west'] as const;     // 0 = -z, 1 = +x, 2 = +z, 3 = -x
 export const DX = [0, 1, 0, -1], DZ = [-1, 0, 1, 0];
+/** What a sign shows. Using it shows the next one. */
+export const SIGNS = ['blank', 'coin', 'bread', 'hammer', 'sword', 'bed', 'left', 'right'] as const;
 const FACE: [string, readonly string[]] = ['facing', FACINGS];
 export const PROPS: Record<Kind, [string, readonly string[]][]> = {
-  cube: [], fence: [], pane: [], plant: [], cactus: [], grave: [],
+  cube: [], fence: [], pane: [], plant: [], cactus: [], grave: [], table: [], wall: [],
   liquid: [['level', ['0', '1', '2', '3', '4', '5', '6', '7', 'fall']]],      // 0: a spring, which stays; 1-7: how far it ran (sim/flow.ts); fall: running down
   moss: [['on', ['floor', 'ceiling', ...FACINGS]]],   // the side it grows on
   log: [['axis', ['y', 'x', 'z']]],
@@ -149,6 +166,11 @@ export const PROPS: Record<Kind, [string, readonly string[]][]> = {
   torch: [['wall', ['none', ...FACINGS]]],            // the side with the wall it hangs on
   ladder: [['wall', FACINGS]],
   furnace: [FACE, ['lit', ['no', 'yes']]],            // facing: where its mouth points
+  bell: [FACE, ['hang', ['floor', 'ceiling']], ['swung', ['no', 'yes']]],      // swung changes with every ring, so everybody hears of it
+  lantern: [['hang', ['floor', 'ceiling']]],
+  sign: [FACE, ['stand', ['no', 'yes']], ['shows', SIGNS]],     // facing: where its picture looks
+  trapdoor: [FACE, ['half', ['bottom', 'top']], ['open', ['no', 'yes']]],      // facing: the side with the hinge
+  chair: [FACE],                                      // facing: where you look when you sit on it
   rail: [['shape', ['ns', 'ew', 'ne', 'se', 'sw', 'nw']]],
 };
 const bitsFor = (n: number): number => Math.ceil(Math.log2(n));
@@ -206,7 +228,7 @@ export function rotateCell(cell: number, q: number): number {
   if (kind === 'torch') { const w = prop(cell, 'wall'); return w > 0 ? withProp(cell, 'wall', ((w - 1 + q) & 3) + 1) : cell; }
   if (kind === 'moss') { const o = prop(cell, 'on'); return o > 1 ? withProp(cell, 'on', 2 + ((o - 2 + q) & 3)) : cell; }
   if (kind === 'ladder') return withProp(cell, 'wall', (prop(cell, 'wall') + q) & 3);
-  if (kind === 'stairs' || kind === 'gate' || kind === 'door' || kind === 'bed' || kind === 'furnace') return withProp(cell, 'facing', (prop(cell, 'facing') + q) & 3);
+  if (kind === 'stairs' || kind === 'gate' || kind === 'door' || kind === 'bed' || kind === 'furnace' || kind === 'bell' || kind === 'sign' || kind === 'trapdoor' || kind === 'chair') return withProp(cell, 'facing', (prop(cell, 'facing') + q) & 3);
   if (kind === 'rail') { const s = prop(cell, 'shape'); return withProp(cell, 'shape', s < 2 ? s ^ (q & 1) : 2 + ((s - 2 + q) & 3)); }
   return cell;
 }

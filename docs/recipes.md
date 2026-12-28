@@ -85,6 +85,29 @@ P P
 P P
 ```
 
+**Oak trapdoor** (2): P = oak planks
+
+```
+P P P
+P P P
+```
+
+**Oak table**: P = oak planks, / = stick
+
+```
+P P P
+/ . /
+/ . /
+```
+
+**Oak chair** (2): P = oak planks, / = stick
+
+```
+P .
+P P
+/ /
+```
+
 **Birch fence** (3): P = birch planks, / = stick
 
 ```
@@ -107,6 +130,29 @@ P P
 P P
 ```
 
+**Birch trapdoor** (2): P = birch planks
+
+```
+P P P
+P P P
+```
+
+**Birch table**: P = birch planks, / = stick
+
+```
+P P P
+/ . /
+/ . /
+```
+
+**Birch chair** (2): P = birch planks, / = stick
+
+```
+P .
+P P
+/ /
+```
+
 **Spruce fence** (3): P = spruce planks, / = stick
 
 ```
@@ -127,6 +173,29 @@ P / P
 P P
 P P
 P P
+```
+
+**Spruce trapdoor** (2): P = spruce planks
+
+```
+P P P
+P P P
+```
+
+**Spruce table**: P = spruce planks, / = stick
+
+```
+P P P
+/ . /
+/ . /
+```
+
+**Spruce chair** (2): P = spruce planks, / = stick
+
+```
+P .
+P P
+/ /
 ```
 
 **Furnace**: C = cobblestone
@@ -181,6 +250,44 @@ I . I
 ```
 I . I
 . I .
+```
+
+**Bell**: C = copper ingot, / = stick
+
+```
+. / .
+C C C
+C . C
+```
+
+**Lantern** (2): C = copper ingot, G = glass pane, T = torch
+
+```
+. C .
+G T G
+. C .
+```
+
+**Sign** (3): P = any planks, / = stick
+
+```
+P P P
+P P P
+. / .
+```
+
+**Cobblestone wall** (6): M = cobblestone
+
+```
+M M M
+M M M
+```
+
+**Stone brick wall** (6): M = stone bricks
+
+```
+M M M
+M M M
 ```
 
 **Wooden pickaxe**: M = any planks, / = stick

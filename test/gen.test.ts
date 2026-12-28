@@ -5,8 +5,9 @@ import { WorldMaker } from '../src/gen/generate.ts';
 import { MIN_Y, MAX_Y, SEA } from '../src/gen/land.ts';
 import { layers2, noise2, noise3, seedOf } from '../src/gen/noise.ts';
 import { RULES, type SiteKind } from '../src/gen/sites.ts';
-import { BLOCKS, blockId, defOf, OPAQUE } from '../src/world/blocks.ts';
-import { fileToDesign } from '../src/world/design.ts';
+import { inVillages, VILLAGE_DESIGNS } from '../src/gen/village.ts';
+import { BLOCKS, blockId, defOf, OPAQUE, textToCell } from '../src/world/blocks.ts';
+import { fileToDesign, rotateDesign, type Design } from '../src/world/design.ts';
 
 const sum = (cells: Uint16Array): number => { let h = 0; for (const c of cells) h = Math.imul(h ^ c, 16777619) + 1 | 0; return h >>> 0; };
 const house = fileToDesign(JSON.parse(readFileSync(new URL('../designs/placeholder-house.json', import.meta.url), 'utf8')));
@@ -71,6 +72,33 @@ test('sites: everything is found, reserved rock is whole, and a good start in ma
   for (const [cx, cz] of [[s.x >> 4, s.z >> 4], [(b[0] >> 4) + 1, (b[2] >> 4) + 1], [(b[3] >> 4) - 1, s.z >> 4]]) {
     const { cells } = m.column(cx, cz); for (let y = b[1]; y <= b[4]; y++) for (let i = 0; i < 256; i++) assert.ok(defOf(cells[i | (y - MIN_Y) << 8]).opaque, 'a hole in reserved rock');
   }
+});
+
+test('one church in every village, whole, at the end of the north road with its door to the square', () => {
+  const w = 5, h = 9, l = 10, cells = new Uint16Array(w * h * l), wall = blockId('marble'), d: Design = { name: 'c', site: 'church', w, h, l, cells };        // the front row is empty, as for torches beside the door
+  for (let y = 0; y < h; y++) for (let z = 1; z < l; z++) for (let x = 0; x < w; x++) if (!y || !x || x === w - 1 || z === 1 || z === l - 1) cells[x + z * w + y * w * l] = wall;
+  cells[2 + w + w * l] = textToCell('oak_door[facing=south,part=lower]'); cells[2 + w + 2 * w * l] = textToCell('oak_door[facing=south,part=upper]');
+  let villages = 0; const wide = rotateDesign(d, 1);
+  for (const name of ['lorcraft', 'second']) for (const q of [d, wide]) {
+    const m = new WorldMaker(seedOf(name)), plain = new WorldMaker(seedOf(name)); m.setHouses([house, q]); plain.setHouses([house]); const v = m.sites.spawn();
+    for (const s of m.sites.near('village', v.x - 900, v.z - 900, v.x + 900, v.z + 900).slice(0, 3)) {
+      villages++; const made = new Map<string, Uint16Array>(), get = (g: WorldMaker, x: number, y: number, z: number): number => { const k = `${g === m} ${x >> 4},${z >> 4}`; let c = made.get(k); if (!c) made.set(k, c = g.column(x >> 4, z >> 4).cells); return c[(x & 15) | (z & 15) << 4 | (y - MIN_Y) << 8] ?? 0; };
+      let marble = 0, doors = 0; for (let x = s.x - 45; x <= s.x + 45; x++) for (let z = s.z - 45; z <= s.z + 45; z++) for (let y = s.y; y < s.y + h; y++) if (get(m, x, y, z) === wall) { marble++; assert.ok(Math.abs(x - s.x) <= 2 && z - s.z <= -28 && z - s.z >= -36, `${x - s.x} ${z - s.z}`); }
+      for (const u of [1, 2]) if (defOf(get(m, s.x, s.y + u, s.z - 28)).kind === 'door') doors++;
+      assert.equal(marble, cells.filter(c => c === wall).length, 'every block of it, once'); assert.equal(doors, 2, 'the door looks down the road');
+      for (let x = s.x - 32; x <= s.x + 32; x++) for (let z = s.z - 25; z <= s.z + 32; z++) if ((x - s.x) ** 2 + (z - s.z) ** 2 < 34 * 34) for (let y = s.y; y < s.y + 10; y++) assert.equal(get(m, x, y, z), get(plain, x, y, z), 'the rest of the village stays as it was');
+    }
+  }
+  assert.ok(villages >= 4, `${villages}`);
+  const m = new WorldMaker(1); m.setHouses([{ ...d, w: 10, l: 5 }, { ...d, w: 48, l: 1 }]); assert.equal(m.buildings.church.length, 1, 'too big for its place: left out');
+});
+
+test('villages are built from the chosen designs only, and those fit', () => {
+  const read = (n: string): Design => fileToDesign(JSON.parse(readFileSync(new URL(`../designs/${n}.json`, import.meta.url), 'utf8'))), l = VILLAGE_DESIGNS.map(read);
+  VILLAGE_DESIGNS.forEach((n, i) => assert.ok(inVillages(n, l[i].site), n)); assert.ok(!inVillages('placeholder-house', 'house') && !inVillages('long-house', 'other'));
+  const m = new WorldMaker(seedOf('lorcraft')); m.setHouses(l); assert.deepEqual([m.buildings.house.length, m.buildings.church.length, m.buildings.well.length], [2, 1, 1], 'none is too big for its place');
+  const s = m.sites.spawn(), n = new Map<string, number>(); for (let a = (s.x - 48) >> 4; a <= (s.x + 48) >> 4; a++) for (let b = (s.z - 48) >> 4; b <= (s.z + 48) >> 4; b++) for (const c of m.column(a, b).cells) { const q = defOf(c).name; n.set(q, (n.get(q) ?? 0) + 1); }
+  assert.equal(n.get('bell'), 2, 'one in the church, one over the well'); assert.ok(n.get('bed')! >= 8); assert.ok(!n.has('thatch') && !n.has('roof_tiles'), 'nothing of the placeholders');
 });
 
 test('ores: all nine, the common ones common, the rare ones deep', () => {

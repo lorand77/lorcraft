@@ -10,7 +10,7 @@ import { DAY_SECONDS, isNight, type ToBrowser } from '../src/net/protocol.ts';
 import { CRATE, GRID, HAND } from '../src/sim/bag.ts';
 import { RECIPES } from '../src/sim/craft.ts';
 import type { Slot } from '../src/sim/items.ts';
-import { AIR, idOf, textToCell } from '../src/world/blocks.ts';
+import { AIR, defOf, idOf, prop, textToCell } from '../src/world/blocks.ts';
 import { bucketEdits, placeEdits, useEdits, breakEdits } from '../src/world/placement.ts';
 import type { Hit } from '../src/world/raycast.ts';
 import type { World } from '../src/world/world.ts';
@@ -57,6 +57,14 @@ test('you start with nothing; blocks come out of your bag and go back into it', 
   assert.ok(A.bag.every(q => !q)); await A.give('dirt', 2); await A.act('put', X - 3, Y - 1, Z, 'dirt'); assert.equal(idOf(world().get(X - 3, Y, Z)), textToCell('dirt')); assert.equal(A.count('dirt'), 1);
   await B.next('edit', m => m.e[1] === Y); await A.act('dig', X - 3, Y, Z); assert.equal(world().get(X - 3, Y, Z), AIR);
   assert.equal(A.count('dirt'), 1, 'it lies on the ground first'); assert.equal(life().ground.size, 1); await A.fetch(X - 3, Z); assert.equal(A.count('dirt'), 2); assert.equal(life().ground.size, 0);
+});
+test('a bell rings for everybody, a sign turns to its next picture, and what holds a lantern gives the lantern back', async () => {
+  await A.give('bell'); await A.act('put', X + 4, Y - 1, Z + 4, 'bell'); const at = [X + 4, Y, Z + 4] as const, was = world().get(...at); assert.equal(defOf(was).kind, 'bell'); B.got = [];
+  await A.act('use', ...at); const m = await B.next('edit', q => q.e[1] === Y); assert.equal(defOf(m.e[3]).kind, 'bell'); assert.notEqual(m.e[3], was); assert.equal(world().get(...at), m.e[3]);
+  await A.give('sign'); await A.act('put', X + 5, Y - 1, Z + 4, 'sign'); await A.act('use', X + 5, Y, Z + 4); assert.equal(prop(world().get(X + 5, Y, Z + 4), 'shows'), 1);
+  assert.equal(s.world.change([X - 5, Y, Z + 4, AIR, textToCell('oak_leaves'), X - 5, Y + 1, Z + 4, AIR, textToCell('lantern'), ...[at, [X + 5, Y, Z + 4]].flatMap(([x, y, z]) => [x, y, z, world().get(x, y, z), AIR])], 0), null);
+  await A.act('dig', X - 5, Y, Z + 4); if (world().get(X - 5, Y, Z + 4) !== AIR) { await new Promise(r => setTimeout(r, 700)); await A.act('dig', X - 5, Y, Z + 4); }
+  assert.equal(world().get(X - 5, Y + 1, Z + 4), AIR); assert.ok([...life().ground.values()].some(q => q.s[0] === 'lantern')); life().ground.clear();
 });
 test('a full bag says so, once for each thing, and takes it when there is room', async () => {
   const b = life().bodies.get(1)!, had = b.bag.s.slice(), at = life()['host'].place(1)!, told = (): number => A.got.filter(m => m.t === 'tell' && m.text.startsWith('Your bag is full')).length;

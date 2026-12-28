@@ -3,7 +3,7 @@
 // Every face is 4 corners of 2 numbers each:
 //   a: x | y << 9 | z << 18 (1/16 block inside the section, 0..256) | direction << 27 | corner brightness << 30
 //   b: texture | u << 10 | v << 15 (1/16 of the texture, 0..16) | glow << 20 | daylight << 21 | lamp light << 26 (both 0..30)
-import { BLOCKS, blockId, defOf, idOf, OPAQUE } from '../world/blocks.ts';
+import { BLOCKS, blockId, defOf, idOf, OPAQUE, SIGNS } from '../world/blocks.ts';
 import { DAY, STOPS } from '../world/light.ts';
 import { boxesOf, LIQUID_HIGH, type Box } from '../world/shapes.ts';
 import { cellIndex, type World } from '../world/world.ts';
@@ -42,7 +42,8 @@ const STEP = [1, -1, P * P, -P * P, P, -P];
 const LAYER = BLOCKS.map(b => b.name === 'air' ? [0, 0, 0] : [layerOf(b.top), layerOf(b.side), layerOf(b.bottom)]);
 const FIRE = layerOf('furnace_front'), FIRE_LIT = layerOf('furnace_lit'), CURVE = layerOf('rail_curve');
 const BED_FOOT = layerOf('bed_foot'), BED_END = layerOf('bed_end');
-const GLOWS = BLOCKS.map(b => b.name === 'lava' || b.name === 'torch' || b.name === 'amethyst_crystal' || b.kind === 'moss' ? 1 : 0);
+const PARTS = BLOCKS.map(b => b.parts?.map(t => t ? layerOf(t) : -1)), SIGN_LAYERS = SIGNS.map(s => layerOf(`sign_${s}`)), SIGN_WOOD = layerOf('oak_planks');
+const GLOWS = BLOCKS.map(b => b.name === 'lava' || b.name === 'torch' || b.name === 'lantern' || b.name === 'amethyst_crystal' || b.kind === 'moss' ? 1 : 0);
 /** The crossing pictures of a plant: x and z where they begin and end, both ways round. */
 const CROSS = [[2, 2, 14, 14], [14, 14, 2, 2], [2, 14, 14, 2], [14, 2, 2, 14]];
 const IS_LEAF = BLOCKS.map(b => b.name.endsWith('_leaves'));
@@ -107,7 +108,7 @@ export function meshPadded(cells: Uint16Array, light: Uint8Array, sx: number, sy
     const wx = sx * 16 + x, wy = sy * 16 + y, wz = sz * 16 + z;
     const slope = def.kind === 'liquid' && boxes[0][4] < 16; if (slope) corners(here, id);
     const logAxis = def.kind === 'log' ? cell >> 10 & 3 : 0;
-    for (const b of boxes) for (let d = 0; d < 6; d++) {
+    for (let i = 0; i < boxes.length; i++) for (let b = boxes[i], part = PARTS[id]?.[i] ?? -1, d = 0; d < 6; d++) {
       if (def.kind === 'rail' && d !== 2) continue;                       // flat: only its picture from above
       if (def.kind === 'moss' && d !== MOSS_FACE[cell >> 10 & 7]) continue;
       const n = DIR[d], axis = d >> 1, up = !(d & 1);
@@ -123,6 +124,8 @@ export function meshPadded(cells: Uint16Array, light: Uint8Array, sx: number, sy
       const su = u === 0 ? 1 : P, sv = v === 1 ? P * P : P;
       const h = hash(wx, wy, wz, d), turn = def.turn === 'all' || (axis === 1 && def.turn === 'mirror') ? h & 3 : 0, mirror = def.turn !== 'none' && (h & 4) !== 0;
       let layer = axis === 1 ? (d === 2 ? layers[0] : layers[2]) : layers[1], spin = 0, shine = GLOWS[id];
+      if (part >= 0) { layer = part; shine = 0; }
+      else if (def.kind === 'sign') layer = d === [5, 0, 4, 1][cell >> 10 & 3] ? SIGN_LAYERS[cell >> 13 & 7] : SIGN_WOOD;     // the picture only in front
       if (def.kind === 'door' && axis !== 1 && cell >> 12 & 1) layer = layers[0];              // the half with the window
       if (def.kind === 'moss') { layer = layers[0]; if (id === MOSS) shine = 0; }              // the cushion is lit like stone, only its stalks shine
       if (def.kind === 'bed') {

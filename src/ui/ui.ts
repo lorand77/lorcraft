@@ -13,7 +13,7 @@ const icon = (id: number, size: number): HTMLCanvasElement => { const c = el('ca
 const KEYS: [string, string][] = [
   ['W A S D', 'walk'], ['Space', 'jump, swim or fly up'], ['Shift', 'sneak, fly down'], ['W twice, or Q', 'run'], ['F, or Space twice', 'fly / walk'],
   ['Left click', 'break'], ['Right click', 'place, open doors'], ['Middle click', 'take the block you look at'], ['1–9, wheel', 'choose from the hotbar'],
-  ['E', 'all blocks'], ['Z / Y', 'undo / redo'], ['C', 'mark a corner of your design'], ['X', 'remove the marks'], ['B', 'save and load designs'],
+  ['E', 'all blocks'], ['Z / Y', 'undo / redo'], ['C', 'mark a corner of your design'], ['R / T', 'move the side of the marked box you look at out / in'], ['X', 'remove the marks'], ['B', 'save and load designs'],
 ];
 const LIFE_KEYS: [string, string][] = [
   ['W A S D', 'walk'], ['Space', 'jump, swim'], ['Shift', 'sneak'], ['W twice, or R', 'run'], ['Hold left click', 'dig, hit animals'], ['Right click', 'build, open, use, eat'],
@@ -25,7 +25,7 @@ const LIFE_TOUCH: [string, string][] = [
 ];
 const TOUCH_KEYS: [string, string][] = [
   ['Left thumb', 'walk; push all the way to run'], ['Drag', 'look around'], ['Tap', 'break that block, open doors'], ['Hold your finger still', 'place a block there'],
-  ['Tap: break / place', 'swap the two'], ['▲', 'jump, fly up (twice: fly)'], ['▼', 'sneak, fly down'], ['Hotbar', 'tap a block to hold it'],
+  ['Tap: break / place', 'swap the two'], ['▲', 'jump, fly up (twice: fly)'], ['▼', 'sneak, fly down'], ['Hotbar', 'tap a block to hold it'], ['Mark', 'two corners of your design; Bigger and Smaller move the side you look at'],
 ];
 export interface UiActions {
   /** '' = the building ground. */
@@ -177,7 +177,7 @@ export class Ui {
   private refreshSave(): void {
     this.overwrite = ''; this.saveButton.textContent = 'Save design';
     const b = this.box, ok = !!b && fitsSite(this.site.value, b[0], b[1], b[2]);
-    this.boxText.textContent = !b ? 'Nothing marked yet. While playing, press C on two opposite corners of your building.'
+    this.boxText.textContent = !b ? 'Nothing marked yet. While playing, mark any two blocks of your building (C, or the Mark button), then move the sides of the box until everything is inside.'
       : `Marked: ${b[0]} × ${b[2]}, ${b[1]} high.${ok ? '' : ' That is too big for this kind of place.'}`;
     this.boxText.classList.toggle('bad', !!b && !ok);
     this.saveButton.disabled = !ok || !fileName(this.nameBox.value);

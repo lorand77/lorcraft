@@ -6,7 +6,7 @@ import type { AddressInfo } from 'node:net';
 import { extname, join, resolve, sep } from 'node:path';
 import { WebSocketServer } from 'ws';
 import { MAX_MESSAGE, type Mode } from '../src/net/protocol.ts';
-import { VILLAGE_SITES } from '../src/gen/village.ts';
+import { inVillages } from '../src/gen/village.ts';
 import { fileToDesign, type DesignFile } from '../src/world/design.ts';
 import { Accounts, Limiter, Refused } from './accounts.ts';
 import { Live } from './live.ts';
@@ -43,7 +43,7 @@ export async function startServer(o: Options): Promise<Running> {
   if (!invite) { const L = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; invite = Array.from({ length: 8 }, () => L[randomInt(L.length)]).join(''); store.setMeta('invite', invite); }
   const readDesign = (n: string): DesignFile & { by?: string } => JSON.parse(readFileSync(join(o.designs, `${n}.json`), 'utf8')) as DesignFile;
   const designNames = (): string[] => existsSync(o.designs) ? readdirSync(o.designs).filter(f => f.endsWith('.json') && NAME.test(f.slice(0, -5))).map(f => f.slice(0, -5)).sort() : [];
-  const houses = designNames().flatMap(n => { try { const d = readDesign(n); fileToDesign(d); return VILLAGE_SITES.includes(d.site) ? [d] : []; } catch { say(`Skipped a damaged design: ${n}`); return []; } });
+  const houses = designNames().flatMap(n => { try { const d = readDesign(n); fileToDesign(d); return inVillages(n, d.site) ? [d] : []; } catch { say(`Skipped a damaged design: ${n}`); return []; } });
   const world = new ServerWorld(store, o.world ?? 'lorcraft', houses), live = new Live(world, store, o.mode ?? 'survival', { death: o.death ?? 'grave', test: o.test ?? false }), accounts = new Accounts(store, invite), saves = new Limiter(60, 10 * 60e3);
 
   const api = async (path: string, req: IncomingMessage, res: ServerResponse): Promise<void> => {

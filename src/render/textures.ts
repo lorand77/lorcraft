@@ -356,6 +356,39 @@ function makeAll(): Map<string, Img> {
     for (const x of [2, 6, 9, 13]) { const n = 3 + q.int(6); for (let y = 0; y < n; y++) put(t, x, y, y === n - 1 ? [122, 214, 218] : y % 3 === 1 ? [44, 84, 94] : [30, 52, 60]); }
     T.set('glow_worms', w); T.set('glow_worm_threads', t);
   }
+  { // ---------- for the villages: bell, lantern, trapdoors, signs ----------
+    const bronze: RGB = [190, 138, 58], r = new Rng('bell');
+    T.set('bell', each(blank(), (x, y) => shade(bronze, (x < 6 ? 1.1 : x < 7 ? 1.32 : x > 9 ? .8 : 1) * (y === 11 ? 1.2 : y === 12 ? .82 : y === 7 ? .8 : 1) * r.between(.96, 1.04))));      // a bright rim, a groove around the middle
+    T.set('lantern_metal', speckle('lantern_metal', family([92, 70, 56], .7), 2.45, .8, 8, .4));
+    T.set('lantern', each(blank(), (x, y) => {                                 // four small windows with a flame behind them
+      if (x === 5 || x === 10 || y === 7 || y === 13) return [104, 74, 50];
+      const d = Math.hypot((x - 7.5) * 1.3, (y - 11) * .75); return d < 1.2 ? [255, 250, 214] : d < 2.4 ? [255, 222, 128] : [246, 178, 78];
+    }));
+    for (const [w, c] of [['oak', [162, 124, 76]], ['birch', [206, 188, 136]], ['spruce', [104, 74, 44]]] as [string, RGB][]) {
+      const boards = planks(`${w}_trapdoor`, c);
+      T.set(`${w}_trapdoor`, each(blank(), (x, y) => {
+        const rim = x < 2 || x > 13 || y < 2 || y > 13, bar = Math.abs(x - y) < 2;                   // a frame and a slanting brace
+        if ((x === 3 || x === 12) && (y === 1 || y === 14)) return [70, 72, 78];
+        return rim ? shade(c, x === 0 || y === 0 ? 1.02 : .8) : bar ? shade(c, x > y ? .7 : 1.12) : shade(get(boards, y, x), .9);
+      }));
+    }
+    const ink: Record<string, RGB> = { d: [58, 42, 30], g: [238, 190, 62], G: [178, 128, 34], b: [206, 142, 74], B: [150, 92, 44], s: [206, 210, 218], S: [128, 134, 146], r: [176, 48, 44], w: [240, 238, 230] };
+    const SHOWS: Record<string, string[]> = {
+      blank: [], coin: ['....gggg....', '...gGGGGg...', '...gGggGg...', '...gGggGg...', '...gGGGGg...', '....gggg....'],
+      bread: ['............', '...bbbbbb...', '..bBbbBbbB..', '..bbBbbBbB..', '..bbbbbbbB..', '...BBBBBB...'],
+      hammer: ['...ssssss...', '...sSSSSS...', '......B.....', '.....B......', '....B.......', '...B........'],
+      sword: ['.........ss.', '........sS..', '...B...sS...', '....B.sS....', '.....BS.....', '....B..B....'],
+      bed: ['............', '.B..........', '.Bwwrrrrrr..', '.Bwwrrrrrr..', '.BBBBBBBBB..', '.B.......B..'],
+      left: ['....d.......', '...dd.......', '..dddddddd..', '..dddddddd..', '...dd.......', '....d.......'],
+      right: ['.......d....', '.......dd...', '..dddddddd..', '..dddddddd..', '.......dd...', '.......d....'] };
+    for (const [n, rows] of Object.entries(SHOWS)) {
+      const q = new Rng('sign'), i = blank();
+      for (let y = 1; y < 10; y++) for (let x = 1; x < 15; x++) put(i, x, y, shade([184, 146, 94], (x === 1 || x === 14 || y === 1 || y === 9 ? .7 : y === 5 ? .93 : 1) * q.between(.96, 1.04)));
+      for (let y = 10; y < 16; y++) for (const x of [7, 8]) put(i, x, y, shade([140, 104, 62], x === 7 ? 1 : .8));                          // the post: only in the hand and in the bag
+      rows.forEach((l, y) => [...l].forEach((c, x) => { if (c !== '.') put(i, x + 2, y + 2, ink[c]); }));
+      T.set(`sign_${n}`, i);
+    }
+  }
   const metals: [string, RGB][] = [['coal', [48, 48, 52]], ['copper', [208, 118, 74]], ['iron', [212, 186, 166]], ['gold', [244, 202, 66]], ['silver', [208, 218, 228]],
     ['nickel', [186, 180, 142]], ['aluminium', [178, 192, 204]], ['emerald', [44, 182, 96]], ['diamond', [118, 220, 222]]];
   for (const [m, c] of metals) { T.set(`${m}_ore`, ore(`${m}_ore`, c)); T.set(`${m}_block`, metal(`${m}_block`, m === 'iron' ? [204, 204, 206] : c)); }

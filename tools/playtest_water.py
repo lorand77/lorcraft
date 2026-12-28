@@ -61,6 +61,9 @@ def play(browser, start_server, invite, watch):
     pc.click("#bag .recipe[title='Bucket']"); pc.wait_for_timeout(150); shot(pc, "08-bucket-recipe"); check("it says what is missing", "at a workbench" in pc.inner_text("#bag .how") and "3 iron ingot" in pc.inner_text("#bag .how"), pc.inner_text("#bag .how")); pc.click("#bag .recipesbutton"); check("the bag is back", pc.is_visible("#bag .hot")); pc.keyboard.press("e"); pc.wait_for_timeout(250)
 
     # and on the phone
+    # the highest roof may be the church's, almost 40 blocks away: wait until the server allows that much again (it refills at running speed)
+    pc.wait_for_timeout(5000); prun(f"game.player.teleport({gx + 2}.5, {gy}, {gz + 9}.5)"); pc.wait_for_timeout(500)
+    back = pg(f"Math.hypot(game.player.x - {gx + 2.5}, game.player.z - {gz + 9.5})"); check("the PC is back at the square", back < 3, round(back, 1))
     hrun("game.net.say({t: 'at', p: [game.player.x, game.player.y, game.player.z, 0, 0, 0]})"); say("/give birch_log 5"); prun(f"game.player.teleport({gx + 2}.5, {gy}, {gz + 9}.5)"); hrun(f"game.player.teleport({gx + 2}.5, {gy}, {gz + 6.5})"); pc.wait_for_timeout(300); prun("game.controls.yaw = 0; game.life.op(['throw', game.life.bag.s.findIndex(s => s && s[0] === 'birch_log'), true])"); check("the phone picks up what the PC threw", huntil("game.life.bag.s.some(s => s && s[0] === 'birch_log')", 4))
     ph.tap("#touch .bag"); ph.wait_for_timeout(250); ph.tap("#bag .recipesbutton"); ph.wait_for_timeout(250); shot(ph, "09-phone-recipes"); w, h = 844, 390; b = ph.locator("#bag .panel").bounding_box(); check("the book fits on the phone", b["y"] >= 0 and b["y"] + b["height"] <= h + 1 and b["x"] >= 0 and b["x"] + b["width"] <= w + 1, b)
     ph.tap("#bag .recipe[title='Birch planks']"); ph.wait_for_timeout(200); ph.tap("#bag .result"); ph.wait_for_timeout(250); check("two taps make planks", count(hg, "birch_planks") == 4, hg("game.life.bag.s.filter(s => s)"))

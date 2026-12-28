@@ -51,9 +51,11 @@ const HARD: Hard[] = BLOCKS.map(b => {
   if (n === 'glass' || n === 'glass_pane') return h(0.3);
   if (n.endsWith('_cloth') || n === 'bed') return h(0.6);
   if (n === 'cactus' || n === 'ladder' || n === 'grave') return h(0.4);
+  if (n === 'lantern') return h(0.5);
+  if (n === 'bell') return h(2, 'pickaxe', 0);
   if (n === 'rail') return h(0.4, 'pickaxe');
   if (n === 'ice') return h(0.5, 'pickaxe');
-  if (b.group === 'Wood' || n === 'crate' || n === 'bookshelf' || n === 'workbench') return h(1.4, 'axe');
+  if (b.group === 'Wood' || n === 'sign' || n === 'crate' || n === 'bookshelf' || n === 'workbench') return h(1.4, 'axe');
   if (n === 'obsidian') return h(25, 'pickaxe', 3);
   if (/^(gold|emerald|diamond|aluminium)_ore$/.test(n)) return h(2.6, 'pickaxe', 3);
   if (/^(iron|copper|silver|nickel)_ore$/.test(n)) return h(2.4, 'pickaxe', 1);

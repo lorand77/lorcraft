@@ -2,7 +2,7 @@
 import { WorldMaker } from './gen/generate.ts';
 import { BIOMES, MAX_Y, MIN_Y, spot } from './gen/land.ts';
 import { seedOf } from './gen/noise.ts';
-import { START_Z, startX, VILLAGE_SITES } from './gen/village.ts';
+import { inVillages, START_Z, startX } from './gen/village.ts';
 import { RULES, type Site, type SiteKind } from './gen/sites.ts';
 import { Controls } from './input/controls.ts';
 import { Touch } from './input/touch.ts';
@@ -17,10 +17,10 @@ import * as store from './store.ts';
 import { Pool, Stream } from './stream.ts';
 import { Life, REACH as REACH_LIFE } from './survival.ts';
 import { Labels } from './ui/labels.ts';
-import { wakeSound } from './ui/sound.ts';
+import { play, wakeSound } from './ui/sound.ts';
 import { Ui, type Screen } from './ui/ui.ts';
 import { blockId, defOf, FACINGS, hasBlock, idOf } from './world/blocks.ts';
-import { boxOf, copyDesign, designToFile, fileToDesign, loadWorldFile, pasteEdits, rotateDesign, worldToFile, type Corner, type Design, type DesignFile } from './world/design.ts';
+import { boxOf, copyDesign, designToFile, fileToDesign, loadWorldFile, pasteEdits, pushSide, rotateDesign, sideAt, worldToFile, type Corner, type Design, type DesignFile, type Side } from './world/design.ts';
 import { breakEdits, facingOf, placeEdits, useEdits } from './world/placement.ts';
 import { raycast, type Hit } from './world/raycast.ts';
 import { boxesOf } from './world/shapes.ts';
@@ -60,7 +60,7 @@ export class Game {
     if (net) {
       this.world.keeps = false; this.canSave = false;                       // the server remembers everything
       this.history.sent = e => { for (let i = 0; i < e.length; i += MAX_EDIT) net.send(e.slice(i, i + MAX_EDIT)); };
-      net.on = { blocks: e => { this.life?.others(e); this.stream?.apply(e); }, note: (t, bad) => this.ui.note(t, bad), life: m => this.life?.hear(m), state: on => this.ui.setOnline(on),
+      net.on = { blocks: e => { this.bells(e); this.life?.others(e); this.stream?.apply(e); }, note: (t, bad) => this.ui.note(t, bad), life: m => this.life?.hear(m), state: on => this.ui.setOnline(on),
         go: (p, why) => { this.player.teleport(p[0], p[1] + 0.001, p[2]); this.life?.landed(); if (why) this.ui.note(why, true); } };
     }
     addEventListener('pointerdown', e => { this.pointer = e.pointerType; wakeSound(); }, true); addEventListener('keydown', () => wakeSound(), true);
@@ -115,7 +115,7 @@ export class Game {
   /** Saved houses, so that villages are built from them. Online everybody has the same ones: the server's. */
   private async houses(): Promise<DesignFile[]> {
     if (this.net) return this.net.world.houses;
-    try { return await Promise.all((await store.listDesigns()).filter(d => VILLAGE_SITES.includes(d.site)).map(d => store.loadDesign(d.name))); } catch { return []; }
+    try { return await Promise.all((await store.listDesigns()).filter(d => inVillages(d.name, d.site)).map(d => store.loadDesign(d.name))); } catch { return []; }
   }
 
   async start(): Promise<void> {
@@ -183,6 +183,7 @@ export class Game {
     else if (code === 'KeyB') this.open('designs');
     else if (code === 'KeyC') this.mark();
     else if (code === 'KeyX') { this.corners = []; this.ui.setBox(null); }
+    else if ((code === 'KeyR' || code === 'KeyT') && !this.held && this.corners.length === 2) this.push(code === 'KeyR' ? 1 : -1);
     else if (code === 'KeyR' && this.held) this.hold(rotateDesign(this.held.design, 1), this.held.clear, this.held.up);
     else if (code === 'KeyG' && this.maker && !this.net) this.visit();
     else if (letter === 'z') this.report('Undone', this.history.undo());
@@ -229,11 +230,31 @@ export class Game {
 
   // ---------- the designer ----------
   mark(): void {
-    if (!this.hit) { this.ui.note('Look at a block to mark it as a corner'); return; }
+    if (!this.hit) { this.ui.note('Look at a block to mark it as a corner. Any two blocks will do: you can move the sides of the box afterwards.'); return; }
     if (this.corners.length === 2) this.corners = [];
+    this.pushed = null;
     this.corners.push([this.hit.x, this.hit.y, this.hit.z]);
     const b = this.corners.length === 2 ? boxOf(this.corners[0], this.corners[1]) : null;
     this.ui.setBox(b && [b.w, b.h, b.l]);
+  }
+  /** The side that was moved last, and from where. It stays the chosen one until you turn or walk: a side that comes
+   *  towards you ends up behind your back, and the next press must not move the opposite one. */
+  private pushed: { side: Side; from: number[] } | null = null;
+  private stance(): number[] { return [...this.eyeAt, this.controls.yaw * 8, this.controls.pitch * 8]; }
+  /** The side of the marked box that would move now. */
+  side(): Side | null {
+    if (this.corners.length !== 2 || this.held) return null;
+    const now = this.stance(); if (this.pushed && this.pushed.from.some((v, i) => Math.abs(v - now[i]) > .5)) this.pushed = null;
+    return this.pushed?.side ?? sideAt(this.corners[0], this.corners[1], this.eyeAt, forward(this.controls.yaw, this.controls.pitch));
+  }
+  /** Moves the side of the marked box you look at one block out (1) or in (-1). */
+  push(by: number): void {
+    const side = this.side();
+    if (!side) { this.ui.note('Look at the side of the box that should move'); return; }
+    const c = pushSide(this.corners[0], this.corners[1], side, by);
+    if (!c || !c.every(q => this.world.inside(...q))) { this.ui.note(c ? 'The world ends there' : 'The box is only one block thick here'); return; }
+    this.corners = c; this.pushed = { side, from: this.pushed?.from ?? this.stance() };
+    const b = boxOf(...c); this.ui.setBox([b.w, b.h, b.l]);
   }
   hold(design: Design, clear: boolean, up = 0): void {
     this.held?.view.dispose();
@@ -257,7 +278,7 @@ export class Game {
     if (!this.heldFits(at)) { this.ui.note('The design does not fit inside the world there', true); return; }
     const d = this.held.design;
     this.history.do(pasteEdits(this.world, d, at, this.held.clear)); this.changed();
-    this.corners = [at, [at[0] + d.w - 1, at[1] + d.h - 1, at[2] + d.l - 1]];        // marked and named, ready to change and save again
+    this.pushed = null; this.corners = [at, [at[0] + d.w - 1, at[1] + d.h - 1, at[2] + d.l - 1]];        // marked and named, ready to change and save again
     this.ui.setBox([d.w, d.h, d.l]); this.ui.setDesign(d.name, d.site);
     this.drop();
   }
@@ -269,6 +290,7 @@ export class Game {
     if (w === 'menu') this.controls.unlock(); else if (w === 'blocks' || w === 'designs') this.open(w);
     else if (w === 'undo') this.report('Undone', this.history.undo());
     else if (w === 'mark') { if (this.corners.length === 2) { this.corners = []; this.ui.setBox(null); } else this.mark(); }
+    else if (w === 'bigger' || w === 'smaller') this.push(w === 'bigger' ? 1 : -1);
     else if (w === 'fly') this.player.flying = !this.player.flying;
     else if (w === 'mode') { this.settings.tapPlaces = !this.settings.tapPlaces; keepSettings(this.settings); }
     else if (!h) return;
@@ -303,8 +325,15 @@ export class Game {
   placeAt(use = true, h = this.hit): void {
     if (!h) return;
     const p = this.player, used = p.sneaking || defOf(h.cell).kind === 'plant' ? [] : useEdits(this.world, h);
-    if (used.length) { if (use && this.history.do(used)) this.changed(); return; }
+    if (used.length) { if (use && this.history.do(used)) { this.changed(); if (defOf(h.cell).kind === 'bell') play('bell', this.settings.volume); } return; }
     if (this.history.do(placeEdits(this.world, h, this.hotbar[this.slot], this.controls.yaw, { x: p.x, y: p.y, z: p.z, half: TUNE.half, tall: TUNE.tall }))) this.changed();
+  }
+  /** Somebody else rang a bell: it is heard from far away. */
+  private bells(e: readonly number[]): void {
+    const p = this.player;
+    for (let i = 0; i < e.length; i += 4) if (defOf(e[i + 3]).kind === 'bell' && this.world.ready(e[i], e[i + 2])) {
+      const was = this.world.get(e[i], e[i + 1], e[i + 2]); if (idOf(was) === idOf(e[i + 3]) && was !== e[i + 3]) play('bell', this.settings.volume, Math.hypot(e[i] - p.x, e[i + 1] - p.y, e[i + 2] - p.z));
+    }
   }
   private changed(): void {
     if (this.net) return;
@@ -365,7 +394,7 @@ export class Game {
     this.hit = this.cast(forward(this.controls.yaw, this.controls.pitch));
     const L = this.life?.frame(t, dt, playing);
     if (playing && !this.life) this.act(dt);
-    if (this.controls.touching) T.state(this.settings.tapPlaces, p.flying, !!this.held);
+    if (this.controls.touching) T.state(this.settings.tapPlaces, p.flying, !!this.held, !this.held && this.corners.length === 2);
     if (this.dig) this.digFree();
     if (this.stream) this.stream.update(x, y, z, 5); else this.view.update(6, x, y, z);
     this.renderer.hideCaves = this.world.light(Math.floor(x), Math.floor(y), Math.floor(z)) >> 4 > 6 ? 40 : Infinity;
@@ -380,6 +409,11 @@ export class Game {
     if (this.corners.length) {
       const b = boxOf(this.corners[0], this.corners[1] ?? this.corners[0]);
       boxes.push({ lo: b.min, hi: [b.min[0] + b.w, b.min[1] + b.h, b.min[2] + b.l], color: [1, .78, .2, 1], fill: .05, onTop: true });
+      const s = this.side();
+      if (s) {
+        const lo = [...b.min], hi = [b.min[0] + b.w, b.min[1] + b.h, b.min[2] + b.l]; if (s.far) lo[s.axis] = hi[s.axis]; else hi[s.axis] = lo[s.axis];
+        boxes.push({ lo, hi, color: [1, 1, 1, 1], fill: .1, onTop: true });
+      }
     }
     const bad = !!at && !this.heldFits(at);
     if (at) { const d = this.held!.design; boxes.push({ lo: at, hi: [at[0] + d.w, at[1] + d.h, at[2] + d.l], color: bad ? [1, .2, .15, 1] : [.4, .8, 1, 1] }); }
@@ -391,7 +425,7 @@ export class Game {
     this.ui.setWater(p.eyesInWater);
     this.ui.setInfo(this.phone ? `${Math.floor(p.x)} ${Math.floor(p.y + 1e-6)} ${Math.floor(p.z)}  ${FACINGS[facingOf(this.controls.yaw)]}  ${this.life ? `${this.life.time}  ` : ''}${this.where(p.x, p.z, t)}${Math.round(this.fps)} fps` : `X ${Math.floor(p.x)}  Y ${Math.floor(p.y + 1e-6)}  Z ${Math.floor(p.z)}   ${FACINGS[facingOf(this.controls.yaw)]}   ${this.life ? this.life.time : p.flying ? 'flying' : 'walking'}   ${this.where(p.x, p.z, t)}${Math.round(this.fps)} fps`);
     const b = this.corners.length === 2 ? boxOf(this.corners[0], this.corners[1]) : null;
-    this.ui.setHint(this.phone ? this.held ? `${this.held.design.name}: look where it should stand` : this.corners.length === 1 ? 'First corner marked. Look at the opposite corner and tap Mark.' : b ? `Marked ${b.w} × ${b.l}, ${b.h} high · Designs saves it · Mark removes it` : '' : this.held ? `${this.held.design.name}: left click places it · R turns · wheel up or down · right click puts it away`
-      : this.corners.length === 1 ? 'First corner marked. Press C on the opposite corner.' : b ? `Marked ${b.w} × ${b.l}, ${b.h} high · B to save · X to remove` : '');
+    this.ui.setHint(this.phone ? this.held ? `${this.held.design.name}: look where it should stand` : this.corners.length === 1 ? 'First corner marked. Look at the opposite corner and tap Mark.' : b ? `Marked ${b.w} × ${b.l}, ${b.h} high · Bigger and Smaller move the white side · Designs saves it · Mark removes it` : '' : this.held ? `${this.held.design.name}: left click places it · R turns · wheel up or down · right click puts it away`
+      : this.corners.length === 1 ? 'First corner marked. Press C on the opposite corner.' : b ? `Marked ${b.w} × ${b.l}, ${b.h} high · R / T: white side out / in · B to save · X to remove` : '');
   }
 }

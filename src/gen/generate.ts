@@ -1,6 +1,6 @@
 // Makes one 16 x 16 column of the world. The same seed, place and designs always give the same blocks, in any order.
 import { AIR, defOf, OPAQUE, withProp } from '../world/blocks.ts';
-import type { Design } from '../world/design.ts';
+import { fitsSite, type Design } from '../world/design.ts';
 import { BEACH, BIRCH, DESERT, FOREST, Land, MAX_Y, MIN_Y, MOUNTAIN, OCEAN, PEAK, PLAINS, RIVER, SEA, SNOW, spot, TAIGA } from './land.ts';
 import { chanceAt, hash, mix, noise2, noise3, Rng, smooth } from './noise.ts';
 import { Sites, type Site } from './sites.ts';
@@ -43,10 +43,10 @@ export class WorldMaker {
   buildings: Buildings = noBuildings();
   private readonly o = spot();
   constructor(seed: number) { this.seed = seed; this.land = new Land(seed); this.sites = new Sites(this.land); }
-  /** Saved designs for the villages: houses, wells, stalls. */
+  /** Saved designs for the villages: houses, churches, wells, stalls. */
   setHouses(d: Design[]): void {
     const fit = (site: string, n: number): Design[] => d.filter(q => q.site === site && q.w <= n && q.l <= n && q.h > 1);
-    this.buildings = { house: fit('house', 9), well: fit('well', 5), stall: fit('stall', 3) }; forgetTurned();
+    this.buildings = { house: fit('house', 9), church: d.filter(q => q.site === 'church' && q.h > 1 && fitsSite('church', q.w, q.h, q.l)), well: fit('well', 5), stall: fit('stall', 3) }; forgetTurned();
   }
 
   /** Sites that change the ground or keep trees away, near a rectangle. */
@@ -293,9 +293,9 @@ export class WorldMaker {
     }
   }
 
-  /** Near a town, castle or crater nothing grows wild. */
+  /** Near a town, castle or crater nothing grows wild. A village with a church reaches further north. */
   private built(x: number, z: number, shapers: readonly Site[], extra: number): boolean {
-    return shapers.some(s => { const dx = x - s.x, dz = z - s.z, r = (s.kind === 'village' ? 34 : s.r) + extra; return dx * dx + dz * dz < r * r; });
+    return shapers.some(s => { const dx = x - s.x, dz = z - s.z, r = (s.kind !== 'village' ? s.r : dz < 0 && this.buildings.church.length ? 41 : 34) + extra; return dx * dx + dz * dz < r * r; });
   }
 
   /** At most one tree per 5 x 5 square; every column draws the parts of all trees that reach into it. */
