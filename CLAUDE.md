@@ -45,6 +45,8 @@ A browser block-building game for three friends: TypeScript + Vite and our own W
   ignores answers with an older `n`.
 - Water and lava (`src/sim/flow.ts`) run only in survival, only on the server and only next to changed blocks. In `server/survival.ts` change blocks with
   `this.commit`, never `host.commit`: it wakes the water. State `level` 0 is a spring; anything that asks "is this water" compares `idOf(cell)`.
+- Sand, gravel and leaves (`src/sim/falling.ts`) go the same way: `commit` wakes them. Leaves put down by hand have state `placed`; a design's or the
+  world's own have not.
 - What is dug lies on the ground (`pop`); a test must walk there before it is in the bag.
 - Items are stored by name (`src/sim/items.ts`): never rename one once a real world is stored. After changing recipes: `npm run recipes`.
 - Change `src/net/protocol.ts` in a way old pages don't understand: raise `VERSION`.
@@ -66,7 +68,7 @@ npm run playtest:world  # the same for the generated world, about a minute; pict
 npm run playtest:online # a PC and a phone (real touches) on the real server, temporary data, about 40 s; pictures shots/o-*.png
 npm run playtest:survival # survival: a PC and a phone, about a minute; pictures shots/s-*.png. The online and survival tests one after the other.
 npm run playtest:water  # water, lava, buckets, recipe book, things on the ground, glow moss and glow-worms; about a minute and a quarter; pictures shots/f-*.png
-npm run playtest:metals # the furnace window, steel, traders, saplings; about 40 s; pictures shots/m-*.png
+npm run playtest:metals # the furnace window, steel, traders, saplings, falling leaves and sand; about 50 s; pictures shots/m-*.png
 npm run load -- 3 20    # processor, memory and data for 3 simulated players, 20 s, temporary data
 npm run map -- NAME 4000  # a world from above and a cut through it, in shots/ (for judging the generator; never in the game)
 npm run land        # how steep the land is, how wide the rivers are
@@ -97,7 +99,7 @@ src/gen/      noise.ts, land.ts (heights, climate, biomes), sites.ts (where stru
 src/sim/      player.ts (walk, jump, swim, climb, fly; 60 steps a second), items.ts (items, tools, digging, furnace, alloys), craft.ts (recipes),
               trade.ts (what traders buy and sell),
               bag.ts (every move in the bag), animals.ts (kinds),
-              flow.ts (running water and lava)
+              flow.ts (running water and lava), falling.ts (sand, gravel, leaves without a tree)
 src/render/   textures.ts, mesher.ts (visible faces per 16x16x16 section), renderer.ts (WebGL2), math.ts
               people.ts (players, villagers, animals), itemMesh.ts (things in the hand and on the ground), sky.ts (day and night)
 src/input/    controls.ts (keyboard, mouse), touch.ts (phones)

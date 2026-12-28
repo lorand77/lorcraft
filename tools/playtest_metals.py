@@ -32,7 +32,7 @@ def play(browser, start_server, invite, watch):
     # the PC: a furnace, ore and coal in it
     stand(prun, pc, gx, gz, -.72); say("/give furnace"); prun(f"game.select({find(pg, 'furnace')})"); pc.wait_for_timeout(100); pc.mouse.move(640, 360)
     puntil("!game.life.aim.mob && !game.life.aim.who", 10); h = pg("[game.hit.x, game.hit.y + 1, game.hit.z]"); pc.mouse.click(640, 360, button="right"); pc.wait_for_timeout(300)
-    say("/give iron_ore 6"); say("/give coal 20"); say("/give nickel_ingot 3"); say("/give birch_sapling 2"); stand(prun, pc, gx, gz, -.6); pc.mouse.click(640, 360, button="right"); pc.wait_for_timeout(400)
+    say("/give iron_ore 6"); say("/give coal 20"); say("/give nickel_ingot 3"); say("/give oak_sapling 2"); stand(prun, pc, gx, gz, -.6); pc.mouse.click(640, 360, button="right"); pc.wait_for_timeout(400)
     check("the furnace opens a window", pc.is_visible("#bag .oven") and pc.inner_text("#bag h2") == "Furnace" and not pc.is_visible("#bag .craft"), pg("[game.hit.x, game.hit.y, game.hit.z]")); shot(pc, "01-furnace-empty")
     where(pc, find(pg, "iron_ore")).click(); pc.locator(".oven .result").click(); check("nothing goes in where the result comes out", pg("game.life.bag.s[45]?.[1]") == 6); pc.locator(".oven .melt").click(); pc.wait_for_timeout(150)
     check("it says that it needs a fire", "needs a fire" in pc.inner_text(".oven p") and not pc.locator(".burning.on").count(), pc.inner_text(".oven p"))
@@ -59,10 +59,30 @@ def play(browser, start_server, invite, watch):
         stand(prun, pc, gx + dx, gz + 4, -.8); low, ok = lay("dirt")
         if ok and pg(f"[2, 3, 4, 5, 6, 7, 8].every(u => game.world.get({low[0]}, {low[1]} + u, {low[2]}) === 0)"):
             break
-    prun("game.controls.yaw = .9"); pc.wait_for_timeout(150); lay("cobblestone"); prun("game.controls.pitch = -.52"); pc.wait_for_timeout(150); _, wrong = lay("birch_sapling"); check("not on stone, and it says why", not wrong and "needs grass or dirt" in pc.inner_text("#notes"), pc.inner_text("#notes"))
+    prun("game.controls.yaw = .9"); pc.wait_for_timeout(150); lay("cobblestone"); prun("game.controls.pitch = -.52"); pc.wait_for_timeout(150); _, wrong = lay("oak_sapling"); check("not on stone, and it says why", not wrong and "needs grass or dirt" in pc.inner_text("#notes"), pc.inner_text("#notes"))
     prun("game.controls.yaw = 0; game.controls.pitch = -.52"); pc.wait_for_timeout(150); d = pg("[game.hit.x, game.hit.y, game.hit.z]")
-    prun(f"const p = game.player; game.controls.pitch = Math.atan2({d[1]} + 1 - p.y - 1.62, Math.hypot({d[0]} + .5 - p.x, {d[2]} + .5 - p.z))"); pc.wait_for_timeout(150); q, planted = lay("birch_sapling"); check("a sapling can be planted on dirt", ok and planted, [low, q]); shot(pc, "06-sapling")
+    prun(f"const p = game.player; game.controls.pitch = Math.atan2({d[1]} + 1 - p.y - 1.62, Math.hypot({d[0]} + .5 - p.x, {d[2]} + .5 - p.z))"); pc.wait_for_timeout(150); q, planted = lay("oak_sapling"); check("a sapling can be planted on dirt", ok and planted, [low, q]); shot(pc, "06-sapling")
     stand(prun, pc, q[0], q[2] - 9, .12); prun("game.controls.yaw = Math.PI"); say("/grow"); top = f"game.world.get({q[0]}, {q[1]} + 5, {q[2]})"; check("and becomes a tree", puntil(f"{top} !== 0", 8), pg(top)); pc.wait_for_timeout(500); shot(pc, "07-tree")
+
+    # cut it down: the leaves go by themselves
+    log = pg(f"game.world.get({q[0]}, {q[1]} + 1, {q[2]})"); near = f"(() => {{ let n = 0; for (let x = -5; x <= 5; x++) for (let z = -5; z <= 5; z++) for (let y = 3; y < 14; y++) {{ const c = game.world.get({q[0]} + x, {q[1]} + y, {q[2]} + z); if (c && c !== {log}) n++; }} return n; }})()"
+    leaves = pg(near); say("/give nickel_steel_axe"); prun(f"game.life.landed(); game.select({find(pg, 'nickel_steel_axe')})"); prun(f"game.player.teleport({q[0]} + .5, {q[1]}.01, {q[2]} + 2.6)"); pc.wait_for_timeout(350)
+    pc.mouse.down()
+    for u in (1, 2):
+        prun(f"const p = game.player; game.controls.yaw = 0; game.controls.pitch = Math.atan2({q[1]} + {u} + .5 - p.y - 1.62, 2.1)"); puntil(f"game.world.get({q[0]}, {q[1]} + {u}, {q[2]}) === 0", 4)
+    prun(f"game.player.teleport({q[0]} + .5, {q[1]} + 1.01, {q[2]} + .5); game.controls.pitch = 1.55; game.life.landed()"); up = lambda: pg(f"[3, 4, 5, 6, 7, 8, 9].filter(u => game.world.get({q[0]}, {q[1]} + u, {q[2]}) === {log}).length")
+    for _ in range(60):
+        if not up():
+            break
+        pc.wait_for_timeout(100)
+    pc.mouse.up(); shot(pc, "07b-cut"); check("the trunk is cut from below", up() == 0, up())
+    prun("game.player.teleport(game.player.x, game.player.y, game.player.z - 8); game.controls.yaw = Math.PI; game.controls.pitch = .12"); left = puntil(f"{near} < {leaves} * .35", 14); check("the leaves go by themselves", left, [leaves, pg(near)]); shot(pc, "07c-leaves-gone")
+
+    # sand on the dirt; dig the dirt away and it falls
+    say("/give sand 1"); s = find(pg, "sand"); under = f"game.world.get({q[0]}, {q[1]}, {q[2]})"; over = f"game.world.get({q[0]}, {q[1]} + 1, {q[2]})"
+    aim = lambda up: (prun(f"const p = game.player; p.teleport({q[0]} + .5, {q[1]}.01, {q[2]} + 2.8); game.controls.yaw = 0; game.controls.pitch = Math.atan2({q[1]} + {up} - p.y - 1.62, 2.3); game.life.landed()"), pc.wait_for_timeout(350))
+    aim(1); prun(f"game.select({s})"); pc.wait_for_timeout(100); pc.mouse.click(640, 360, button="right"); pc.wait_for_timeout(300); sand = pg(over)
+    aim(.4); pc.mouse.down(); ok = puntil(f"{under} === {sand} && {over} === 0", 5); pc.mouse.up(); check("sand falls when you dig away what holds it", sand != 0 and ok, [sand, pg(under), pg(over)])
 
     # the trader, on the PC and on the phone
     v = pg("(() => { const v = game.life.villagers.find(v => v.trader); return [v.x, v.y, v.z, v.yaw]; })()")
@@ -79,7 +99,7 @@ def play(browser, start_server, invite, watch):
     n = count(hg, "steel_ingot"); ph.locator(".goods button:has-text('Sell')").nth(3).tap(); ph.wait_for_timeout(300); check("a tap sells steel", count(hg, "steel_ingot") == n - 1 and count(hg, "coin") == 5, [n, count(hg, "coin")]); upright("12-phone-trade-upright", "#trade .panel"); ph.tap("#trade .close"); ph.wait_for_timeout(250); check("back in the game", hg("game.controls.touching"))
 
     # what the new things look like
-    for i in ("steel_pickaxe", "steel_axe", "steel_shovel", "steel_sword", "nickel_steel_pickaxe", "nickel_steel_axe", "nickel_steel_shovel", "nickel_steel_sword", "steel_ingot 5", "nickel_steel_ingot 5", "iron_pickaxe", "oak_sapling", "spruce_sapling"):
+    for i in ("steel_pickaxe", "steel_axe", "steel_shovel", "steel_sword", "nickel_steel_pickaxe", "nickel_steel_axe", "nickel_steel_shovel", "nickel_steel_sword", "steel_ingot 5", "nickel_steel_ingot 5", "iron_pickaxe", "birch_sapling", "spruce_sapling"):
         say(f"/give {i}")
     pc.keyboard.press("e"); pc.wait_for_timeout(300); shot(pc, "13-things"); pc.click("#bag .recipesbutton"); pc.evaluate("document.querySelector('.fires').scrollIntoView()"); pc.wait_for_timeout(200); shot(pc, "14-recipes"); pc.keyboard.press("e")
 

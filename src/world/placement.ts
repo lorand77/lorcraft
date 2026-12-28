@@ -110,7 +110,7 @@ export function placeEdits(w: Cells, h: Hit, id: number, yaw: number, body: Body
   if ((kind === 'plant' || kind === 'rail') && !OPAQUE[w.get(x, y - 1, z)]) return [];
   if (SAPLINGS.has(id) && !SOIL.has(idOf(w.get(x, y - 1, z)))) return [];        // a tree needs earth
   if (kind === 'rail') return railEdits(w, x, y, z, id, face);
-  let cell = makeCell(id);
+  let cell = defOf(id).name.endsWith('_leaves') ? withProp(makeCell(id), 'placed', 1) : makeCell(id);
   const ground = (inPlant && !onMoss) || h.ny !== 0;
   const wall = h.nz === 1 ? 0 : h.nx === -1 ? 1 : h.nz === -1 ? 2 : 3;       // the side of the new cell where the clicked block is
   switch (kind) {

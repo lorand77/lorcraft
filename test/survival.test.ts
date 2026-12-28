@@ -123,6 +123,14 @@ test('a sapling grows into a tree, but not on stone, not under a roof and not in
   B.say({ t: 'at', p: was }); await new Promise(r => setTimeout(r, 150)); soon(); await wait(); for (let u = 0; u < 6; u++) assert.equal(world().get(at[0], Y + u, at[2]), textToCell('birch_log')); assert.equal(world().get(at[0], Y - 1, at[2]), textToCell('dirt')); assert.ok(![...life()['things'].values()].some(q => q.k === 'sapling'));
   const e: number[] = []; for (let x = -6; x <= 6; x++) for (let z = -6; z <= 6; z++) for (let u = 0; u < 14; u++) { const c = world().get(at[0] + x, Y + u, at[2] + z); if (/^birch_(log|leaves)$/.test(defOf(c).name)) e.push(at[0] + x, Y + u, at[2] + z, c, AIR); } assert.equal(s.world.change(e, 0), null);
 });
+test('sand falls on the server for everybody, but not on people; a cut tree loses its leaves; both go on after a restart', async () => {
+  const wait = (ms: number): Promise<unknown> => new Promise(r => setTimeout(r, ms)), W = world(), x = X - 5, z = Z - 5, set = (...l: [number, number, number, string][]): void => { assert.equal(life()['commit'](0, 0, l.flatMap(([a, b, c, t]) => [a, b, c, W.get(a, b, c), textToCell(t)])), null); };
+  set([x, Y + 6, z, 'stone'], [x, Y + 7, z, 'sand'], [x, Y, z, 'red_flower']); await wait(250); assert.equal(W.get(x, Y + 7, z), textToCell('sand')); B.got = []; set([x, Y + 6, z, 'air']); await wait(1300);
+  assert.equal(W.get(x, Y, z), textToCell('sand')); assert.equal(W.get(x, Y + 7, z), AIR); assert.ok(B.got.filter(m => m.t === 'edit').length >= 7); assert.ok([...life().ground.values()].some(q => q.s[0] === 'red_flower')); life().ground.clear();
+  const was = life()['host'].place(2)!; B.say({ t: 'at', p: [x + .5, Y, z + 2.5, 0, 0, 0] }); await wait(120); set([x, Y + 6, z + 2, 'gravel']); await wait(1000); assert.equal(W.get(x, Y + 2, z + 2), textToCell('gravel'), 'it waits over Bob'); B.say({ t: 'at', p: was }); await wait(700); assert.equal(W.get(x, Y, z + 2), textToCell('gravel'));
+  set([x, Y, z, 'air'], [x, Y, z + 2, 'air'], [x, Y + 9, z, 'oak_log'], [x + 1, Y + 9, z, 'oak_leaves'], [x - 1, Y + 9, z, 'oak_leaves[placed=yes]']); set([x, Y + 9, z, 'air']); assert.equal(life().falling.list().leaves.length, 3); life().time += 11; await wait(800);
+  assert.equal(W.get(x + 1, Y + 9, z), AIR); assert.equal(W.get(x - 1, Y + 9, z), textToCell('oak_leaves[placed=yes]')); set([x - 1, Y + 9, z, 'air']); life().ground.clear(); assert.equal(life().falling.busy, false);
+});
 test('a trader buys and sells beside the stall, and nowhere else', async () => {
   await A.give('copper_ingot', 10); await A.move({ t: 'trade', what: 'copper_ingot', sell: true, of: 10 }); assert.equal(A.count('coin'), 0, 'no trader up here');
   const m = s.world.maker, v = m.sites.near('village', X - 60, Z - 120, X + 60, Z + 60).flatMap(q => villagersOf(q, m.buildings)).find(q => q.trader)!, was = life()['host'].place(1)!; life()['host'].move(1, [v.x + 2, v.y, v.z, 0, 0, 0], '');

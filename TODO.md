@@ -1,15 +1,12 @@
 # TODO
 
-Fixes and wishes, numbered for good. Finishing one deletes it in the same commit; a new one takes the next free number (29).
+Fixes and wishes, numbered for good. Finishing one deletes it in the same commit; a new one takes the next free number (30).
 The milestones are in [docs/plan.md](docs/plan.md). **world** = changes the land, so it must be done before 4 January 2027 or never.
 
 ## Before 4 January
 
-From the owner's testing on 27 December. "Proposed" means the owner has not said yes yet: ask first.
+From the owner's testing on 27 December.
 
-3. Doors look bad: both halves are plain planks with thin iron strips. New picture with a frame and a handle; look at the open door too.
-6. Leaves fall away when the trunk is gone (proposed). Now they stay in the air.
-7. Sand and gravel fall (proposed). Now they stay in the air.
 8. Real phones: tried on one on 27 December. Still to try: the other kind (iPhone with Safari, Android with Chrome), and everything new since then.
 
 ## Later
@@ -39,3 +36,5 @@ From the owner's testing on 27 December. "Proposed" means the owner has not said
 28. Simplified in milestone 5: traders never run out of metal or coins, all ask the same fixed prices and buy only metals (living prices: milestone 7;
     fossils: design.md); everything in a furnace takes four seconds; no smoke. A sapling becomes a whole tree at once, without steps in between, needs no
     light, and its leaves may grow into a room with an open side.
+29. Simplified in falling things (28 December): only sand and gravel fall, one block at a time (it looks a little jerky) and never onto a person; sand the
+    world was made with hangs until somebody changes the block below it. A trunk cut at the bottom stays in the air, and so do the leaves its logs hold.

@@ -145,6 +145,13 @@ def play(page):
       for (let x = -48; x < -43; x++) for (let z = -38; z < -33; z++) for (let y = 67; y < 71; y++) if (Math.hypot(x + 46, z + 36, y - 68.5) < 2.7 && !w.get(x, y, z)) w.set(x, y, z, textToCell('birch_leaves')); }""")
     run("game.player.flying = true;"); go(-26.5, 69, -28.5); look(0, -.12); wait(500); shot("7-blocks")
     go(-25.5, 66, -35.5); look(0, -.25); wait(300); shot("8-shapes")
+    # doors: closed and open, single and double, from both sides; the handle is always away from the hinge
+    page.evaluate("""async () => { const { textToCell } = await import('/src/world/blocks.ts'); const w = window.game.world;
+      const doors = [[0, 'oak', 'left', 'no'], [2, 'birch', 'left', 'no'], [4, 'spruce', 'left', 'no'], [6, 'oak', 'left', 'no'], [7, 'oak', 'right', 'no'], [9, 'spruce', 'left', 'yes'], [11, 'birch', 'left', 'yes'], [12, 'birch', 'right', 'yes']];
+      for (let x = -1; x < 14; x++) for (let y = 64; y < 67; y++) w.set(20 + x, y, -40, textToCell('plaster'));
+      for (const [x, m, h, o] of doors) for (const [y, q] of [[64, 'lower'], [65, 'upper']]) w.set(20 + x, y, -40, textToCell(`${m}_door[facing=north,part=${q},open=${o},hinge=${h}]`)); }""")
+    for name, x, z, yaw in (("12-doors", 23.5, -35.6, 0), ("12-doors-back", 23.5, -43.4, 3.1416), ("13-doors-open", 30.6, -35.6, .1)):
+        go(x, 64, z); look(yaw, -.06); wait(350); shot(name)
     go(-41.5, 65, -42.2); look(-.35, -.1); wait(300); shot("11-close")            # square pixels must be crisp here
     go(lo[0] + 14, 72, lo[2] + 16); look(-.75, -.42); wait(500); shot("9-house")
     n = g("(async () => { let n = 0; const t = performance.now(); while (performance.now() - t < 2000) { await new Promise(requestAnimationFrame); n++; } return n / 2; })()")

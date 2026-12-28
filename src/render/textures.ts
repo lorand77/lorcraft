@@ -115,16 +115,18 @@ function metal(name: string, c: RGB): Img {
     return shade(c, (y === 5 || y === 10 ? .92 : 1) * r.between(.97, 1.03));
   });
 }
+/** One half of a door: a frame of thick boards, a window above, a sunken panel below, iron hinges on the left and a brass handle on the right. */
 function door(name: string, c: RGB, upper: boolean): Img {
-  const img = planks(name, c), dark = shade(c, .62), iron: RGB = [70, 70, 74];
-  each(img, (x, y) => {
-    if (x === 0 || x === 15 || (upper ? y === 0 : y === 15)) return dark;
-    if (x % 5 === 0) return shade(c, .78);
-    return shade(get(img, x, y - (y & 3) === y - 3 ? y - 1 : y), 1);
-  });
-  if (upper) for (let y = 3; y < 9; y++) for (let x = 5; x < 11; x++) put(img, x, y, x === 5 || x === 10 || y === 3 || y === 8 || x === 7 ? dark : [0, 0, 0], x === 5 || x === 10 || y === 3 || y === 8 || x === 7 ? 255 : 0);
-  for (const y of upper ? [12] : [3, 12]) for (let x = 1; x < 9; x++) put(img, x, y, iron);
-  if (!upper) { put(img, 12, 1, iron); put(img, 13, 1, iron); put(img, 13, 2, iron); }
+  const img = planks(name, shade(c, .93)), r = new Rng(name + upper), iron: RGB = [62, 62, 68], brass: RGB = [222, 178, 84];
+  const box = (x0: number, y0: number, x1: number, y1: number, f: (x: number, y: number) => RGB | null): void => { for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { const q = f(x, y); if (q) put(img, x, y, q); else put(img, x, y, [0, 0, 0], 0); } };
+  const frame = (x: number, y: number): RGB => shade(c, (x === 0 || (upper && y === 0) ? 1.16 : x === 15 || (!upper && y === 15) ? .6 : x === 2 || x === 13 ? .86 : 1.02) * r.between(.95, 1.04));
+  box(0, 0, 15, 15, frame);
+  /** A field inside the frame: dark above and left, light below and right, so it looks sunken. */
+  const field = (y0: number, y1: number, inside: (x: number, y: number) => RGB | null): void => box(3, y0, 12, y1, (x, y) => y === y0 || x === 3 ? shade(c, .52) : y === y1 || x === 12 ? shade(c, 1.24) : inside(x, y));
+  if (upper) { field(2, 10, (x, y) => x === 7 || x === 8 || y === 6 ? shade(c, x === 8 ? .74 : .9) : null); box(0, 13, 15, 13, (x, y) => shade(frame(x, y), .72)); }
+  else field(4, 12, (x, y) => shade(c, (x === 6 || x === 9 ? .62 : .8) * r.between(.94, 1.05)));
+  for (const y of upper ? [4] : [10]) { box(0, y, 3, y + 1, (_, q) => shade(iron, q === y ? 1.25 : .8)); put(img, 1, y, shade(iron, 1.9)); }
+  if (!upper) { box(13, 0, 14, 3, (x, y) => shade(iron, x === 13 ? 1.2 : y === 3 ? .7 : .9)); put(img, 13, 1, shade(brass, 1.2)); put(img, 12, 1, brass); put(img, 11, 1, shade(brass, .8)); put(img, 12, 2, shade(brass, .5)); put(img, 11, 2, shade(brass, .45)); }
   return img;
 }
 

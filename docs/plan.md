@@ -10,7 +10,7 @@ Decisions and reasons are in [design.md](design.md), the open fixes and later wi
 ## Next, in this order
 
 1. **Update the server** to the code of 28 December, with a new test world (a world keeps the houses it began with).
-2. **The fixes in [../TODO.md](../TODO.md), "Before 4 January"**, above all those that change the world.
+2. **What is left in [../TODO.md](../TODO.md), "Before 4 January"**, and item 17 there (it changes the world).
 3. **Milestone 8**, combat and dangerous wildlife. Try milestone 5 (furnace, traders, saplings) on a real phone first.
 
 ## 4 January 2027: the real world begins

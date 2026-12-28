@@ -75,6 +75,11 @@ feel like a phone game to them, and finding recipes by trying shapes is part of 
 - **Saplings** (the owner said yes on 2026-12-28): 8 of 100 leaves give one of their own kind. They stand only on grass or dirt and become a whole tree after
   10 to 20 minutes of play (half a day to a day), with the same shapes as the wild ones. Without room for the trunk, or with somebody standing there, they
   wait. A tree never breaks anything that was built.
+- **Leaves go when their tree is cut** (2026-12-28): a log holds leaves of its own kind up to four steps away; when no log is left near them they vanish one by
+  one within ten seconds and drop saplings, apples and sticks (not leaf blocks). Leaves that somebody put there stay for good (state `placed`), so do
+  those in designs.
+- **Sand and gravel fall** (2026-12-28), ten blocks a second, with what stands on them. They break plants and fill water, rest on anything else, and wait above
+  a person instead of burying them. Only where something changed, so deserts over caves don't collapse by themselves. Only in survival.
 - **Crates** hold 27 stacks and can be opened by several people at once. Crates in mines and villages have something in them.
 - **Health and food:** 20 each. A full stomach lasts about 16 minutes of moving. No food: no healing and no running, but nobody starves.
 - **Day:** 20 minutes, 12 of them light. If at least half of the players are in bed, the night is skipped.

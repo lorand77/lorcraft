@@ -8,6 +8,7 @@ import { animalDrops, ANIMALS } from '../src/sim/animals.ts';
 import { Bag, CRATE_SIZE, validOp } from '../src/sim/bag.ts';
 import { cleanStack, damageOf, digTime, dropsOf, FIRE, FUEL, hasRoom, itemOf, labelOf, melts, OVEN_SIZE, READY, SMELT_SECONDS, type Oven, type Slot, type Stack } from '../src/sim/items.ts';
 import { trade } from '../src/sim/trade.ts';
+import { Falling, isLoose } from '../src/sim/falling.ts';
 import { Flow, LAVA, WATER } from '../src/sim/flow.ts';
 import { AIR, blockId, defOf, idOf, prop, withProp } from '../src/world/blocks.ts';
 import { breakEdits, bucketEdits, BUCKETS, placeEdits, useEdits } from '../src/world/placement.ts';
@@ -44,16 +45,16 @@ const seconds = (): number => performance.now() / 1000;
 export class Survival {
   readonly animals: Animals; readonly bodies = new Map<number, Body>();
   private readonly things = new Map<string, Thing>(); private readonly changed = new Set<string>();
-  readonly flow: Flow; readonly ground = new Map<number, Lying>(); private nextThing = 1;
+  readonly flow: Flow; readonly falling: Falling; readonly ground = new Map<number, Lying>(); private nextThing = 1;
   /** Seconds of play since the world began. Stands still while nobody is there. */
   time: number;
   private readonly said: [string, string][] = []; private sleepy = 0; private ticks = 0;
   private readonly world: ServerWorld; private readonly store: Store; private readonly host: Host; readonly rules: Rules;
 
   constructor(world: ServerWorld, store: Store, host: Host, rules: Rules) {
-    this.world = world; this.store = store; this.host = host; this.rules = rules; this.animals = new Animals(world, store); this.flow = new Flow(world);
+    this.world = world; this.store = store; this.host = host; this.rules = rules; this.animals = new Animals(world, store); this.flow = new Flow(world); this.falling = new Falling(world);
     this.flow.load(JSON.parse(store.meta('flow') ?? '[]'));
-    this.time = Number(store.meta('time') ?? 30);
+    this.time = Number(store.meta('time') ?? 30); this.falling.load(JSON.parse(store.meta('falling') ?? 'null'), this.time);
     for (const r of store.all<{ x: number; y: number; z: number; data: string }>('SELECT * FROM things')) {
       const t = JSON.parse(r.data) as Thing; if (t.k === 'furnace') this.renew(t); if (t.k === 'crate') t.s = Array.from({ length: CRATE_SIZE }, (_, i) => cleanStack(t.s[i])); this.things.set(key(r.x, r.y, r.z), t);
     }
@@ -112,15 +113,25 @@ export class Survival {
     return true;
   }
 
-  /** Every change of blocks in survival: water and lava next to it start to run. */
+  /** Every change of blocks in survival: water and lava next to it start to run, sand falls, leaves lose their tree. */
   private commit(by: number, seq: number, e: number[], log = true): string | null {
-    const why = this.host.commit(by, seq, e, log); if (!why) for (let i = 0; i < e.length; i += 5) this.flow.wake(e[i], e[i + 1], e[i + 2]);
+    const why = this.host.commit(by, seq, e, log); if (!why) for (let i = 0; i < e.length; i += 5) { this.flow.wake(e[i], e[i + 1], e[i + 2]); this.falling.wake(e[i], e[i + 1], e[i + 2], e[i + 3], this.time); }
     return why;
   }
   private run(id: number): void {
     const l = this.flow.step(id); if (!l.length) return;
     if (this.commit(0, 0, l.flatMap(q => [q.x, q.y, q.z, q.from, q.to]), false)) return;
     for (const q of l) if (q.from !== AIR && defOf(q.from).kind !== 'liquid') for (const s of dropsOf(q.from, null, Math.random)) this.pop(q.x, q.y, q.z, s);        // washed away
+  }
+  /** Sand falls, or leaves go. What broke on the way lies on the ground; of the leaves only what else they give. */
+  private fall(l: Edit[]): void {
+    if (!l.length || this.commit(0, 0, l.flatMap(q => [q.x, q.y, q.z, q.from, q.to]), false)) return;
+    for (const q of l) if (q.from !== AIR && !isLoose(q.from) && defOf(q.from).kind !== 'liquid') for (const s of dropsOf(q.from, null, Math.random)) if (!s[0].endsWith('_leaves')) this.pop(q.x, q.y, q.z, s);
+  }
+  /** Is somebody in this block? Sand never falls on people. */
+  private somebody(x: number, y: number, z: number): boolean {
+    for (const b of this.bodies.values()) { const p = this.host.place(b.id); if (p && !b.me.dead && Math.abs(p[0] - x - .5) < .85 && Math.abs(p[2] - z - .5) < .85 && p[1] < y + 1 && p[1] + 1.8 > y + .01) return true; }
+    return false;
   }
   /** Something comes out of a block that is gone, and lies on the ground. */
   private pop(x: number, y: number, z: number, s: Stack): void { this.drop(x + .3 + Math.random() * .4, y + .3, z + .3 + Math.random() * .4, s, 0, .3); }
@@ -369,6 +380,7 @@ export class Survival {
     for (const b of [...this.bodies.values()]) { b.talk = Math.min(5, b.talk + dt); this.body(b, dt, now); }
     if (n % 2 === 0) { this.pick(now); this.show(); this.night(dt * 2); }
     if (n % 2 === 0) this.run(WATER); if (n % 10 === 0) this.run(LAVA);
+    this.fall(this.falling.drop((x, y, z) => this.somebody(x, y, z))); if (n % 5 === 0) this.fall(this.falling.rot(this.time));
     if (n % 5 === 0) for (const [k, t] of this.things) {
       if (t.k === 'furnace' && t.t && this.time >= t.t) {
         while (t.t && this.time >= t.t) { this.melt(t); t.t = this.works(t) ? t.t + SMELT_SECONDS : 0; }                             // more than one after a night was slept away
@@ -389,6 +401,6 @@ export class Survival {
     for (const k of this.changed) { const [x, y, z] = k.split(',').map(Number), t = this.things.get(k); if (t) this.store.run('INSERT OR REPLACE INTO things VALUES (?, ?, ?, ?)', x, y, z, JSON.stringify(t)); else this.store.run('DELETE FROM things WHERE x = ? AND y = ? AND z = ?', x, y, z); }
     this.changed.clear();
     for (const b of this.bodies.values()) if (b.dirty) { b.dirty = false; this.store.run('UPDATE players SET life = ? WHERE id = ?', JSON.stringify({ me: b.me, bag: b.bag.s, bed: b.bed }), b.id); }
-    if (all || this.saves % 15 === 0) { this.animals.write(); this.store.setMeta('time', String(this.time)); this.store.setMeta('flow', JSON.stringify(this.flow.list())); this.store.setMeta('ground', JSON.stringify([...this.ground.values()].map(t => [t.x, t.y, t.z, t.s]))); }
+    if (all || this.saves % 15 === 0) { this.animals.write(); this.store.setMeta('time', String(this.time)); this.store.setMeta('flow', JSON.stringify(this.flow.list())); this.store.setMeta('falling', JSON.stringify(this.falling.list())); this.store.setMeta('ground', JSON.stringify([...this.ground.values()].map(t => [t.x, t.y, t.z, t.s]))); }
   }
 }

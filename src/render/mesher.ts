@@ -127,6 +127,14 @@ export function meshPadded(cells: Uint16Array, light: Uint8Array, sx: number, sy
       if (part >= 0) { layer = part; shine = 0; }
       else if (def.kind === 'sign') layer = d === [5, 0, 4, 1][cell >> 10 & 3] ? SIGN_LAYERS[cell >> 13 & 7] : SIGN_WOOD;     // the picture only in front
       if (def.kind === 'door' && axis !== 1 && cell >> 12 & 1) layer = layers[0];              // the half with the window
+      let flip = mirror;
+      if (def.kind === 'door' && axis !== 1) {                          // the picture has its handle on the right: turn it over where the hinge is on that side
+        const f = cell >> 10 & 3, handle = cell >> 13 & 1 ? f : f + (cell >> 14 & 1 ? 3 : 1) & 3, right = axis === 2 ? (up ? 1 : 3) : up ? 0 : 2;
+        if ((right ^ handle) & 1) {                                     // the narrow edges: hinges on one, the lock on the other
+          const k = axis === 0 ? 2 : 0, mid = (b[k] + b[k + 3]) / 2, tu = (axis === 0) === up ? 16 - mid : mid;
+          flip = (tu > 8) !== ([1, 3, 0, 0, 2, 0][d] === handle);
+        } else flip = (handle ^ right) === 2;
+      }
       if (def.kind === 'moss') { layer = layers[0]; if (id === MOSS) shine = 0; }              // the cushion is lit like stone, only its stalks shine
       if (def.kind === 'bed') {
         const f = cell >> 10 & 3, head = cell >> 12 & 1;
@@ -157,7 +165,7 @@ export function meshPadded(cells: Uint16Array, light: Uint8Array, sx: number, sy
         if (axis === 1) { tu = q[0]; tv = up ? q[2] : 16 - q[2]; }
         else { tu = axis === 0 ? (up ? 16 - q[2] : q[2]) : up ? q[0] : 16 - q[0]; tv = 16 - q[1]; }
         for (let r = 0; r < turn + spin; r++) [tu, tv] = [tv, 16 - tu];
-        if (mirror) tu = 16 - tu;
+        if (flip) tu = 16 - tu;
         pa[k] = (x * 16 + q[0]) | (y * 16 + q[1]) << 9 | (z * 16 + q[2]) << 18 | d << 27;
         pb[k] = layer | tu << 10 | tv << 15 | shine << 20 | sky[k] << 21;
       }

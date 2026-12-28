@@ -9,6 +9,7 @@ import type { Extras, Lying } from './render/renderer.ts';
 import { ANIMALS } from './sim/animals.ts';
 import { Bag, CRATE, HAND, type Op } from './sim/bag.ts';
 import { trade } from './sim/trade.ts';
+import { isLoose } from './sim/falling.ts';
 import { digTime, FIRE, gives, itemOf, labelOf, MELT, MIX, READY, type Slot } from './sim/items.ts';
 import type { Intent } from './sim/player.ts';
 import { TUNE } from './sim/player.ts';
@@ -105,7 +106,10 @@ export class Life {
   private setClock(at: number): void { this.clockAt = at; this.clockWhen = performance.now(); }
   private health(): void { this.hud.health(this.me, this.g.net!.world.name, this.grave); }
   /** Blocks somebody else changed near you make a sound. */
-  others(e: number[]): void { if (e.length > 12) return; const w = this.g.world; for (let i = 0; i < e.length; i += 4) if (w.ready(e[i], e[i + 2])) { const was = w.get(e[i], e[i + 1], e[i + 2]); if (defOf(was).kind === 'liquid' || defOf(e[i + 3]).kind === 'liquid') continue; if (idOf(was) !== idOf(e[i + 3])) { this.sound(e[i + 3] ? 'put' : 'dig', e[i], e[i + 1], e[i + 2]); return; } } }
+  others(e: number[]): void {
+    if (e.length > 12) return; const w = this.g.world;
+    for (let i = 0; i < e.length; i += 4) if (isLoose(e[i + 3]) && w.ready(e[i], e[i + 2]) && w.get(e[i], e[i + 1] - 1, e[i + 2]) === 0) return;              // still falling: it is heard when it lands
+    for (let i = 0; i < e.length; i += 4) if (w.ready(e[i], e[i + 2])) { const was = w.get(e[i], e[i + 1], e[i + 2]); if (defOf(was).kind === 'liquid' || defOf(e[i + 3]).kind === 'liquid') continue; if (idOf(was) !== idOf(e[i + 3])) { this.sound(e[i + 3] ? 'put' : 'dig', e[i], e[i + 1], e[i + 2]); return; } } }
 
   // ---------- the bag ----------
   redraw(): void { this.window.show(this.g.ui.screen === 'bag'); if (this.g.ui.screen === 'trade') this.stall.show(); this.g.ui.slots(this.bag.s.slice(0, 9), this.g.slot, this.named); this.named = false; }

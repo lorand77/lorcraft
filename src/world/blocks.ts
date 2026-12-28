@@ -175,12 +175,15 @@ export const PROPS: Record<Kind, [string, readonly string[]][]> = {
   chair: [FACE],                                      // facing: where you look when you sit on it
   rail: [['shape', ['ns', 'ew', 'ne', 'se', 'sw', 'nw']]],
 };
+/** Leaves somebody put there: they stay when a tree beside them is cut (sim/falling.ts). */
+const LEAF_PROPS: [string, readonly string[]][] = [['placed', ['no', 'yes']]];
+const propsOf = (d: BlockDef): [string, readonly string[]][] => d.name.endsWith('_leaves') ? LEAF_PROPS : PROPS[d.kind];
 const bitsFor = (n: number): number => Math.ceil(Math.log2(n));
 
 /** Value (index) of one named property of a cell. */
 export function prop(cell: number, name: string): number {
   let s = stateOf(cell);
-  for (const [n, vals] of PROPS[defOf(cell).kind]) {
+  for (const [n, vals] of propsOf(defOf(cell))) {
     const b = bitsFor(vals.length), v = s & ((1 << b) - 1);
     if (n === name) return v;
     s >>= b;
@@ -189,7 +192,7 @@ export function prop(cell: number, name: string): number {
 }
 export function withProp(cell: number, name: string, value: number): number {
   let shift = ID_BITS;
-  for (const [n, vals] of PROPS[defOf(cell).kind]) {
+  for (const [n, vals] of propsOf(defOf(cell))) {
     const b = bitsFor(vals.length);
     if (n === name) return (cell & ~(((1 << b) - 1) << shift)) | (value << shift);
     shift += b;
@@ -199,7 +202,7 @@ export function withProp(cell: number, name: string, value: number): number {
 
 /** "oak_stairs[facing=north,half=top]": how cells are written in design files. */
 export function cellToText(cell: number): string {
-  const d = defOf(cell), ps = d.kind === 'liquid' && !stateOf(cell) ? [] : PROPS[d.kind];
+  const d = defOf(cell), ps = !stateOf(cell) && (d.kind === 'liquid' || d.kind === 'cube') ? [] : propsOf(d);
   return ps.length ? `${d.name}[${ps.map(([n, v]) => `${n}=${v[prop(cell, n)] ?? v[0]}`).join(',')}]` : d.name;
 }
 export function textToCell(text: string): number {
@@ -207,7 +210,7 @@ export function textToCell(text: string): number {
   if (!m) throw new Error(`Bad block text: ${text}`);
   let cell = makeCell(blockId(m[1]));
   for (const part of m[2] ? m[2].split(',') : []) {
-    const [n, v] = part.split('='), p = PROPS[defOf(cell).kind].find(q => q[0] === n), i = p ? p[1].indexOf(v) : -1;
+    const [n, v] = part.split('='), p = propsOf(defOf(cell)).find(q => q[0] === n), i = p ? p[1].indexOf(v) : -1;
     if (i < 0) throw new Error(`Bad block text: ${text}`);
     cell = withProp(cell, n, i);
   }
@@ -218,7 +221,7 @@ export function textToCell(text: string): number {
 export function validCell(cell: number): boolean {
   if (!Number.isInteger(cell) || cell < 0 || cell > 65535 || !BLOCKS[cell & ID_MASK]) return false;
   let s = stateOf(cell);
-  for (const [, vals] of PROPS[defOf(cell).kind]) { const b = bitsFor(vals.length); if ((s & ((1 << b) - 1)) >= vals.length) return false; s >>= b; }
+  for (const [, vals] of propsOf(defOf(cell))) { const b = bitsFor(vals.length); if ((s & ((1 << b) - 1)) >= vals.length) return false; s >>= b; }
   return s === 0;
 }
 
