@@ -59,7 +59,7 @@ export class Ui {
   private readonly nameBox = el('input', { placeholder: 'Name, for example "small house"', maxLength: 48 }); private readonly site = el('select');
   private readonly boxText = el('p'); private readonly saveButton = el('button', { textContent: 'Save design', className: 'main' });
   private readonly saved = el('div', { className: 'list' }); private readonly clear = el('input', { type: 'checkbox', checked: true });
-  private box: [number, number, number] | null = null; private names: string[] = []; private nameTimer = 0; private overwrite = '';
+  private box: [number, number, number] | null = null; private names: string[] = []; private readonly kinds = new Map<string, string>(); private nameTimer = 0; private overwrite = '';
   private readonly a: UiActions;
 
   constructor(a: UiActions) {
@@ -184,7 +184,9 @@ export class Ui {
   }
   private async doSave(): Promise<void> {
     const n = fileName(this.nameBox.value);
-    if (this.names.includes(n) && this.overwrite !== n) { this.overwrite = n; this.saveButton.textContent = `Replace "${n}"?`; return; }
+    if (this.names.includes(n) && this.overwrite !== n) { this.overwrite = n; 
+      const label = (id: string): string => SITES.find(s => s.id === id)?.label ?? id, was = this.kinds.get(n), other = was !== undefined && was !== this.site.value;      // the kind may still be set from the design before
+      this.saveButton.textContent = other ? `Replace "${n}" and change it from "${label(was)}" to "${label(this.site.value)}"?` : `Replace "${n}"?`; return; }
     this.saveButton.disabled = true;
     try { this.note(await this.a.save(n, this.site.value)); } catch (e) { this.note((e as Error).message, true); }
     this.refreshSave(); await this.refreshList();
@@ -192,7 +194,7 @@ export class Ui {
   private async refreshList(): Promise<void> {
     try {
       const list = await this.a.list();
-      this.names = list.map(d => d.name);
+      this.names = list.map(d => d.name); this.kinds.clear(); for (const d of list) this.kinds.set(d.name, d.site);
       this.saved.replaceChildren(...list.map(d => el('button', { onclick: () => void this.a.load(d.name, this.clear.checked).catch(e => this.note((e as Error).message, true)) },
         el('b', { textContent: d.name }), ` ${d.size[0]} × ${d.size[2]}, ${d.size[1]} high${d.by ? `, by ${d.by}` : ''}`)));
       if (!list.length) this.saved.textContent = 'No designs saved yet.';

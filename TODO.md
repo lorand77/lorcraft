@@ -12,8 +12,6 @@ From the owner's testing on 27 December. "Proposed" means the owner has not said
 6. Leaves fall away when the trunk is gone (proposed). Now they stay in the air.
 7. Sand and gravel fall (proposed). Now they stay in the air.
 8. Try the game on real phones: iPhone (Safari) and Android (Chrome). Speed, memory, touch buttons, "Add to Home Screen".
-20. **world** The owner's `long-house` and `square-house` still have the cobblestone chimney in the back corner (the owner: probably better without).
-    Their front row has two grass blocks beside the path: green spots in desert villages. Empty cells there would keep the ground that is there.
 
 ## Later
 

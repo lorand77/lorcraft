@@ -112,6 +112,8 @@ def play(page):
     check("design saved as a file", "zoes-test-house" in names, names)
     page.click("text=Save design"); wait(150)
     check("saving over a design asks first", page.locator('text=Replace "zoes-test-house"?').count() == 1)
+    kind = page.locator("select").first; was = kind.input_value(); kind.select_option("other"); page.click("text=Save design"); wait(150); shot("6b-other-kind")
+    check("and says so when its kind would change", page.locator('text=and change it from').count() == 1); kind.select_option(was)
     kb.press("Escape"); wait(300)
     if not g("game.controls.locked"):
         page.click("text=Play"); wait(300)
