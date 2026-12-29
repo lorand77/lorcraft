@@ -3,9 +3,9 @@
 // Every face is 4 corners of 2 numbers each:
 //   a: x | y << 9 | z << 18 (1/16 block inside the section, 0..256) | direction << 27 | corner brightness << 30
 //   b: texture | u << 10 | v << 15 (1/16 of the texture, 0..16) | glow << 20 | daylight << 21 | lamp light << 26 (both 0..30)
-import { BLOCKS, blockId, CROPS, defOf, idOf, isCrop, OPAQUE, SIGNS } from '../world/blocks.ts';
+import { BLOCKS, blockId, CROPS, defOf, idOf, isCrop, OPAQUE, POTTED, SIGNS } from '../world/blocks.ts';
 import { DAY, STOPS } from '../world/light.ts';
-import { boxesOf, LIQUID_HIGH, type Box } from '../world/shapes.ts';
+import { boxesOf, drawnBoxes, LIQUID_HIGH, type Box } from '../world/shapes.ts';
 import { cellIndex, type World } from '../world/world.ts';
 import { layerOf } from './textures.ts';
 
@@ -52,7 +52,9 @@ const ROWS = [[0, 4, 16, 4], [16, 4, 0, 4], [0, 12, 16, 12], [16, 12, 0, 12], [4
 const AGES = new Map(CROPS.map(n => [blockId(n), [0, 0, 1, 1, 2, 2, 2, 3].map(s => layerOf(`${n}_${s}`))]));
 const IS_LEAF = BLOCKS.map(b => b.name.endsWith('_leaves'));
 // Ice is drawn solid: see-through faces are not sorted within a section, and its dark underside showed through the top.
-const IS_BLEND = BLOCKS.map(b => b.name === 'water');
+const IS_BLEND = BLOCKS.map(b => b.name === 'water' || /_glass(_pane)?$/.test(b.name));
+/** What stands in a flower pot, smaller. */
+const POT_CROSS = [[3, 3, 13, 13], [13, 13, 3, 3], [3, 13, 13, 3], [13, 3, 3, 13]], IN_POT = POTTED.map(n => n === 'none' ? 0 : layerOf(n));
 /** Things that don't fill their cell and are no wall of a tank: under water nobody sees the water end at them. */
 const SOAKS = BLOCKS.map(b => !['cube', 'log', 'liquid', 'pane', 'door'].includes(b.kind));
 
@@ -74,6 +76,11 @@ function closed(boxes: readonly Box[], d: number): boolean {
   const a = d >> 1, u = a === 0 ? 1 : 0, v = a === 2 ? 1 : 2; let area = 0;
   for (const b of boxes) if (d & 1 ? b[a] === 0 : b[a + 3] === 16) area += (b[u + 3] - b[u]) * (b[v + 3] - b[v]);
   return area >= 256;
+}
+/** Does another box of the same block lie against this whole side? Then nobody may see it through coloured glass. */
+function between(boxes: readonly Box[], b: Box, d: number): boolean {
+  const a = d >> 1, u = a === 0 ? 1 : 0, v = a === 2 ? 1 : 2;
+  return boxes.some(o => o !== b && (d & 1 ? o[a + 3] === b[a] : o[a] === b[a + 3]) && o[u] <= b[u] && o[u + 3] >= b[u + 3] && o[v] <= b[v] && o[v + 3] >= b[v + 3]);
 }
 /** Which face of moss is drawn: the one away from what it grows on (floor, ceiling, north, east, south, west). */
 const MOSS_FACE = [2, 3, 4, 1, 5, 0];
@@ -115,7 +122,12 @@ export function meshPadded(cells: Uint16Array, light: Uint8Array, sx: number, sy
       if (defOf(cell).kind === 'plant') continue;                       // worms and moss also lie flat: only threads and stalks stand out like this
     }
     const id = idOf(cell), def = defOf(cell), out = IS_BLEND[id] ? blend : solid, layers = LAYER[id];
-    const boxes: readonly Box[] = boxesOf(cell, near), full = boxes.length === 1 && def.kind !== 'liquid' && isFull(boxes[0]);
+    if (def.kind === 'pot' && cell >> 10) {
+      const l = lit[here], e = IN_POT[cell >> 10 & 15] | (l >> 4) << 22 | (l & 15) << 27;
+      for (const [x0, z0, x1, z1] of POT_CROSS) for (const [q, r, u, v] of [[x0, z0, 0, 16], [x1, z1, 16, 16], [x1, z1, 16, 0], [x0, z0, 0, 0]])
+        solid.push((x * 16 + q | (y * 16 + 16 - v * 3 / 4) << 9 | (z * 16 + r) << 18 | 2 << 27 | 3 << 30) >>> 0, (e | u << 10 | v << 15) >>> 0);
+    }
+    const boxes: readonly Box[] = drawnBoxes(cell, near), clear = def.kind === 'pane' && IS_BLEND[id], full = boxes.length === 1 && def.kind !== 'liquid' && isFull(boxes[0]);
     const wx = sx * 16 + x, wy = sy * 16 + y, wz = sz * 16 + z;
     let shut = 0; if (STOPS[cell] === 15 && !OPAQUE[cell]) for (let d = 0; d < 6; d++) if (closed(boxes, d)) shut |= 1 << d;       // stairs and slabs: no light from behind these sides
     const slope = def.kind === 'liquid' && boxes[0][4] < 16; if (slope) corners(here, id);
@@ -130,9 +142,11 @@ export function meshPadded(cells: Uint16Array, light: Uint8Array, sx: number, sy
         const c = pad[here + STEP[d]];
         if (OPAQUE[c]) continue;
         if (idOf(c) === id && (full ? !IS_LEAF[id] && !OPAQUE[cell] : def.kind === 'liquid')) continue;   // no walls inside glass, ice and water; but two slabs in one place show theirs beside a single one
+        if ((clear || def.kind === 'carpet') && idOf(c) === id) continue;
         if (id === WATER && idOf(c) === ICE) continue;                      // the ice shows its own side
         if (id === WATER && SOAKS[idOf(c)] && (idOf(pad[here + P * P]) === WATER || idOf(pad[here + STEP[d] + P * P]) === WATER)) continue;      // deep under water there is no air around stairs and chairs
       }
+      if (clear && between(boxes, b, d)) continue;
       // corner darkening: blocks around the corner, in front of the face (or beside it for faces inside the block)
       const base = here + (flush ? STEP[d] : 0), u = axis === 0 ? 2 : 0, v = axis === 1 ? 2 : 1;   // the two axes along the face
       const su = u === 0 ? 1 : P, sv = v === 1 ? P * P : P;

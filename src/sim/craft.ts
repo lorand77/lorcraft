@@ -1,5 +1,5 @@
 // The recipes. A grid of 3 x 3 (2 x 2 without a workbench): the shape counts, not where in the grid it is.
-import { BLOCKS, WOOD_IDS } from '../world/blocks.ts';
+import { BLOCKS, COLOURS, WOOD_IDS } from '../world/blocks.ts';
 import { itemOf, PIECES, SHIELDS, SUITS, TIERS, TOOLS, usesOf, type Slot, type Stack } from './items.ts';
 
 export interface Recipe {
@@ -8,7 +8,9 @@ export interface Recipe {
   out: Stack;
 }
 /** #name = any of these. */
-const GROUPS: Record<string, string[]> = { '#planks': WOOD_IDS.map(w => `${w}_planks`), '#cloth': BLOCKS.filter(b => b.name.endsWith('_cloth')).map(b => b.name) };
+const GROUPS: Record<string, string[]> = { '#planks': WOOD_IDS.map(w => `${w}_planks`), '#cloth': BLOCKS.filter(b => b.name.endsWith('_cloth')).map(b => b.name), '#slabs': WOOD_IDS.map(w => `${w}_slab`) };
+/** What such a group is called. */
+export const GROUP_NAMES: Record<string, string> = { '#planks': 'planks', '#cloth': 'cloth', '#slabs': 'wooden slab' };
 export const groupOf = (want: string): string[] => GROUPS[want] ?? [want];
 export const is = (id: string | undefined, want: string): boolean => id !== undefined && (GROUPS[want]?.includes(id) ?? id === want);
 
@@ -25,6 +27,7 @@ shape(['stick', 4], ['P', 'P'], { P: '#planks' });
 shape(['workbench', 1], ['PP', 'PP'], { P: '#planks' });
 shape(['furnace', 1], ['CCC', 'C C', 'CCC'], { C: 'cobblestone' });
 shape(['crate', 1], ['PPP', 'P P', 'PPP'], { P: '#planks' });
+shape(['barrel', 1], ['PSP', 'P P', 'PSP'], { P: '#planks', S: '#slabs' });
 shape(['torch', 4], ['o', '/'], { o: 'coal', '/': 'stick' });
 shape(['ladder', 3], ['/ /', '///', '/ /'], { '/': 'stick' });
 shape(['bed', 1], ['WWW', 'PPP'], { W: '#cloth', P: '#planks' });
@@ -33,6 +36,7 @@ shape(['rail', 16], ['I I', 'I/I', 'I I'], { I: 'iron_ingot', '/': 'stick' });
 shape(['bucket', 1], ['I I', ' I '], { I: 'iron_ingot' });
 shape(['bell', 1], [' / ', 'CCC', 'C C'], { C: 'copper_ingot', '/': 'stick' });
 shape(['lantern', 2], [' C ', 'GTG', ' C '], { C: 'copper_ingot', G: 'glass_pane', T: 'torch' });
+shape(['chain', 4], ['I', 'I'], { I: 'iron_ingot' }); shape(['flower_pot', 1], ['B B', ' B '], { B: 'bricks' });
 shape(['sign', 3], ['PPP', 'PPP', ' / '], { P: '#planks', '/': 'stick' });
 for (const m of ['cobblestone', 'stone_bricks']) shape([`${m}_wall`, 6], ['MMM', 'MMM'], { M: m });
 for (const t of TIERS) if (t.id !== 'tipped') {
@@ -50,7 +54,7 @@ for (const s of SUITS) {                                                       /
 for (const m of ['copper', 'iron', 'gold', 'silver', 'nickel', 'steel', 'nickel_steel']) { shape([`${m}_block`, 1], ['MMM', 'MMM', 'MMM'], { M: `${m}_ingot` }); mix([`${m}_ingot`, 9], `${m}_block`); }
 for (const m of ['coal', 'emerald', 'diamond']) { shape([`${m}_block`, 1], ['MMM', 'MMM', 'MMM'], { M: m }); mix([m, 9], `${m}_block`); }
 shape(['bow', 1], ['/ ', 'L/', '/ '], { '/': 'stick', L: 'leather' }); shape(['arrow', 6], ['S', '/', 'F'], { S: 'cobblestone', '/': 'stick', F: 'feather' });
-shape(['bread', 1], ['WWW'], { W: 'wheat' });
+shape(['bread', 1], ['WWW'], { W: 'wheat' }); shape(['hay_bale', 1], ['WWW', 'WWW', 'WWW'], { W: 'wheat' }); mix(['wheat', 9], 'hay_bale');
 // building
 const four = (out: Stack, from: string): void => shape(out, ['MM', 'MM'], { M: from });
 four(['stone_bricks', 4], 'stone'); four(['sandstone', 1], 'sand'); four(['sandstone_bricks', 4], 'sandstone'); four(['roof_tiles', 4], 'bricks'); four(['thatch', 1], 'tall_grass'); four(['thatch', 2], 'reeds');
@@ -64,7 +68,11 @@ for (const b of BLOCKS) if (b.kind === 'stairs' || b.kind === 'slab') {
 const dye = (c: string, ...from: string[]): void => mix([`${c}_cloth`, 1], 'white_cloth', ...from);
 dye('red', 'red_flower'); dye('yellow', 'yellow_flower'); dye('blue', 'blue_flower'); dye('orange', 'red_flower', 'yellow_flower'); dye('green', 'blue_flower', 'yellow_flower');
 dye('purple', 'red_flower', 'blue_flower'); dye('black', 'coal'); dye('brown', 'dry_bush');
+mix(['grey_cloth', 2], 'white_cloth', 'black_cloth'); mix(['light_blue_cloth', 2], 'white_cloth', 'blue_cloth');
 dye('orange', 'orange_flower'); dye('purple', 'purple_flower'); dye('pink', 'pink_flower'); dye('red', 'red_mushroom');
+for (const c of COLOURS) {                                                    // the cloth gives its colour to the glass
+  shape([`${c}_carpet`, 3], ['CC'], { C: `${c}_cloth` }); shape([`${c}_glass`, 8], ['GGG', 'GCG', 'GGG'], { G: 'glass', C: `${c}_cloth` }); shape([`${c}_glass_pane`, 16], ['GGG', 'GGG'], { G: `${c}_glass` });
+}
 
 // ---------- mending ----------
 const MENDS = new Map<string, string>([...TIERS.flatMap(t => TOOLS.map((k): [string, string] => [`${t.id}_${k}`, t.from])), ...SUITS.flatMap(s => PIECES.map((p): [string, string] => [`${s.id}_${p.id}`, s.from])), ...SHIELDS.map((s): [string, string] => [s.id, s.from])]);

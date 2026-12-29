@@ -1,6 +1,6 @@
 // Everything you can carry: every block, and tools, metals, food... Used by the server (which decides) and the browser.
 // Items are stored by name, so this list may change freely; only renaming needs care once the real world exists.
-import { BLOCKS, blockId, defOf, idOf, isCrop, isFarmland, prop, RIPE, WOOD_IDS } from '../world/blocks.ts';
+import { BLOCKS, blockId, defOf, idOf, isCrop, isFarmland, POTTED, prop, RIPE, WOOD_IDS } from '../world/blocks.ts';
 
 /** Name, how many, and for tools how worn it is. */
 export type Stack = [id: string, n: number, wear?: number];
@@ -77,17 +77,20 @@ export const labelOf = (s: Stack): string => ITEMS.get(s[0])?.label ?? s[0];
 interface Hard { hard: number; tool: ToolKind | null; need: number }
 const HARD: Hard[] = BLOCKS.map(b => {
   const n = b.name, h = (hard: number, tool: ToolKind | null = null, need = -1): Hard => ({ hard, tool, need });
-  if (b.kind === 'plant' || b.kind === 'torch' || b.kind === 'moss' || b.kind === 'lily') return h(0);
+  if (b.kind === 'plant' || b.kind === 'torch' || b.kind === 'moss' || b.kind === 'lily' || b.kind === 'pot') return h(0);
   if (/^(dirt|sand|gravel|clay|snow|grass|path|scorched_earth|farmland|wet_farmland)$/.test(n)) return h(0.5, 'shovel');
   if (n.endsWith('_leaves') || n === 'thatch' || n === 'ivy') return h(0.25, 'axe');
-  if (n === 'glass' || n === 'glass_pane') return h(0.3);
+  if (n.endsWith('glass') || n.endsWith('glass_pane')) return h(0.3);
+  if (b.kind === 'carpet') return h(0.15);
+  if (b.kind === 'chain') return h(2, 'pickaxe', 0);
+  if (n === 'hay_bale') return h(0.5, 'hoe');
   if (n.endsWith('_cloth') || n === 'bed') return h(0.6);
   if (n === 'cactus' || n === 'ladder' || n === 'grave') return h(0.4);
   if (n === 'lantern') return h(0.5);
   if (n === 'bell') return h(2, 'pickaxe', 0);
   if (n === 'rail') return h(0.4, 'pickaxe');
   if (n === 'ice') return h(0.5, 'pickaxe');
-  if (b.group === 'Wood' || n === 'sign' || n === 'crate' || n === 'bookshelf' || n === 'workbench') return h(1.4, 'axe');
+  if (b.group === 'Wood' || n === 'sign' || n === 'crate' || n === 'barrel' || n === 'bookshelf' || n === 'workbench') return h(1.4, 'axe');
   if (n === 'obsidian') return h(25, 'pickaxe', 3);
   if (/^(gold|emerald|diamond|aluminium)_ore$/.test(n)) return h(2.6, 'pickaxe', 3);
   if (/^(iron|copper|silver|nickel)_ore$/.test(n)) return h(2.4, 'pickaxe', 1);
@@ -123,6 +126,7 @@ export function dropsOf(cell: number, held: Slot, chance: () => number): Stack[]
   }
   if (n === 'coal_ore') return [['coal', 1 + Math.floor(chance() * 2)]];
   if (n === 'emerald_ore' || n === 'diamond_ore') return [[n.slice(0, -4), 1]];
+  if (d.kind === 'pot') { const i = prop(cell, 'holds'); return i ? [[n, 1], [POTTED[i], 1]] : [[n, 1]]; }
   if (n === 'berry_bush') return [['berries', 2], [n, 1]];
   if (n === 'bare_bush') return [['berry_bush', 1]];
   if (d.kind === 'slab' && prop(cell, 'part') === 2) return [[n, 2]];

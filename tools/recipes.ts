@@ -1,10 +1,10 @@
 // Writes docs/recipes.md from the real recipes, so the two never differ. Run: npm run recipes
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { RECIPES } from '../src/sim/craft.ts';
+import { GROUP_NAMES, RECIPES } from '../src/sim/craft.ts';
 import { ALLOYS, FUEL, itemOf, SMELT } from '../src/sim/items.ts';
 
-const name = (id: string): string => id === '#planks' ? 'any planks' : id === '#cloth' ? 'any cloth' : itemOf(id)!.label.toLowerCase();
+const name = (id: string): string => GROUP_NAMES[id] ? `any ${GROUP_NAMES[id]}` : itemOf(id)!.label.toLowerCase();
 const made = (id: string, n: number): string => `**${itemOf(id)!.label}**${n > 1 ? ` (${n})` : ''}`;
 const small: string[] = [], big: string[] = [], mix: string[] = [];
 for (const r of RECIPES) {

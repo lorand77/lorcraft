@@ -156,6 +156,17 @@ def play(page):
     page.evaluate("""async () => { const { textToCell } = await import('/src/world/blocks.ts'); const w = window.game.world;
       for (let x = 0; x < 5; x++) for (let y = 64; y < 67; y++) w.set(40 + x, y, -40, textToCell(`stone_bricks_slab[part=${x === 1 && y === 66 ? 'bottom' : x === 3 && y === 66 ? 'top' : 'double'}]`)); }""")
     go(43.2, 65.2, -37.2); look(-.45, -.05); wait(350); shot("14-half-blocks")
+    # the blocks for the owner's designs (29 December): glass, panes, carpet and cloth in twelve colours, barrels, hay, chains, pots, stairs and slabs
+    page.evaluate("""async () => { const { textToCell, COLOURS, POTTED } = await import('/src/world/blocks.ts'); const w = window.game.world, set = (x, y, z, t) => w.set(60 + x, y, -40 + z, textToCell(t));
+      COLOURS.forEach((c, i) => { set(i, 67, -4, `${c}_glass`); set(i, 66, -4, `${c}_cloth`); set(i, 64, 2, `${c}_carpet`); set(i, 64, -1, `${c}_glass_pane`); set(i, 65, -1, `${c}_glass_pane`); });
+      for (let x = 0; x < 3; x++) for (let y = 0; y < 3; y++) set(14 + x, 64 + y, -2, 'red_glass_pane'); set(13, 64, -2, 'stone'); set(17, 64, -2, 'stone');
+      set(14, 64, -1, 'blue_glass_pane'); set(14, 65, -1, 'blue_glass_pane');
+      set(14, 64, 1, 'barrel'); set(15, 64, 1, 'barrel[axis=x]'); set(16, 64, 1, 'barrel[axis=z]'); set(18, 64, 1, 'hay_bale'); set(19, 64, 1, 'hay_bale[axis=x]'); set(18, 65, 1, 'hay_bale[axis=z]');
+      ['stone', 'plaster', 'plaster_ochre'].forEach((m, i) => { set(19 + i * 2, 64, -2, `${m}_stairs[facing=north]`); set(20 + i * 2, 64, -2, `${m}_slab`); });
+      for (let x = 21; x < 25; x++) set(x, 67, 1, 'oak_planks'); for (const y of [65, 66]) set(21, y, 1, 'chain'); set(21, 64, 1, 'lantern[hang=ceiling]'); set(23, 66, 1, 'chain[axis=x]'); set(24, 66, 1, 'chain[axis=z]');
+      POTTED.forEach((n, i) => { set(i, 64, 4, 'oak_planks'); set(i, 65, 4, `flower_pot[holds=${n}]`); }); }""")
+    go(66, 66.2, -31); look(0, -.22); wait(400); shot("15-new-blocks"); go(79, 66, -34.5); look(0, -.2); wait(400); shot("15-new-blocks-2"); go(63, 65, -33.2); look(-.1, -.35); wait(350); shot("15-pots")
+    run("game.ui.show('blocks')"); wait(200); page.locator("#blocks h3:text-is('Colours'), h3:text-is('Colours')").first.scroll_into_view_if_needed(); wait(200); shot("15-picker"); run("game.ui.show('none')"); wait(100)
     go(-41.5, 65, -42.2); look(-.35, -.1); wait(300); shot("11-close")            # square pixels must be crisp here
     go(lo[0] + 14, 72, lo[2] + 16); look(-.75, -.42); wait(500); shot("9-house")
     n = g("(async () => { let n = 0; const t = performance.now(); while (performance.now() - t < 2000) { await new Promise(requestAnimationFrame); n++; } return n / 2; })()")

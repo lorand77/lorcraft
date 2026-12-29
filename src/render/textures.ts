@@ -455,10 +455,30 @@ function makeAll(): Map<string, Img> {
   for (const [m, c] of [['steel', [132, 150, 178]], ['nickel_steel', [120, 184, 170]]] as [string, RGB][]) T.set(`${m}_block`, metal(`${m}_block`, c));
   for (const [m, c] of metals) { T.set(`${m}_ore`, ore(`${m}_ore`, c)); T.set(`${m}_block`, metal(`${m}_block`, m === 'iron' ? [204, 204, 206] : c)); }
   const cloth: [string, RGB][] = [['white', [232, 232, 230]], ['black', [38, 38, 42]], ['red', [172, 46, 42]], ['orange', [222, 126, 44]], ['yellow', [236, 198, 66]],
-    ['green', [84, 134, 56]], ['blue', [54, 84, 158]], ['purple', [118, 62, 146]], ['brown', [112, 76, 48]], ['pink', [226, 142, 172]]];
+    ['green', [84, 134, 56]], ['blue', [54, 84, 158]], ['purple', [118, 62, 146]], ['brown', [112, 76, 48]], ['pink', [226, 142, 172]], ['grey', [128, 130, 136]], ['light_blue', [122, 178, 220]]];
   for (const [n, c] of cloth) {
     const r = new Rng(n);
     T.set(`${n}_cloth`, each(blank(), (x, y) => mix(shade(c, ((x + y) & 1 ? .93 : 1.04) * r.between(.95, 1.05)), [255, 255, 255], n === 'black' ? .03 : 0)));
+  }
+  // Coloured glass: a dark lead frame, one lead line across, and two shades of glass that one sees through (their alpha; the renderer takes more away).
+  for (const [n, c] of cloth) {
+    const r = new Rng(`${n} glass`), g = blank(), at = 5 + r.int(6);
+    for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+      const lead = x === 0 || y === 0 || x === 15 || y === 15, k = Math.abs(x - y + at - 8) < 1 ? 1.35 : (x > y + 8 - at ? 1.1 : .94) * r.between(.97, 1.03);
+      put(g, x, y, lead ? mix(shade(c, .42), [60, 62, 68], .35) : shade(c, n === 'black' ? k * 1.1 : k * 1.08)); if (!lead) g[px(x, y) + 3] = 190;
+    }
+    T.set(`${n}_glass`, g);
+  }
+  { // barrel: staves with two iron hoops, a lid of boards; hay: straw tied with two strings; flower pot
+    const wood: RGB = [146, 104, 62], hoop: RGB = [92, 94, 102], q = new Rng('barrel');
+    T.set('barrel', each(blank(), (x, y) => { const h = y === 3 || y === 4 || y === 11 || y === 12; return h ? shade(hoop, (y === 3 || y === 11 ? 1.2 : .85) * q.between(.96, 1.04)) : shade(wood, (x % 4 === 3 ? .64 : x % 4 === 0 ? 1.12 : 1) * (y === 0 || y === 15 ? .74 : 1) * q.between(.93, 1.06)); }));
+    T.set('barrel_top', each(blank(), (x, y) => { const d = Math.max(Math.abs(x - 7.5), Math.abs(y - 7.5)); return d > 7 ? shade(wood, .62) : d > 6 ? shade(hoop, x + y < 15 ? 1.2 : .85) : shade(wood, (y % 4 === 1 ? .7 : 1.08) * (x > 5 && x < 10 && y > 5 && y < 10 && (x === 6 || x === 9 || y === 6 || y === 9) ? .72 : 1) * q.between(.93, 1.06)); }));
+    const straw = family([206, 170, 70], .8), h = new Rng('hay');
+    T.set('hay', each(blank(), (x, y) => x === 3 || x === 12 ? shade([150, 62, 40], y & 1 ? 1.1 : .85) : straw[Math.min(5, Math.max(0, (y * 5 + (x >> 2) * 3) % 5 + h.int(2)))]));
+    T.set('hay_top', each(blank(), (x, y) => { const d = Math.max(Math.abs(x - 7.5), Math.abs(y - 7.5)); return x === 3 || x === 12 ? shade([150, 62, 40], y & 1 ? 1.1 : .85) : straw[Math.min(5, (Math.floor(d) & 1 ? 1 : 3) + h.int(3))]; }));
+    const clay: RGB = [176, 98, 64], p = new Rng('pot');
+    T.set('flower_pot', each(blank(), (x, y) => shade(clay, (y === 10 ? 1.22 : y === 12 ? .7 : 1) * (x < 6 ? 1.08 : x > 9 ? .84 : 1) * p.between(.96, 1.04))));
+    T.set('flower_pot_top', each(blank(), (x, y) => { const d = Math.max(Math.abs(x - 7.5), Math.abs(y - 7.5)); return d > 2.6 ? shade(clay, (d > 3.4 ? 1.18 : .8) * p.between(.96, 1.04)) : shade([92, 66, 46], p.between(.8, 1.15)); }));
   }
   drawFields(T); drawItems(T);
   return T;
@@ -559,7 +579,19 @@ function drawItems(T: Map<string, Img>): void {
   set('fur', blob('fur', [118, 98, 82], (x, y) => Math.max(Math.abs(x) / (Math.abs(y) > 3 ? 6.8 : 5), Math.abs(y + Math.sin(x * 2.1)) / 5.8), 34, 1.35));
   { const i = blank(); for (let k = 0; k <= 24; k++) { const q = k / 24, x = 4 + 8 * q, y = 12 - 9 * q * q - 1.5 * q, w = 2.3 * (1 - q) + .5; for (let a = -3; a <= 3; a++) for (let b = -3; b <= 3; b++) if (Math.hypot(a, b) <= w) put(i, Math.round(x + a), Math.round(y + b), shade([240, 232, 208], k < 5 ? .72 : a + b < 0 ? 1.08 : .9)); } set('tusk', i); }
   { const i = blank(); line(i, 4, 12, 11, 5, wood); for (const [x, y] of [[11, 4], [12, 4], [12, 3], [13, 3], [13, 2], [11, 3], [12, 5]]) put(i, x, y, [150, 150, 156]); for (const [x, y] of [[2, 12], [3, 11], [3, 12], [4, 13], [3, 13], [2, 13], [4, 11], [5, 12]]) put(i, x, y, [238, 238, 242]); set('arrow', i); }
-  { const i = blank(); for (let k = 0; k <= 40; k++) { const q = (k / 40 - .5) * 2.7, x = 12.2 - Math.cos(q) * 1 - (1 - Math.cos(q)) * 7.5, y = 7.5 + Math.sin(q) * 6.6; for (const t of [0, 1]) put(i, Math.round(x) - t, Math.round(y), shade([150, 102, 58], t ? .8 : 1.1)); } for (let y = 1; y < 15; y++) if (!i[px(5, y) + 3] && !i[px(4, y) + 3]) put(i, 4, y, [226, 220, 204]); for (let y = 6; y < 10; y++) for (const x of [10, 11, 12]) if (i[px(x, y) + 3]) put(i, x, y, [104, 66, 40]); set('bow', i); }
+  // the bow, and drawn in three steps: the string goes back with an arrow on it, the ends of the wood bend after it
+  for (const [n, back] of [['bow', 0], ['bow_1', 1], ['bow_2', 2.4], ['bow_3', 4]] as const) {
+    const i = blank(), mid = 4 - back, high = 6.6 - back * .16;
+    for (let k = 0; k <= 60; k++) { const q = (k / 60 - .5) * 2.7, x = 12.2 - Math.cos(q) - (1 - Math.cos(q)) * (7.5 + back * .3), y = 7.5 + Math.sin(q) * high; for (const t of [0, 1]) put(i, Math.round(x) - t, Math.round(y), shade([150, 102, 58], t ? .8 : 1.1)); }
+    for (let y = 6; y < 10; y++) for (const x of [10, 11, 12]) if (i[px(x, y) + 3]) put(i, x, y, [104, 66, 40]);
+    const o = edge(i), wood = i;                                          // string and arrow are thin: no dark rim around them
+    const first = Math.ceil(7.5 - high); for (let y = first; y < 16 - first; y++) { const x = Math.round(4 - back * (1 - Math.abs(y - 7.5) / high)); if (!wood[px(x + 1, y) + 3] && !wood[px(x, y) + 3]) put(o, x, y, [226, 220, 204]); }
+    if (back) {
+      const a = Math.round(mid); for (let k = 0; k < 14 && a + k < 16; k++) put(o, a + k, 7, k > 11 ? [150, 150, 156] : shade([176, 134, 84], k & 1 ? .92 : 1.08));
+      for (const k of [1, 2, 3]) for (const y of [6, 8]) put(o, a + k, y, [238, 238, 242]); if (a + 12 < 16) for (const y of [6, 8]) put(o, a + 12, y, [128, 128, 134]);
+    }
+    T.set(`item_${n}`, o);
+  }
   // farming
   { const i = blank(), q = new Rng('seeds'); for (const [x, y] of [[4, 5], [8, 3], [11, 6], [6, 9], [10, 10], [4, 12], [8, 13], [12, 12]]) { const c = shade([172, 150, 78], q.between(.9, 1.15)); put(i, x, y, shade(c, 1.2)); put(i, x + 1, y, c); put(i, x, y + 1, c); put(i, x + 1, y + 1, shade(c, .72)); } set('wheat_seeds', i); }
   { const i = blank(); for (const [x0, x1] of [[4, 2], [6, 5], [8, 8], [10, 11], [12, 14]]) { line(i, 8 + ((x0 - 8) >> 2), 14, x0, 6, k => shade([206, 164, 74], k & 1 ? .9 : 1.05)); for (let k = 0; k < 5; k++) { const x = x0 + Math.round((x1 - x0) * k / 4), y = 6 - k; put(i, x, y, shade([238, 200, 98], k & 1 ? .86 : 1.1)); put(i, x + 1, y, shade([220, 176, 78], k & 1 ? 1 : .8)); } } for (let x = 5; x < 12; x++) if (i[px(x, 10) + 3]) put(i, x, 10, [150, 74, 46]); for (const x of [7, 8, 9]) put(i, x, 10, [150, 74, 46]); set('wheat', i); }

@@ -26,6 +26,13 @@ o
 /
 ```
 
+**Chain** (4): I = iron ingot
+
+```
+I
+I
+```
+
 **Stone bricks** (4): M = stone
 
 ```
@@ -66,6 +73,78 @@ M M
 ```
 M M
 M M
+```
+
+**White carpet** (3): C = white cloth
+
+```
+C C
+```
+
+**Grey carpet** (3): C = grey cloth
+
+```
+C C
+```
+
+**Black carpet** (3): C = black cloth
+
+```
+C C
+```
+
+**Brown carpet** (3): C = brown cloth
+
+```
+C C
+```
+
+**Red carpet** (3): C = red cloth
+
+```
+C C
+```
+
+**Orange carpet** (3): C = orange cloth
+
+```
+C C
+```
+
+**Yellow carpet** (3): C = yellow cloth
+
+```
+C C
+```
+
+**Green carpet** (3): C = green cloth
+
+```
+C C
+```
+
+**Light blue carpet** (3): C = light blue cloth
+
+```
+C C
+```
+
+**Blue carpet** (3): C = blue cloth
+
+```
+C C
+```
+
+**Purple carpet** (3): C = purple cloth
+
+```
+C C
+```
+
+**Pink carpet** (3): C = pink cloth
+
+```
+C C
 ```
 
 ## At the workbench (3 x 3)
@@ -266,6 +345,14 @@ P . P
 P P P
 ```
 
+**Barrel**: P = any planks, S = any wooden slab
+
+```
+P S P
+P . P
+P S P
+```
+
 **Ladder** (3): / = stick
 
 ```
@@ -318,6 +405,13 @@ C . C
 . C .
 G T G
 . C .
+```
+
+**Flower pot**: B = bricks
+
+```
+B . B
+. B .
 ```
 
 **Sign** (3): P = any planks, / = stick
@@ -928,6 +1022,14 @@ F
 W W W
 ```
 
+**Hay bale**: W = wheat
+
+```
+W W W
+W W W
+W W W
+```
+
 **Glass pane** (16): G = glass
 
 ```
@@ -1096,6 +1198,228 @@ M M M
 M M M
 ```
 
+**Stone stairs** (4): M = stone
+
+```
+M . .
+M M .
+M M M
+```
+
+**Stone slab** (6): M = stone
+
+```
+M M M
+```
+
+**White plaster stairs** (4): M = white plaster
+
+```
+M . .
+M M .
+M M M
+```
+
+**White plaster slab** (6): M = white plaster
+
+```
+M M M
+```
+
+**Ochre plaster stairs** (4): M = ochre plaster
+
+```
+M . .
+M M .
+M M M
+```
+
+**Ochre plaster slab** (6): M = ochre plaster
+
+```
+M M M
+```
+
+**White glass** (8): G = glass, C = white cloth
+
+```
+G G G
+G C G
+G G G
+```
+
+**White glass pane** (16): G = white glass
+
+```
+G G G
+G G G
+```
+
+**Grey glass** (8): G = glass, C = grey cloth
+
+```
+G G G
+G C G
+G G G
+```
+
+**Grey glass pane** (16): G = grey glass
+
+```
+G G G
+G G G
+```
+
+**Black glass** (8): G = glass, C = black cloth
+
+```
+G G G
+G C G
+G G G
+```
+
+**Black glass pane** (16): G = black glass
+
+```
+G G G
+G G G
+```
+
+**Brown glass** (8): G = glass, C = brown cloth
+
+```
+G G G
+G C G
+G G G
+```
+
+**Brown glass pane** (16): G = brown glass
+
+```
+G G G
+G G G
+```
+
+**Red glass** (8): G = glass, C = red cloth
+
+```
+G G G
+G C G
+G G G
+```
+
+**Red glass pane** (16): G = red glass
+
+```
+G G G
+G G G
+```
+
+**Orange glass** (8): G = glass, C = orange cloth
+
+```
+G G G
+G C G
+G G G
+```
+
+**Orange glass pane** (16): G = orange glass
+
+```
+G G G
+G G G
+```
+
+**Yellow glass** (8): G = glass, C = yellow cloth
+
+```
+G G G
+G C G
+G G G
+```
+
+**Yellow glass pane** (16): G = yellow glass
+
+```
+G G G
+G G G
+```
+
+**Green glass** (8): G = glass, C = green cloth
+
+```
+G G G
+G C G
+G G G
+```
+
+**Green glass pane** (16): G = green glass
+
+```
+G G G
+G G G
+```
+
+**Light blue glass** (8): G = glass, C = light blue cloth
+
+```
+G G G
+G C G
+G G G
+```
+
+**Light blue glass pane** (16): G = light blue glass
+
+```
+G G G
+G G G
+```
+
+**Blue glass** (8): G = glass, C = blue cloth
+
+```
+G G G
+G C G
+G G G
+```
+
+**Blue glass pane** (16): G = blue glass
+
+```
+G G G
+G G G
+```
+
+**Purple glass** (8): G = glass, C = purple cloth
+
+```
+G G G
+G C G
+G G G
+```
+
+**Purple glass pane** (16): G = purple glass
+
+```
+G G G
+G G G
+```
+
+**Pink glass** (8): G = glass, C = pink cloth
+
+```
+G G G
+G C G
+G G G
+```
+
+**Pink glass pane** (16): G = pink glass
+
+```
+G G G
+G G G
+```
+
 ## In any order
 
 Up to 4 things also in the bag.
@@ -1119,6 +1443,7 @@ Up to 4 things also in the bag.
 - **Coal** (9): coal block
 - **Emerald** (9): emerald block
 - **Diamond** (9): diamond block
+- **Wheat** (9): hay bale
 - **Mossy cobblestone**: cobblestone + tall grass
 - **White plaster** (2): limestone + sand
 - **Ochre plaster**: white plaster + buttercup
@@ -1131,6 +1456,8 @@ Up to 4 things also in the bag.
 - **Purple cloth**: white cloth + poppy + cornflower
 - **Black cloth**: white cloth + coal
 - **Brown cloth**: white cloth + dry bush
+- **Grey cloth** (2): white cloth + black cloth
+- **Light blue cloth** (2): white cloth + blue cloth
 - **Orange cloth**: white cloth + marigold
 - **Purple cloth**: white cloth + lavender
 - **Pink cloth**: white cloth + foxglove

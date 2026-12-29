@@ -2,7 +2,7 @@
 // stairs face, whether a door is open, ...). Ids follow the order of the list below: only ever ADD AT THE END
 // once a real world is stored (milestone 3). Design files store names, not numbers, so they are always safe.
 
-export type Kind = 'cube' | 'log' | 'slab' | 'stairs' | 'fence' | 'gate' | 'door' | 'pane' | 'torch' | 'ladder' | 'liquid' | 'plant' | 'cactus' | 'bed' | 'furnace' | 'rail' | 'grave' | 'moss' | 'bell' | 'lantern' | 'sign' | 'trapdoor' | 'table' | 'chair' | 'wall' | 'lily';
+export type Kind = 'cube' | 'log' | 'slab' | 'stairs' | 'fence' | 'gate' | 'door' | 'pane' | 'torch' | 'ladder' | 'liquid' | 'plant' | 'cactus' | 'bed' | 'furnace' | 'rail' | 'grave' | 'moss' | 'bell' | 'lantern' | 'sign' | 'trapdoor' | 'table' | 'chair' | 'wall' | 'lily' | 'carpet' | 'chain' | 'pot';
 /** How a face's picture may be turned at random, so big surfaces show no grid. */
 export type Turn = 'all' | 'mirror' | 'none';
 export type Group = 'Nature' | 'Stone' | 'Wood' | 'Building' | 'Ores and metals' | 'Colours';
@@ -173,6 +173,26 @@ add('wet_farmland', 'Farmland', 'Nature', 'cube', ['wet_farmland', 'dirt', 'dirt
 export const CROPS = ['wheat_crop', 'carrot_crop', 'potato_crop'] as const, RIPE = 7;
 for (const [n, L] of [['wheat_crop', 'Wheat, growing'], ['carrot_crop', 'Carrots, growing'], ['potato_crop', 'Potatoes, growing']]) add(n, L, 'Nature', 'plant', `${n}_3`);
 
+// ---------- 29 December: for the owner's designs ----------
+add('grey_cloth', 'Grey cloth', 'Colours', 'cube', 'grey_cloth', { turn: 'mirror' });
+add('light_blue_cloth', 'Light blue cloth', 'Colours', 'cube', 'light_blue_cloth', { turn: 'mirror' });
+/** Every colour there is of cloth, carpet and glass. */
+export const COLOURS = ['white', 'grey', 'black', 'brown', 'red', 'orange', 'yellow', 'green', 'light_blue', 'blue', 'purple', 'pink'] as const;
+const colour = (c: string): string => byName.get(`${c}_cloth`)!.label.replace(' cloth', '');
+for (const c of COLOURS) add(`${c}_carpet`, `${colour(c)} carpet`, 'Colours', 'carpet', `${c}_cloth`);
+for (const c of COLOURS) add(`${c}_glass`, `${colour(c)} glass`, 'Colours', 'cube', `${c}_glass`, { opaque: false });
+for (const c of COLOURS) add(`${c}_glass_pane`, `${colour(c)} glass pane`, 'Colours', 'pane', `${c}_glass`);
+for (const m of ['stone', 'plaster', 'plaster_ochre']) {
+  const b = byName.get(m)!; add(`${m}_stairs`, `${b.label} stairs`, b.group, 'stairs', m); add(`${m}_slab`, `${b.label} slab`, b.group, 'slab', m);
+}
+add('chain', 'Chain', 'Building', 'chain', DARK);
+add('barrel', 'Barrel', 'Building', 'log', ['barrel_top', 'barrel', 'barrel_top']);          // holds as much as a crate; stands or lies
+add('hay_bale', 'Hay bale', 'Building', 'log', ['hay_top', 'hay', 'hay_top']);
+add('flower_pot', 'Flower pot', 'Building', 'pot', ['flower_pot_top', 'flower_pot', 'flower_pot']);
+/** What can stand in a flower pot (state `holds`). */
+export const POTTED = ['none', 'red_flower', 'yellow_flower', 'blue_flower', 'white_flower', 'pink_flower', 'purple_flower', 'orange_flower', 'fern', 'dry_bush', 'brown_mushroom', 'red_mushroom',
+  'oak_sapling', 'birch_sapling', 'spruce_sapling', 'maple_sapling'] as const;
+
 /** Every kind of wood. */
 export const WOOD_IDS = ['oak', 'birch', 'spruce', 'maple'] as const;
 
@@ -211,6 +231,9 @@ export const PROPS: Record<Kind, [string, readonly string[]][]> = {
   sign: [FACE, ['stand', ['no', 'yes']], ['shows', SIGNS]],     // facing: where its picture looks
   trapdoor: [FACE, ['half', ['bottom', 'top']], ['open', ['no', 'yes']]],      // facing: the side with the hinge
   chair: [FACE],                                      // facing: where you look when you sit on it
+  carpet: [],
+  chain: [['axis', ['y', 'x', 'z']]],
+  pot: [['holds', POTTED]],
   rail: [['shape', ['ns', 'ew', 'ne', 'se', 'sw', 'nw']]],
 };
 /** Leaves somebody put there: they stay when a tree beside them is cut (sim/falling.ts). */
@@ -268,7 +291,7 @@ export function validCell(cell: number): boolean {
 export function rotateCell(cell: number, q: number): number {
   q &= 3;
   const kind = defOf(cell).kind;
-  if (kind === 'log') { const a = prop(cell, 'axis'); return q & 1 && a > 0 ? withProp(cell, 'axis', 3 - a) : cell; }
+  if (kind === 'log' || kind === 'chain') { const a = prop(cell, 'axis'); return q & 1 && a > 0 ? withProp(cell, 'axis', 3 - a) : cell; }
   if (kind === 'torch') { const w = prop(cell, 'wall'); return w > 0 ? withProp(cell, 'wall', ((w - 1 + q) & 3) + 1) : cell; }
   if (kind === 'moss') { const o = prop(cell, 'on'); return o > 1 ? withProp(cell, 'on', 2 + ((o - 2 + q) & 3)) : cell; }
   if (kind === 'ladder') return withProp(cell, 'wall', (prop(cell, 'wall') + q) & 3);

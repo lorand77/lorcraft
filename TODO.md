@@ -1,6 +1,6 @@
 # TODO
 
-Fixes and wishes, numbered for good. Finishing one deletes it in the same commit; a new one takes the next free number (37).
+Fixes and wishes, numbered for good. Finishing one deletes it in the same commit; a new one takes the next free number (38).
 The milestones are in [docs/plan.md](docs/plan.md). **world** = changes the land, so it must be done before 4 January 2027 or never.
 
 ## Before 4 January
@@ -26,12 +26,11 @@ From the owner's testing on 27 December.
     sounds are a few made by the code, nearly the same for every block; villagers never move from their place.
 23. Sitting on chairs and benches. Now only villagers sit.
 24. Signs with your own words. Now they show one of eight pictures. Needs storing on the server and in designs.
-25. Blocks still missing: chain, flower pot, carpet, stained glass, chimney smoke; double crate, barrel, campfire, anvil; stairs and slabs of plain stone and
-    plaster; grey and light blue. Levers and pressure plates come with milestone 9.
+25. Blocks still missing: chimney smoke, double crate, campfire, anvil, a pumpkin and a lamp made of it, paintings, polished granite and basalt. Levers and
+    pressure plates come with milestone 9.
 26. A chest: curved lid, metal bands, faces you, 27 places like the crate. For the treasure, vault ruins and tombs, so with milestones 9 and 10. The
     crate stays the ordinary storage; no locks.
-28. Simplified in milestone 5: traders never run out of metal or coins, all ask the same fixed prices and buy only metals, jewels, fur and tusks (living prices: milestone 7;
-    fossils can be dug, but nobody buys them yet); everything in a furnace takes four seconds; no smoke. A sapling becomes a whole tree at once, without steps in between, needs no
+28. Simplified in milestone 5: traders never run out of metal or coins, all ask the same fixed prices and buy only metals, jewels, fur, tusks and fossils (living prices: milestone 7); everything in a furnace takes four seconds; no smoke. A sapling becomes a whole tree at once, without steps in between, needs no
     light, and its leaves may grow into a room with an open side.
 29. Simplified in falling things (28 December): only sand and gravel fall, one block at a time (it looks a little jerky) and never onto a person; sand the
     world was made with hangs until somebody changes the block below it. A trunk cut at the bottom stays in the air, and so do the leaves its logs hold.
@@ -48,3 +47,5 @@ From the owner's testing on 27 December.
 36. Simplified in farming and mending (29 December): only wheat, carrots and potatoes; nobody tramples a field and farmland is a whole block high; no bone meal,
     eggs, milk or shears; only cows, sheep and chickens can be fed; young animals are the same shape, only smaller; mending has no anvil and costs nothing but
     material. No fields in the villages: the owner could design one (**world**, so before 4 January).
+37. Simplified in the blocks of 29 December: a hay bale softens no fall; coloured glass throws no coloured light; a carpet stays in the air when the sand below it
+    falls; cactus and reeds don't fit into a pot; no bow zoom.

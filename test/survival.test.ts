@@ -98,6 +98,14 @@ test('a crate is shared, and gives everything back when it is broken', async () 
   await B.op('click', CRATE, true); await B.op('close'); assert.equal(B.count('emerald'), 5); await A.op('close'); await new Promise(r => setTimeout(r, 900));
   await B.act('dig', X + 4, Y, Z - 3); await new Promise(r => setTimeout(r, 1200)); if (world().get(X + 4, Y, Z - 3) !== AIR) await B.act('dig', X + 4, Y, Z - 3); await B.fetch(X + 4, Z - 3); assert.equal(B.count('emerald'), 9); assert.equal(B.count('crate'), 1);
 });
+test('a barrel stores like a crate, and a flower goes into a pot and out again', async () => {
+  const P = [X + 4, Y, Z - 3] as const, gone = async (): Promise<void> => { await A.act('dig', ...P); if (world().get(...P) !== AIR) { await new Promise(r => setTimeout(r, 1200)); await A.act('dig', ...P); } assert.equal(world().get(...P), AIR); await A.fetch(P[0], P[2]); };
+  await A.give('barrel'); await A.act('put', P[0], Y - 1, P[2], 'barrel'); await A.move({ t: 'touch', x: P[0], y: Y, z: P[2], slot: 0 }); assert.equal(A.crate?.length, 27); assert.ok(A.crate!.every(q => !q), 'one put down by hand is empty');
+  await A.give('coin', 7); await A.op('quick', A.slot('coin')); assert.deepEqual(A.crate![0], ['coin', 7]); assert.equal(A.count('coin'), 0); await A.op('close'); await gone(); assert.equal(A.count('coin'), 7); assert.equal(A.count('barrel'), 1);
+  await A.give('flower_pot'); await A.give('red_flower'); await A.act('put', P[0], Y - 1, P[2], 'flower_pot'); await A.act('put', ...P, 'red_flower'); assert.equal(prop(world().get(...P), 'holds'), 1); assert.equal(A.count('red_flower'), 0);
+  await A.act('use', ...P); assert.equal(prop(world().get(...P), 'holds'), 0); assert.equal(A.count('red_flower'), 1); await A.act('put', ...P, 'red_flower'); assert.equal(A.count('red_flower'), 0); await gone(); assert.equal(A.count('red_flower'), 1); assert.equal(A.count('flower_pot'), 1);
+  const S = life().bodies.get(1)!.bag.s; for (let i = 0; i < S.length; i++) if (['coin', 'barrel', 'flower_pot', 'red_flower'].includes(S[i]?.[0] ?? '')) S[i] = null; life().bodies.get(1)!.dug = 0;       // the next tests want room in the hand's row, and the two seconds of room for digging
+});
 test('the furnace: ore and coal in, metal out; iron and coal make steel; two people see the same', async () => {
   const into = async (c: Client, id: string, place: number): Promise<void> => { await c.op('click', c.slot(id), false); await c.op('click', CRATE + place, false); await c.op('close'); };
   await A.give('furnace'); await A.act('put', X, Y - 1, Z + 2, 'furnace'); await A.give('iron_ore', 3); await A.give('coal', 8); const f = { t: 'touch', x: X, y: Y, z: Z + 2, slot: 0 }, k = `${X},${Y},${Z + 2}`;

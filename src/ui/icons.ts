@@ -1,6 +1,6 @@
 // Small pictures of blocks for the hotbar and the block picker.
 import { defOf, makeCell, withProp } from '../world/blocks.ts';
-import { boxesOf } from '../world/shapes.ts';
+import { drawnBoxes } from '../world/shapes.ts';
 import { itemOf } from '../sim/items.ts';
 import { textureImage, TS } from '../render/textures.ts';
 
@@ -29,8 +29,8 @@ export function drawIcon(cv: HTMLCanvasElement, id: number, size = 48): void {
   if (d.kind === 'torch') { g.drawImage(picture(d.side, 1), 7, 6, 2, 10, n * .43, n * .16, n * .14, n * .7); return; }
   if (d.kind === 'ladder' || d.kind === 'pane' || d.kind === 'plant' || d.kind === 'rail' || d.kind === 'moss' || d.kind === 'sign' || d.kind === 'lily') { g.drawImage(picture(d.kind === 'moss' || d.name === 'reeds' ? d.top : d.side, 1), n * .12, n * .12, n * .76, n * .76); return; }
   const cell = d.kind === 'stairs' ? withProp(makeCell(id), 'facing', 0) : d.kind === 'chair' ? withProp(makeCell(id), 'facing', 2) : makeCell(id);
-  const boxes = [...boxesOf(cell, dx => dx && (d.kind === 'fence' || d.kind === 'wall') ? id : 0).map((b, i) => [...b, d.parts?.[i] ?? ''] as const)].sort((a, b) => a[0] + a[1] + a[2] - b[0] - b[1] - b[2]);
-  const s = n / 36, C = .87 * s, H = .5 * s, X = (x: number, z: number): number => n / 2 + (x - z) * C, Y = (x: number, y: number, z: number): number => n * .5 + (x + z - 16) * H - (y - 8) * s;
+  const boxes = [...drawnBoxes(cell, dx => dx && (d.kind === 'fence' || d.kind === 'wall') ? id : 0).map((b, i) => [...b, d.parts?.[i] ?? ''] as const)].sort((a, b) => a[0] + a[1] + a[2] - b[0] - b[1] - b[2]);
+  const mid = d.kind === 'pot' ? 3 : 8, s = n / (d.kind === 'pot' ? 20 : d.kind === 'chain' ? 24 : 36), C = .87 * s, H = .5 * s, X = (x: number, z: number): number => n / 2 + (x - z) * C, Y = (x: number, y: number, z: number): number => n * .5 + (x + z - 16) * H - (y - mid) * s;
   for (const [x0, y0, z0, x1, y1, z1, part] of boxes) {
     const top = part || d.top, side = part || d.side;
     g.setTransform(C, H, -C, H, X(0, 0), Y(0, y1, 0)); g.drawImage(picture(top, 1.06), x0, z0, x1 - x0, z1 - z0, x0, z0, x1 - x0, z1 - z0);

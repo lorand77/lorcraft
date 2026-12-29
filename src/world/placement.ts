@@ -1,5 +1,5 @@
 // What breaking, placing and using do to the blocks. Every function returns the edits; the caller applies them.
-import { AIR, blockId, defOf, DX, DZ, idOf, isCrop, isFarmland, makeCell, OPAQUE, prop, SIGNS, withProp, WOOD_IDS } from './blocks.ts';
+import { AIR, blockId, defOf, DX, DZ, idOf, isCrop, isFarmland, makeCell, OPAQUE, POTTED, prop, SIGNS, withProp, WOOD_IDS } from './blocks.ts';
 import type { Hit } from './raycast.ts';
 import { solidBoxesOf } from './shapes.ts';
 import type { Edit } from './world.ts';
@@ -42,6 +42,7 @@ export function breakEdits(w: Cells, h: Hit): Edit[] {
     const hangs = (y: number, on: number): boolean => { const c = w.get(h.x, y, h.z), k = defOf(c).kind; return k === 'lantern' || k === 'bell' ? prop(c, 'hang') === on : k === 'sign' && !on && prop(c, 'stand') === 1; };
     if (hangs(h.y + 1, 0)) out.push(edit(w, h.x, h.y + 1, h.z, AIR));
     if (hangs(h.y - 1, 1)) out.push(edit(w, h.x, h.y - 1, h.z, AIR));
+    if (defOf(w.get(h.x, h.y + 1, h.z)).kind === 'carpet') out.push(edit(w, h.x, h.y + 1, h.z, AIR));
     for (let q = 0; q < 4; q++) { const x = h.x + DX[q], z = h.z + DZ[q], c = w.get(x, h.y, z); if (defOf(c).kind === 'sign' && !prop(c, 'stand') && prop(c, 'facing') === q) out.push(edit(w, x, h.y, z, AIR)); }
   }
   if (OPAQUE[h.cell]) {                                                     // whatever stood or hung on it comes down too
@@ -58,11 +59,12 @@ export function breakEdits(w: Cells, h: Hit): Edit[] {
   return out;
 }
 
-/** Right-click on something that reacts (doors, gates, trapdoors, bells, signs). Empty if it doesn't. */
+/** Right-click on something that reacts (doors, gates, trapdoors, bells, signs, a flower in a pot). Empty if it doesn't. */
 export function useEdits(w: Cells, h: Hit): Edit[] {
   const kind = defOf(h.cell).kind;
   if (kind === 'bell') return [edit(w, h.x, h.y, h.z, withProp(h.cell, 'swung', prop(h.cell, 'swung') ^ 1))];
   if (kind === 'sign') return [edit(w, h.x, h.y, h.z, withProp(h.cell, 'shows', (prop(h.cell, 'shows') + 1) % SIGNS.length))];
+  if (kind === 'pot') return prop(h.cell, 'holds') ? [edit(w, h.x, h.y, h.z, withProp(h.cell, 'holds', 0))] : [];           // whoever does it has the flower
   if (kind !== 'door' && kind !== 'gate' && kind !== 'trapdoor') return [];
   const open = prop(h.cell, 'open') ? 0 : 1, out = [edit(w, h.x, h.y, h.z, withProp(h.cell, 'open', open))];
   if (kind === 'door') {
@@ -118,6 +120,7 @@ function sowEdits(w: Cells, h: Hit, id: number): Edit[] { return isFarmland(h.ce
 
 export function placeEdits(w: Cells, h: Hit, id: number, yaw: number, body: Body): Edit[] {
   const kind = defOf(id).kind, face = facingOf(yaw);
+  if (defOf(h.cell).kind === 'pot' && !prop(h.cell, 'holds')) { const i = (POTTED as readonly string[]).indexOf(defOf(id).name); if (i > 0) return [edit(w, h.x, h.y, h.z, withProp(h.cell, 'holds', i))]; }
   if (id === REEDS) return reedEdits(w, h);
   if (isCrop(id)) return sowEdits(w, h, id);
   if (kind === 'lily') return h.ny === 1 && placeSees(id)!(h.cell) && w.inside(h.x, h.y + 1, h.z) && w.get(h.x, h.y + 1, h.z) === AIR && !hitsBody(w, h.x, h.y + 1, h.z, id, body) ? [edit(w, h.x, h.y + 1, h.z, id)] : [];
@@ -136,13 +139,14 @@ export function placeEdits(w: Cells, h: Hit, id: number, yaw: number, body: Body
   if (!free(w, x, y, z)) return [];
 
   if ((kind === 'plant' || kind === 'rail') && !OPAQUE[w.get(x, y - 1, z)]) return [];
+  if (kind === 'carpet' && free(w, x, y - 1, z)) return [];                      // it lies on something
   if (SAPLINGS.has(id) && !SOIL.has(idOf(w.get(x, y - 1, z)))) return [];        // a tree needs earth
   if (kind === 'rail') return railEdits(w, x, y, z, id, face);
   let cell = defOf(id).name.endsWith('_leaves') ? withProp(makeCell(id), 'placed', 1) : makeCell(id);
   const ground = (inPlant && !onMoss) || h.ny !== 0;
   const wall = h.nz === 1 ? 0 : h.nx === -1 ? 1 : h.nz === -1 ? 2 : 3;       // the side of the new cell where the clicked block is
   switch (kind) {
-    case 'log': cell = withProp(cell, 'axis', ground ? 0 : h.nx ? 1 : 2); break;
+    case 'log': case 'chain': cell = withProp(cell, 'axis', ground ? 0 : h.nx ? 1 : 2); break;
     case 'slab': cell = withProp(cell, 'part', upper); break;
     case 'stairs': cell = withProp(withProp(cell, 'facing', face), 'half', upper); break;
     case 'gate': cell = withProp(cell, 'facing', face); break;

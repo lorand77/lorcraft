@@ -6,9 +6,9 @@ import type { Pool } from '../stream.ts';
 import { copyPadded, meshSection, PADDED, type SectionMesh } from './mesher.ts';
 import { drawAnimal, drawArrow, drawPerson, handOf, PEOPLE_FS, PEOPLE_VS, type Beast, type Dart, type Person } from './people.ts';
 import { skyAt } from './sky.ts';
-import { flatPicture, itemFaces } from './itemMesh.ts';
+import { bowDrawn, flatPicture, itemFaces } from './itemMesh.ts';
 import { itemOf } from '../sim/items.ts';
-import { LAYERS, pileOf, texturePixels, THING_LAYERS, TS } from './textures.ts';
+import { LAYERS, layerOf, pileOf, texturePixels, THING_LAYERS, TS } from './textures.ts';
 
 const BLOCK_VS = `#version 300 es
 layout(location = 0) in highp uvec2 aV;
@@ -31,7 +31,7 @@ const BLOCK_FS = `#version 300 es
 precision highp float; precision mediump sampler2DArray;
 in highp vec3 vTex; in vec4 vLight; in vec3 vPos; in highp vec3 vSh; flat in vec3 vN;
 uniform highp sampler2D uSunMap; uniform float uShadowOn;
-uniform sampler2DArray uTex; uniform vec3 uFog; uniform float uFogEnd; uniform float uAlpha; uniform vec4 uTint; uniform vec3 uDay, uSunColor, uLeast; uniform float uRun;
+uniform sampler2DArray uTex; uniform vec3 uFog; uniform float uFogEnd; uniform float uAlpha; uniform vec4 uTint; uniform vec3 uDay, uSunColor, uLeast; uniform float uRun, uWater;
 out vec4 o;
 float curve(float x) { float c = x / (4.0 - 3.0 * x); return mix(c, 1.0 - pow(1.0 - c, 4.0), 0.55); }        // how bright a light level looks
 // The distance from the sun is kept in the colours of a plain picture. Not in a depth texture: only reading one makes the
@@ -51,7 +51,7 @@ void main() {
   // filtering, Direct3D (Chrome and Edge on Windows) ignores NEAREST and blurs every block.
   vec2 px = vTex.xy * 16.0, seam = floor(px + 0.5), w = clamp(fwidth(px), 0.0001, 1.0);
   vec2 uv = (seam + clamp((px - seam) / w, -0.5, 0.5)) / 16.0;
-  if (uRun > 0.0 && abs(vN.y) < 0.5) uv.y = fract(uv.y - floor(uRun * 16.0) / 16.0);           // the sides of water run down
+  if (uRun > 0.0 && abs(vN.y) < 0.5 && abs(vTex.z - uWater) < 0.5) uv.y = fract(uv.y - floor(uRun * 16.0) / 16.0);           // the sides of water run down
   vec4 t = textureGrad(uTex, vec3(uv, vTex.z), dFdx(vTex.xy), dFdy(vTex.xy));
   if (t.a < 0.5) discard;
   float shade = 0.50 + 0.10 * (vN.y * 0.5 + 0.5) + (abs(vN.x) > 0.5 ? 0.05 : 0.0);
@@ -61,7 +61,7 @@ void main() {
   vec3 light = vLight.x < 0.0 ? vec3(1.08) : max(max(day, lamp), uLeast) * vLight.z;
   vec3 c = mix(t.rgb * light, uTint.rgb, uTint.a);
   float f = smoothstep(uFogEnd * 0.55, uFogEnd, length(vPos.xz));
-  o = vec4(mix(c, uFog, f), uAlpha);
+  o = vec4(mix(c, uFog, f), uRun > 0.0 ? uAlpha * t.a : uAlpha);                                // coloured glass is clearer than its frame
 }`;
 const SKY_VS = `#version 300 es
 out vec2 vP; void main() { vP = vec2(float((gl_VertexID & 1) * 4 - 1), float((gl_VertexID >> 1) * 4 - 1)); gl_Position = vec4(vP, 0.0, 1.0); }`;
@@ -174,7 +174,7 @@ export class WorldView {
 /** A thing lying on the ground, or in somebody's hand. */
 export interface Lying { item: string; x: number; y: number; z: number; yaw: number; size: number; light: number }
 /** Everything in the picture besides blocks. */
-export interface Extras { beasts: readonly Beast[]; arrows: readonly Dart[]; things: readonly Lying[]; crack: { lo: readonly number[]; hi: readonly number[]; done: number } | null; hand: { item: string; swing: number; /** A shield: how far it is up. */ guard?: number; light: number; /** The shield in the second hand, and how far that one is up. */ off?: string; offGuard?: number } | null }
+export interface Extras { beasts: readonly Beast[]; arrows: readonly Dart[]; things: readonly Lying[]; crack: { lo: readonly number[]; hi: readonly number[]; done: number } | null; hand: { item: string; swing: number; /** A bow: how far it is up to aim, how far its string is drawn (0: no arrow on it), and the kick of a shot, 0 to 1. */ aim?: number; nock?: number; kick?: number; /** A shield: how far it is up. */ guard?: number; light: number; /** The shield in the second hand, and how far that one is up. */ off?: string; offGuard?: number } | null }
 
 export class Renderer {
   /** Seconds since sunrise, or null: always a bright morning (while designing). */
@@ -319,16 +319,18 @@ export class Renderer {
       gl.uniform3f(C.u('uLo'), lo[0] - cam.x, lo[1] - cam.y, lo[2] - cam.z); gl.uniform3f(C.u('uHi'), hi[0] - cam.x, hi[1] - cam.y, hi[2] - cam.z); gl.uniform4f(C.u('uColor'), 0, 0, 0, .75);
       gl.drawArrays(gl.LINES, 0, Math.ceil(done * 24) * 24); gl.disable(gl.BLEND);
     }
-    gl.useProgram(B.p); gl.uniformMatrix4fv(B.u('uMVP'), false, mvp); gl.uniform3fv(B.u('uDay'), L.day); gl.uniform3fv(B.u('uSunColor'), L.sunColor); gl.uniform1f(B.u('uAlpha'), 0.68); gl.uniform1f(B.u('uRun'), 1 + performance.now() / 700 % 64); gl.enable(gl.BLEND); gl.depthMask(false); gl.disable(gl.CULL_FACE);
+    gl.useProgram(B.p); gl.uniformMatrix4fv(B.u('uMVP'), false, mvp); gl.uniform3fv(B.u('uDay'), L.day); gl.uniform3fv(B.u('uSunColor'), L.sunColor); gl.uniform1f(B.u('uAlpha'), 0.68); gl.uniform1f(B.u('uWater'), layerOf('water')); gl.uniform1f(B.u('uRun'), 1 + performance.now() / 700 % 64); gl.enable(gl.BLEND); gl.depthMask(false); gl.disable(gl.CULL_FACE);
     this.drawView(world, cam, planes, 'blend', 0, 0, 0);
     if (held) this.drawView(held.view, cam, planes, 'blend', held.at[0], held.at[1], held.at[2]);
     gl.depthMask(true); gl.disable(gl.BLEND); gl.uniform1f(B.u('uRun'), 0);
     if (extras?.hand) {                                                             // what you hold, in front of everything
       const { item, swing, light } = extras.hand, s = Math.sin(swing * Math.PI), wide = w / h; gl.clear(gl.DEPTH_BUFFER_BIT);
       const side = Math.min(.74, .52 * wide), shield = (q: 1 | -1, g: number, s: number): Mat4 => placed(q * (side + (.08 - side) * g - s * .25), (q > 0 ? -.42 : -.5) * (1 - g) - .4 * g, -1, (q > 0 ? .5 : .4) * (1 - g) + .72 * g, -.75 * q * (1 - g), 0, .1 * q * (1 - g)), view = perspective(1.15, wide, .05, 10);
+      // the bow: its string is on your side; to aim it comes up in front of you, a shot kicks it forward and up
+      const bow = (a: number, k: number, s: number): Mat4 => placed(side - .06 + (.36 - side) * a - s * .25, -.42 + .2 * a + s * .1 + k * .05, -1 + .04 * a - k * .14, .5 + .1 * a, 2.05 - .17 * a, -s * .9 + k * .12, .2 * (1 - a) + .04);
       const off = extras.hand.off; if (off) this.drawItem(off, multiply(view, itemOf(off)?.tool?.kind === 'shield' ? shield(-1, extras.hand.offGuard ?? 0, 0) : itemFaces(off).flat ? placed(-side, -.5, -1, .4, 1.25, 0, -.25) : placed(-Math.min(.7, .5 * wide), -.54, -1, .32, -.75)), light);
-      if (item) { const flat = itemFaces(item).flat, m = itemOf(item)?.tool?.kind === 'shield' ? shield(1, extras.hand.guard ?? 0, s) : flat ? placed(Math.min(.74, .52 * wide) - s * .25, -.46 + s * .1, -1, .44, -1.25 + s * .3, -s * .9, .25) : placed(Math.min(.7, .5 * wide) - s * .22, -.52 + s * .12, -1, .36, .75, -s * .7);
-      this.drawItem(item, multiply(view, m), light); }
+      if (item) { const flat = itemFaces(item).flat, kind = itemOf(item)?.tool?.kind, m = kind === 'shield' ? shield(1, extras.hand.guard ?? 0, s) : kind === 'bow' ? bow(extras.hand.aim ?? 0, extras.hand.kick ?? 0, s) : flat ? placed(Math.min(.74, .52 * wide) - s * .25, -.46 + s * .1, -1, .44, -1.25 + s * .3, -s * .9, .25) : placed(Math.min(.7, .5 * wide) - s * .22, -.52 + s * .12, -1, .36, .75, -s * .7);
+      this.drawItem(kind === 'bow' && extras.hand.nock ? bowDrawn(extras.hand.nock) : item, multiply(view, m), light); }
     }
     gl.bindVertexArray(null);
   }
@@ -338,7 +340,7 @@ export class Renderer {
     const { at: [x, y, z], bend } = handOf(p, q), at = [x - cam.x, y - cam.y, z - cam.z];
     const m = !itemFaces(id).flat ? placed(at[0] + Math.sin(p.yaw) * .1, at[1] + .02, at[2] - Math.cos(p.yaw) * .1, .27, -p.yaw)
       : id === 'torch' ? inHand(at, p.yaw, bend * .3, .85, .5, .12) : tool === 'bow' ? inHand(at, p.yaw, bend - Math.PI / 2, .85, .74, .53) : tool || id === 'stick' || id === 'arrow' ? inHand(at, p.yaw, bend - Math.PI / 4 + .25, .8, .24, .22) : inHand(at, p.yaw, bend * .5, .42, .3, .3);
-    this.drawItem(id, multiply(mvp, m), p.light);
+    this.drawItem(tool === 'bow' && q > 0 && p.nock ? bowDrawn(p.nock) : id, multiply(mvp, m), p.light);
   }
   /** A shield in the right (1) or the left hand (-1): at the side it hangs flat along the leg; raised it stands in front of the chest. */
   private drawShield(p: Person, id: string, mvp: Mat4, cam: Camera, q: 1 | -1): void {

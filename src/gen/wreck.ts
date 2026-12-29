@@ -17,7 +17,7 @@ export const inWreck = (name: string, site: string): boolean => (SHIP_DESIGNS.in
 export const SHIP = 15;
 
 /** Wood that the sea can break: walls, floors, roofs; not what stands in the ship. */
-const wood = (cell: number): boolean => { const d = defOf(cell); return cell !== AIR && ['cube', 'log', 'stairs', 'slab'].includes(d.kind) && d.name !== 'crate'; };
+const wood = (cell: number): boolean => { const d = defOf(cell); return cell !== AIR && ['cube', 'log', 'stairs', 'slab'].includes(d.kind) && d.name !== 'crate' && d.name !== 'barrel'; };
 const broken = new WeakMap<Design, Map<number, Design>>();
 /** The ship as it lies there: turned, holes in it, one mast broken off. Nothing hangs in the water without a hold. */
 export function wreck(whole: Design, seed: number): Design {

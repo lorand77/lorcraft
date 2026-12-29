@@ -42,6 +42,7 @@ reserved (design.md, "Reserved sites").
 | + ✅ | 28 Dec | **Shipwrecks and buried treasure** (moved forward from 10: they change the sea floor and the beaches) | Wrecks to dive to, cairns on beaches, coins in both (design.md, "Shipwrecks and buried treasure") | — |
 | + ✅ | 28 Dec | **More that grows wild** (it changes the land) | Four flowers, mushrooms, reeds, water lilies, ivy, maple groves with their own wood (design.md, "More that grows wild") | — |
 | + ✅ | 29 Dec | **What Minecraft veterans expect**, and **farming** (moved forward from 7) | Dragging and gathering in the bag, everything in the second hand, arrows to pull out, mending, diamond tools and armour; fields, three crops, breeding (design.md, "Farming and breeding") | — |
+| + ✅ | 29 Dec | **Blocks for the designs**, a bow that moves | Chain, flower pot, barrel, hay bale, carpets, coloured glass, more stairs and slabs, grey and light blue; the bow is drawn in steps; traders buy fossils (design.md, "Blocks for the villages") | — |
 | – | 3 Jan | Buffer | Bug fixes, whatever ran over | — |
 | 6 | 4 Jan | **Playtest** | A full survival session with all three, on PC and phone | 3–5 |
 

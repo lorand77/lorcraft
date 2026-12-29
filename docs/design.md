@@ -106,6 +106,8 @@ feel like a phone game to them, and finding recipes by trying shapes is part of 
   go to shoot. A ring shows how far it is drawn, 0.9 seconds for all of it; a weak pull flies less far and hurts less (1 to 8). Arrows fall in a
   curve; the server decides whom they hit (`src/sim/arrow.ts`). Since 2026-12-29 an arrow in a wall or in the ground stays for a minute, and whoever comes
   within two blocks has it back; when its block goes it falls down. One that hit somebody is gone.
+  Drawing it is shown in three steps with the arrow on the string: the bow comes towards the middle, the string towards you, and at the shot it snaps back with a small
+  kick. Others see the string and the arrow too. The picture doesn't zoom in, as it does a little in Minecraft.
 - **Player against player** is on everywhere, also in villages (the owner, 2026-12-28; first it was not near them). Whoever runs the server chooses in
   Settings: everywhere, not within 50 blocks of the middle of a village, or nowhere. It is remembered, everybody reads it in the chat, and the others see the rule
   in their settings. `LORCRAFT_PVP` only says how a server starts until somebody has chosen.
@@ -180,6 +182,17 @@ Made before 4 January, because a kept world remembers the houses it began with, 
 - **Stone walls** of cobblestone and stone bricks: thick posts at ends and corners, smooth in between, too high to jump over.
 - Bells, lanterns and signs come down when what holds them goes.
 
+**More of them on 29 December**, for the same reason:
+
+- **Chain:** iron links, standing or lying like a log; a lantern hangs from it. Two iron ingots on top of each other make four (Minecraft: one ingot and two nuggets make one).
+- **Flower pot:** three bricks. Takes a flower, fern, dry bush, mushroom or sapling; use it again and you have the plant back. Not cactus or reeds.
+- **Barrel:** 27 places like a crate, but looks different and stands or lies. Planks and slabs, as in Minecraft.
+- **Hay bale:** nine wheat, and back into nine. It softens no fall.
+- **Carpet** and **coloured glass** (blocks and panes) in all twelve colours. Glass is coloured **with cloth**, because we have no dyes: eight glass around
+  one cloth make eight. It throws no coloured light. A carpet needs something below it and goes with it.
+- **Grey and light blue** cloth: white with black or blue.
+- **Stairs and slabs** of plain stone, plaster and ochre plaster.
+
 ## Where players start (the owner, 2026-12-27)
 
 About **200 blocks from the first village**, so that finding it is the first adventure: everybody next to each other, on dry, open, fairly
@@ -221,7 +234,7 @@ Decided 2026-12-22 after scoring each structure on the players' wishes, how ofte
 | Shipwreck | **Merchant shipwrecks** with coins (no treasure maps), built 2026-12-28 | built |
 | Woodland mansion | **Abandoned castle** (blueprint, the builder can make it) | 11 |
 | — | **Ghost towns:** the village generator without villagers, with damaged houses | 10 |
-| Fossils | **Fossils** that traders buy | 2 |
+| Fossils | **Fossils** that traders buy (1 coin a bone, since 2026-12-29) | 2 |
 | Geodes | **Geodes, crystal caves, meteorite craters** (craters are the nickel source) | 2 |
 | Ancient city | **Lost city** on the surface, taken back by the forest: **five pyramids**, a big one with the gold and silver and four around it (decided by the owner and built, 2026-12-28; before that: one underground city, above hell). See "The lost city" | built |
 | Pillager outpost | **Dropped** (bandit camps: PvP is the combat) | — |
@@ -459,7 +472,7 @@ until after the break. Realistic animals, no monsters, so the overworld stays re
 | Boar | 14 | 3 | One to three, in woods and plains | Stops, runs straight at you, throws you far, then rests: step aside | Meat, tusks |
 
 - None within 110 blocks of a village or 80 of where players begin, and no wolves where lamps burn. Sneaking halves how far they notice you. Walls keep them out.
-- Traders buy and sell fur (4 / 9) and tusks (5 / 11).
+- Traders buy and sell fur (4 / 9), tusks (5 / 11) and fossil bones (1 / 2, since 2026-12-29).
 - Three wolves cost somebody with a sword about half of their health; five can kill.
 
 ## Metals and economy

@@ -2,7 +2,7 @@
 // Phones: tap things and places, or drag them there.
 import { stops, wornOf } from '../sim/armour.ts';
 import { Bag, CRATE, CRATE_SIZE, GRID, HAND, OFF, PLACES, WEAR, WORN, type Op } from '../sim/bag.ts';
-import { groupOf, layout, RECIPES } from '../sim/craft.ts';
+import { GROUP_NAMES, groupOf, layout, RECIPES } from '../sim/craft.ts';
 import { ALLOYS, FIRE, FUEL, hasRoom, itemOf, labelOf, MELT, melts, MIX, PIECES, READY, SMELT, SMELT_SECONDS, usesOf, type Slot } from '../sim/items.ts';
 import { el } from './el.ts';
 import { drawItemIcon } from './icons.ts';
@@ -165,7 +165,7 @@ export class BagWindow {
     for (const e of this.entries) e.b.classList.toggle('on', e.i === i);
     if (i === null) { this.how.replaceChildren(el('p', { textContent: 'Tap something to see how it is made. If you have what it takes, it is laid out for you: then take it from the golden place.' })); return; }
     const r = RECIPES[i], small = layout(r, false), l = small ?? layout(r, true)!, need = new Map<string, number>(); for (const q of l) if (q) need.set(q, (need.get(q) ?? 0) + 1);
-    const name = (q: string): string => q === '#planks' ? 'planks' : q === '#cloth' ? 'cloth' : labelOf([q, 1]).toLowerCase(), has = (q: string): number => this.bag().s.reduce((n, s, k) => n + (s && k < HAND && groupOf(q).includes(s[0]) ? s[1] : 0), 0);
+    const name = (q: string): string => GROUP_NAMES[q] ?? labelOf([q, 1]).toLowerCase(), has = (q: string): number => this.bag().s.reduce((n, s, k) => n + (s && k < HAND && groupOf(q).includes(s[0]) ? s[1] : 0), 0);
     const cells = l.map((q, k) => { const c = el('i'); if (small && (k % 3 === 2 || k > 5)) c.hidden = true; if (q) { const v = el('canvas'); drawItemIcon(v, groupOf(q)[0], 20); c.append(v); } return c; }), text = el('div');
     text.append(el('b', { textContent: `${labelOf(r.out)}${r.out[1] > 1 ? ` (${r.out[1]})` : ''}` }), el('br'), ...[...need].flatMap(([q, n], k) => { const h = has(q); return [k ? ', ' : '', el('span', { className: h < n ? 'less' : '', textContent: `${n} ${name(q)}${h < n ? ` (you have ${h})` : ''}` })]; }));
     if (!small) text.append(el('br'), el('span', { className: this.bag().wide ? '' : 'less', textContent: 'at a workbench' }));

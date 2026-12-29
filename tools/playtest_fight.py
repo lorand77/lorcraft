@@ -36,7 +36,7 @@ def play(browser, start_server, invite, watch):
 
     # the bow on the PC: hold right, let go
     say("/heal"); to(hrun, x, z - 7, 3.14); pc.wait_for_timeout(500); look(prun, pc); prun("game.controls.pitch += .05"); pick(pg, prun, "bow"); hp = hg("game.life.me.hp"); n = count(pg, "arrow")
-    pc.mouse.down(button="right"); check("the bow is drawn", puntil("game.life.pull > .9", 4) and pc.is_visible("#ring"), pg("game.life.pull")); shot(pc, "03-drawn"); pc.mouse.up(button="right"); flew = puntil("game.life.arrows.size > 0", 2); hit = huntil(f"game.life.me.hp < {hp}", 3)
+    shot(pc, "03-bow"); pc.mouse.down(button="right"); puntil("game.life.pull > .45", 4); shot(pc, "03-half"); check("the bow is drawn", puntil("game.life.pull > .9", 4) and pc.is_visible("#ring"), pg("game.life.pull")); pc.wait_for_timeout(150); shot(pc, "03-drawn"); pc.mouse.up(button="right"); check("letting go kicks it", puntil("game.life.kick > 0", 1)); shot(pc, "03-shot"); flew = puntil("game.life.arrows.size > 0", 2); hit = huntil(f"game.life.me.hp < {hp}", 3)
     check("an arrow flies and hits", flew and hit and count(pg, "arrow") == n - 1, [flew, hp, hg("game.life.me.hp"), count(pg, "arrow")])
     prun("game.controls.pitch = -.35; game.controls.yaw += .7"); pc.mouse.down(button="right"); pc.wait_for_timeout(700); pc.mouse.up(button="right"); check("one sticks in the ground", puntil("[...game.life.arrows.values()].some(a => a.at)", 3)); prun("const a = [...game.life.arrows.values()].find(a => a.at).at, p = game.player; const d = Math.hypot(a[0] - p.x, a[2] - p.z), k = Math.max(0, d - 1.8) / d; p.teleport(p.x + (a[0] - p.x) * k, p.y, p.z + (a[2] - p.z) * k); game.controls.pitch = -.7"); pc.wait_for_timeout(250); shot(pc, "04-stuck")
 
@@ -54,7 +54,7 @@ def play(browser, start_server, invite, watch):
     to(prun, x, z + 3, 0); to(hrun, x, z, 3.6); pc.wait_for_timeout(500); look(prun, pc); bob = "[...game.life.looks.entries()].find(e => game.net.others.has(e[0]))[1]"
     check("Ann sees Bob's sword", puntil(f"{bob}.held === 'iron_sword'", 2), pg(bob)); shot(pc, "13-sees-sword"); hrun("game.controls.yaw += 1.6; game.controls.pitch = -.5"); ph.wait_for_timeout(200)
     f.put(3, w * .5, h * .5); ok = puntil(f"{bob}.does === 1 && {bob}.swing > .3 && {bob}.swing < .7", 4); shot(pc, "14-sees-blow"); f.lift(3); check("and his arm when he digs", ok, pg(bob)); hrun("game.controls.yaw = 1.8; game.controls.pitch = .1"); pick(hg, hrun, "bow"); ph.wait_for_timeout(300)
-    f.put(3, w * .5, h * .5); ok = puntil(f"{bob}.held === 'bow' && {bob}.draw >= 1", 4); shot(pc, "15-sees-bow"); f.lift(3); check("and a bow being drawn", ok, pg(bob)); hrun("game.controls.yaw = 3.6; game.controls.pitch = 0")
+    f.put(3, w * .5, h * .5); ok = puntil(f"{bob}.held === 'bow' && {bob}.nock >= 1", 4); shot(pc, "15-sees-bow"); f.lift(3); check("and a bow being drawn", ok, pg(bob)); check("with an arrow on it, and gone after the shot", puntil(f"!{bob}.nock", 2), pg(bob)); hrun("game.controls.yaw = 3.6; game.controls.pitch = 0")
     for i in ("steel_helmet", "steel_body_armour", "steel_leg_armour", "steel_boots"):
         say(f"/give {i}")
     prun("for (const i of ['steel_helmet', 'steel_body_armour', 'steel_leg_armour', 'steel_boots']) game.life.op(['throw', game.life.bag.s.findLastIndex(s => s && s[0] === i), true])"); check("the phone picks up a suit", huntil("game.life.bag.s.filter(s => s && s[0].startsWith('steel_')).length === 4", 6), hg("game.life.bag.s.filter(s => s)"))

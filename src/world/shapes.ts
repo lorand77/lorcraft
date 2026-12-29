@@ -56,7 +56,7 @@ function connected(post: Box, arms: readonly Box[]): (readonly Box[])[] {
 }
 const FENCE = connected([6, 0, 6, 10, 16, 10], [[7, 6, 0, 9, 9, 6], [7, 12, 0, 9, 15, 6]]);
 const FENCE_WALL = connected([6, 0, 6, 10, 24, 10], [[6, 0, 0, 10, 24, 6]]);               // too high to jump over
-const PANE = connected([7, 0, 7, 9, 16, 9], [[7, 0, 0, 9, 16, 7]]);
+const PANE = connected([7, 0, 7, 9, 16, 9], [[7, 0, 0, 9, 16, 7]]).map((b, m): readonly Box[] => m === 5 ? [[7, 0, 0, 9, 16, 16]] : m === 10 ? [[0, 0, 7, 16, 16, 9]] : b);
 // A low wall: thick posts at ends and corners, a straight run is smooth.
 const WALL = connected([4, 0, 4, 12, 16, 12], [[5, 0, 0, 11, 14, 4]]).map((b, m): readonly Box[] => m === 5 ? [[5, 0, 0, 11, 14, 16]] : m === 10 ? [[0, 0, 5, 16, 14, 11]] : b);
 const WALL_SOLID = connected([4, 0, 4, 12, 24, 12], [[5, 0, 0, 11, 24, 4]]).map((b, m): readonly Box[] => m === 5 ? [[5, 0, 0, 11, 24, 16]] : m === 10 ? [[0, 0, 5, 16, 24, 11]] : b);
@@ -64,7 +64,7 @@ function mask(kind: Kind, near: Near): number {
   let m = 0;
   for (let q = 0; q < 4; q++) {
     const c = near([0, 1, 0, -1][q], 0, [-1, 0, 1, 0][q]), d = defOf(c);
-    const joins = OPAQUE[c] || d.kind === kind || (kind !== 'pane' ? d.kind === 'gate' && ((prop(c, 'facing') ^ q) & 1) : d.name === 'glass');
+    const joins = OPAQUE[c] || d.kind === kind || (kind !== 'pane' ? d.kind === 'gate' && ((prop(c, 'facing') ^ q) & 1) : d.name.endsWith('glass'));
     if (joins) m |= 1 << q;
   }
   return m || (kind === 'pane' ? 15 : 0);                                   // a pane on its own: a cross, or you'd hardly see it
@@ -73,6 +73,10 @@ function mask(kind: Kind, near: Near): number {
 const RAIL: readonly Box[] = [[0, 0, 0, 16, 1, 16]], LILY: readonly Box[] = [[1, 0, 1, 15, 1, 15]], GRAVE: readonly Box[] = [[2, 0, 2, 14, 2, 14], [3, 2, 6, 13, 13, 9], [5, 13, 6, 11, 15, 9]];
 /** Crops, by age: over young ones you reach the row behind. */
 const CROP = [2, 4, 6, 8, 10, 11, 12, 13].map((h): readonly Box[] => [[1, 0, 1, 15, h, 15]]);
+const CARPET: readonly Box[] = [[0, 0, 0, 16, 1, 16]], POT: readonly Box[] = [[4, 0, 4, 12, 6, 12]], POT_DRAWN: readonly Box[] = [[4, 4, 4, 12, 6, 12], [5, 0, 5, 11, 4, 11]];
+/** A chain along y, x or z: something to aim at, and its links, one each way round. */
+const along = (bs: readonly Box[]): (readonly Box[])[] => [bs, bs.map((b): Box => [b[1], b[0], b[2], b[4], b[3], b[5]]), bs.map((b): Box => [b[0], b[2], b[1], b[3], b[5], b[4]])];
+const CHAIN = along([[6, 0, 6, 10, 16, 10]]), LINKS = along([[6, 0, 7, 7, 8, 9], [9, 0, 7, 10, 8, 9], [7, 0, 7, 9, 1, 9], [7, 7, 7, 9, 8, 9], [7, 8, 6, 9, 16, 7], [7, 8, 9, 9, 16, 10], [7, 8, 7, 9, 9, 9], [7, 15, 7, 9, 16, 9]]);
 const BED: readonly Box[] = [[0, 0, 0, 16, 9, 16]];
 const PLANT: readonly Box[] = [[2, 0, 2, 14, 13, 14]], CACTUS: readonly Box[] = [[1, 0, 1, 15, 16, 15]];
 // Rim, body and crown of the bell, clapper, hanger, then the frame it stands in. The clapper leans to the side it rang last.
@@ -90,7 +94,9 @@ export const LIQUID_HIGH = [14, 12, 11, 9, 8, 6, 4, 3, 14];
 const LIQUIDS: readonly (readonly Box[])[] = LIQUID_HIGH.map(h => [[0, 0, 0, 16, h, 16]]);
 const MOSS: readonly (readonly Box[])[] = [[[0, 0, 0, 16, 1, 16]], [[0, 15, 0, 16, 16, 16]], ...LADDER];
 
-/** What is drawn, and what you can aim at. */
+/** What is drawn, where that is finer than what you aim at. */
+export function drawnBoxes(cell: number, near: Near): readonly Box[] { const k = defOf(cell).kind; return k === 'chain' ? LINKS[prop(cell, 'axis')] : k === 'pot' ? POT_DRAWN : boxesOf(cell, near); }
+/** What you can aim at, and for nearly everything also what is drawn. */
 export function boxesOf(cell: number, near: Near): readonly Box[] {
   if (cell === 0) return NONE;
   const d = defOf(cell);
@@ -109,6 +115,9 @@ export function boxesOf(cell: number, near: Near): readonly Box[] {
     case 'lily': return LILY;
     case 'bed': return BED;
     case 'rail': return RAIL;
+    case 'carpet': return CARPET;
+    case 'chain': return CHAIN[prop(cell, 'axis')];
+    case 'pot': return POT;
     case 'grave': return GRAVE;
     case 'bell': return BELL[prop(cell, 'swung') * 2 + prop(cell, 'hang')][prop(cell, 'facing')];
     case 'lantern': return LANTERN[prop(cell, 'hang')];
@@ -125,7 +134,7 @@ export function boxesOf(cell: number, near: Near): readonly Box[] {
 export function solidBoxesOf(cell: number, near: Near): readonly Box[] {
   if (cell === 0) return NONE;
   switch (defOf(cell).kind) {
-    case 'liquid': case 'torch': case 'ladder': case 'plant': case 'rail': case 'moss': case 'sign': return NONE;
+    case 'liquid': case 'torch': case 'ladder': case 'plant': case 'rail': case 'moss': case 'sign': case 'carpet': return NONE;
     case 'fence': return FENCE_WALL[mask('fence', near)];
     case 'wall': return WALL_SOLID[mask('wall', near)];
     case 'gate': return prop(cell, 'open') ? NONE : [turn([0, 0, 6, 16, 24, 10], prop(cell, 'facing'))];
