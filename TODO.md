@@ -1,6 +1,6 @@
 # TODO
 
-Fixes and wishes, numbered for good. Finishing one deletes it in the same commit; a new one takes the next free number (36).
+Fixes and wishes, numbered for good. Finishing one deletes it in the same commit; a new one takes the next free number (37).
 The milestones are in [docs/plan.md](docs/plan.md). **world** = changes the land, so it must be done before 4 January 2027 or never.
 
 ## Before 4 January
@@ -16,7 +16,6 @@ From the owner's testing on 27 December.
 10. Mine carts to ride (milestone 11; the tracks are there).
 11. Walking villagers (milestone 11, if wanted).
 12. Finer 32 × 32 pictures for tools and other things.
-13. Animals have young. Now new herds appear by themselves.
 14. Boats.
 15. Weather.
 17. If iron and copper turn out worth too little: about a quarter less coal, iron and copper. **world**, so decide before 4 January.
@@ -28,23 +27,24 @@ From the owner's testing on 27 December.
 23. Sitting on chairs and benches. Now only villagers sit.
 24. Signs with your own words. Now they show one of eight pictures. Needs storing on the server and in designs.
 25. Blocks still missing: chain, flower pot, carpet, stained glass, chimney smoke; double crate, barrel, campfire, anvil; stairs and slabs of plain stone and
-    plaster; grey and light blue. Crops come with milestone 7, levers and pressure plates with 9.
+    plaster; grey and light blue. Levers and pressure plates come with milestone 9.
 26. A chest: curved lid, metal bands, faces you, 27 places like the crate. For the treasure, vault ruins and tombs, so with milestones 9 and 10. The
     crate stays the ordinary storage; no locks.
-27. Diamond-tipped tools, the level above nickel steel (design.md, "Metals"). Not in milestone 5.
-28. Simplified in milestone 5: traders never run out of metal or coins, all ask the same fixed prices and buy only metals (living prices: milestone 7;
+28. Simplified in milestone 5: traders never run out of metal or coins, all ask the same fixed prices and buy only metals, jewels, fur and tusks (living prices: milestone 7;
     fossils: design.md); everything in a furnace takes four seconds; no smoke. A sapling becomes a whole tree at once, without steps in between, needs no
     light, and its leaves may grow into a room with an open side.
 29. Simplified in falling things (28 December): only sand and gravel fall, one block at a time (it looks a little jerky) and never onto a person; sand the
     world was made with hangs until somebody changes the block below it. A trunk cut at the bottom stays in the air, and so do the leaves its logs hold.
 30. Simplified in the lost city (28 December): nothing guards it, nobody lives there, and all five pyramids are the same design (the owner: good as it is).
 31. Simplified in fighting (28 December): what others hold is only seen in survival, not on `--build` servers, and not what villagers or sleepers hold; you
-    don't see your own armour; armour makes nobody slower; arrows always break and can't
-    be picked up; villagers neither run away nor fight back; bears have no caves; wolves, bears and boars only go after players, never after other
+    don't see your own armour; armour makes nobody slower; arrows that
+    hit somebody are gone; the bow doesn't work from the second hand; villagers neither run away nor fight back; bears have no caves; wolves, bears and boars only go after players, never after other
     animals, and never climb or swim after you.
-33. Basic things Minecraft veterans will miss: torches, food and blocks in the second hand (now only a shield goes there); mending worn tools, armour and
-    shields; picking up arrows; a pattern of your own on a shield.
+33. A pattern of your own on a shield.
 34. Simplified in shipwrecks and treasure (28 December): one ship design and one treasure design (the owner: enough); crates
     instead of chests (26); stairs and slabs under water hold no water; nothing guards them.
 35. Simplified in the wild plants (28 December): only reeds grow again; flowers, mushrooms, lilies and ivy don't spread, so what is picked is gone there
     (berries come back). Mushrooms don't become giant ones, there is no soup, and the fly agaric only gives red colour. Ivy doesn't grow longer by itself.
+36. Simplified in farming and mending (29 December): only wheat, carrots and potatoes; nobody tramples a field and farmland is a whole block high; no bone meal,
+    eggs, milk or shears; only cows, sheep and chickens can be fed; young animals are the same shape, only smaller; mending has no anvil and costs nothing but
+    material. No fields in the villages: the owner could design one (**world**, so before 4 January).

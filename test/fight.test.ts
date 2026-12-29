@@ -1,14 +1,9 @@
 // Fighting: wolves, bears and boars, arrows, players against players, and villagers. Without a network: a pretend host, and time by hand.
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { after, test } from 'node:test';
-import { ServerWorld } from '../server/world.ts';
-import { Store } from '../server/store.ts';
-import { Survival, type Body, type Host } from '../server/survival.ts';
+import { test } from 'node:test';
 import { villagersOf } from '../src/gen/village.ts';
-import type { Place, Pvp, ToBrowser, ToServer } from '../src/net/protocol.ts';
+import type { Body } from '../server/survival.ts';
+import type { Pvp, ToBrowser } from '../src/net/protocol.ts';
 import { DAY_PART, DAY_SECONDS } from '../src/net/protocol.ts';
 import { ANIMALS, BEAR, BOAR, WOLF } from '../src/sim/animals.ts';
 import { arrowAt, DRAW, shootFrom, toPeople } from '../src/sim/arrow.ts';
@@ -18,22 +13,7 @@ import { crafted } from '../src/sim/craft.ts';
 import { PIECES, SUITS, usesOf, type Slot } from '../src/sim/items.ts';
 import { ANGER, has, moodOf, priceOf, PRICES, trade } from '../src/sim/trade.ts';
 import { AIR, textToCell } from '../src/world/blocks.ts';
-
-const dirs: string[] = []; after(() => { for (const d of dirs) rmSync(d, { recursive: true }); });
-/** A world with a stone floor high in the air, 60 x 60, far from any village; Ann (1) and Bob (2) on it. */
-function arena(o: { pvp?: Pvp; dir?: string; village?: boolean } = {}) {
-  const dir = o.dir ?? mkdtempSync(join(tmpdir(), 'lorcraft-fight-')); if (!o.dir) dirs.push(dir);
-  const store = new Store(dir), world = new ServerWorld(store, 'fightland', []), at = new Map<number, Place>(), got: { to: number; m: ToBrowser }[] = [];
-  const host: Host = { send: (to, m) => { got.push({ to, m }); }, tell: m => { got.push({ to: 0, m }); }, commit: (by, _seq, e, log) => world.change(e, by, log ?? true), refuse: () => {}, place: id => at.get(id) ?? null, move: (id, p) => { at.set(id, p); } };
-  const life = new Survival(world, store, host, { death: 'keep', test: true, pvp: o.pvp ?? 'on' }), v = world.maker.sites.spawn();
-  let X = v.x, Z = v.z; const Y = 200; if (!o.village) while (world.maker.sites.closest('village', X, Z, 150)) X += 40;
-  const e: number[] = []; for (let x = -30; x <= 30; x++) for (let z = -30; z <= 30; z++) e.push(X + x, Y - 1, Z + z, AIR, textToCell('stone')); if (!o.dir) assert.equal(world.change(e, 0), null);
-  for (const [id, name] of [[1, 'Ann'], [2, 'Bob']] as const) { life.join(id, name, id === 1, store.one<{ life: string }>('SELECT life FROM players WHERE id = ?', id)?.life ?? null); at.set(id, [X + .5 + (id - 1) * 3, Y, Z + .5, Math.PI / 2, 0, 0]); }
-  const ann = life.bodies.get(1)!, bob = life.bodies.get(2)!, say = (b: Body, m: ToServer): boolean => { b.hits = b.shot = -99; return life.hear(b.id, m); }; ann.safe = bob.safe = 0; let n = 0;
-  const run = (seconds: number, each: () => void = () => {}): void => { for (let k = 0; k < seconds * 10; k++) { life.tick(.1); each(); } };
-  return { life, world, store, at, got, ann, bob, say, run, X, Y, Z, dir, next: () => ++n, night: () => { life.time = DAY_SECONDS * (DAY_PART + .05); }, day: () => { life.time = DAY_SECONDS * .2; } };
-}
-const hold = (b: Body, ...s: Slot[]): void => { b.bag.s.fill(null); s.forEach((q, i) => { b.bag.s[i] = q; }); };
+import { arena, hold } from './arena.ts';
 
 test('swords and axes hurt people, hands and blocks do not, and the other is thrown back', () => {
   const a = arena(); a.at.set(2, [a.X + 2.5, a.Y, a.Z + .5, 0, 0, 0]);
@@ -70,7 +50,7 @@ test('armour: only where it belongs, back and forth without losing anything', ()
 test('armour takes its part of blows, arrows and bites, wears out, and does nothing against a fall', () => {
   const a = arena(), dress = (b: Body, id: string): void => PIECES.forEach((p, k) => { b.bag.s[WORN + k] = [`${id}_${p.id}`, 1]; }), hit = (): void => { a.say(a.ann, { t: 'hit', what: 'player', id: 2, home: 0, slot: 0 }); }; a.at.set(2, [a.X + 2.5, a.Y, a.Z + .5, 0, 0, 0]);
   const blows = (id: string): number => { a.bob.bag.s.fill(null); if (id) dress(a.bob, id); a.bob.me = { hp: 20, food: 20, air: 15, dead: null, asleep: false }; a.bob.rest = 0; a.bob.safe = 0; hold(a.ann, ['iron_sword', 1]); let n = 0; while (!a.bob.me.dead && n < 50) { hit(); n++; } return n; };
-  const all = ['', ...SUITS.map(s => s.id)].map(blows); console.log('blows of an iron sword until somebody is dead, without armour and in each suit:', all.join(', ')); assert.equal(all[0], 5); assert.ok(all.every((n, i) => !i || n >= all[i - 1]) && all[5] >= 9 && all[5] <= 12);
+  const all = ['', ...SUITS.map(s => s.id)].map(blows); console.log('blows of an iron sword until somebody is dead, without armour and in each suit:', all.join(', ')); assert.equal(all[0], 5); assert.ok(all.every((n, i) => !i || n >= all[i - 1]) && all[5] >= 9 && all[6] > all[5] && all[6] <= 14, all.join());
   a.bob.me.dead = null; a.bob.me.hp = 20; dress(a.bob, 'iron'); hit(); assert.ok(wornOf(a.bob.bag).every(s => s![2] === 1), 'every piece wears'); a.bob.bag.s[WORN] = ['iron_helmet', 1, usesOf('iron_helmet') - 1]; hit(); assert.equal(a.bob.bag.s[WORN], null); assert.ok(a.got.some(q => q.to === 2 && q.m.t === 'tell' && q.m.text === 'Your iron helmet broke'));
   a.bob.me.hp = 20; dress(a.bob, 'nickel_steel'); a.life.hear(2, { t: 'fall', h: 10 }); assert.equal(a.bob.me.hp, 13, 'a fall is a fall'); const b = new Bag(); assert.deepEqual(through(b, 5, 0), { hurt: 5, rest: 0 });
   a.bob.me.hp = 20; a.bob.rest = 0; a.bob.safe = 0; a.at.set(1, [a.X - 28, a.Y, a.Z - 28, 0, 0, 0]); const bear = a.life.animals.add(BEAR, a.X + 4.5, a.Y, a.Z + .5); bear.wait = 9; a.run(1.6); assert.ok(a.bob.me.hp >= 16 && a.bob.me.hp < 20, `${a.bob.me.hp}`);
@@ -85,12 +65,12 @@ test('a raised shield stops what comes from the front, and wears; not from behin
   a.at.set(2, [a.X + 2.5, a.Y, a.Z + .5, -Math.PI / 2, 0, 0]); let n = 0; while (a.bob.bag.s[0] && n < 60) { hit(); n++; } assert.ok(n > 15 && n < 25, `${n}`); assert.equal(hit(), 4, 'broken'); a.run(.2); assert.ok(a.got.some(q => q.m.t === 'looks' && q.m.l.some(l => l[0] === 2 && l[1] === '' && l[2] === 0)));
 });
 
-test('the second hand: only a shield, back and forth without losing anything, and into the grave with the rest', () => {
+test('the second hand: anything goes in, back and forth without losing anything, and into the grave with the rest', () => {
   const b = new Bag(); b.s[0] = ['iron_sword', 1, 3]; b.s[1] = ['iron_shield', 1, 7]; b.s[12] = ['steel_shield', 1];
-  b.do(['swap', 0]); assert.deepEqual([b.s[0], b.s[OFF]], [['iron_sword', 1, 3], null], 'no sword'); b.do(['swap', 1]); assert.deepEqual([b.s[1], b.s[OFF]], [null, ['iron_shield', 1, 7]]);
+  b.do(['swap', 0]); assert.deepEqual([b.s[0], b.s[OFF]], [null, ['iron_sword', 1, 3]]); b.do(['swap', 0]); assert.deepEqual([b.s[0], b.s[OFF]], [['iron_sword', 1, 3], null]); b.do(['swap', 1]); assert.deepEqual([b.s[1], b.s[OFF]], [null, ['iron_shield', 1, 7]]);
   b.do(['swap', 12]); assert.deepEqual([b.s[12], b.s[OFF]], [['iron_shield', 1, 7], ['steel_shield', 1]], 'changed over'); b.do(['swap', 5]); assert.deepEqual([b.s[5], b.s[OFF]], [['steel_shield', 1], null], 'back into an empty place');
   b.do(['quick', 12]); assert.deepEqual(b.s[OFF], ['iron_shield', 1, 7]); b.do(['quick', 5]); assert.equal(b.s[OFF]![0], 'iron_shield', 'there is one already'); b.do(['quick', OFF]); assert.equal(b.s[OFF], null); assert.equal(b.s.filter(q => q).length, 3);
-  b.do(['click', 0, false]); b.do(['click', OFF, false]); assert.deepEqual([b.s[OFF], b.s[HAND]], [null, ['iron_sword', 1, 3]]); for (const i of [-1, 40, WORN, OFF, HAND, CRATE, 99, 1.5]) { const was = JSON.stringify(b.s); b.do(['swap', i]); assert.equal(JSON.stringify(b.s), was, `${i}`); }
+  b.do(['click', 0, false]); b.do(['click', OFF, false]); assert.deepEqual([b.s[OFF], b.s[HAND]], [['iron_sword', 1, 3], null]); b.do(['click', OFF, false]); for (const i of [-1, 40, WORN, OFF, HAND, CRATE, 99, 1.5]) { const was = JSON.stringify(b.s); b.do(['swap', i]); assert.equal(JSON.stringify(b.s), was, `${i}`); }
   assert.ok(validOp(['swap', 1]) && !validOp(['swap', 'x'])); assert.equal(Bag.from(b.s.slice(0, 50)).s[OFF], null, 'a bag from before there was a second hand');
   const a = arena(); hold(a.bob, ['iron_sword', 1]); a.bob.bag.s[OFF] = ['iron_shield', 1]; a.life.hurt(a.bob, 99, 'fell'); assert.ok(a.bob.me.dead); assert.equal(a.bob.bag.s[OFF]?.[0], 'iron_shield', 'this world lets you keep your things');
 });
@@ -156,7 +136,7 @@ test('wolves come as a pack at night, circle and bite, run when half are dead, a
 
 test('wolves come only into woods and snow, away from villages and lamps; bears and boars live where they should', () => {
   const a = arena(), A = a.life.animals, m = a.world.maker, v = m.sites.spawn(); let came = 0, tried = 0;
-  for (let k = 0; k < 500 && came < 5; k++) { const x = v.x + (k * 37 % 60 - 30) * 40, z = v.z + (k * 53 % 60 - 30) * 40; tried++; if (!A.prowl({ id: 1, x, y: m.ground(x, z) + 1, z, ok: true, sneaks: false })) continue; came++; for (const w of A.all.values()) { assert.equal(w.kind, WOLF); assert.equal(m.sites.closest('village', w.x, w.z, 100), null); } assert.ok(A.all.size >= 2 && A.all.size <= 5); A.all.clear(); }
+  for (let k = 0; k < 500 && came < 5; k++) { const x = v.x + (k * 37 % 60 - 30) * 40, z = v.z + (k * 53 % 60 - 30) * 40; tried++; if (!A.prowl({ id: 1, x, y: m.ground(x, z) + 1, z, ok: true, sneaks: false })) { A.all.clear(); continue; } came++; for (const w of A.all.values()) { assert.equal(w.kind, WOLF); assert.equal(m.sites.closest('village', w.x, w.z, 100), null); } assert.ok(A.all.size >= 2 && A.all.size <= 5); A.all.clear(); }
   assert.ok(came >= 5, `${came} of ${tried}`); assert.equal(A.prowl({ id: 1, x: v.x, y: v.y + 1, z: v.z, ok: true, sneaks: false }), false, 'never in a village');
   const n = new Map<string, number>(); for (let k = 0; k < 400; k++) A.populate(v.x + (k % 20 - 10) * 60, v.z + (Math.floor(k / 20) - 10) * 60, 5); for (const q of A.all.values()) { n.set(ANIMALS[q.kind].name, (n.get(ANIMALS[q.kind].name) ?? 0) + 1); if (q.kind > 2) assert.equal(m.sites.closest('village', q.x, q.z, 95), null); }
   console.log('animals in 1.4 km2:', [...n].map(q => q.join(' ')).join(', ')); assert.ok(n.get('Cow') && n.get('Bear') && n.get('Boar') && !n.has('Wolf')); assert.ok(n.get('Boar')! < n.get('Cow')!);

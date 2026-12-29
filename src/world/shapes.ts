@@ -1,5 +1,5 @@
 // The boxes a cell is made of, in 1/16 of a block: used for drawing, for aiming and for bumping into things.
-import { defOf, OPAQUE, prop, type Kind } from './blocks.ts';
+import { defOf, isCrop, OPAQUE, prop, type Kind } from './blocks.ts';
 
 export type Box = readonly [x0: number, y0: number, z0: number, x1: number, y1: number, z1: number];
 /** The cell at an offset from the one being looked at. */
@@ -71,6 +71,8 @@ function mask(kind: Kind, near: Near): number {
 }
 
 const RAIL: readonly Box[] = [[0, 0, 0, 16, 1, 16]], LILY: readonly Box[] = [[1, 0, 1, 15, 1, 15]], GRAVE: readonly Box[] = [[2, 0, 2, 14, 2, 14], [3, 2, 6, 13, 13, 9], [5, 13, 6, 11, 15, 9]];
+/** Crops, by age: over young ones you reach the row behind. */
+const CROP = [2, 4, 6, 8, 10, 11, 12, 13].map((h): readonly Box[] => [[1, 0, 1, 15, h, 15]]);
 const BED: readonly Box[] = [[0, 0, 0, 16, 9, 16]];
 const PLANT: readonly Box[] = [[2, 0, 2, 14, 13, 14]], CACTUS: readonly Box[] = [[1, 0, 1, 15, 16, 15]];
 // Rim, body and crown of the bell, clapper, hanger, then the frame it stands in. The clapper leans to the side it rang last.
@@ -102,7 +104,7 @@ export function boxesOf(cell: number, near: Near): readonly Box[] {
     case 'door': return (prop(cell, 'open') ? DOOR_OPEN[prop(cell, 'hinge')] : DOOR_CLOSED)[prop(cell, 'facing')];
     case 'torch': return TORCH[Math.min(4, prop(cell, 'wall'))];
     case 'ladder': return LADDER[prop(cell, 'wall')];
-    case 'plant': return PLANT;                                              // to aim at; drawn as a cross (mesher)
+    case 'plant': return isCrop(cell) ? CROP[prop(cell, 'age')] : PLANT;                                              // to aim at; drawn as a cross (mesher)
     case 'cactus': return CACTUS;
     case 'lily': return LILY;
     case 'bed': return BED;

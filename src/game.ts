@@ -19,7 +19,7 @@ import { Life, REACH as REACH_LIFE } from './survival.ts';
 import { Labels } from './ui/labels.ts';
 import { play, wakeSound } from './ui/sound.ts';
 import { Ui, type Screen } from './ui/ui.ts';
-import { blockId, defOf, FACINGS, hasBlock, idOf } from './world/blocks.ts';
+import { blockId, defOf, FACINGS, hasBlock, idOf, isCrop, RIPE, withProp } from './world/blocks.ts';
 import { boxOf, copyDesign, designToFile, fileToDesign, loadWorldFile, pasteEdits, pushSide, rotateDesign, sideAt, worldToFile, type Corner, type Design, type DesignFile, type Side } from './world/design.ts';
 import { breakEdits, facingOf, placeEdits, placeSees, useEdits } from './world/placement.ts';
 import { raycast, type Hit } from './world/raycast.ts';
@@ -327,7 +327,8 @@ export class Game {
     if (!h) return;
     const p = this.player, used = p.sneaking || defOf(h.cell).kind === 'plant' ? [] : useEdits(this.world, h);
     if (used.length) { if (use && this.history.do(used)) { this.changed(); if (defOf(h.cell).kind === 'bell') play('bell', this.settings.volume); } return; }
-    if (this.history.do(placeEdits(this.world, h, this.hotbar[this.slot], this.controls.yaw, { x: p.x, y: p.y, z: p.z, half: TUNE.half, tall: TUNE.tall }))) this.changed();
+    const e = placeEdits(this.world, h, this.hotbar[this.slot], this.controls.yaw, { x: p.x, y: p.y, z: p.z, half: TUNE.half, tall: TUNE.tall });
+    if (this.history.do(e.map(q => isCrop(q.to) ? { ...q, to: withProp(q.to, 'age', RIPE) } : q))) this.changed();              // building freely: crops are ripe at once
   }
   /** Somebody else rang a bell: it is heard from far away. */
   private bells(e: readonly number[]): void {

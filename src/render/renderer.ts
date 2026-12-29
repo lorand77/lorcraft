@@ -6,9 +6,9 @@ import type { Pool } from '../stream.ts';
 import { copyPadded, meshSection, PADDED, type SectionMesh } from './mesher.ts';
 import { drawAnimal, drawArrow, drawPerson, handOf, PEOPLE_FS, PEOPLE_VS, type Beast, type Dart, type Person } from './people.ts';
 import { skyAt } from './sky.ts';
-import { itemFaces } from './itemMesh.ts';
+import { flatPicture, itemFaces } from './itemMesh.ts';
 import { itemOf } from '../sim/items.ts';
-import { LAYERS, texturePixels, TS } from './textures.ts';
+import { LAYERS, pileOf, texturePixels, THING_LAYERS, TS } from './textures.ts';
 
 const BLOCK_VS = `#version 300 es
 layout(location = 0) in highp uvec2 aV;
@@ -194,6 +194,7 @@ export class Renderer {
   /** Picture points per screen point, at most. Fewer = faster. */
   sharp = 2;
   private readonly sunCast; private readonly sunMap: WebGLTexture; private readonly sunFrame: WebGLFramebuffer; private sunDrawn = ''; private sunWhen = 0; private sunAt = [0, 0, 0]; private sunMatrix: Mat4 = new Float32Array(16);
+  private readonly piles: [blocks: WebGLTexture, things: WebGLTexture];
   private readonly cracks: WebGLVertexArrayObject; private readonly items = new Map<string, GpuMesh | null>(); private light = skyAt(null);
 
   constructor(canvas: HTMLCanvasElement) {
@@ -202,15 +203,17 @@ export class Renderer {
     if (!gl) throw new Error('This browser has no WebGL2 graphics (or hardware graphics are switched off).');
     this.gl = gl;
     this.block = this.program(BLOCK_VS, BLOCK_FS); this.sky = this.program(SKY_VS, SKY_FS); this.line = this.program(LINE_VS, LINE_FS); this.sunCast = this.program(SUN_VS, SUN_FS); this.people = this.program(PEOPLE_VS, PEOPLE_FS);
-    const tex = gl.createTexture();
-    gl.bindTexture(gl.TEXTURE_2D_ARRAY, tex);
-    gl.texImage3D(gl.TEXTURE_2D_ARRAY, 0, gl.RGBA8, TS, TS, LAYERS, 0, gl.RGBA, gl.UNSIGNED_BYTE, texturePixels());
-    gl.generateMipmap(gl.TEXTURE_2D_ARRAY);                            // far away: averaged colours instead of flicker
-    const set = (k: number, v: number): void => gl.texParameteri(gl.TEXTURE_2D_ARRAY, k, v);
-    set(gl.TEXTURE_MAG_FILTER, gl.LINEAR); set(gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
-    set(gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); set(gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-    const an = gl.getExtension('EXT_texture_filter_anisotropic');
-    if (an) gl.texParameterf(gl.TEXTURE_2D_ARRAY, an.TEXTURE_MAX_ANISOTROPY_EXT, 8);
+    const an = gl.getExtension('EXT_texture_filter_anisotropic'), pile = (k: 0 | 1): WebGLTexture => {
+      const tex = gl.createTexture(), set = (q: number, v: number): void => gl.texParameteri(gl.TEXTURE_2D_ARRAY, q, v);
+      gl.bindTexture(gl.TEXTURE_2D_ARRAY, tex);
+      gl.texImage3D(gl.TEXTURE_2D_ARRAY, 0, gl.RGBA8, TS, TS, k ? THING_LAYERS : LAYERS, 0, gl.RGBA, gl.UNSIGNED_BYTE, texturePixels(k));
+      gl.generateMipmap(gl.TEXTURE_2D_ARRAY);                          // far away: averaged colours instead of flicker
+      set(gl.TEXTURE_MAG_FILTER, gl.LINEAR); set(gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+      set(gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); set(gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      if (an) gl.texParameterf(gl.TEXTURE_2D_ARRAY, an.TEXTURE_MAX_ANISOTROPY_EXT, 8);
+      return tex;
+    };
+    const things = pile(1); this.piles = [pile(0), things];              // the pictures of blocks stay in place, those of things only come for a moment (drawItem)
     this.sunMap = gl.createTexture(); this.sunFrame = gl.createFramebuffer();
     gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, this.sunMap);
     gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8, SUN_SIZE, SUN_SIZE);
@@ -308,7 +311,7 @@ export class Renderer {
       for (const a of extras?.beasts ?? []) { const q = { ...a, x: a.x - cam.x, y: a.y - cam.y, z: a.z - cam.z }; if (Math.hypot(q.x, q.z) < Math.min(this.fogEnd, 72) && boxVisible(planes, q.x - 1, q.y, q.z - 1, 2, 2, 2)) drawAnimal(gl, P.u, mvp, SUN, q, () => gl.drawArrays(gl.TRIANGLES, 24, 36)); }
       gl.enable(gl.CULL_FACE);
     }
-    for (const p of people) if ((p.held || p.off) && !p.lying && Math.hypot(p.x - cam.x, p.z - cam.z) < Math.min(this.fogEnd, 60)) { if (p.held) this.drawHeld(p, mvp, cam); if (p.off) this.drawShield(p, p.off, mvp, cam, -1); }
+    for (const p of people) if ((p.held || p.off) && !p.lying && Math.hypot(p.x - cam.x, p.z - cam.z) < Math.min(this.fogEnd, 60)) { if (p.held) this.drawHeld(p, p.held, mvp, cam, 1); if (p.off) this.drawHeld(p, p.off, mvp, cam, -1); }
     if (extras?.things.length) for (const t of extras.things) this.drawItem(t.item, multiply(mvp, placed(t.x - cam.x, t.y - cam.y, t.z - cam.z, t.size, t.yaw)), t.light);
     this.drawBoxes(mvp, cam, boxes);
     if (extras?.crack) {
@@ -323,18 +326,18 @@ export class Renderer {
     if (extras?.hand) {                                                             // what you hold, in front of everything
       const { item, swing, light } = extras.hand, s = Math.sin(swing * Math.PI), wide = w / h; gl.clear(gl.DEPTH_BUFFER_BIT);
       const side = Math.min(.74, .52 * wide), shield = (q: 1 | -1, g: number, s: number): Mat4 => placed(q * (side + (.08 - side) * g - s * .25), (q > 0 ? -.42 : -.5) * (1 - g) - .4 * g, -1, (q > 0 ? .5 : .4) * (1 - g) + .72 * g, -.75 * q * (1 - g), 0, .1 * q * (1 - g)), view = perspective(1.15, wide, .05, 10);
-      if (extras.hand.off) this.drawItem(extras.hand.off, multiply(view, shield(-1, extras.hand.offGuard ?? 0, 0)), light);
+      const off = extras.hand.off; if (off) this.drawItem(off, multiply(view, itemOf(off)?.tool?.kind === 'shield' ? shield(-1, extras.hand.offGuard ?? 0, 0) : itemFaces(off).flat ? placed(-side, -.5, -1, .4, 1.25, 0, -.25) : placed(-Math.min(.7, .5 * wide), -.54, -1, .32, -.75)), light);
       if (item) { const flat = itemFaces(item).flat, m = itemOf(item)?.tool?.kind === 'shield' ? shield(1, extras.hand.guard ?? 0, s) : flat ? placed(Math.min(.74, .52 * wide) - s * .25, -.46 + s * .1, -1, .44, -1.25 + s * .3, -s * .9, .25) : placed(Math.min(.7, .5 * wide) - s * .22, -.52 + s * .12, -1, .36, .75, -s * .7);
       this.drawItem(item, multiply(view, m), light); }
     }
     gl.bindVertexArray(null);
   }
-  /** What somebody else has in their hand. */
-  private drawHeld(p: Person, mvp: Mat4, cam: Camera): void {
-    const id = p.held!, tool = itemOf(id)?.tool?.kind; if (tool === 'shield') { this.drawShield(p, id, mvp, cam, 1); return; }
-    const { at: [x, y, z], bend } = handOf(p), at = [x - cam.x, y - cam.y, z - cam.z];
+  /** What somebody else has in their right (1) or left hand (-1). */
+  private drawHeld(p: Person, id: string, mvp: Mat4, cam: Camera, q: 1 | -1): void {
+    const tool = itemOf(id)?.tool?.kind; if (tool === 'shield') { this.drawShield(p, id, mvp, cam, q); return; }
+    const { at: [x, y, z], bend } = handOf(p, q), at = [x - cam.x, y - cam.y, z - cam.z];
     const m = !itemFaces(id).flat ? placed(at[0] + Math.sin(p.yaw) * .1, at[1] + .02, at[2] - Math.cos(p.yaw) * .1, .27, -p.yaw)
-      : tool === 'bow' ? inHand(at, p.yaw, bend - Math.PI / 2, .85, .74, .53) : tool || id === 'stick' || id === 'arrow' ? inHand(at, p.yaw, bend - Math.PI / 4 + .25, .8, .24, .22) : inHand(at, p.yaw, bend * .5, .42, .3, .3);
+      : id === 'torch' ? inHand(at, p.yaw, bend * .3, .85, .5, .12) : tool === 'bow' ? inHand(at, p.yaw, bend - Math.PI / 2, .85, .74, .53) : tool || id === 'stick' || id === 'arrow' ? inHand(at, p.yaw, bend - Math.PI / 4 + .25, .8, .24, .22) : inHand(at, p.yaw, bend * .5, .42, .3, .3);
     this.drawItem(id, multiply(mvp, m), p.light);
   }
   /** A shield in the right (1) or the left hand (-1): at the side it hangs flat along the leg; raised it stands in front of the chest. */
@@ -348,7 +351,8 @@ export class Renderer {
     if (g === undefined) this.items.set(item, g = this.upload(itemFaces(item).faces, null)); if (!g) return;
     gl.useProgram(B.p); gl.disable(gl.CULL_FACE); gl.uniformMatrix4fv(B.u('uMVP'), false, m); gl.uniform1f(B.u('uShadowOn'), 0); gl.uniform1f(B.u('uAlpha'), 1); gl.uniform4f(B.u('uTint'), 0, 0, 0, 0);
     gl.uniform3f(B.u('uOffset'), 0, 0, 0); gl.uniform3f(B.u('uSunColor'), 0, 0, 0); gl.uniform3f(B.u('uDay'), light * 1.65, light * 1.65, light * 1.65);
-    gl.bindVertexArray(g.vao); gl.drawElements(gl.TRIANGLES, g.quads * 6, gl.UNSIGNED_INT, 0);
+    const pic = flatPicture(item), thing = pic !== null && pileOf(pic) === 1; if (thing) gl.bindTexture(gl.TEXTURE_2D_ARRAY, this.piles[1]);
+    gl.bindVertexArray(g.vao); gl.drawElements(gl.TRIANGLES, g.quads * 6, gl.UNSIGNED_INT, 0); if (thing) gl.bindTexture(gl.TEXTURE_2D_ARRAY, this.piles[0]);
     gl.enable(gl.CULL_FACE); gl.uniform1f(B.u('uShadowOn'), this.shadows && this.light.direct > 0.02 ? 1 : 0);
   }
 

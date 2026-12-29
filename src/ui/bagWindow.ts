@@ -1,4 +1,5 @@
-// The bag, the crafting grid and the open crate. PC: click, right-click, Shift-click. Phones: tap things and places.
+// The bag, the crafting grid and the open crate. PC: click, right-click, Shift-click, double click, drag what you hold over several places.
+// Phones: tap things and places, or drag them there.
 import { stops, wornOf } from '../sim/armour.ts';
 import { Bag, CRATE, CRATE_SIZE, GRID, HAND, OFF, PLACES, WEAR, WORN, type Op } from '../sim/bag.ts';
 import { groupOf, layout, RECIPES } from '../sim/craft.ts';
@@ -24,6 +25,8 @@ function flames(): HTMLCanvasElement {
 }
 /** What the window needs to know about the open furnace. since: when it was told (performance.now()). */
 export interface Fire { fuel: number; left: number; since: number }
+/** A finger or button that is down. from: where it began; over: the places it went over; what: it carries the thing it began on, spreads what is in the hand, or drops one each. */
+interface Drag { id: number; from: number; over: number[]; what: 'carry' | 'spread' | 'ones'; touch: boolean }
 /** What everybody needs comes first in the recipe book, then tools, then the rest. */
 const FIRST = ['workbench', 'stick', 'torch', 'furnace', 'crate', 'bed', 'bucket', 'ladder', 'rail', 'oak_planks', 'birch_planks', 'spruce_planks', 'maple_planks'];
 export class BagWindow {
@@ -43,18 +46,19 @@ export class BagWindow {
     this.bag = bag; this.phone = phone;
     this.turn.onclick = () => { this.open = !this.open; this.chosen = -1; this.explain(null); if (this.open) this.sort(); this.show(true); };
     this.book.append(this.how, this.recipes); this.fillBook(move);
+    this.move = move;
     const place = (i: number): HTMLElement => {
-      const b = el('button', { className: 'place' }); this.places.push([i, b]); let timer = 0, long = false;
-      const go = (right: boolean): void => { const h = bag().s[HAND]; move(['click', i, right || (phone() && !!h && i >= GRID && i < HAND)]); };
+      const b = el('button', { className: 'place' }); this.places.push([i, b]); this.at.set(b, i);
       b.onpointerdown = e => {
-        e.preventDefault(); if (e.pointerType === 'touch') { long = false; timer = window.setTimeout(() => { long = true; go(true); }, 380); return; }
-        if (e.button === 0 && e.shiftKey) move(['quick', i]); else if (e.button === 0 || e.button === 2) go(e.button === 2);
+        e.preventDefault(); const held = bag().s[HAND], touch = e.pointerType === 'touch'; if (this.drag) return;
+        if (touch) { this.drag = { id: e.pointerId, from: i, over: [i], what: held ? 'spread' : 'carry', touch }; this.timer = window.setTimeout(() => { this.drag = null; this.click(i, true); }, 380); return; }
+        if (e.button === 0 && e.shiftKey) move(['quick', i]);
+        else if (e.button === 0) { if (held) this.drag = { id: e.pointerId, from: i, over: [i], what: 'spread', touch }; else { move(['click', i, false]); this.last = { i, at: performance.now() }; } }
+        else if (e.button === 2) { move(['click', i, true]); if (held) this.drag = { id: e.pointerId, from: i, over: [i], what: 'ones', touch }; }
       };
-      b.onpointerup = e => { if (e.pointerType !== 'touch') return; clearTimeout(timer); if (!long) go(false); };
-      b.onpointercancel = b.onpointerleave = () => clearTimeout(timer);
-      b.onpointerenter = e => { if (e.pointerType !== 'touch' && e.buttons === 2 && bag().s[HAND]) { const s = bag().get(i); if (!s || s[0] === bag().s[HAND]![0]) move(['click', i, true]); } };
       return b;
     };
+    addEventListener('pointermove', e => this.moved(e)); addEventListener('pointerup', e => this.dropped(e)); addEventListener('pointercancel', e => { if (this.drag?.id === e.pointerId) this.stop(); });
     for (let i = GRID; i < HAND; i++) this.grid.append(place(i));
     for (let i = CRATE; i < CRATE + CRATE_SIZE; i++) this.crate.append(place(i));
     const at = (k: number, name: string): HTMLElement => { const b = place(CRATE + k); b.classList.add(name); return b; };
@@ -77,17 +81,49 @@ export class BagWindow {
     addEventListener('pointermove', e => { this.hand.style.transform = `translate(${e.clientX}px, ${e.clientY}px) translate(-50%, -50%)`; });
     document.body.append(this.hand);
   }
+  private readonly at = new Map<Element, number>(); private drag: Drag | null = null; private timer = 0; private readonly move: (o: Op) => void;
+  /** The place something was just taken from: a second click there gathers all of its kind. */
+  private last = { i: -1, at: 0 };
+  /** A simple click. On phones a tap in the grid puts down only one. */
+  private click(i: number, right: boolean): void {
+    const b = this.bag(), h = b.s[HAND], again = this.last.i === i && performance.now() - this.last.at < 350; this.last = { i: -1, at: 0 };
+    if (!right && h && again && !b.get(i) && b.more()) { this.move(['gather', i]); return; }
+    this.move(['click', i, right || (this.phone() && !!h && i >= GRID && i < HAND)]); if (!right && !h) this.last = { i, at: performance.now() };
+  }
+  private stop(): void { clearTimeout(this.timer); const was = this.drag; this.drag = null; for (const [, e] of this.places) e.classList.remove('over', 'lifted'); if (was?.what === 'carry') this.hand.classList.remove('carried'); if (was) this.show(true); }
+  private moved(e: PointerEvent): void {
+    const d = this.drag; if (!d || d.id !== e.pointerId) return; const b = this.bag(), t = document.elementFromPoint(e.clientX, e.clientY)?.closest('.place'), i = t ? this.at.get(t) ?? -1 : -1, h = b.s[HAND];
+    if (d.what === 'carry') {                                               // a finger takes a thing along
+      if (d.over.length < 2 && i === d.from) return; if (!b.get(d.from)) { this.stop(); return; }
+      if (d.over.length < 2) { clearTimeout(this.timer); this.hand.classList.add('carried'); } d.over = [d.from, i]; for (const [k, p] of this.places) { p.classList.toggle('over', k === i && i !== d.from); p.classList.toggle('lifted', k === d.from); } this.show(true); return;
+    }
+    if (i < 0 || d.over.includes(i)) return; clearTimeout(this.timer); if (!h || !b.takes(i, h)) return;
+    if (d.what === 'ones') { d.over.push(i); this.move(['click', i, true]); return; }
+    if (d.over.length === 1 && !b.takes(d.from, h)) d.over = []; if (d.over.length < h[1]) { d.over.push(i); for (const [k, p] of this.places) p.classList.toggle('over', d.over.includes(k)); this.show(true); }
+  }
+  private dropped(e: PointerEvent): void {
+    const d = this.drag; if (!d || d.id !== e.pointerId) return; const to = d.over[1]; this.stop();
+    if (d.what === 'ones') return;
+    if (d.what === 'carry') { if (d.over.length < 2) this.click(d.from, false); else if (to >= 0 && to !== d.from) { this.move(['click', d.from, false]); this.move(['click', to, false]); if (this.bag().s[HAND]) this.move(['click', d.from, false]); } return; }
+    if (d.over.length === 1 && d.over[0] === d.from) this.click(d.from, false); else this.move(['spread', d.over]);
+  }
+  /** The bag as it will be when you let go: while dragging you see the numbers at once. */
+  private get shown(): Bag {
+    const b = this.bag(), d = this.drag; if (d?.what !== 'spread' || d.over.length < 2) return b;
+    const c = new Bag(); c.s = b.s.slice(); c.crate = b.crate && b.crate.slice(); c.wide = b.wide; c.do(['spread', d.over]); return c;
+  }
   /** Which place the mouse is over (for throwing with Q). */
   get over(): number { for (const [i, b] of this.places) if (b.matches(':hover')) return i; return -1; }
   show(open: boolean): void {
-    const b = this.bag(), h = b.s[HAND], size = this.phone() ? 32 : 40; this.hand.hidden = !open || !h || this.phone(); if (!open) return;
+    if (!open) { clearTimeout(this.timer); this.drag = null; this.hand.hidden = true; return; }
+    const b = this.shown, carry = this.drag?.what === 'carry' && this.drag.over.length > 1 ? b.get(this.drag.from) : null, h = b.s[HAND], size = this.phone() ? 32 : 40; this.hand.hidden = carry ? false : !h || this.phone();
     const oven = b.oven; this.title.textContent = oven ? 'Furnace' : b.crate ? 'Crate' : b.wide ? 'Workbench' : 'Bag'; this.craft.hidden = !!b.crate; this.crate.hidden = !b.crate || oven; this.oven.hidden = !oven; this.grid.classList.toggle('two', !b.wide);
     for (const [i, e] of this.places) { if (i < CRATE || b.crate) showSlot(e, b.get(i), size); }
     this.suit.hidden = !!b.crate; const worn = wornOf(b), part = Math.round(stops(worn) * 100); this.stops.textContent = part ? `Armour: stops ${part} %` : 'Armour: none';
-    for (const [i, e] of this.places) if (i >= WORN && i <= OFF) { e.classList.toggle('full', !!b.s[i]); if (!b.s[i]) e.title = i === OFF ? 'Second hand: a shield' : `Here goes: ${PIECES[i - WORN].label}`; }
+    for (const [i, e] of this.places) if (i >= WORN && i <= OFF) { e.classList.toggle('full', !!b.s[i]); if (!b.s[i]) e.title = i === OFF ? 'Second hand: shield, torches, food...' : `Here goes: ${PIECES[i - WORN].label}`; }
     this.turn.hidden = !!b.crate; this.turn.classList.toggle('on', this.open); const book = this.open && !b.crate; this.book.hidden = !book; this.own.hidden = book;
     if (book) for (const { b: e, i } of this.entries) e.classList.toggle('can', b.can(i));
-    const r = b.result; showSlot(this.result, r, size); showSlot(this.hand, h, 40); this.toss.hidden = !h;
+    const r = b.result; showSlot(this.result, r, size); showSlot(this.hand, carry ?? h, 40); this.toss.hidden = !h;
     if (this.phone()) this.tip.textContent = h ? `In your hand: ${h[1]} ${labelOf(h)}. Tap a place.` : r ? labelOf(r) : '';
   }
 
@@ -114,7 +150,8 @@ export class BagWindow {
     const pictures = (l: HTMLElement, from: string[], out: string): void => { const one = (id: string): HTMLElement => { const c = el('canvas'); drawItemIcon(c, id, 26); c.title = labelOf([id, 1]); return c; }; l.append(...from.flatMap((id, i) => i ? ['+', one(id)] : [one(id)]), '➜', one(out)); };
     for (const a of ALLOYS) { const l = el('div', {}); pictures(l, a.of, a.out); fire.append(l); }
     for (const [a, z] of Object.entries(SMELT)) { const l = el('div', {}); pictures(l, [a], z); fire.append(l); }
-    this.fires.append(el('h3', { textContent: 'In a furnace' }), el('p', { textContent: `Two things side by side make steel. Fuel: ${Object.entries(FUEL).filter(([id]) => ['coal', 'oak_log', 'oak_planks', 'stick'].includes(id)).map(([id, n]) => `${labelOf([id, 1]).toLowerCase().replace('oak ', '')} (for ${n})`).join(', ')}.` }), fire);
+    this.fires.append(el('h3', { textContent: 'In a furnace' }), el('p', { textContent: `Two things side by side make steel. Fuel: ${Object.entries(FUEL).filter(([id]) => ['coal', 'oak_log', 'oak_planks', 'stick'].includes(id)).map(([id, n]) => `${labelOf([id, 1]).toLowerCase().replace('oak ', '')} (for ${n})`).join(', ')}.` }), fire,
+      el('h3', { textContent: 'Mending' }), el('p', { textContent: 'Lay two worn ones of the same kind together: they become one. Or a worn one with what it is made of (iron for iron, diamond for diamond tips): each piece brings back a quarter. A bow only with another bow.' }));
     this.explain(null);
   }
   private readonly fires = el('div');

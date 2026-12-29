@@ -374,6 +374,14 @@ M
 /
 ```
 
+**Wooden hoe**: M = any planks, / = stick
+
+```
+M M
+. /
+. /
+```
+
 **Stone pickaxe**: M = cobblestone, / = stick
 
 ```
@@ -404,6 +412,14 @@ M
 M
 M
 /
+```
+
+**Stone hoe**: M = cobblestone, / = stick
+
+```
+M M
+. /
+. /
 ```
 
 **Copper pickaxe**: M = copper ingot, / = stick
@@ -438,6 +454,14 @@ M
 /
 ```
 
+**Copper hoe**: M = copper ingot, / = stick
+
+```
+M M
+. /
+. /
+```
+
 **Iron pickaxe**: M = iron ingot, / = stick
 
 ```
@@ -468,6 +492,14 @@ M
 M
 M
 /
+```
+
+**Iron hoe**: M = iron ingot, / = stick
+
+```
+M M
+. /
+. /
 ```
 
 **Steel pickaxe**: M = steel ingot, / = stick
@@ -502,6 +534,14 @@ M
 /
 ```
 
+**Steel hoe**: M = steel ingot, / = stick
+
+```
+M M
+. /
+. /
+```
+
 **Nickel steel pickaxe**: M = nickel steel ingot, / = stick
 
 ```
@@ -532,6 +572,54 @@ M
 M
 M
 /
+```
+
+**Nickel steel hoe**: M = nickel steel ingot, / = stick
+
+```
+M M
+. /
+. /
+```
+
+**Diamond pickaxe**: M = diamond, / = stick
+
+```
+M M M
+. / .
+. / .
+```
+
+**Diamond axe**: M = diamond, / = stick
+
+```
+M M
+M /
+. /
+```
+
+**Diamond shovel**: M = diamond, / = stick
+
+```
+M
+/
+/
+```
+
+**Diamond sword**: M = diamond, / = stick
+
+```
+M
+M
+/
+```
+
+**Diamond hoe**: M = diamond, / = stick
+
+```
+M M
+. /
+. /
 ```
 
 **Wooden shield**: M = any planks, P = any planks, L = leather
@@ -703,6 +791,35 @@ M . M
 L . L
 ```
 
+**Diamond helmet**: M = diamond, L = leather
+
+```
+M M M
+L . L
+```
+
+**Diamond body armour**: M = diamond, L = leather
+
+```
+M . M
+M L M
+M L M
+```
+
+**Diamond leg armour**: M = diamond, L = leather
+
+```
+M L M
+M . M
+```
+
+**Diamond boots**: M = diamond, L = leather
+
+```
+M . M
+L . L
+```
+
 **Copper block**: M = copper ingot
 
 ```
@@ -736,6 +853,22 @@ M M M
 ```
 
 **Nickel block**: M = nickel ingot
+
+```
+M M M
+M M M
+M M M
+```
+
+**Steel block**: M = steel ingot
+
+```
+M M M
+M M M
+M M M
+```
+
+**Nickel steel block**: M = nickel steel ingot
 
 ```
 M M M
@@ -781,6 +914,12 @@ L /
 S
 /
 F
+```
+
+**Bread**: W = wheat
+
+```
+W W W
 ```
 
 **Glass pane** (16): G = glass
@@ -959,11 +1098,18 @@ Up to 4 things also in the bag.
 - **Birch planks** (4): birch log
 - **Spruce planks** (4): spruce log
 - **Maple planks** (4): maple log
+- **Diamond-tipped pickaxe**: nickel steel pickaxe + diamond + diamond
+- **Diamond-tipped axe**: nickel steel axe + diamond + diamond
+- **Diamond-tipped shovel**: nickel steel shovel + diamond + diamond
+- **Diamond-tipped sword**: nickel steel sword + diamond + diamond
+- **Diamond-tipped hoe**: nickel steel hoe + diamond + diamond
 - **Copper ingot** (9): copper block
 - **Iron ingot** (9): iron block
 - **Gold ingot** (9): gold block
 - **Silver ingot** (9): silver block
 - **Nickel ingot** (9): nickel block
+- **Steel ingot** (9): steel block
+- **Nickel steel ingot** (9): nickel steel block
 - **Coal** (9): coal block
 - **Emerald** (9): emerald block
 - **Diamond** (9): diamond block
@@ -1006,5 +1152,6 @@ Two things side by side melt together.
 - Raw chicken → Chicken
 - Raw boar meat → Boar meat
 - Brown mushroom → Fried mushrooms
+- Potato → Baked potato
 
 Fuel, and for how many things one piece lasts: coal 8, coal block 80, stick 1, oak log 4, oak planks 2, birch log 4, birch planks 2, spruce log 4, spruce planks 2, maple log 4, maple planks 2.

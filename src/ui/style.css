@@ -156,3 +156,5 @@ body.touch #trade { padding: 6px; } body.touch #trade .panel { padding: 8px 12px
 .slot.off { position: absolute; right: calc(100% + 8px); top: 4px; background: rgba(18, 20, 24, .62); line-height: 0; } body.touch .slot.off { display: none; }
 .slot.off.low, #touch .shield.low { opacity: .4; background: rgba(140, 47, 38, .75); }
 #touch .shield { grid-column: 2; width: 70px; height: 70px; position: relative; line-height: 0; } #touch .shield canvas { pointer-events: none; } #touch .shield .wear { left: 22%; bottom: 9px; max-width: 56%; }
+.place.over { outline: 2px solid var(--gold, #e2b04a); outline-offset: -2px; } #inhand.carried { opacity: .9; margin-top: -34px; }
+#names .heart { background: none; border: 0; color: #ee4460; font-size: 26px; text-shadow: 0 0 3px #4a0c18; } .place.lifted canvas, .place.lifted .n { opacity: .25; }

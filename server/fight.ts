@@ -17,11 +17,13 @@ export const PEACE = 50;
 export const SAFE_BACK = 12, SAFE_JOIN = 8;
 /** After this long somebody new lives in a dead villager's place. */
 const AGAIN = DAY_SECONDS * 2, FOLK_HP = 20;
+/** How long an arrow stays in a wall or in the ground, and from how far away somebody pulls it out. */
+const STAYS = 60, PULL = 2;
 interface Arrow { id: number; by: number; f: Flight; t: number; pull: number }
 
 export class Fight {
   private readonly l: Survival;
-  private readonly arrows = new Map<number, Arrow>(); private nextArrow = 1;
+  private readonly arrows = new Map<number, Arrow>(); private nextArrow = 1; private readonly stuck = new Map<number, { at: [number, number, number]; since: number }>();
   /** Dead villagers, and when somebody new comes; how much the others were hurt, and when. */
   private readonly dead = new Map<string, number>(); private readonly wounds = new Map<string, { hurt: number; at: number }>();
   private readonly folk = new Map<number, Villager[]>();
@@ -89,7 +91,7 @@ export class Fight {
     if (held && itemOf(held[0])?.tool) { if (b.bag.wear(slot)) this.l.say(b, `Your ${labelOf(held).toLowerCase()} broke`); this.l.bagTo(b); }
   }
   private hurtAnimal(a: Animal, x: number, z: number, n: number, by: number): void {
-    if (this.l.animals.hit(a, x, z, n, by)) for (const s of animalDrops(a.kind, Math.random)) this.l.drop(a.x + (Math.random() - .5) * .6, a.y + 0.3, a.z + (Math.random() - .5) * .6, s, 0, 0.4);
+    const small = this.l.animals.isYoung(a); if (this.l.animals.hit(a, x, z, n, by) && !small) for (const s of animalDrops(a.kind, Math.random)) this.l.drop(a.x + (Math.random() - .5) * .6, a.y + 0.3, a.z + (Math.random() - .5) * .6, s, 0, 0.4);
   }
   private hurtFolk(b: Body, v: Villager, n: number): void {
     const k = `${v.home}/${v.n}`, was = this.wounds.get(k), hurt = (was ? Math.max(0, was.hurt - (this.l.time - was.at) / 5) : 0) + n, died = hurt >= FOLK_HP;
@@ -102,7 +104,7 @@ export class Fight {
   // ---------- arrows ----------
   shoot(b: Body, m: Extract<ToServer, { t: 'shoot' }>, slot: number): boolean {
     if (!Array.isArray(m.d) || m.d.length !== 3 || !m.d.every(Number.isFinite) || !Number.isFinite(m.pull)) return false;
-    const p = this.l.host.place(b.id), held = b.bag.s[slot], long = Math.hypot(...m.d), pull = Math.min(1, m.pull), now = seconds(), i = b.bag.s.findIndex((s, k) => k < 36 && s?.[0] === 'arrow');
+    const p = this.l.host.place(b.id), held = b.bag.s[slot], long = Math.hypot(...m.d), pull = Math.min(1, m.pull), now = seconds(), i = b.bag.find('arrow');
     if (p && held?.[0] === 'bow' && i >= 0 && pull >= LEAST && Math.abs(long - 1) < .01 && now - b.shot > pull * DRAW * .8) {
       b.shot = now; b.bag.take(i); if (b.bag.wear(slot)) this.l.say(b, 'Your bow broke');
       const f = shootFrom(p[0], p[1] + (p[5] & 2 ? 1.42 : 1.62), p[2], m.d, pull), id = this.nextArrow++;
@@ -112,14 +114,14 @@ export class Fight {
   }
   private around(at: readonly number[], m: Parameters<Survival['host']['tell']>[0]): void { for (const b of this.l.bodies.values()) { const p = this.l.host.place(b.id); if (p && Math.hypot(p[0] - at[0], p[2] - at[2]) < 90) this.l.host.send(b.id, m); } }
   private fly(a: Arrow, dt: number): void {
-    const by = this.l.bodies.get(a.by), stop = (at: [number, number, number], block: boolean): void => { this.arrows.delete(a.id); this.around(at, { t: 'stuck', id: a.id, at, block }); }, n = Math.ceil(dt / .004);
+    const by = this.l.bodies.get(a.by), stop = (at: [number, number, number], block: boolean): void => { this.arrows.delete(a.id); if (block) this.stuck.set(a.id, { at, since: seconds() }); this.around(at, { t: 'stuck', id: a.id, at, block }); }, n = Math.ceil(dt / .004);
     const inside = (q: readonly number[], x: number, y: number, z: number, half: number, tall: number): boolean => Math.abs(q[0] - x) < half + .15 && Math.abs(q[2] - z) < half + .15 && q[1] > y - .1 && q[1] < y + tall + .1;
     const folk = this.near(arrowAt(a.f, a.t)), beasts = [...this.l.animals.all.values()].filter(q => Math.hypot(q.x - a.f[0], q.z - a.f[2]) < 150);
     for (let k = 1; k <= n; k++) {                                            // steps of about 15 cm
       const q = arrowAt(a.f, a.t + dt * k / n), from = [a.f[0], a.f[2]] as const;
       if (!this.l.world.inside(Math.floor(q[0]), Math.floor(q[1]), Math.floor(q[2])) && q[1] < 200) { stop(q, false); return; }
       if (solidAt(this.l.world, ...q)) { stop(q, true); return; }
-      const e = beasts.find(o => inside(q, o.x, o.y, o.z, ANIMALS[o.kind].half, ANIMALS[o.kind].tall)); if (e) { stop(q, false); this.hurtAnimal(e, ...from, arrowHurt(a.pull), a.by); return; }
+      const e = beasts.find(o => inside(q, o.x, o.y, o.z, ...this.l.animals.body(o))); if (e) { stop(q, false); this.hurtAnimal(e, ...from, arrowHurt(a.pull), a.by); return; }
       const v = by && folk.find(o => inside(q, o.x, o.y, o.z, .3, o.sitting ? 1.5 : 1.8)); if (by && v) { stop(q, false); this.hurtFolk(by, v, arrowHurt(a.pull)); return; }
       for (const o of this.l.bodies.values()) {
         const p = this.l.host.place(o.id); if (!p || o.id === a.by || o.me.dead || !inside(q, p[0], p[1], p[2], .3, 1.8)) continue;
@@ -130,9 +132,22 @@ export class Fight {
     a.t += dt; if (a.t > 8) stop(arrowAt(a.f, a.t), false);
   }
 
+  /** Stuck arrows: whoever comes near gets them back. When the block they were in is gone, they fall. */
+  private pullOut(now: number): void {
+    for (const [id, a] of this.stuck) {
+      const over = now - a.since > STAYS, [x, y, z] = a.at, loose = !over && !solidAt(this.l.world, x, y, z);
+      const b = over || loose || now - a.since < .5 ? undefined : [...this.l.bodies.values()].find(q => { const p = this.l.host.place(q.id); return p && !q.me.dead && Math.hypot(p[0] - x, p[2] - z) < PULL && y > p[1] - 1.2 && y < p[1] + 3 && !q.bag.add(['arrow', 1]); });
+      if (!over && !loose && !b) continue;
+      this.stuck.delete(id); this.around(a.at, { t: 'taken', id }); if (loose) this.l.drop(x, y + .1, z, ['arrow', 1], 0, 0); if (b) this.l.bagTo(b);
+    }
+  }
+  /** The server stops: what is stuck lies on the ground then, and is kept. */
+  fallAll(): void { for (const a of this.stuck.values()) this.l.drop(a.at[0], a.at[1] + .5, a.at[2], ['arrow', 1], 0, 0); this.stuck.clear(); }
+
   /** Ten times a second. */
   tick(dt: number, n: number): void {
     for (const a of [...this.arrows.values()]) this.fly(a, dt);
+    if (n % 2 && this.stuck.size) this.pullOut(seconds());
     if (n % 50) return;                                                       // every five seconds
     let back = false; for (const [k, t] of this.dead) if (this.l.time > t) { this.dead.delete(k); back = true; } if (back) this.l.host.tell({ t: 'folk', gone: this.gone });
     for (const b of this.l.bodies.values()) { for (const h of [...b.anger.keys()]) if (this.points(b, h) <= 0) b.anger.delete(h); this.tellMoods(b); }

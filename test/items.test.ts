@@ -1,9 +1,9 @@
 // Crafting, the bag, tools, rails: the rules both the server and the browser use.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { Bag, CRATE, CRATE_SIZE, GRID, HAND, PLACES } from '../src/sim/bag.ts';
-import { crafted, groupOf, layout, RECIPES } from '../src/sim/craft.ts';
-import { allItems, ALLOYS, cleanStack, digTime, dropsOf, gives, itemOf, SMELT, type Slot, type Stack } from '../src/sim/items.ts';
+import { Bag, CRATE, CRATE_SIZE, GRID, HAND, OFF, PLACES, validOp } from '../src/sim/bag.ts';
+import { crafted, groupOf, layout, mendedWith, RECIPES } from '../src/sim/craft.ts';
+import { allItems, ALLOYS, cleanStack, digTime, dropsOf, gives, itemOf, SMELT, TIERS, usesOf, type Slot, type Stack } from '../src/sim/items.ts';
 import { defOf, prop } from '../src/world/blocks.ts';
 import { breakEdits, placeEdits } from '../src/world/placement.ts';
 import { blockId, flat, put, textToCell } from './helpers.ts';
@@ -24,10 +24,10 @@ test('a recipe works anywhere in the grid and mirrored, but not with something e
   const p: Stack = ['cobblestone', 1], s: Stack = ['stick', 1]; assert.deepEqual(crafted([p, p, null, s, p, null, s, null, null]), ['stone_axe', 1]); assert.equal(crafted([p, p, null, s, p, null, s, null, p]), null); assert.equal(crafted(Array(9).fill(null)), null);
 });
 test('everything you need can be made from what lies around', () => {
-  const have = new Set(allItems().filter(i => i.block !== undefined && dropsOf(textToCell(i.id), ['iron_pickaxe', 1], () => 0.5).length > 0 && /^(oak_log|birch_log|spruce_log|maple_log|.*_mushroom|reeds|dirt|sand|gravel|clay|limestone|.*_ore|.*flower|tall_grass|dry_bush|basalt|obsidian|cactus|snow|ice)$/.test(i.id)).map(i => i.id));
-  for (const id of ['cobblestone', 'coal', 'emerald', 'diamond', 'white_cloth', 'leather']) have.add(id);
+  const have = new Set(allItems().filter(i => i.block !== undefined && !i.tex && dropsOf(textToCell(i.id), ['iron_pickaxe', 1], () => 0.5).length > 0 && /^(oak_log|birch_log|spruce_log|maple_log|.*_mushroom|reeds|dirt|sand|gravel|clay|limestone|.*_ore|.*flower|tall_grass|dry_bush|basalt|obsidian|cactus|snow|ice)$/.test(i.id)).map(i => i.id));
+  for (const id of ['cobblestone', 'coal', 'emerald', 'diamond', 'white_cloth', 'leather', 'wheat']) have.add(id);
   for (let more = true; more;) { more = false; for (const r of RECIPES) if (!have.has(r.out[0]) && [...(r.any ?? Object.values(r.key!))].every(q => q === '#planks' ? have.has('oak_planks') : q === '#cloth' || have.has(q))) { have.add(r.out[0]); more = true; } for (const [a, b] of Object.entries(SMELT)) if (have.has(a) && !have.has(b)) { have.add(b); more = true; } for (const a of ALLOYS) if (a.of.every(q => have.has(q)) && !have.has(a.out)) { have.add(a.out); more = true; } }
-  for (const id of ['workbench', 'furnace', 'crate', 'torch', 'bed', 'iron_pickaxe', 'steel_pickaxe', 'nickel_steel_sword', 'rail', 'glass_pane', 'plaster', 'roof_tiles_stairs', 'stone_bricks', 'marble', 'ladder', 'oak_door', 'maple_stairs', 'pink_cloth', 'cooked_mushroom']) assert.ok(have.has(id), id);
+  for (const id of ['workbench', 'furnace', 'crate', 'torch', 'bed', 'iron_pickaxe', 'steel_pickaxe', 'nickel_steel_sword', 'diamond_pickaxe', 'tipped_pickaxe', 'tipped_hoe', 'diamond_helmet', 'diamond_body_armour', 'diamond_leg_armour', 'diamond_boots', 'steel_block', 'bread', 'rail', 'glass_pane', 'plaster', 'roof_tiles_stairs', 'stone_bricks', 'marble', 'ladder', 'oak_door', 'maple_stairs', 'pink_cloth', 'cooked_mushroom']) assert.ok(have.has(id), id);
 });
 
 test('the bag: pick up, half, one, swap, onto the same, throw, close', () => {
@@ -42,7 +42,7 @@ test('the bag never makes or loses anything, whatever you do', () => {
   const b = new Bag(), count = (id: string): number => [...b.s, ...(b.crate ?? [])].reduce((n, s) => n + (s?.[0] === id ? s[1] : 0), 0), crate: Slot[] = Array(CRATE_SIZE).fill(null); crate[3] = ['diamond', 7];
   b.add(['dirt', 200]); b.add(['diamond', 5]); b.add(['iron_axe', 1, 9]); let lost = 0;
   for (let i = 0; i < 20000; i++) {
-    if (!b.crate && r(20) === 0) b.crate = crate; const p = r(CRATE + CRATE_SIZE + 3) - 1, k = r(44), out = b.do(k < 26 ? ['click', p, r(2) === 0] : k < 36 ? ['quick', p] : k < 38 ? ['make', r(2) === 0] : k === 38 ? ['throw', p, false] : k > 39 ? ['lay', r(RECIPES.length + 2) - 1] : ['close']);
+    if (!b.crate && r(20) === 0) b.crate = crate; const p = r(CRATE + CRATE_SIZE + 3) - 1, k = r(52), out = b.do(k > 49 ? ['swap', p] : k > 47 ? ['bring', p, r(10)] : k > 45 ? ['gather', p] : k > 43 ? ['spread', Array.from({ length: 1 + r(9) }, () => r(CRATE + CRATE_SIZE + 3) - 1)] : k < 26 ? ['click', p, r(2) === 0] : k < 36 ? ['quick', p] : k < 38 ? ['make', r(2) === 0] : k === 38 ? ['throw', p, false] : k > 39 ? ['lay', r(RECIPES.length + 2) - 1] : ['close']);
     for (const s of out) if (s[0] === 'dirt') lost += s[1]; else assert.equal(b.add(s), null);
     if (!b.crate) { b.crate = crate; assert.equal(count('dirt') + lost, 200); assert.equal(count('diamond'), 12); assert.equal(count('iron_axe'), 1); b.crate = null; }
   }
@@ -72,7 +72,35 @@ test('the recipe book can lay out every recipe, once more for one more, and chan
   RECIPES.forEach((r, i) => {
     const b = new Bag(); b.wide = true; const need = layout(r, true)!.filter(q => q !== null); assert.equal(b.can(i), false); assert.deepEqual(b.do(['lay', i]), []); assert.ok(b.s.every(q => !q));
     for (const q of need) b.add([groupOf(q)[0], 2]); assert.ok(b.can(i)); const all = (): number => b.s.reduce((n, q) => n + (q?.[1] ?? 0), 0), n = all();
-    b.do(['lay', i]); assert.deepEqual(b.result, r.out, r.out[0]); b.do(['lay', i]); assert.ok(b.s.slice(GRID, HAND).every(q => !q || q[1] === 2)); assert.equal(all(), n); b.do(['lay', i]); assert.deepEqual(b.result, r.out); assert.equal(all(), n);
+    b.do(['lay', i]); assert.deepEqual(b.result, r.out, r.out[0]); b.do(['lay', i]); assert.ok(b.s.slice(GRID, HAND).every(q => !q || q[1] === (need.some(w => itemOf(groupOf(w)[0])!.max === 1) ? 1 : 2))); assert.equal(all(), n); b.do(['lay', i]); assert.deepEqual(b.result, r.out); assert.equal(all(), n);
     b.do(['close']); const small = layout(r, false); assert.equal(b.can(i), !!small); b.do(['lay', i]); if (small) assert.deepEqual(b.result, r.out); else assert.equal(b.result, null);
   });
+});
+test('dragging spreads what is in the hand evenly; a double click gathers it again', () => {
+  const b = new Bag(); b.s[HAND] = ['oak_planks', 10]; b.s[3] = ['dirt', 4]; b.s[4] = ['oak_planks', 63]; b.do(['spread', [GRID, GRID + 1, GRID + 3, GRID, 3, 99, -1]]);
+  assert.deepEqual([GRID, GRID + 1, GRID + 3].map(i => b.s[i]), Array(3).fill(['oak_planks', 3])); assert.deepEqual(b.s[HAND], ['oak_planks', 1]); assert.deepEqual(b.s[3], ['dirt', 4], 'never onto something else');
+  assert.equal(b.do(['spread', [GRID + 2]]).length, 0); assert.equal(b.s[GRID + 2], null, 'without a workbench the grid is smaller');
+  b.s[4] = ['oak_planks', 20]; b.do(['gather', 0]); assert.deepEqual(b.s[HAND], ['oak_planks', 30]); assert.equal(b.s.filter(q => q?.[0] === 'oak_planks').length, 1); b.s[4] = ['oak_planks', 64]; b.s[6] = ['oak_planks', 2]; b.do(['gather', 0]); assert.deepEqual([b.s[HAND], b.s[4], b.s[6]], [['oak_planks', 64], ['oak_planks', 32], null], 'the small piles first'); b.s[4] = null;
+  b.s[HAND] = ['oak_planks', 10]; b.s[5] = ['oak_planks', 62]; b.do(['spread', [5, 6]]); assert.deepEqual([b.s[5], b.s[6], b.s[HAND]], [['oak_planks', 64], ['oak_planks', 5], ['oak_planks', 3]], 'what has no room stays in the hand');
+  b.s[HAND] = ['iron_axe', 1, 9]; b.do(['gather', 0]); assert.deepEqual(b.s[HAND], ['iron_axe', 1, 9]); b.do(['spread', [7, 8]]); assert.deepEqual([b.s[7], b.s[8], b.s[HAND]], [['iron_axe', 1, 9], null, null]);
+  b.do(['bring', 7, 0]); assert.deepEqual(b.s[0], ['iron_axe', 1, 9]); assert.ok(validOp(['spread', [1, 2]]) && validOp(['gather', 1]) && validOp(['bring', 1, 2])); for (const o of [['spread', []], ['spread', [1.5]], ['spread', 3], ['spread', Array(91).fill(1)], ['bring', 1], ['gather', 'x']]) assert.ok(!validOp(o));
+});
+test('what you pick up goes onto the same in the second hand first', () => {
+  const b = new Bag(); b.s[OFF] = ['torch', 60]; assert.equal(b.add(['torch', 10]), null); assert.deepEqual([b.s[OFF], b.s[0]], [['torch', 64], ['torch', 6]]); assert.equal(b.find('torch'), OFF); assert.equal(b.find('dirt'), -1);
+});
+test('mending: two worn ones become one, or a piece of its material brings back a quarter', () => {
+  const g = (...s: Slot[]): Stack | null => crafted([...s, ...Array(9 - s.length).fill(null)]), all = usesOf('iron_pickaxe');
+  assert.deepEqual(g(['iron_pickaxe', 1, 200], ['iron_pickaxe', 1, 200]), ['iron_pickaxe', 1, all - (2 * (all - 200) + Math.floor(all * .05))]); assert.deepEqual(g(['iron_pickaxe', 1, 10], ['iron_pickaxe', 1]), ['iron_pickaxe', 1], 'never better than new');
+  assert.equal(g(['iron_pickaxe', 1], ['iron_pickaxe', 1]), null, 'two new ones'); assert.equal(g(['iron_pickaxe', 1, 9], ['iron_axe', 1, 9]), null); assert.equal(g(['iron_pickaxe', 1, 9]), null);
+  assert.deepEqual(g(['iron_pickaxe', 1, 200], ['iron_ingot', 5]), ['iron_pickaxe', 1, 200 - all / 4]); assert.deepEqual(g(['iron_pickaxe', 1, 100], ['iron_ingot', 1], ['iron_ingot', 1]), ['iron_pickaxe', 1]);
+  assert.equal(g(['iron_pickaxe', 1, 60], ['iron_ingot', 1], ['iron_ingot', 1]), null, 'nothing is wasted'); assert.equal(g(['iron_pickaxe', 1], ['iron_ingot', 1]), null); assert.equal(g(['iron_pickaxe', 1, 9], ['copper_ingot', 1]), null);
+  assert.ok(g(['wooden_shield', 1, 80], ['maple_planks', 1])); assert.ok(g(['steel_boots', 1, 80], ['steel_ingot', 1])); assert.ok(g(['bow', 1, 80], ['bow', 1, 80])); assert.equal(mendedWith('bow'), null);
+  for (const i of allItems()) if ((i.tool || i.armour) && i.id !== 'bow') assert.ok(mendedWith(i.id), i.id);
+  const b = new Bag(); b.s[GRID] = ['iron_pickaxe', 1, 200]; b.s[GRID + 1] = ['iron_ingot', 5]; b.do(['make', false]); assert.deepEqual([b.s[HAND], b.s[GRID], b.s[GRID + 1]], [['iron_pickaxe', 1, 130], null, ['iron_ingot', 4]]);
+});
+test('diamonds: plain tools, and tips that keep how worn the tool was; the recipe book makes nothing new either', () => {
+  const t = (id: string) => TIERS.find(q => q.id === id)!; assert.ok(t('tipped').speed > t('nickel_steel').speed && t('nickel_steel').uses > t('diamond').uses && t('diamond').speed > t('steel').speed);
+  assert.deepEqual(crafted([['nickel_steel_axe', 1, 475], ['diamond', 1], null, ['diamond', 1], null, null, null, null, null]), ['tipped_axe', 1, 850]);
+  const b = new Bag(); b.add(['nickel_steel_axe', 1, 475]); b.add(['diamond', 2]); b.do(['lay', RECIPES.findIndex(r => r.out[0] === 'tipped_axe')]); assert.deepEqual(b.result, ['tipped_axe', 1, 850]);
+  for (const m of ['gold', 'steel', 'nickel_steel']) assert.deepEqual(crafted([[`${m}_block`, 1], ...Array(8).fill(null)]), [`${m}_ingot`, 9]);
 });

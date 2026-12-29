@@ -1,4 +1,4 @@
-// What traders buy and sell (metals, fur and tusks), and for how much. Fixed for now: living prices come with the market (milestone 7).
+// What traders buy and sell (metals, jewels, fur and tusks), and for how much. Fixed for now: living prices come with the market (milestone 7).
 // The browser does a trade at once and tells the server, which does the same on the real bag.
 import { PLACES, type Bag } from './bag.ts';
 
@@ -8,6 +8,7 @@ export const PRICES: Record<string, { gives: number; asks: number }> = {
   copper_ingot: { gives: 2, asks: 4 }, iron_ingot: { gives: 3, asks: 6 }, nickel_ingot: { gives: 5, asks: 9 },
   steel_ingot: { gives: 5, asks: 9 }, nickel_steel_ingot: { gives: 12, asks: 20 },
   silver_ingot: { gives: 8, asks: 14 }, gold_ingot: { gives: 15, asks: 25 },
+  diamond: { gives: 25, asks: 45 }, emerald: { gives: 30, asks: 55 },
   fur: { gives: 4, asks: 9 }, tusk: { gives: 5, asks: 11 },
 };
 /** How a village thinks of you, after you hurt somebody there: 0 fine, 1 everything costs more and brings less, 2 nobody trades with you. */

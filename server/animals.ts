@@ -1,7 +1,7 @@
 // Cows, sheep and chickens, and the ones that bite: wolves, bears and boars. Herds, bears and boars appear the first time
 // somebody comes near, and stay: every one is saved. Wolves come in the night and are gone in the morning.
 // Only animals near a player move.
-import { ANIMALS, BEAR, BOAR, WOLF, type AnimalKind } from '../src/sim/animals.ts';
+import { ANIMALS, BEAR, BOAR, CROWD, GROW, LOVE, PAUSE, SMALL, WOLF, type AnimalKind } from '../src/sim/animals.ts';
 import { solidAt } from '../src/sim/arrow.ts';
 import { BIRCH, FOREST, MOUNTAIN, PLAINS, SNOW as SNOWFIELD, spot, TAIGA } from '../src/gen/land.ts';
 import { GLOW } from '../src/world/light.ts';
@@ -13,12 +13,13 @@ import type { Store } from './store.ts';
 import type { ServerWorld } from './world.ts';
 
 export interface Animal { id: number; kind: number; x: number; y: number; z: number; yaw: number; hp: number; flee: number; wait: number; walking: boolean; hurt: number; /** Goes up when it moves, turns or is hit. */ seen: number; saved: boolean;
+  /** When it is grown up, and when it can have young again (the world's clock); how many seconds it still looks for another one. */ young: number; rest: number; love: number;
   // only the fierce ones:
   does: 'calm' | 'circle' | 'dash' | 'back' | 'aim' | 'charge' | 'rest' | 'hunt' | 'flee'; /** Seconds until it does something else. */ left: number; /** The player it is after, 0: nobody. */ after: number; /** Seconds since it last got somebody. */ since: number; /** Seconds until it can bite again, until it growls again, and of growling now. */ next: number; quiet: number; voice: number; side: number; pack: Pack | null }
 /** Wolves that came together. They leave in the morning, and run when half of them are dead. */
 interface Pack { size: number; all: Animal[] }
 /** Somebody an animal could go for. ok: not dead, and not just back from the dead. */
-export interface Prey { id: number; x: number; y: number; z: number; ok: boolean; sneaks: boolean }
+export interface Prey { id: number; x: number; y: number; z: number; ok: boolean; sneaks: boolean; /** What is in their hands. */ holds?: readonly string[] }
 const NEAR = 60, SQUARE = 48, GRASS = blockId('grass'), SNOW = blockId('snow'), OUTSIDE = new Set([GRASS, SNOW, blockId('dirt'), blockId('stone'), blockId('gravel'), blockId('sand')]);
 /** Seconds of play until a square whose animals are all gone gets new ones. */
 const AGAIN = 3600;
@@ -37,16 +38,17 @@ export function groundAt(w: Cells, x: number, y: number, z: number, up = 1): num
 export class Animals {
   readonly all = new Map<number, Animal>();
   private readonly herds = new Map<string, number>(); private readonly newHerds: [number, number, number][] = [];
+  /** The world's clock. */ time = 0;
   private next = 1; private readonly gone: number[] = [];
   private readonly world: ServerWorld; private readonly store: Store;
   constructor(world: ServerWorld, store: Store) {
     this.world = world; this.store = store;
-    for (const r of store.all<{ id: number; kind: number; x: number; y: number; z: number; hp: number }>('SELECT * FROM animals')) if (ANIMALS[r.kind]) { this.add(r.kind, r.x, r.y, r.z, r.hp, r.id).saved = true; }
+    for (const r of store.all<{ id: number; kind: number; x: number; y: number; z: number; hp: number; young: number; rest: number }>('SELECT * FROM animals')) if (ANIMALS[r.kind]) { const a = this.add(r.kind, r.x, r.y, r.z, r.hp, r.id); a.saved = true; a.young = r.young; a.rest = r.rest; }
     for (const r of store.all<{ gx: number; gz: number; time: number }>('SELECT * FROM herds')) this.herds.set(`${r.gx},${r.gz}`, r.time);
   }
   add(kind: number, x: number, y: number, z: number, hp = ANIMALS[kind].hp, id = this.next): Animal {
     this.next = Math.max(this.next, id + 1);
-    const a: Animal = { id, kind, x, y, z, yaw: Math.random() * 6.28, hp, flee: 0, wait: Math.random() * 5, walking: false, hurt: 0, seen: 1, saved: false, does: 'calm', left: 0, after: 0, since: 0, next: 0, quiet: 0, voice: 0, side: Math.random() < .5 ? 1 : -1, pack: null };
+    const a: Animal = { id, kind, x, y, z, yaw: Math.random() * 6.28, hp, flee: 0, wait: Math.random() * 5, walking: false, hurt: 0, seen: 1, saved: false, young: 0, rest: 0, love: 0, does: 'calm', left: 0, after: 0, since: 0, next: 0, quiet: 0, voice: 0, side: Math.random() < .5 ? 1 : -1, pack: null };
     this.all.set(id, a); return a;
   }
   remove(a: Animal): void { this.all.delete(a.id); if (!a.pack) this.gone.push(a.id); else a.pack.all = a.pack.all.filter(q => q !== a); }
@@ -163,18 +165,49 @@ export class Animals {
   /** dt: seconds since the last time. */
   tick(dt: number, players: readonly Prey[], night = false): void {
     for (const a of [...this.all.values()]) {
+      if (a.young && a.young <= this.time) { a.young = 0; a.seen++; a.saved = false; }                                              // grown up
       if (!players.some(p => Math.abs(p.x - a.x) < NEAR && Math.abs(p.z - a.z) < NEAR)) { if (a.pack) this.remove(a); continue; }
       const k = ANIMALS[a.kind], w = this.world, under = groundAt(w, a.x, a.y, a.z, 0);
       if (a.hurt > 0) a.hurt -= dt;
       if (under === null || under < a.y - 0.02) { const y = Math.max(under ?? a.y - 8 * dt, a.y - 8 * dt); a.y = y; a.seen++; a.saved = false; if (y < -64) this.remove(a); continue; }
       if (under > a.y) { a.y = under; a.seen++; }
       if (k.fierce && this.hunt(a, k, dt, players, night)) continue;
-      a.flee -= dt; a.wait -= dt;
+      a.flee -= dt; a.wait -= dt; if (this.tame(a, k, dt, players)) continue;
       if (a.wait <= 0 && a.flee <= 0) { a.walking = !a.walking && Math.random() < 0.7; a.wait = a.walking ? 1.5 + Math.random() * 3 : 2 + Math.random() * 6; a.yaw += (Math.random() - 0.5) * 3; a.seen++; }
       if (!a.walking && a.flee <= 0) continue;
       if (!this.go(a, k, a.flee > 0 ? k.run : k.walk, dt)) { a.yaw += 1.6 + Math.random() * 1.6; a.seen++; }
     }
   }
+  // ---------- herds of your own ----------
+  isYoung(a: Animal): boolean { return a.young > this.time; }
+  /** Somebody gives it something to eat. 'eaten', or why it doesn't want it. */
+  feed(a: Animal, item: string): 'eaten' | 'wrong' | 'full' | 'crowd' {
+    if (ANIMALS[a.kind].eats !== item) return 'wrong';
+    if (this.isYoung(a)) { a.young -= (a.young - this.time) * .1; a.saved = false; return 'eaten'; }
+    if (a.love > 0 || a.rest > this.time) return 'full';
+    let n = 0; for (const o of this.all.values()) if (o.kind === a.kind && Math.hypot(o.x - a.x, o.z - a.z) < 24) n++; if (n >= CROWD) return 'crowd';
+    a.love = LOVE; a.seen++; return 'eaten';
+  }
+  /** Goes towards a place, not nearer than `near`. */
+  private follow(a: Animal, k: AnimalKind, x: number, z: number, near: number, v: number, dt: number): void {
+    const yaw = Math.atan2(x - a.x, -(z - a.z)); if (Math.abs(Math.sin((yaw - a.yaw) / 2)) > .03) { a.yaw = yaw; a.seen++; } if (Math.hypot(x - a.x, z - a.z) > near) this.go(a, k, v, dt);
+  }
+  /** A tame one: looks for another that was fed too, or runs after somebody who holds what it eats. true: it knew what to do. */
+  private tame(a: Animal, k: AnimalKind, dt: number, players: readonly Prey[]): boolean {
+    if (!k.eats || a.flee > 0) return false;
+    if (a.love > 0) {
+      a.love -= dt; if (a.love <= 0) a.seen++; let o: Animal | null = null, far = 9;
+      for (const q of this.all.values()) { const d = Math.hypot(q.x - a.x, q.z - a.z); if (q !== a && q.kind === a.kind && q.love > 0 && Math.abs(q.y - a.y) < 2 && d < far) { o = q; far = d; } }
+      if (o && far < k.half * 2 + .4) {
+        const y = this.add(a.kind, (a.x + o.x) / 2, Math.max(a.y, o.y), (a.z + o.z) / 2); y.young = this.time + GROW;
+        for (const q of [a, o]) { q.love = 0; q.rest = this.time + PAUSE; q.seen++; q.saved = false; } return true;
+      }
+      if (o) { this.follow(a, k, o.x, o.z, 0, 1.6, dt); return true; }
+    }
+    const p = players.filter(q => q.ok && q.holds?.includes(k.eats!) && Math.hypot(q.x - a.x, q.z - a.z) < 9 && Math.abs(q.y - a.y) < 4).sort((q, w) => Math.hypot(q.x - a.x, q.z - a.z) - Math.hypot(w.x - a.x, w.z - a.z))[0];
+    if (p) this.follow(a, k, p.x, p.z, 1.8, 2.3, dt); return !!p;
+  }
+
   /** Somebody at (x, z) hits it. by: who. true: it is dead. */
   hit(a: Animal, x: number, z: number, damage: number, by = 0): boolean {
     const k = ANIMALS[a.kind]; a.hp -= damage; a.saved = false; a.hurt = 0.4; a.seen++;
@@ -188,10 +221,12 @@ export class Animals {
     if (a.hp <= 0) { this.remove(a); return true; }
     return false;
   }
+  /** Half of its width, and how tall it is, now. */
+  body(a: Animal): [half: number, tall: number] { const k = ANIMALS[a.kind], f = this.isYoung(a) ? SMALL : 1; return [k.half * f, k.tall * f]; }
   /** Called inside the server's save. */
   write(): void {
     for (const id of this.gone.splice(0)) this.store.run('DELETE FROM animals WHERE id = ?', id);
-    for (const a of this.all.values()) if (!a.saved && !a.pack) { a.saved = true; this.store.run('INSERT OR REPLACE INTO animals VALUES (?, ?, ?, ?, ?, ?)', a.id, a.kind, a.x, a.y, a.z, a.hp); }
+    for (const a of this.all.values()) if (!a.saved && !a.pack) { a.saved = true; this.store.run('INSERT OR REPLACE INTO animals (id, kind, x, y, z, hp, young, rest) VALUES (?, ?, ?, ?, ?, ?, ?, ?)', a.id, a.kind, a.x, a.y, a.z, a.hp, a.young, a.rest); }
     for (const [gx, gz, t] of this.newHerds.splice(0)) this.store.run('INSERT OR REPLACE INTO herds VALUES (?, ?, ?)', gx, gz, t);
   }
 }

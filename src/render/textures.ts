@@ -452,6 +452,7 @@ function makeAll(): Map<string, Img> {
   }
   const metals: [string, RGB][] = [['coal', [48, 48, 52]], ['copper', [208, 118, 74]], ['iron', [212, 186, 166]], ['gold', [244, 202, 66]], ['silver', [208, 218, 228]],
     ['nickel', [186, 180, 142]], ['aluminium', [178, 192, 204]], ['emerald', [44, 182, 96]], ['diamond', [118, 220, 222]]];
+  for (const [m, c] of [['steel', [132, 150, 178]], ['nickel_steel', [120, 184, 170]]] as [string, RGB][]) T.set(`${m}_block`, metal(`${m}_block`, c));
   for (const [m, c] of metals) { T.set(`${m}_ore`, ore(`${m}_ore`, c)); T.set(`${m}_block`, metal(`${m}_block`, m === 'iron' ? [204, 204, 206] : c)); }
   const cloth: [string, RGB][] = [['white', [232, 232, 230]], ['black', [38, 38, 42]], ['red', [172, 46, 42]], ['orange', [222, 126, 44]], ['yellow', [236, 198, 66]],
     ['green', [84, 134, 56]], ['blue', [54, 84, 158]], ['purple', [118, 62, 146]], ['brown', [112, 76, 48]], ['pink', [226, 142, 172]]];
@@ -459,8 +460,33 @@ function makeAll(): Map<string, Img> {
     const r = new Rng(n);
     T.set(`${n}_cloth`, each(blank(), (x, y) => mix(shade(c, ((x + y) & 1 ? .93 : 1.04) * r.between(.95, 1.05)), [255, 255, 255], n === 'black' ? .03 : 0)));
   }
-  drawItems(T);
+  drawFields(T); drawItems(T);
   return T;
+}
+
+// ---------- farming ----------
+function drawFields(T: Map<string, Img>): void {
+  const soil = T.get('dirt')!, r = new Rng('fields');
+  for (const [n, f] of [['farmland', 1], ['wet_farmland', .58]] as const)                                             // furrows: a lit ridge, a dark groove
+    T.set(n, each(blank(), (x, y) => { const k = (y + (x > 5 && x < 11 ? 1 : 0)) & 3; return shade(get(soil, x, y), f * [1.16, 1, .66, .84][k] * r.between(.96, 1.04)); }));
+  /** One stalk from the ground up. */
+  const stalk = (i: Img, x: number, tall: number, c: RGB, lean = 0): void => { for (let k = 0; k < tall; k++) put(i, x + Math.round(lean * k / 8), 15 - k, shade(c, (k & 1 ? .88 : 1.06) * (k < 2 ? .8 : 1))); };
+  for (let s = 0; s < 4; s++) {
+    const w = blank(), q = new Rng(`wheat${s}`), tall = [4, 8, 12, 13][s], green: RGB = [[96, 158, 58], [104, 160, 56], [146, 162, 62], [208, 166, 70]][s] as unknown as RGB;
+    for (let x = 0; x < 16; x += s ? 2 : 3) { const h = tall - q.int(3); stalk(w, x + (x & 2 ? 1 : 0), h, green, q.between(-1, 1));
+      if (s > 1) for (let k = 0; k < (s === 3 ? 5 : 3); k++) { const y = 16 - h + k, a = x + (x & 2 ? 1 : 0), ear: RGB = s === 3 ? [234, 194, 92] : [166, 174, 80]; put(w, a, y, shade(ear, k & 1 ? .86 : 1.08)); if (k & 1) { put(w, a + 1, y, shade(ear, .76)); put(w, a - 1, y - 1, ear); } } }
+    T.set(`wheat_crop_${s}`, w);
+    for (const [n, leaf, root] of [['carrot_crop', [82, 156, 62], [236, 128, 38]], ['potato_crop', [92, 142, 70], [206, 172, 104]]] as [string, RGB, RGB][]) {
+      const i = blank(), p = new Rng(`${n}${s}`), high = [3, 5, 8, 9][s], feather = n === 'carrot_crop';
+      for (const x of [2, 7, 12]) {
+        stalk(i, x, high - 1, shade(leaf, .8));
+        for (let k = 1; k < high; k++) { const wide = feather ? Math.min(2, k >> 1) : Math.round(Math.sin(k / high * Math.PI) * (s < 2 ? 1 : 2.4)); for (let a = -wide; a <= wide; a++) if (feather ? (a + k) & 1 || !a : p.next() > .14) put(i, x + a, 15 - k, shade(leaf, p.between(.8, 1.22))); }
+        if (s === 3) for (const [a, b] of feather ? [[0, 0], [1, 0], [0, 1], [1, 1]] : [[-2, 0], [-1, 0], [2, 0], [3, 0], [2, 1]]) put(i, x + a, 15 - b, shade(root, b ? 1.12 : .92));
+        if (s === 3 && !feather) { put(i, x, 16 - high, [240, 236, 246]); put(i, x + 1, 17 - high, [228, 196, 90]); }
+      }
+      T.set(`${n}_${s}`, i);
+    }
+  }
 }
 
 // ---------- things that are not blocks ----------
@@ -475,17 +501,20 @@ function drawItems(T: Map<string, Img>): void {
     return o;
   };
   const wood = (k: number): RGB => shade([138, 98, 56], k & 1 ? .9 : 1.08);
-  const heads: [string, RGB][] = [['wooden', [172, 136, 84]], ['stone', [142, 142, 146]], ['copper', [212, 122, 78]], ['iron', [214, 216, 222]], ['steel', [122, 144, 178]], ['nickel_steel', [116, 186, 170]]];
-  for (const [n, c] of heads) {
-    const m = (k: number): RGB => shade(c, [1.12, 1, .9][k % 3]);
+  const heads: [string, RGB][] = [['wooden', [172, 136, 84]], ['stone', [142, 142, 146]], ['copper', [212, 122, 78]], ['iron', [214, 216, 222]], ['steel', [122, 144, 178]], ['nickel_steel', [116, 186, 170]], ['diamond', [120, 226, 228]], ['tipped', [92, 150, 140]]];
+  const TIP: RGB = [150, 246, 250];
+  for (const [n, metal] of heads) {
+    const tips = n === 'tipped', c = metal, m = (k: number): RGB => shade(c, [1.12, 1, .9][k % 3]);           // tips: the edge that cuts is diamond
     const pick = blank(); line(pick, 3, 13, 11, 5, wood, 2); for (const [x, y] of [[4, 2], [5, 2], [6, 2], [7, 2], [8, 2], [9, 3], [10, 3], [11, 4], [12, 5], [12, 6], [13, 7], [13, 8], [13, 9], [13, 10]]) { put(pick, x, y, m(x)); put(pick, x - (y > 5 ? 1 : 0), y + (y > 5 ? 0 : 1), shade(c, .8)); }
+    if (tips) for (const [x, y] of [[4, 2], [5, 2], [4, 3], [5, 3], [6, 2], [13, 10], [13, 9], [12, 9], [12, 10], [13, 8]]) put(pick, x, y, shade(TIP, x + y > 14 ? .85 : 1));
     T.set(`item_${n}_pickaxe`, edge(pick));
-    const axe = blank(); line(axe, 3, 13, 11, 5, wood, 2); for (let y = 1; y < 8; y++) for (let x = 5; x < 13; x++) if (Math.hypot(x - 7, y - 3.5) < 3.6 && x + y < 14) put(axe, x, y, shade(c, x + y < 8 ? 1.12 : x + y > 11 ? .82 : 1)); T.set(`item_${n}_axe`, edge(axe));
-    const dig = blank(); line(dig, 2, 13, 9, 6, wood, 2); for (let y = 1; y < 8; y++) for (let x = 8; x < 15; x++) if (Math.hypot(x - 11.2, y - 4) < 3.1) put(dig, x, y, shade(c, x - y < 6 ? 1.1 : .85)); T.set(`item_${n}_shovel`, edge(dig));
-    const sword = blank(); line(sword, 2, 13, 5, 10, wood, 2); line(sword, 6, 9, 13, 2, m, 2); line(sword, 4, 7, 8, 11, () => shade(c, .7)); T.set(`item_${n}_sword`, edge(sword));
+    const axe = blank(); line(axe, 3, 13, 11, 5, wood, 2); for (let y = 1; y < 8; y++) for (let x = 5; x < 13; x++) if (Math.hypot(x - 7, y - 3.5) < 3.6 && x + y < 14) put(axe, x, y, shade(c, x + y < 8 ? 1.12 : x + y > 11 ? .82 : 1)); if (tips) for (let y = 1; y < 8; y++) for (let x = 5; x < 13; x++) if (axe[px(x, y) + 3] && get(axe, x, y)[2] > 100 && Math.hypot(x - 8.4, y - 4.4) > 3.1 && x + y < 11) put(axe, x, y, TIP); T.set(`item_${n}_axe`, edge(axe));
+    const dig = blank(); line(dig, 2, 13, 9, 6, wood, 2); for (let y = 1; y < 8; y++) for (let x = 8; x < 15; x++) if (Math.hypot(x - 11.2, y - 4) < 3.1) put(dig, x, y, shade(tips && x - y > 7 ? TIP : c, x - y < 6 ? 1.1 : tips && x - y > 7 ? 1 : .85)); T.set(`item_${n}_shovel`, edge(dig));
+    const sword = blank(); line(sword, 2, 13, 5, 10, wood, 2); line(sword, 6, 9, 13, 2, k => tips && k > 3 ? shade(TIP, k % 2 ? 1 : .92) : m(k), 2); line(sword, 4, 7, 8, 11, () => shade(c, .7)); T.set(`item_${n}_sword`, edge(sword));
+    const hoe = blank(); line(hoe, 3, 13, 11, 5, wood, 2); for (const [x, y] of [[5, 2], [6, 2], [7, 2], [8, 2], [9, 2], [10, 3], [11, 3], [12, 4], [5, 3], [6, 3], [5, 4]]) { put(hoe, x, y, tips && x < 8 ? TIP : m(x)); if (x > 6) put(hoe, x, y + 1, shade(c, .8)); } T.set(`item_${n}_hoe`, edge(hoe));
   }
   // armour: every piece a shape of rows (left edge and width), brighter on the left, with a dark band
-  for (const [n, c] of [['leather', [150, 96, 56]] as [string, RGB], ...heads.slice(2)]) {
+  for (const [n, c] of [['leather', [150, 96, 56]] as [string, RGB], ...heads.slice(2, 7)]) {
     const piece = (name: string, rows: string[], band: number): void => { const i = blank(), top = (16 - rows.length) >> 1; rows.forEach((l, y) => [...l].forEach((q, x) => { if (q !== '.') put(i, x, top + y, shade(c, (q === 'd' ? .62 : x < 6 ? 1.16 : x > 10 ? .8 : 1) * (y === band ? .7 : 1))); })); T.set(`item_${n}_${name}`, edge(i)); };
     piece('helmet', ['.......dd.......', '.....xxddxx.....', '....xxxddxxx....', '...xxxxddxxxx...', '...xxxxddxxxx...', '...xxxxxxxxxx...', '...xxx....xxx...', '...xxx....xxx...', '...xxx....xxx...', '....xx....xx....'], 5);
     piece('body_armour', ['...xx......xx...', '..xxxx....xxxx..', '..xxxxx..xxxxx..', '..xxxxxddxxxxx..', '..dxxxxddxxxxd..', '....xxxddxxx....', '....xxxddxxx....', '....xxxddxxx....', '....xxxxxxxx....', '....xxxxxxxx....', '....xxxxxxxx....'], 9);
@@ -531,13 +560,26 @@ function drawItems(T: Map<string, Img>): void {
   { const i = blank(); for (let k = 0; k <= 24; k++) { const q = k / 24, x = 4 + 8 * q, y = 12 - 9 * q * q - 1.5 * q, w = 2.3 * (1 - q) + .5; for (let a = -3; a <= 3; a++) for (let b = -3; b <= 3; b++) if (Math.hypot(a, b) <= w) put(i, Math.round(x + a), Math.round(y + b), shade([240, 232, 208], k < 5 ? .72 : a + b < 0 ? 1.08 : .9)); } set('tusk', i); }
   { const i = blank(); line(i, 4, 12, 11, 5, wood); for (const [x, y] of [[11, 4], [12, 4], [12, 3], [13, 3], [13, 2], [11, 3], [12, 5]]) put(i, x, y, [150, 150, 156]); for (const [x, y] of [[2, 12], [3, 11], [3, 12], [4, 13], [3, 13], [2, 13], [4, 11], [5, 12]]) put(i, x, y, [238, 238, 242]); set('arrow', i); }
   { const i = blank(); for (let k = 0; k <= 40; k++) { const q = (k / 40 - .5) * 2.7, x = 12.2 - Math.cos(q) * 1 - (1 - Math.cos(q)) * 7.5, y = 7.5 + Math.sin(q) * 6.6; for (const t of [0, 1]) put(i, Math.round(x) - t, Math.round(y), shade([150, 102, 58], t ? .8 : 1.1)); } for (let y = 1; y < 15; y++) if (!i[px(5, y) + 3] && !i[px(4, y) + 3]) put(i, 4, y, [226, 220, 204]); for (let y = 6; y < 10; y++) for (const x of [10, 11, 12]) if (i[px(x, y) + 3]) put(i, x, y, [104, 66, 40]); set('bow', i); }
+  // farming
+  { const i = blank(), q = new Rng('seeds'); for (const [x, y] of [[4, 5], [8, 3], [11, 6], [6, 9], [10, 10], [4, 12], [8, 13], [12, 12]]) { const c = shade([172, 150, 78], q.between(.9, 1.15)); put(i, x, y, shade(c, 1.2)); put(i, x + 1, y, c); put(i, x, y + 1, c); put(i, x + 1, y + 1, shade(c, .72)); } set('wheat_seeds', i); }
+  { const i = blank(); for (const [x0, x1] of [[4, 2], [6, 5], [8, 8], [10, 11], [12, 14]]) { line(i, 8 + ((x0 - 8) >> 2), 14, x0, 6, k => shade([206, 164, 74], k & 1 ? .9 : 1.05)); for (let k = 0; k < 5; k++) { const x = x0 + Math.round((x1 - x0) * k / 4), y = 6 - k; put(i, x, y, shade([238, 200, 98], k & 1 ? .86 : 1.1)); put(i, x + 1, y, shade([220, 176, 78], k & 1 ? 1 : .8)); } } for (let x = 5; x < 12; x++) if (i[px(x, 10) + 3]) put(i, x, 10, [150, 74, 46]); for (const x of [7, 8, 9]) put(i, x, 10, [150, 74, 46]); set('wheat', i); }
+  { const i = blob('bread', [196, 132, 66], (x, y) => Math.hypot((x + y) * .52, (x - y) * .98) / 4.6, 5, 1.24); for (const [x, y] of [[5, 8], [6, 9], [7, 6], [8, 7], [9, 4], [10, 5]]) if (i[px(x, y) + 3]) { put(i, x, y, [240, 206, 146]); put(i, x + 1, y, [226, 180, 114]); } set('bread', i); }
+  { const i = blank(); for (let k = 0; k < 11; k++) { const x = 11 - k * .8, y = 4 + k * .85, w = 2.5 * (1 - k / 12); for (let a = -3; a <= 3; a++) for (let b = -3; b <= 3; b++) if (Math.hypot(a, b) <= w) put(i, Math.round(x + a), Math.round(y + b), shade([238, 128, 36], (k % 4 === 2 ? .82 : 1) * (a + b < 0 ? 1.12 : .88))); } for (const [x, y] of [[12, 3], [13, 2], [14, 2], [12, 2], [12, 1], [13, 3], [14, 4], [11, 1]]) put(i, x, y, [92, 166, 64]); set('carrot', i); }
+  const tuber = (n: string, c: RGB): Img => blob(n, c, (x, y) => Math.hypot(x * .82 + y * .3, y * 1.12 - x * .22) / 5, 9, 1.18); set('potato', tuber('potato', [200, 162, 98]));
+  { const i = tuber('baked_potato', [176, 116, 58]); for (let k = 0; k < 7; k++) { put(i, 5 + k, 9 - (k >> 1), [248, 226, 158]); if (k > 0 && k < 6) put(i, 5 + k, 8 - (k >> 1), [255, 242, 190]); } set('baked_potato', i); }
   set('leather', blob('leather', [166, 104, 58], (x, y) => Math.max(Math.abs(x) / (Math.abs(y) > 3.4 ? 6.4 : 4.6), Math.abs(y) / 5.6), 12));
   { const i = blank(); for (let k = 0; k < 11; k++) { const x = 3 + k, y = 13 - k, w = k < 3 ? 0 : k < 8 ? 2 : 11 - k; for (let q = -w; q <= w; q++) put(i, x + (q > 0 ? q : 0), y + (q < 0 ? -q : 0) - (q > 0 ? 0 : 0), shade([238, 238, 240], q === 0 ? .72 : (k + q) % 3 ? 1 : .88)); } set('feather', i); }
 }
 
-const all = makeAll(), names = [...all.keys()];
-export const LAYERS = names.length;
+// Pictures of blocks and pictures of things that are no blocks go to the graphics card as two separate piles: each may have
+// 256 at most, that is all WebGL2 promises.
+const all = makeAll(), isThing = (name: string): boolean => name.startsWith('item_'), piles = [[...all.keys()].filter(n => !isThing(n)), [...all.keys()].filter(isThing)];
+const places = new Map(piles.flatMap(l => l.map((n, i): [string, number] => [n, i])));
+export const LAYERS = piles[0].length, THING_LAYERS = piles[1].length;
 export const textureImage = (name: string): Img => all.get(name)!;
-export function layerOf(name: string): number { const i = names.indexOf(name); if (i < 0) throw new Error(`Unknown texture: ${name}`); return i; }
-/** All pictures after each other, ready for the graphics card. */
-export function texturePixels(): Uint8Array { const out = new Uint8Array(LAYERS * TS * TS * 4); names.forEach((n, i) => out.set(all.get(n)!, i * TS * TS * 4)); return out; }
+/** Which pile a picture is in: 0 blocks, 1 things. */
+export const pileOf = (name: string): 0 | 1 => isThing(name) ? 1 : 0;
+/** Its place in its pile. */
+export function layerOf(name: string): number { const i = places.get(name); if (i === undefined) throw new Error(`Unknown texture: ${name}`); return i; }
+/** All pictures of a pile after each other, ready for the graphics card. */
+export function texturePixels(pile: 0 | 1): Uint8Array { const out = new Uint8Array(piles[pile].length * TS * TS * 4); piles[pile].forEach((n, i) => out.set(all.get(n)!, i * TS * TS * 4)); return out; }

@@ -7,7 +7,7 @@ export interface Person { x: number; y: number; z: number; yaw: number; pitch: n
 /** An arrow, flying or stuck. */
 export interface Dart { x: number; y: number; z: number; yaw: number; pitch: number; light: number }
 /** An animal (src/sim/animals.ts). */
-export interface Beast { kind: number; x: number; y: number; z: number; yaw: number; stride: number; light: number; hurt: boolean; seed: number }
+export interface Beast { kind: number; x: number; y: number; z: number; yaw: number; stride: number; light: number; hurt: boolean; seed: number; /** 1, or less for the young. */ size?: number }
 export const PEOPLE_VS = `#version 300 es
 layout(location = 0) in vec3 aP; uniform mat4 uMVP; uniform vec3 uAt, uLo, uSize; uniform vec2 uTurn, uBend; out vec3 vP; out vec3 vL;
 void main() {
@@ -39,7 +39,7 @@ function looks(name: string): { skin: RGB; hair: RGB; shirt: RGB; legs: RGB } {
 const red = (c: RGB): RGB => [Math.min(1, c[0] * .6 + .5), c[1] * .45, c[2] * .45];
 export const shirtOf = (name: string): string => `rgb(${looks(name).shirt.map(v => Math.round(v * 255 * 1.1)).join()})`;
 
-const METAL: Record<string, RGB> = { leather: [.5, .32, .19], copper: [.8, .47, .3], iron: [.78, .79, .82], steel: [.45, .54, .69], nickel_steel: [.42, .7, .63] };
+const METAL: Record<string, RGB> = { leather: [.5, .32, .19], copper: [.8, .47, .3], iron: [.78, .79, .82], steel: [.45, .54, .69], nickel_steel: [.42, .7, .63], diamond: [.44, .86, .88] };
 /** The colour of a piece of armour, from its name. */
 const metalOf = (id: string | undefined): RGB | null => { const k = id && id.replace(/_(helmet|body_armour|leg_armour|boots)$/, ''); return k ? METAL[k] ?? null : null; };
 const dim = (c: RGB, k: number): RGB => [c[0] * k, c[1] * k, c[2] * k];
@@ -93,12 +93,12 @@ function drawLying(gl: WebGL2RenderingContext, u: (n: string) => WebGLUniformLoc
 }
 type Part = (joint: number, front: number, bend: number, lo: RGB, size: RGB, color: RGB) => void;
 /** Draws boxes of one creature. joint: how high they turn; front: how far before its middle. */
-function boxes(gl: WebGL2RenderingContext, u: (n: string) => WebGLUniformLocation | null, mvp: Mat4, sun: readonly number[], x: number, y: number, z: number, yaw: number, light: number, box: () => void): Part {
+function boxes(gl: WebGL2RenderingContext, u: (n: string) => WebGLUniformLocation | null, mvp: Mat4, sun: readonly number[], x: number, y: number, z: number, yaw: number, light: number, box: () => void, k = 1): Part {
   gl.uniformMatrix4fv(u('uMVP'), false, mvp); gl.uniform3fv(u('uSun'), sun); gl.uniform1f(u('uLight'), light); gl.uniform1f(u('uHead'), 0);
   return (joint, front, bend, lo, size, color) => {
     const c = Math.cos(yaw), s = Math.sin(yaw);
-    gl.uniform3f(u('uAt'), x + s * front, y + joint, z - c * front); gl.uniform2f(u('uTurn'), c, s); gl.uniform2f(u('uBend'), Math.cos(bend), Math.sin(bend));
-    gl.uniform3f(u('uLo'), ...lo); gl.uniform3f(u('uSize'), ...size); gl.uniform3f(u('uColor'), ...color); box();
+    gl.uniform3f(u('uAt'), x + s * front * k, y + joint * k, z - c * front * k); gl.uniform2f(u('uTurn'), c, s); gl.uniform2f(u('uBend'), Math.cos(bend), Math.sin(bend));
+    gl.uniform3f(u('uLo'), lo[0] * k, lo[1] * k, lo[2] * k); gl.uniform3f(u('uSize'), size[0] * k, size[1] * k, size[2] * k); gl.uniform3f(u('uColor'), ...color); box();
   };
 }
 const redder = red;
@@ -110,7 +110,7 @@ export function drawArrow(gl: WebGL2RenderingContext, u: (n: string) => WebGLUni
 }
 const COWS: [RGB, RGB][] = [[[.45, .29, .18], [.9, .87, .8]], [[.2, .18, .18], [.92, .92, .9]], [[.68, .45, .27], [.93, .88, .78]]];
 export function drawAnimal(gl: WebGL2RenderingContext, u: (n: string) => WebGLUniformLocation | null, mvp: Mat4, sun: readonly number[], a: Beast, box: () => void): void {
-  const part = boxes(gl, u, mvp, sun, a.x, a.y, a.z, a.yaw, a.light, box), red = (c: RGB): RGB => a.hurt ? redder(c) : c, s = a.stride * .7, dark: RGB = [.13, .11, .12];
+  const part = boxes(gl, u, mvp, sun, a.x, a.y, a.z, a.yaw, a.light, box, a.size), red = (c: RGB): RGB => a.hurt ? redder(c) : c, s = a.stride * .7, dark: RGB = [.13, .11, .12];
   const legs = (h: number, w: number, side: number, front: number, c: RGB): void => { for (const q of [-1, 1]) for (const f of [-1, 1]) part(h, f * front, s * q * f, [q * side - w / 2, -h, -w / 2], [w, h, w], red(c)); };
   const eyes = (joint: number, front: number, wide: number, y: number, z: number): void => { for (const q of [-1, 1]) part(joint, front, 0, [q * wide - .035, y, z], [.07, .07, .05], dark); };
   if (a.kind === 0) {

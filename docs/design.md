@@ -62,15 +62,20 @@ feel like a phone game to them, and finding recipes by trying shapes is part of 
 
 - 2×2 grid in the inventory, 3×3 at a workbench. Our own workbench look and our own recipes where our materials differ
   (copper, steel and nickel-steel tools, coins); the grid idea itself is a common mechanic and free to use.
-- PC: drag, or click to pick up and click to place; right-click places one item.
-- Phones: tap an item, then tap grid cells (no dragging needed).
+- PC: click to pick up and click to put down, a right click takes half or puts one down. Since 2026-12-29 also as Minecraft veterans know it: **drag** with
+  something in the hand to spread it evenly over places, drag with the right button to put one in each, **double click** to gather everything of that kind.
+  Outside the bag the middle button fetches the block you look at from the bag into the hotbar.
+- Phones: tap an item, then tap grid cells. Or drag a pile where it should go; with something in the hand, drag over places to spread it; hold a pile for half.
+- **Mending** (2026-12-29), in any crafting grid: two worn things of one kind become one, with 5 % on top; or a worn one together with what it is made of,
+  each piece brings back a quarter. Tools, armour, shields; a bow only with another bow. Different from Minecraft: no anvil and no experience to pay with.
+- **Blocks of nine:** nine ingots, coal, emeralds or diamonds make a block, and the block gives nine back.
 - A recipe book (in the bag and at the workbench) shows every recipe and fills the grid with one tap, for new players and phones.
 
 ## Survival rules (milestone 4, chosen by Claude while building, the owner may change any of them)
 
 - **The server decides everything**: bags, digging speed, crates, health, animals. A changed page can't cheat things into its bag.
 - **Bag:** 9 places in the hotbar, 27 more, crafting grid, up to 64 of a kind. What you dig lies on the ground until you come near.
-- **Tools:** wood, stone, copper, iron, steel, nickel steel (pickaxe, axe, shovel, sword); they wear out. Iron, copper, silver and nickel ore need a
+- **Tools:** wood, stone, copper, iron, steel, nickel steel, diamond, diamond-tipped (pickaxe, axe, shovel, sword, hoe); they wear out. Iron, copper, silver and nickel ore need a
   stone pickaxe; gold, aluminium, emerald, diamond and obsidian an iron one. Steel digs faster and lasts nearly twice as long as iron, nickel steel
   nearly twice as long as steel; no block needs them yet.
 - **Furnace** (window since milestone 5): two places on top for what melts, the fire, one place below it for fuel, one at the side for the result; an
@@ -99,23 +104,26 @@ feel like a phone game to them, and finding recipes by trying shapes is part of 
   and digging. Not through walls. Who is hit is thrown back and turns red for a moment.
 - **Bow:** three sticks and one leather; six arrows from a cobblestone, a stick and a feather. Hold (the right button, or a finger on the screen), let
   go to shoot. A ring shows how far it is drawn, 0.9 seconds for all of it; a weak pull flies less far and hurts less (1 to 8). Arrows fall in a
-  curve; the server decides whom they hit. They always break (`src/sim/arrow.ts`).
+  curve; the server decides whom they hit (`src/sim/arrow.ts`). Since 2026-12-29 an arrow in a wall or in the ground stays for a minute, and whoever comes
+  within two blocks has it back; when its block goes it falls down. One that hit somebody is gone.
 - **Player against player** is on everywhere, also in villages (the owner, 2026-12-28; first it was not near them). Whoever runs the server chooses in
   Settings: everywhere, not within 50 blocks of the middle of a village, or nowhere. It is remembered, everybody reads it in the chat, and the others see the rule
   in their settings. `LORCRAFT_PVP` only says how a server starts until somebody has chosen.
 - Weapons hurt people 0.6 times as much as animals: five blows of an iron sword without armour. After dying you are safe for 12 seconds, after joining
   for 8, or until you hit somebody yourself.
-- **Armour** (the owner wanted all four pieces, 2026-12-28): helmet, body armour, leg armour and boots, of leather, copper, iron, steel or nickel steel (metal
-  outside, leather inside; leather ones are lined with cloth). A whole suit stops 15, 24, 34, 43 or 52 % of every blow, arrow, bite and cactus: 6, 7, 8, 9 or
-  11 blows of an iron sword instead of 5. Nothing against falls, lava, water and hunger. Each blow wears every piece (80 to 560 blows). It is put on in the bag, or
+- **Armour** (the owner wanted all four pieces, 2026-12-28): helmet, body armour, leg armour and boots, of leather, copper, iron, steel, nickel steel or (since 2026-12-29) diamond (metal
+  or diamonds outside, leather inside; leather ones are lined with cloth). A whole suit stops 15, 24, 34, 43, 52 or 58 % of every blow, arrow, bite and cactus: 6, 7, 8, 9,
+  11 or 12 blows of an iron sword instead of 5. Nothing against falls, lava, water and hunger. Each blow wears every piece (80 to 750 blows). It is put on in the bag, or
   with a right click or a tap while you hold it. It goes into the grave with everything else. Light aluminium armour comes with electricity. `src/sim/armour.ts`.
 - **Shield** (the owner, 2026-12-28): of wood, iron or steel, with boards and leather. It goes into the **second hand** (F, Shift + click, or on phones a tap), so that
   the sword stays in the other one; it also works in the hand itself. Hold it up with the right button, when that has nothing else to do (eat, build, open, draw a
   bow), or with its own button on phones; a finger on that button also turns you. It stops everything from the front half, blows, arrows and bites, after a
   quarter of a second, and wears as much as it stops (90, 300 or 650), but not from blows under 3. Behind it you walk as slowly as when sneaking and can't hit.
 - **An axe knocks a raised shield down** for five seconds; that blow itself is still stopped.
-- As in Minecraft: all of the above. Different: three kinds, a blocked blow still pushes a little, no mending, no pattern of your own, and only shields go
-  into the second hand (TODO 33).
+- As in Minecraft: all of the above. Different: three kinds, a blocked blow still pushes a little, and no pattern of your own (TODO 33).
+- **Second hand** (all things since 2026-12-29; first only shields): the right button uses the thing in the right hand; when that can't do anything there,
+  the one in the second hand: torches and blocks are put down, food is eaten, seeds are sown, animals are fed. F swaps the two hands. Not from there: the bow,
+  buckets and tools. What you pick up fills a pile of the same kind there first.
 - **What the others see:** the thing in your hand, your arm when you hit or dig, a bow being drawn, the shield in your other hand, whether it is up, and your armour. The browser only says which place of the
   hotbar is in the hand; the server looks into the real bag, so nobody can pretend.
 - **Villagers** have 20 health and heal. The first blow is only a warning in the browser: hit again to mean it. Each village remembers for each player:
@@ -123,6 +131,24 @@ feel like a phone game to them, and finding recipes by trying shapes is part of 
   minutes and are dear for 15 more. The others can still trade. Everybody reads in the chat who killed whom. Two game days later somebody new, with the same name,
   stands in that place, so no village stays empty for good.
 - `server/fight.ts` decides all of this; the browser only shows it.
+
+## Farming and breeding (built 2026-12-29, moved forward from milestone 7; numbers chosen by Claude, the owner may change any of them)
+
+- **Fields:** a hoe turns grass, dirt or path into farmland. Water within four blocks makes it dark and wet; dry and with nothing on it, it becomes dirt again
+  after a few minutes, under a block at once.
+- **Crops:** wheat, carrots and potatoes, in eight steps, about 20 minutes on wet farmland (a day) and twice as long on dry. They need the open sky (glass is fine)
+  or a lamp close by. They also grow while nobody is near.
+- **Where they come from:** tall grass gives wheat seeds one time in eight. Carrots and potatoes come from crates in village houses, and seeds and bread too.
+- **Harvest:** ripe wheat gives one wheat and 1 to 3 seeds, ripe carrots and potatoes 2 to 5; unripe ones only give back what was sown. Three wheat make a bread.
+  Potatoes are baked in the furnace.
+- **Breeding:** cows and sheep eat wheat, chickens eat wheat seeds. They run after whoever holds that. Two that were fed go to each other (a heart shows above them)
+  and have a young one, which is grown up after 20 minutes; feeding it takes a tenth off that. The parents rest five minutes. With 30 of a kind around, no more.
+  The young drop nothing when killed.
+- The browser asks, the server decides (`server/survival.ts`, `server/animals.ts`); fields, crops and young animals are saved.
+- **As in Minecraft:** hoe, seeds from grass, water four blocks away, eight steps, wheat to bread, breeding with a rest of five minutes and young for 20.
+  **Different:** nobody tramples a field; farmland is a whole block high; no bone meal, melons, pumpkins or beetroot; no eggs, milk or shears; boars and
+  wolves can't be fed or tamed; carrots and potatoes aren't needed for any animal.
+- **In designs** farmland and crops are ordinary blocks, and crops are put down ripe.
 
 ## Water, light and things on the ground (built 2026-12-25 and 26)
 
@@ -174,7 +200,7 @@ The builder and the fighter are Minecraft veterans and will compare the first 30
 castles, electricity) can come later; the first-hour loop must feel finished: moving (walk, jump, sprint, swim),
 instant breaking and placing, a good-looking world at spawn, wood → tools → copper and iron → furnace → coins →
 traders, a village near spawn, food, beds, clear death rules, chat, and no lag. The first-hour essentials
-(bare-minimum sounds about 1 h, animals 4–7 h (crops moved to milestone 7), beds 1–2 h, death rules 1 h, chat 1–2 h) are in milestone 4.
+(bare-minimum sounds about 1 h, animals 4–7 h (crops: built 2026-12-29), beds 1–2 h, death rules 1 h, chat 1–2 h) are in milestone 4.
 
 ## Structures
 
@@ -450,11 +476,15 @@ until after the break. Realistic animals, no monsters, so the overworld stays re
   emerald and diamond = gems for trade (coins are the currency, not emeralds); diamond-tipped tools as the top tier;
   aluminium needs electricity to smelt (late game): light armour and the hang glider frame.
 - **Alloys** (2026-12-28), one piece each, in the furnace: iron ingot + coal → steel; steel ingot + nickel ingot → nickel steel.
-- **Coin and prices** (2026-12-28): one coin, called "coin", 100 in a pile. It can't be crafted and lies in no crate: it only comes from selling to traders. All
+- **Diamond tools** (2026-12-29): **diamond** (diamonds and sticks) is about as good as nickel steel, a little slower and 800 uses instead of 950, but needs no
+  furnace and no nickel. **Diamond-tipped** (a nickel steel tool and two diamonds laid together, 1700 uses) is the best there is, and keeps the wear the tool
+  had. No block needs either of them yet. **Diamond armour** is the best suit and takes 15 diamonds ("Fighting").
+- **Coin and prices** (2026-12-28): one coin, called "coin", 100 in a pile. It can't be crafted: it comes from selling to traders, and some lies in shipwrecks and
+  buried treasure. All
   traders have the same fixed prices for one ingot, sell / buy: copper 2 / 4, iron 3 / 6, nickel 5 / 9, steel 5 / 9, nickel steel 12 / 20, silver 8 / 14,
-  gold 15 / 25 (`src/sim/trade.ts`; numbers chosen by Claude, free to change). They always ask more than they give, and an alloy never sells for what its
+  gold 15 / 25, diamond 25 / 45, emerald 30 / 55 (`src/sim/trade.ts`; numbers chosen by Claude, free to change). They always ask more than they give, and an alloy never sells for what its
   metals cost to buy, so nobody gets rich without digging (a test watches this).
-- Tool tiers: copper → iron → steel → nickel steel → diamond-tipped. There's no bronze (that needs tin, which isn't in the list).
+- Tool tiers: copper → iron → steel → nickel steel or diamond → diamond-tipped. There's no bronze (that needs tin, which isn't in the list).
 - Systems, in order of value for the owner: live market prices; geology (ores depend on rock type and biome; gold to pan in
   rivers); mining claims; processing chains (ore → crushed → smelted → ingot → alloy); minting coins at the
   players' bank; prospecting tools (replacing seed maps and x-ray); ore quality grades; deposits that run out;

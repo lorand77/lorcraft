@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { meshSection } from '../src/render/mesher.ts';
-import { LAYERS, layerOf } from '../src/render/textures.ts';
+import { LAYERS, layerOf, THING_LAYERS } from '../src/render/textures.ts';
 import { textToCell } from '../src/world/blocks.ts';
 import { World } from '../src/world/world.ts';
 import { flat, put } from './helpers.ts';
@@ -50,7 +50,7 @@ test('ice is solid, and there is no second wall or gap between ice and water', (
   assert.ok(tops.includes(6 * 16), 'water under ice reaches up to it');
   assert.equal(Math.max(...tops), 6 * 16 + 14);                           // open water stays a little lower
 });
-test('every phone can hold all the pictures', () => { assert.ok(LAYERS <= 256, `${LAYERS}: WebGL2 promises only 256 layers`); });
+test('every phone can hold all the pictures', () => { for (const n of [LAYERS, THING_LAYERS]) assert.ok(n <= 256, `${n}: WebGL2 promises only 256 layers`); });
 test('a torch in a house does not shine through stairs and slabs in its roof', () => {
   // A closed box of stone with a torch in it; one stone of its wall and one of its roof are a stair and a slab.
   const lamps = (block: string, at: [number, number, number], outside: (x: number, y: number, z: number) => boolean): number[] => {

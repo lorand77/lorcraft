@@ -164,6 +164,14 @@ add('maple_table', 'Maple table', 'Wood', 'table', 'maple_planks');
 add('maple_chair', 'Maple chair', 'Wood', 'chair', 'maple_planks');
 add('maple_sapling', 'Maple sapling', 'Nature', 'plant', 'maple_sapling');
 add('pink_cloth', 'Pink cloth', 'Colours', 'cube', 'pink_cloth', { turn: 'mirror' });
+// ---------- 29 December: metals in blocks, farming ----------
+add('steel_block', 'Steel block', 'Ores and metals', 'cube', 'steel_block');
+add('nickel_steel_block', 'Nickel steel block', 'Ores and metals', 'cube', 'nickel_steel_block');
+add('farmland', 'Dry farmland', 'Nature', 'cube', ['farmland', 'dirt', 'dirt']);       // made with a hoe; water near it makes it the next one (server/survival.ts)
+add('wet_farmland', 'Farmland', 'Nature', 'cube', ['wet_farmland', 'dirt', 'dirt']);
+/** What grows on farmland, in 8 steps (state `age`). Each looks like the last of its four pictures in lists and in the bag. */
+export const CROPS = ['wheat_crop', 'carrot_crop', 'potato_crop'] as const, RIPE = 7;
+for (const [n, L] of [['wheat_crop', 'Wheat, growing'], ['carrot_crop', 'Carrots, growing'], ['potato_crop', 'Potatoes, growing']]) add(n, L, 'Nature', 'plant', `${n}_3`);
 
 /** Every kind of wood. */
 export const WOOD_IDS = ['oak', 'birch', 'spruce', 'maple'] as const;
@@ -175,6 +183,9 @@ export function blockId(name: string): number {
   return d.id;
 }
 export const hasBlock = (name: string): boolean => byName.has(name);
+const FIRST_CROP = blockId(CROPS[0]), FARMLAND = blockId('farmland'), WET_FARMLAND = blockId('wet_farmland');
+export const isCrop = (cell: number): boolean => { const i = cell & ID_MASK; return i >= FIRST_CROP && i < FIRST_CROP + CROPS.length; };
+export const isFarmland = (cell: number): boolean => { const i = cell & ID_MASK; return i === FARMLAND || i === WET_FARMLAND; };
 
 // ---------- states: named properties packed into the 6 state bits ----------
 export const FACINGS = ['north', 'east', 'south', 'west'] as const;     // 0 = -z, 1 = +x, 2 = +z, 3 = -x
@@ -204,7 +215,8 @@ export const PROPS: Record<Kind, [string, readonly string[]][]> = {
 };
 /** Leaves somebody put there: they stay when a tree beside them is cut (sim/falling.ts). */
 const LEAF_PROPS: [string, readonly string[]][] = [['placed', ['no', 'yes']]];
-const propsOf = (d: BlockDef): [string, readonly string[]][] => d.name.endsWith('_leaves') ? LEAF_PROPS : PROPS[d.kind];
+const CROP_PROPS: [string, readonly string[]][] = [['age', ['0', '1', '2', '3', '4', '5', '6', '7']]];
+const propsOf = (d: BlockDef): [string, readonly string[]][] => d.name.endsWith('_leaves') ? LEAF_PROPS : d.name.endsWith('_crop') ? CROP_PROPS : PROPS[d.kind];
 const bitsFor = (n: number): number => Math.ceil(Math.log2(n));
 
 /** Value (index) of one named property of a cell. */

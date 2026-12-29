@@ -1,4 +1,4 @@
-// Armour: how much of a blow it stops, and how it wears. Four pieces, each in five materials (sim/items.ts).
+// Armour: how much of a blow it stops, and how it wears. Four pieces, each in six materials (sim/items.ts).
 import type { Bag } from './bag.ts';
 import { OFF, WORN, WEAR } from './bag.ts';
 import { itemOf, labelOf, type Slot } from './items.ts';

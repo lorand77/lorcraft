@@ -1,6 +1,6 @@
 // The recipes. A grid of 3 x 3 (2 x 2 without a workbench): the shape counts, not where in the grid it is.
 import { BLOCKS, WOOD_IDS } from '../world/blocks.ts';
-import { SHIELDS, SUITS, TIERS, type Slot, type Stack } from './items.ts';
+import { itemOf, PIECES, SHIELDS, SUITS, TIERS, TOOLS, usesOf, type Slot, type Stack } from './items.ts';
 
 export interface Recipe {
   /** Rows of letters, and what each letter stands for; or just a list, in any order. */
@@ -35,19 +35,22 @@ shape(['bell', 1], [' / ', 'CCC', 'C C'], { C: 'copper_ingot', '/': 'stick' });
 shape(['lantern', 2], [' C ', 'GTG', ' C '], { C: 'copper_ingot', G: 'glass_pane', T: 'torch' });
 shape(['sign', 3], ['PPP', 'PPP', ' / '], { P: '#planks', '/': 'stick' });
 for (const m of ['cobblestone', 'stone_bricks']) shape([`${m}_wall`, 6], ['MMM', 'MMM'], { M: m });
-for (const t of TIERS) {
+for (const t of TIERS) if (t.id !== 'tipped') {
   const key = { M: t.from, '/': 'stick' };
   shape([`${t.id}_pickaxe`, 1], ['MMM', ' / ', ' / '], key); shape([`${t.id}_axe`, 1], ['MM', 'M/', ' /'], key);
   shape([`${t.id}_shovel`, 1], ['M', '/', '/'], key); shape([`${t.id}_sword`, 1], ['M', 'M', '/'], key);
+  shape([`${t.id}_hoe`, 1], ['MM', ' /', ' /'], key);
 }
+for (const k of TOOLS) mix([`tipped_${k}`, 1], `nickel_steel_${k}`, 'diamond', 'diamond');      // a worn tool stays as worn as it was
 for (const s of SHIELDS) shape([s.id, 1], ['MPM', 'PLP', ' M '], { M: s.from, P: '#planks', L: 'leather' });
 for (const s of SUITS) {                                                       // armour: the metal outside, leather inside
   const key = { M: s.from, L: s.lining };
   shape([`${s.id}_helmet`, 1], ['MMM', 'L L'], key); shape([`${s.id}_body_armour`, 1], ['M M', 'MLM', 'MLM'], key); shape([`${s.id}_leg_armour`, 1], ['MLM', 'M M'], key); shape([`${s.id}_boots`, 1], ['M M', 'L L'], key);
 }
-for (const m of ['copper', 'iron', 'gold', 'silver', 'nickel']) { shape([`${m}_block`, 1], ['MMM', 'MMM', 'MMM'], { M: `${m}_ingot` }); mix([`${m}_ingot`, 9], `${m}_block`); }
+for (const m of ['copper', 'iron', 'gold', 'silver', 'nickel', 'steel', 'nickel_steel']) { shape([`${m}_block`, 1], ['MMM', 'MMM', 'MMM'], { M: `${m}_ingot` }); mix([`${m}_ingot`, 9], `${m}_block`); }
 for (const m of ['coal', 'emerald', 'diamond']) { shape([`${m}_block`, 1], ['MMM', 'MMM', 'MMM'], { M: m }); mix([m, 9], `${m}_block`); }
 shape(['bow', 1], ['/ ', 'L/', '/ '], { '/': 'stick', L: 'leather' }); shape(['arrow', 6], ['S', '/', 'F'], { S: 'cobblestone', '/': 'stick', F: 'feather' });
+shape(['bread', 1], ['WWW'], { W: 'wheat' });
 // building
 const four = (out: Stack, from: string): void => shape(out, ['MM', 'MM'], { M: from });
 four(['stone_bricks', 4], 'stone'); four(['sandstone', 1], 'sand'); four(['sandstone_bricks', 4], 'sandstone'); four(['roof_tiles', 4], 'bricks'); four(['thatch', 1], 'tall_grass'); four(['thatch', 2], 'reeds');
@@ -63,6 +66,25 @@ dye('red', 'red_flower'); dye('yellow', 'yellow_flower'); dye('blue', 'blue_flow
 dye('purple', 'red_flower', 'blue_flower'); dye('black', 'coal'); dye('brown', 'dry_bush');
 dye('orange', 'orange_flower'); dye('purple', 'purple_flower'); dye('pink', 'pink_flower'); dye('red', 'red_mushroom');
 
+// ---------- mending ----------
+const MENDS = new Map<string, string>([...TIERS.flatMap(t => TOOLS.map((k): [string, string] => [`${t.id}_${k}`, t.from])), ...SUITS.flatMap(s => PIECES.map((p): [string, string] => [`${s.id}_${p.id}`, s.from])), ...SHIELDS.map((s): [string, string] => [s.id, s.from])]);
+/** What a worn thing is mended with ('#planks': any planks), or null (a bow: only with another bow). */
+export const mendedWith = (id: string): string | null => MENDS.get(id) ?? null;
+/** The part of all its uses that one piece of its material brings back, and what two worn ones together get on top. */
+export const MEND = .25, BOTH = .05;
+/** Two worn ones of a kind become one; or a worn one gets better with pieces of what it is made of. Never uses up more than helps. */
+function mended(used: readonly Stack[]): Stack | null {
+  const worn = used.filter(s => usesOf(s[0])), rest = used.filter(s => !usesOf(s[0])), id = worn[0]?.[0]; if (!id) return null;
+  const all = usesOf(id), out = (w: number): Stack => w > 0 ? [id, 1, w] : [id, 1], a = worn[0][2] ?? 0;
+  if (worn.length === 2 && !rest.length && worn[1][0] === id) { const b = worn[1][2] ?? 0; return a || b ? out(all - Math.min(all, all - a + all - b + Math.floor(all * BOTH))) : null; }
+  const from = mendedWith(id), one = Math.ceil(all * MEND); if (worn.length !== 1 || !rest.length || !from || !rest.every(s => is(s[0], from)) || a <= one * (rest.length - 1)) return null;
+  return out(Math.max(0, a - one * rest.length));
+}
+/** What it makes; a tool made better from another one (diamond tips) keeps the part it was worn. */
+function made(r: Recipe, used: readonly Stack[]): Stack {
+  const old = itemOf(r.out[0])!.tool && used.find(s => s[2]); return old ? [r.out[0], 1, Math.floor(old[2]! / usesOf(old[0]) * usesOf(r.out[0]))] : [...r.out] as Stack;
+}
+
 /** What the grid (9 places, row by row) makes, or null. */
 export function crafted(grid: readonly Slot[]): Stack | null {
   const used = grid.flatMap((s, i) => s ? [i] : []); if (!used.length) return null;
@@ -71,7 +93,7 @@ export function crafted(grid: readonly Slot[]): Stack | null {
   for (const r of RECIPES) {
     if (r.any) {
       if (r.any.length !== used.length) continue;
-      const left = used.map(i => grid[i]![0]); if (r.any.every(q => { const i = left.findIndex(id => is(id, q)); if (i < 0) return false; left.splice(i, 1); return true; })) return [...r.out] as Stack;
+      const left = used.map(i => grid[i]![0]); if (r.any.every(q => { const i = left.findIndex(id => is(id, q)); if (i < 0) return false; left.splice(i, 1); return true; })) return made(r, grid.filter(s => s !== null));
       continue;
     }
     const rows = r.rows!; if (rows.length !== h || rows[0].length !== w) continue;
@@ -81,7 +103,7 @@ export function crafted(grid: readonly Slot[]): Stack | null {
       if (ok) return [...r.out] as Stack;
     }
   }
-  return null;
+  return mended(grid.filter(s => s !== null));
 }
 
 /** What goes where in the grid (9 places) for a recipe, or null if it needs a workbench. */

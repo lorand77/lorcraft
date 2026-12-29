@@ -3,7 +3,7 @@
 // Every face is 4 corners of 2 numbers each:
 //   a: x | y << 9 | z << 18 (1/16 block inside the section, 0..256) | direction << 27 | corner brightness << 30
 //   b: texture | u << 10 | v << 15 (1/16 of the texture, 0..16) | glow << 20 | daylight << 21 | lamp light << 26 (both 0..30)
-import { BLOCKS, blockId, defOf, idOf, OPAQUE, SIGNS } from '../world/blocks.ts';
+import { BLOCKS, blockId, CROPS, defOf, idOf, isCrop, OPAQUE, SIGNS } from '../world/blocks.ts';
 import { DAY, STOPS } from '../world/light.ts';
 import { boxesOf, LIQUID_HIGH, type Box } from '../world/shapes.ts';
 import { cellIndex, type World } from '../world/world.ts';
@@ -46,6 +46,10 @@ const PARTS = BLOCKS.map(b => b.parts?.map(t => t ? layerOf(t) : -1)), SIGN_LAYE
 const GLOWS = BLOCKS.map(b => b.name === 'lava' || b.name === 'torch' || b.name === 'lantern' || b.name === 'amethyst_crystal' || b.kind === 'moss' ? 1 : 0);
 /** The crossing pictures of a plant: x and z where they begin and end, both ways round. */
 const CROSS = [[2, 2, 14, 14], [14, 14, 2, 2], [2, 14, 14, 2], [14, 2, 2, 14]];
+/** Crops stand in rows: two and two pictures that cross like a #. */
+const ROWS = [[0, 4, 16, 4], [16, 4, 0, 4], [0, 12, 16, 12], [16, 12, 0, 12], [4, 0, 4, 16], [4, 16, 4, 0], [12, 0, 12, 16], [12, 16, 12, 0]];
+/** The picture of every age of a crop. */
+const AGES = new Map(CROPS.map(n => [blockId(n), [0, 0, 1, 1, 2, 2, 2, 3].map(s => layerOf(`${n}_${s}`))]));
 const IS_LEAF = BLOCKS.map(b => b.name.endsWith('_leaves'));
 // Ice is drawn solid: see-through faces are not sorted within a section, and its dark underside showed through the top.
 const IS_BLEND = BLOCKS.map(b => b.name === 'water');
@@ -104,9 +108,9 @@ export function meshPadded(cells: Uint16Array, light: Uint8Array, sx: number, sy
     if (cell === 0) continue;
     if (OPAQUE[cell] && OPAQUE[pad[here + 1]] && OPAQUE[pad[here - 1]] && OPAQUE[pad[here + P]] && OPAQUE[pad[here - P]] && OPAQUE[pad[here + P * P]] && OPAQUE[pad[here - P * P]]) continue;
     if (defOf(cell).kind === 'plant' || idOf(cell) === WORMS || (idOf(cell) === MOSS && !(cell >> 10 & 7))) {         // two crossing pictures, seen from both sides
-      const l = lit[here], b = LAYER[idOf(cell)][idOf(cell) === REEDS && idOf(pad[here + P * P]) !== REEDS ? 0 : 1] | GLOWS[idOf(cell)] << 20 | (l >> 4) << 22 | (l & 15) << 27;
+      const l = lit[here], crop = isCrop(cell), b = (crop ? AGES.get(idOf(cell))![cell >> 10 & 7] : LAYER[idOf(cell)][idOf(cell) === REEDS && idOf(pad[here + P * P]) !== REEDS ? 0 : 1]) | GLOWS[idOf(cell)] << 20 | (l >> 4) << 22 | (l & 15) << 27;
       if (l >> 4) dark = false;
-      for (const [x0, z0, x1, z1] of CROSS) for (const [q, r, u, v] of [[x0, z0, 0, 16], [x1, z1, 16, 16], [x1, z1, 16, 0], [x0, z0, 0, 0]])
+      for (const [x0, z0, x1, z1] of crop ? ROWS : CROSS) for (const [q, r, u, v] of [[x0, z0, 0, 16], [x1, z1, 16, 16], [x1, z1, 16, 0], [x0, z0, 0, 0]])
         solid.push((x * 16 + q | (y * 16 + 16 - v) << 9 | (z * 16 + r) << 18 | 2 << 27 | 3 << 30) >>> 0, (b | u << 10 | v << 15) >>> 0);
       if (defOf(cell).kind === 'plant') continue;                       // worms and moss also lie flat: only threads and stalks stand out like this
     }
