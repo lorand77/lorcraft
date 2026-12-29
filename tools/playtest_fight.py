@@ -115,10 +115,10 @@ def play(browser, start_server, invite, watch):
 
     # the village remembers
     say("/village"); pc.wait_for_timeout(600); puntil(SETTLED, 15); huntil(SETTLED, 15); puntil("game.life.villagers.length > 3", 4)
-    t = pg("(() => { const v = game.life.villagers.find(v => v.trader); return [v.x, v.y, v.z, v.yaw, v.name]; })()"); face = lambda: (pc.mouse.move(640, 360), pc.wait_for_timeout(80), prun(f"game.player.teleport({t[0]} + Math.sin({t[3]}) * 2.7, {t[1]} + .1, {t[2]} - Math.cos({t[3]}) * 2.7); game.controls.yaw = {t[3]} + Math.PI; game.controls.pitch = -.15"), pc.wait_for_timeout(500)); face()
+    t = pg("(() => { const v = game.life.villagers.find(v => v.trade === 'smith'); return [v.x, v.y, v.z, v.yaw, v.name]; })()"); face = lambda: (pc.mouse.move(640, 360), pc.wait_for_timeout(80), prun(f"game.player.teleport({t[0]} + Math.sin({t[3]}) * 2.7, {t[1]} + .1, {t[2]} - Math.cos({t[3]}) * 2.7); game.controls.yaw = {t[3]} + Math.PI; game.controls.pitch = -.15"), pc.wait_for_timeout(500)); face()
     pick(pg, prun, "iron_sword"); all_ = pg("game.life.villagers.length"); pc.wait_for_timeout(300); pc.mouse.click(640, 360); pc.wait_for_timeout(300); check("the first blow at a villager is only a warning", "doesn't like that" in notes(pc) and pg("game.life.moods.size") == 0, notes(pc))
     pc.wait_for_timeout(300); puntil("game.life.rest <= 0", 6); pc.mouse.click(640, 360); check("the second one counts", puntil("game.life.moods.size === 1", 2)); shot(pc, "09-villager-hurt")
-    pc.wait_for_timeout(400); say("/give coin 50"); pc.mouse.click(640, 360, button="right"); check("the trader asks more now", puntil("game.ui.screen === 'trade'", 4) and "costs more" in pc.inner_text("#trade p") and "−6" in pc.inner_text("#trade .goods") and "−9" in pc.inner_text("#trade .goods"), pc.inner_text("#trade .goods").replace("\n", " ")); shot(pc, "10-dearer"); pc.keyboard.press("Escape"); pc.wait_for_timeout(300)
+    pc.wait_for_timeout(400); say("/give coin 50"); say("/give copper_ingot"); pc.mouse.click(640, 360, button="right"); check("the trader asks more now", puntil("game.ui.screen === 'trade'", 4) and "costs more" in pc.inner_text("#trade p") and "−6" in pc.inner_text("#trade .goods") and "−9" in pc.inner_text("#trade .goods"), pc.inner_text("#trade .goods").replace("\n", " ")); shot(pc, "10-dearer"); pc.keyboard.press("Escape"); pc.wait_for_timeout(300)
     if pc.is_visible("#start"):
         pc.click("button:text-is('Play')"); pc.wait_for_timeout(200)
     face()
@@ -126,7 +126,7 @@ def play(browser, start_server, invite, watch):
         pc.mouse.click(640, 360); pc.wait_for_timeout(480)
         if pg("game.life.villagers.length") < all_:
             break
-    check("killed: gone for everybody, and everybody reads it", pg("game.life.villagers.length") < all_ and huntil(f"game.life.gone.size === 1", 2) and f"{t[4]}, a trader, was killed by Ann" in ph.text_content("#log"), ph.text_content("#log")[-60:]); shot(pc, "11-killed")
+    check("killed: gone for everybody, and everybody reads it", pg("game.life.villagers.length") < all_ and huntil(f"game.life.gone.size === 1", 2) and f"{t[4]}, a smith, was killed by Ann" in ph.text_content("#log"), ph.text_content("#log")[-60:]); shot(pc, "11-killed")
     v = pg("(() => { const v = game.life.villagers.find(v => !v.sitting); return [v.x, v.y, v.z, v.yaw]; })()"); prun(f"game.player.teleport({v[0]} + Math.sin({v[3]}) * 2.7, {v[1]} + .1, {v[2]} - Math.cos({v[3]}) * 2.7); game.controls.yaw = {v[3]} + Math.PI; game.controls.pitch = -.15"); pc.wait_for_timeout(500); pc.mouse.click(640, 360, button="right"); pc.wait_for_timeout(300)
     check("nobody talks to you", not pc.is_visible("#trade") and pg("[...game.life.moods.values()][0]") == 2 and any(q in pc.inner_text("#names") for q in ("nothing to say", "Go away", "what you did", "step nearer")), pc.inner_text("#names")); shot(pc, "12-angry")
     # players may fight here too, until Ann chooses otherwise in the settings

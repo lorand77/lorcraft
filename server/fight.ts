@@ -4,6 +4,7 @@ import type { Site } from '../src/gen/sites.ts';
 import { DAY_SECONDS, type Place, type ToServer } from '../src/net/protocol.ts';
 import { animalDrops, ANIMALS } from '../src/sim/animals.ts';
 import { arrowAt, arrowHurt, DRAW, isWeapon, LEAST, shootFrom, solidAt, toPeople, type Flight } from '../src/sim/arrow.ts';
+import { standsAt } from '../src/sim/ground.ts';
 import { covers, DOWN, RAISE, shieldAt, SMALL } from '../src/sim/armour.ts';
 import { damageOf, itemOf, labelOf } from '../src/sim/items.ts';
 import { ANGER, FORGET, moodOf, type Mood } from '../src/sim/trade.ts';
@@ -40,9 +41,9 @@ export class Fight {
   private tellMoods(b: Body): void { const l = this.moods(b), s = JSON.stringify(l); if (s === b.mood) return; b.mood = s; this.l.host.send(b.id, { t: 'moods', l }); }
 
   private people(s: Site): Villager[] { let l = this.folk.get(s.seed); if (!l) this.folk.set(s.seed, l = villagersOf(s, this.l.world.maker.buildings)); return l; }
-  private near(p: readonly number[]): Villager[] { return this.l.world.maker.sites.near('village', p[0] - 60, p[2] - 60, p[0] + 60, p[2] + 60).flatMap(s => this.people(s)).filter(v => !this.dead.has(`${v.home}/${v.n}`)); }
+  private near(p: readonly number[]): Villager[] { return this.l.world.maker.sites.near('village', p[0] - 60, p[2] - 60, p[0] + 60, p[2] + 60).flatMap(s => this.people(s)).filter(v => { if (this.dead.has(`${v.home}/${v.n}`)) return false; v.y = standsAt(this.l.world, v.x, v.base, v.z); return true; }); }
   /** The living trader this player stands at. */
-  trader(b: Body, reach: number): Villager | null { const p = this.l.host.place(b.id); return p ? this.near(p).find(v => v.trader && Math.hypot(v.x - p[0], v.y - p[1], v.z - p[2]) < reach) ?? null : null; }
+  trader(b: Body, reach: number, who: number): Villager | null { const p = this.l.host.place(b.id); return p ? this.near(p).find(v => v.trade && v.n === who && Math.hypot(v.x - p[0], v.y - p[1], v.z - p[2]) < reach) ?? null : null; }
 
   // ---------- who may hurt whom ----------
   peace(p: readonly number[]): boolean { return this.l.world.maker.sites.closest('village', p[0], p[2], PEACE) !== null; }
@@ -90,12 +91,14 @@ export class Fight {
     b.hits = now; b.safe = 0;                                                 // whoever fights is not under protection any more
     if (held && itemOf(held[0])?.tool) { if (b.bag.wear(slot)) this.l.say(b, `Your ${labelOf(held).toLowerCase()} broke`); this.l.bagTo(b); }
   }
-  private hurtAnimal(a: Animal, x: number, z: number, n: number, by: number): void {
-    const small = this.l.animals.isYoung(a); if (this.l.animals.hit(a, x, z, n, by) && !small) for (const s of animalDrops(a.kind, Math.random)) this.l.drop(a.x + (Math.random() - .5) * .6, a.y + 0.3, a.z + (Math.random() - .5) * .6, s, 0, 0.4);
+  private hurtAnimal(a: Animal, x: number, z: number, n: number, by: number): void { if (this.l.animals.hit(a, x, z, n, by)) this.left(a); }
+  /** What a dead animal leaves behind. */
+  left(a: Animal): void {
+    if (!this.l.animals.isYoung(a)) for (const s of animalDrops(a.kind, Math.random)) this.l.drop(a.x + (Math.random() - .5) * .6, a.y + 0.3, a.z + (Math.random() - .5) * .6, s, 0, 0.4);
   }
   private hurtFolk(b: Body, v: Villager, n: number): void {
     const k = `${v.home}/${v.n}`, was = this.wounds.get(k), hurt = (was ? Math.max(0, was.hurt - (this.l.time - was.at) / 5) : 0) + n, died = hurt >= FOLK_HP;
-    if (died) { this.wounds.delete(k); this.dead.set(k, this.l.time + AGAIN); this.l.speak('', `${v.name}${v.trader ? ', a trader,' : ''} was killed by ${b.name}`); } else this.wounds.set(k, { hurt, at: this.l.time });
+    if (died) { this.wounds.delete(k); this.dead.set(k, this.l.time + AGAIN); this.l.speak('', `${v.name}${v.trade ? `, a ${v.trade},` : ''} was killed by ${b.name}`); } else this.wounds.set(k, { hurt, at: this.l.time });
     const before = this.mood(b, v.home); this.angry(b, v.home, died ? ANGER.hit + ANGER.kill : ANGER.hit); const now = this.mood(b, v.home);
     if (now > before) this.l.say(b, now === 2 ? 'Nobody in this village trades with you now' : 'The traders here charge you more now', true);
     this.l.host.tell({ t: 'folk', gone: this.gone, hit: k });

@@ -1,6 +1,6 @@
 # TODO
 
-Fixes and wishes, numbered for good. Finishing one deletes it in the same commit; a new one takes the next free number (38).
+Fixes and wishes, numbered for good. Finishing one deletes it in the same commit; a new one takes the next free number (39).
 The milestones are in [docs/plan.md](docs/plan.md). **world** = changes the land, so it must be done before 4 January 2027 or never.
 
 ## Before 4 January
@@ -30,7 +30,7 @@ From the owner's testing on 27 December.
     pressure plates come with milestone 9.
 26. A chest: curved lid, metal bands, faces you, 27 places like the crate. For the treasure, vault ruins and tombs, so with milestones 9 and 10. The
     crate stays the ordinary storage; no locks.
-28. Simplified in milestone 5: traders never run out of metal or coins, all ask the same fixed prices and buy only metals, jewels, fur, tusks and fossils (living prices: milestone 7); everything in a furnace takes four seconds; no smoke. A sapling becomes a whole tree at once, without steps in between, needs no
+28. Simplified in milestone 5: traders never run out of goods or coins and all of one trade ask the same fixed prices (living prices: milestone 7); everything in a furnace takes four seconds; no smoke. A sapling becomes a whole tree at once, without steps in between, needs no
     light, and its leaves may grow into a room with an open side.
 29. Simplified in falling things (28 December): only sand and gravel fall, one block at a time (it looks a little jerky) and never onto a person; sand the
     world was made with hangs until somebody changes the block below it. A trunk cut at the bottom stays in the air, and so do the leaves its logs hold.
@@ -49,3 +49,5 @@ From the owner's testing on 27 December.
     material. No fields in the villages: the owner could design one (**world**, so before 4 January).
 37. Simplified in the blocks of 29 December: a hay bale softens no fall; coloured glass throws no coloured light; a carpet stays in the air when the sand below it
     falls; cactus and reeds don't fit into a pot; no bow zoom.
+38. Simplified in animals and gravity (29 December): animals don't drown and don't push each other or you; their bodies go a little into walls now and then;
+    beds, pots and graves stay in the air; nothing drifts along with running water; a sapling can grow around somebody.

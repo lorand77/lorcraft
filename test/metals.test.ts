@@ -3,9 +3,9 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { growEdits, WOODS } from '../src/gen/trees.ts';
 import { Bag, CRATE, GRID, HAND, PLACES } from '../src/sim/bag.ts';
-import { RECIPES } from '../src/sim/craft.ts';
+import { groupOf, RECIPES } from '../src/sim/craft.ts';
 import { allItems, ALLOYS, dropsOf, FIRE, FUEL, itemOf, MELT, melts, MIX, OVEN_SIZE, ovenTakes, READY, type Slot } from '../src/sim/items.ts';
-import { goodsOf, has, learn, PRICES, trade } from '../src/sim/trade.ts';
+import { goodsOf, has, learn, PRICES, STOCK, trade, tradeOf, wanted } from '../src/sim/trade.ts';
 import { AIR, blockId, defOf, idOf } from '../src/world/blocks.ts';
 import { placeEdits } from '../src/world/placement.ts';
 import { flat, put, textToCell } from './helpers.ts';
@@ -33,9 +33,17 @@ test('iron and coal make steel, steel and nickel make nickel steel, whichever si
 });
 test('coins only come from selling, and trading in a circle never makes a profit', () => {
   assert.ok(itemOf('coin')); assert.ok(!RECIPES.some(r => r.out[0] === 'coin') && !ALLOYS.some(a => a.out === 'coin') && !allItems().some(i => i.block !== undefined && dropsOf(i.block, ['nickel_steel_pickaxe', 1], () => 0.1).some(s => s[0] === 'coin')));
-  for (const [id, p] of Object.entries(PRICES)) { assert.ok(itemOf(id), id); assert.ok(Number.isInteger(p.gives) && Number.isInteger(p.asks) && p.gives > 0 && p.asks > p.gives, id); }
-  for (const a of ALLOYS) assert.ok(PRICES[a.out].gives < a.of.reduce((n, id) => n + (PRICES[id]?.asks ?? 0), 0), a.out);
-  for (const r of RECIPES) if (PRICES[r.out[0]]) assert.ok(/_block$/.test(r.any?.[0] ?? ''), 'only from its own block');
+  for (const [id, p] of Object.entries(PRICES)) { assert.ok(itemOf(id), id); assert.ok(Number.isInteger(p.gives) && Number.isInteger(p.asks) && p.gives >= 0 && p.asks > p.gives, id); }
+  // the least that everything costs when you buy what it is made of, however many steps it takes; fuel is free
+  const cost = new Map<string, number>(Object.entries(PRICES).map(([id, p]) => [id, p.asks])), of = (want: string): number => Math.min(...groupOf(want).map(id => cost.get(id) ?? Infinity)); let more = true;
+  const make = (id: string, c: number): void => { if (c < (cost.get(id) ?? Infinity)) { cost.set(id, c); more = true; } };
+  while (more) {
+    more = false;
+    for (const r of RECIPES) make(r.out[0], (r.any ?? r.rows!.flatMap(q => [...q].filter(k => k !== ' ').map(k => r.key![k]))).reduce((n, id) => n + of(id), 0) / r.out[1]);
+    for (const a of ALLOYS) make(a.out, a.of.reduce((n, id) => n + (id === 'coal' ? 0 : of(id)), 0));
+    for (const i of allItems()) { const m = melts([[i.id, 1], null, null, null]); if (m) make(m.out, of(i.id)); }
+  }
+  assert.ok(cost.size > Object.keys(PRICES).length); for (const [id, p] of Object.entries(PRICES)) assert.ok(p.gives < cost.get(id)!, `${id}: made for ${cost.get(id)}, sold for ${p.gives}`);
 });
 const ALL = new Set(Object.keys(PRICES));
 test('buying and selling: as much as you have, never without room, never something else', () => {
@@ -63,5 +71,14 @@ test('traders sell only what you have had before, or a tool, armour or block of 
   const b = new Bag(), known = new Set<string>(); b.add(['coin', 100]); assert.equal(learn(known, b), false); assert.equal(trade(b, 'iron_ingot', false, 1, 0, known), 0);
   b.add(['iron_ingot', 1]); assert.equal(learn(known, b), true); assert.equal(learn(known, b), false, 'only once'); assert.equal(trade(b, 'iron_ingot', true, 1, 0, known), 1); assert.equal(has(b, 'iron_ingot'), 0);
   assert.equal(trade(b, 'iron_ingot', false, 2, 0, known), 2, 'also when none is left'); assert.equal(trade(b, 'diamond', false, 1, 0, known), 0);
-  for (const [id, l] of [['steel_boots', ['steel_ingot']], ['iron_shield', ['iron_ingot']], ['gold_block', ['gold_ingot']], ['nickel_steel_block', ['nickel_steel_ingot']], ['diamond_block', ['diamond']], ['diamond_hoe', ['diamond']], ['tipped_axe', ['diamond', 'nickel_steel_ingot']], ['fur', ['fur']], ['wooden_axe', []], ['bow', []], ['iron_ore', []], ['coin', []]] as [string, string[]][]) assert.deepEqual(goodsOf(id).sort(), l, id);
+  for (const [id, l] of [['steel_boots', ['steel_ingot', 'steel_pickaxe']], ['iron_shield', ['iron_axe', 'iron_ingot', 'iron_pickaxe']], ['gold_block', ['gold_ingot']], ['nickel_steel_block', ['nickel_steel_ingot']], ['diamond_block', ['diamond']], ['diamond_hoe', ['diamond']], ['tipped_axe', ['diamond', 'nickel_steel_ingot']], ['fur', ['fur']], ['wooden_axe', []], ['bow', ['bow']], ['bread', ['bread']], ['iron_ore', []], ['coin', []]] as [string, string[]][]) assert.deepEqual(goodsOf(id).sort(), l, id);
+});
+test('every stall has its own trade, and takes only a little of what grows again', () => {
+  for (const [of, l] of Object.entries(STOCK)) { assert.ok(l.length > 4 && l.length <= 12, of); for (const id of l) assert.ok(PRICES[id] && itemOf(id), id); }
+  const all = Object.values(STOCK).flat(); assert.deepEqual([...all].sort(), Object.keys(PRICES).sort(), 'everything is sold at one kind of stall');
+  for (let s = 0; s < 40; s++) { const l = [0, 1, 2, 3].map(k => tradeOf(s * 7919, k)); assert.equal(l[0], 'smith'); assert.equal(new Set(l).size, 4); }
+  const b = new Bag(), sold = new Map<string, number>(); b.add(['bread', 20]); b.add(['iron_ingot', 60]);
+  assert.equal(trade(b, 'bread', true, 10, 0, ALL, 'smith', sold), 0, 'the smith wants no bread'); assert.equal(trade(b, 'bread', true, 10, 0, ALL, 'farmer', sold), 4); assert.equal(trade(b, 'bread', true, 10, 0, ALL, 'farmer', sold), 0, 'enough for today');
+  assert.deepEqual([has(b, 'bread'), has(b, 'coin'), wanted('bread', sold), wanted('carrot', sold), wanted('bow', sold)], [16, 8, 0, 8, 0]); assert.equal(trade(b, 'iron_ingot', true, 60, 0, ALL, 'smith', sold), 60, 'metals without end'); assert.equal(sold.size, 1);
+  b.add(['bow', 1]); assert.equal(trade(b, 'bow', true, 1, 0, ALL, 'hunter', sold), 0, 'sold here, not bought'); assert.equal(trade(b, 'bow', false, 1, 0, ALL, 'hunter', sold), 1); sold.clear(); assert.equal(trade(b, 'bread', true, 3, 1, ALL, 'farmer', sold), 3);
 });

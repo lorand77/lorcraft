@@ -45,6 +45,11 @@ export function breakEdits(w: Cells, h: Hit): Edit[] {
     if (defOf(w.get(h.x, h.y + 1, h.z)).kind === 'carpet') out.push(edit(w, h.x, h.y + 1, h.z, AIR));
     for (let q = 0; q < 4; q++) { const x = h.x + DX[q], z = h.z + DZ[q], c = w.get(x, h.y, z); if (defOf(c).kind === 'sign' && !prop(c, 'stand') && prop(c, 'facing') === q) out.push(edit(w, x, h.y, z, AIR)); }
   }
+  if (defOf(h.cell).kind !== 'door') {                                       // a door stands on something, a cactus too
+    const above = w.get(h.x, h.y + 1, h.z), y2 = defOf(above).kind === 'door' && !prop(above, 'part') ? doorOther(w, h.x, h.y + 1, h.z) : null;
+    if (defOf(above).kind === 'door' && !prop(above, 'part')) { out.push(edit(w, h.x, h.y + 1, h.z, AIR)); if (y2 !== null) out.push(edit(w, h.x, y2, h.z, AIR)); }
+    if (idOf(above) === CACTUS && idOf(h.cell) !== CACTUS && !free(w, h.x, h.y, h.z)) for (let y = h.y + 1; idOf(w.get(h.x, y, h.z)) === CACTUS; y++) out.push(edit(w, h.x, y, h.z, AIR));
+  }
   if (OPAQUE[h.cell]) {                                                     // whatever stood or hung on it comes down too
     const above = w.get(h.x, h.y + 1, h.z), k = defOf(above).kind, below = w.get(h.x, h.y - 1, h.z);
     if (idOf(above) === REEDS) reedsOn(w, h.x, h.y, h.z, out);

@@ -6,7 +6,7 @@ import { inWorld, WorldMaker } from '../src/gen/generate.ts';
 import { MIN_Y, MAX_Y, SEA } from '../src/gen/land.ts';
 import { layers2, noise2, noise3, seedOf } from '../src/gen/noise.ts';
 import { RULES, type SiteKind } from '../src/gen/sites.ts';
-import { inVillages, VILLAGE_DESIGNS } from '../src/gen/village.ts';
+import { inVillages, VILLAGE_DESIGNS, villagersOf } from '../src/gen/village.ts';
 import { SHIP_DESIGNS, TREASURE_DESIGNS, wreck } from '../src/gen/wreck.ts';
 import { BLOCKS, blockId, defOf, OPAQUE, textToCell } from '../src/world/blocks.ts';
 import { fileToDesign, rotateDesign, type Design } from '../src/world/design.ts';
@@ -110,7 +110,7 @@ test('one church in every village, whole, at the end of the north road with its 
 
 test('villages are built from the chosen designs only, and those fit', () => {
   const read = (n: string): Design => fileToDesign(JSON.parse(readFileSync(new URL(`../designs/${n}.json`, import.meta.url), 'utf8'))), l = VILLAGE_DESIGNS.map(read);
-  VILLAGE_DESIGNS.forEach((n, i) => assert.ok(inVillages(n, l[i].site), n)); assert.ok(!inVillages('placeholder-house', 'house') && !inVillages('long-house', 'other'));
+  VILLAGE_DESIGNS.forEach((n, i) => assert.ok(inVillages(n, l[i].site), n)); assert.ok(!inVillages('placeholder-house', 'house') && !inVillages('long-house', 'other') && inVillages('stall-hunter', 'stall') && !inVillages('my-stall', 'stall') && !inVillages('long-house', 'stall'));
   const m = new WorldMaker(seedOf('lorcraft')); m.setHouses(l); assert.deepEqual([m.buildings.house.length, m.buildings.church.length, m.buildings.well.length], [2, 1, 1], 'none is too big for its place');
   const s = m.sites.spawn(), n = new Map<string, number>(); for (let a = (s.x - 48) >> 4; a <= (s.x + 48) >> 4; a++) for (let b = (s.z - 48) >> 4; b <= (s.z + 48) >> 4; b++) for (const c of m.column(a, b).cells) { const q = defOf(c).name; n.set(q, (n.get(q) ?? 0) + 1); }
   assert.equal(n.get('bell'), 2, 'one in the church, one over the well'); assert.ok(n.get('bed')! >= 8); assert.ok(!n.has('thatch') && !n.has('roof_tiles'), 'nothing of the placeholders');
@@ -230,4 +230,29 @@ test('one mine in three has a way in: a single hole over a ladder that goes all 
     }
   }
   console.log(`${all} mines, ${open} open (${Math.round(open / all * 100)} %), looked at ${looked}`); assert.ok(open / all > .2 && open / all < .36); assert.ok(rough / floor < .25, `mostly the ground that was there, not ${Math.round(rough / floor * 100)} % cobblestone`);
+});
+test('spare places: level, open and dry, whole rock deep down, and never on top of anything else', () => {
+  const m = new WorldMaker(seedOf('lorcraft')), v = m.sites.spawn(), R = 4000, all = (k: SiteKind) => m.sites.near(k, v.x - R, v.z - R, v.x + R, v.z + R).sort((a, b) => Math.hypot(a.x - v.x, a.z - v.z) - Math.hypot(b.x - v.x, b.z - v.z));
+  const towns = (['village', 'ghost', 'castle', 'city', 'crater'] as const).flatMap(all), dug = all('mine');
+  for (const [k, half] of [['spare_big', 18], ['spare_small', 8], ['spare_high', 7]] as const) {
+    const l = all(k); assert.ok(l.length > 4, `${k} ${l.length}`);
+    for (const s of l) assert.ok(towns.every(t => Math.hypot(t.x - s.x, t.z - s.z) > t.r + half * 1.5), `${k} beside something`);
+    for (const s of l.slice(0, 4)) {
+      let lo = 999, hi = 0, off = 0, n = 0; for (let x = s.x - half; x < s.x + half; x += 2) for (let z = s.z - half; z < s.z + half; z += 2) { const g = m.ground(x, z); lo = Math.min(lo, g); hi = Math.max(hi, g); if (g !== s.y) off++; n++; }
+      assert.ok(hi - lo <= 2 && off < n / 3, `${k} at ${s.x} ${s.z}: ${lo} to ${hi}, ${off} of ${n} not level`); assert.ok(lo > SEA, k);
+      const { cells } = m.column(s.x >> 4, s.z >> 4); for (let i = 0; i < 256; i++) { const x = (s.x >> 4 << 4) + (i & 15), z = (s.z >> 4 << 4) + (i >> 4); if (Math.hypot(x - s.x, z - s.z) < half) for (let y = s.y + 3; y < s.y + 14; y++) assert.ok(!defOf(cells[i | (y - MIN_Y) << 8]).name.endsWith('_log'), `a tree on ${k}`); }
+    }
+  }
+  const deep = all('spare_deep'), vaults = all('vault'); assert.ok(deep.length > 20);
+  for (const s of deep) { const b = s.box!; assert.deepEqual([b[3] - b[0], b[4] - b[1], b[5] - b[2]], [47, 19, 47]); assert.ok(vaults.every(q => Math.hypot(q.x - s.x, q.z - s.z) > 100)); }
+  for (const s of deep.slice(0, 5)) { const b = s.box!; for (const [cx, cz] of [[s.x >> 4, s.z >> 4], [b[0] + 15 >> 4, b[2] + 15 >> 4]]) { const { cells } = m.column(cx, cz); for (let y = b[1]; y <= b[4]; y++) for (let i = 0; i < 256; i++) { const x = (cx << 4) + (i & 15), z = (cz << 4) + (i >> 4); if (x >= b[0] && x <= b[3] && z >= b[2] && z <= b[5]) assert.ok(defOf(cells[i | (y - MIN_Y) << 8]).opaque, `a hole in the rock at ${x} ${y} ${z}`); } } }
+  const sea = all('spare_sea'); assert.ok(sea.length > 4); for (const s of sea.slice(0, 5)) for (const [a, b] of [[0, 0], [11, 11], [-11, 11], [11, -11], [-11, -11]]) assert.ok(Math.abs(m.ground(s.x + a, s.z + b) - s.y) <= 4 && m.ground(s.x + a, s.z + b) < SEA - 3, 'level and under water');
+  assert.ok(dug.length > 20);
+});
+test('a stall design named after a trade is used for that trade, "stall" for the others', () => {
+  const m = new WorldMaker(seedOf('stalls')), box = (name: string, cell: string): Design => { const cells = new Uint16Array(27).fill(0); cells[13] = textToCell(cell); return { name, site: 'stall', w: 3, h: 3, l: 3, cells }; };
+  const s = [...Array(9).keys()].map(k => m.sites.near('village', k * 2000, 0, k * 2000 + 2000, 2000)).flat().find(q => villagersOf(q, m.buildings).filter(v => v.trade).length === 4)!; m.setHouses([box('stall-smith', 'gold_block'), box('stall', 'silver_block')]);
+  const l = villagersOf(s, m.buildings).filter(v => v.trade), found: Record<string, number> = {}; assert.deepEqual(l.map(v => v.trade).sort(), ['builder', 'farmer', 'hunter', 'smith']); assert.equal(l[0].trade, 'smith');
+  for (let cx = (s.x >> 4) - 1; cx <= (s.x >> 4) + 1; cx++) for (let cz = (s.z >> 4) - 1; cz <= (s.z >> 4) + 1; cz++) for (const c of m.column(cx, cz).cells) { const n = defOf(c).name; if (n === 'gold_block' || n === 'silver_block') found[n] = (found[n] ?? 0) + 1; }
+  assert.deepEqual(found, { gold_block: 1, silver_block: 3 });
 });

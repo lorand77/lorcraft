@@ -94,8 +94,11 @@ feel like a phone game to them, and finding recipes by trying shapes is part of 
 - **Day:** 20 minutes, 12 of them light. If at least half of the players are in bed, the night is skipped.
 - **Dying:** you wake up at your bed, or where everybody started (see below). Your things wait in a grave that anybody can open and that
   never disappears (`LORCRAFT_DEATH=keep`: you keep them instead).
-- **Animals** stay where they are when nobody is near, and are saved. Villagers tell
-  you which way the next open mine or crater is; distances are rounded to 50 and true.
+- **Animals** stay where they are when nobody is near, and are saved. Since 2026-12-29 they come up again when they get under water, burn in lava (and leave
+  nothing behind), and are hurt by falls of more than 3 blocks, except chickens. They jump over anything one block high, but not over a fence.
+- **What loses its hold comes down** (2026-12-29): things lying on the ground fall when it is dug away, come out on top when somebody builds over them, and
+  burn in lava; a door and a cactus break with the block below; villagers follow the ground. Beds, pots, graves and tree trunks stay in the air.
+- **Villagers** tell you which way the next open mine or crater is; distances are rounded to 50 and true. What else they talk about: "Villages and NPCs".
 - Survival is only online. The designer and `--build` servers stay free building.
 
 ## Fighting (milestone 8, built 2026-12-28; numbers chosen by Claude, the owner may change any of them)
@@ -324,6 +327,19 @@ Size limits (each design must fit its site):
 | Abandoned castle | 40 × 40 × 30 |
 | Lost city | pyramids up to 30 × 30 × 40 (the middle one) and 20 × 20 × 40 (the four around it) |
 
+**Spare places** (the owner, 2026-12-29), for ideas nobody has had yet. Nothing stands there; the land is only made ready. A new kind of structure goes into one of them:
+
+| Kind | Room | About how many per km² |
+|---|---|---|
+| Big | 36 × 36, level, no trees | 0.9 |
+| Small | 16 × 16, level, no trees | 3.2 |
+| On a mountain | 16 × 16 on a high top | 0.5 |
+| In the rock | 48 × 48 × 20, whole rock, no caves or mines | 1.7 |
+| Sea floor | 24 × 24, nearly level | 0.7 |
+
+They keep away from every other site and from each other's ground. Like all sites on the surface, one where somebody has built is skipped later. New
+**underground** kinds could also be added without them, but then caves and mines may run through the place.
+
 ### The lost city (decided and built 2026-12-28)
 
 - On the surface, so it had to be there before 4 January. About 96 blocks across, flat, in plains, woods or spruce forest. `src/gen/city.ts`.
@@ -383,7 +399,8 @@ still have to build towers to put it up there) and marking the air itself (hard 
 
 **Which designs villages use (the owner, 2026-12-28):** only `long-house`, `square-house`, `churchwithbell` and `well`, by name (`VILLAGE_DESIGNS` in
 `src/gen/village.ts`). Everything else in `designs/` stays out of the world, also what players save online. The market stalls are still
-the simple ones made by code, until somebody designs them. A new design for villages must be added to that list, before 4 January.
+the simple ones made by code, until somebody designs them (at most 3 × 3 × 5): save one as `stall` for every trade, or as `stall-smith`, `stall-farmer`,
+`stall-hunter` or `stall-builder` for one trade. Those names are known already. Any other new design for villages must be added to the list, before 4 January.
 
 **The owner designs them in the game while Claude codes** (the "about 40–50% Claude coding" time in "What the hours
 mean"), so designing costs no extra hours. To make that possible from the start, milestone 1 includes a structure
@@ -458,6 +475,9 @@ saving about 15–20 hours compared with D:
 - Placed by the village generator: traders at stalls, others in doorways, on benches, around the well (1–2 h).
 - They turn their head toward a passing player (1 h).
 - Traders trade (2–3 h). **Built 2026-12-28 (milestone 5):** tap one and a window opens; see "Coin and prices".
+- **They notice what goes on** (the owner, 2026-12-29; `src/sim/talk.ts`): wolves, bears and boars nearby, the night, your armour, an empty stomach or bad
+  wounds, who died in the last 15 minutes and how, and what you sold in their village. Danger comes first; otherwise about one line in three is an ordinary one. Your own
+  browser picks the line, so two players may hear different ones, and after reloading the page they have forgotten who died and what you sold.
 - They can be hit and killed, and reputation drops (1–2 h). **Built 2026-12-28 (milestone 8):** see "Fighting". Killings still make stories for the players' newspaper.
 - Multiplayer cost is close to zero: the server only shares positions and whether each villager is alive.
 
@@ -487,7 +507,7 @@ until after the break. Realistic animals, no monsters, so the overworld stays re
 | Boar | 14 | 3 | One to three, in woods and plains | Stops, runs straight at you, throws you far, then rests: step aside | Meat, tusks |
 
 - None within 110 blocks of a village or 80 of where players begin, and no wolves where lamps burn. Sneaking halves how far they notice you. Walls keep them out.
-- Traders buy and sell fur (4 / 9), tusks (5 / 11) and fossil bones (1 / 2, since 2026-12-29).
+- Hunters buy and sell fur (4 / 9) and tusks (5 / 11), builders fossil bones (1 / 2): "Coin and prices".
 - Three wolves cost somebody with a sword about half of their health; five can kill.
 
 ## Metals and economy
@@ -509,12 +529,24 @@ until after the break. Realistic animals, no monsters, so the overworld stays re
   had. No block needs either of them yet. **Diamond armour** is the best suit and takes 24 diamonds ("Fighting").
 - **Coin and prices** (2026-12-28): one coin, called "coin", 100 in a pile. It can't be crafted: it comes from selling to traders, and some lies in shipwrecks and
   buried treasure. All
-  traders have the same fixed prices for one ingot, sell / buy: copper 2 / 4, iron 3 / 6, nickel 5 / 9, steel 5 / 9, nickel steel 12 / 20, silver 8 / 14,
+  smiths have the same fixed prices for one ingot, sell / buy: copper 2 / 4, iron 3 / 6, nickel 5 / 9, steel 5 / 9, nickel steel 12 / 20, silver 8 / 14,
   gold 15 / 25, diamond 25 / 45, emerald 30 / 55 (`src/sim/trade.ts`; numbers chosen by Claude, free to change). They always ask more than they give, and an alloy never sells for what its
   metals cost to buy, so nobody gets rich without digging (a test watches this).
+- **Every stall has its own trade** (the owner, 2026-12-29), and its own colour of roof. The first stall of a village is always a smith; a second, third and
+  fourth are a farmer, a hunter and a builder, in an order that differs from village to village.
+
+  | Trade | Roof | Buys and sells | Only sells |
+  |---|---|---|---|
+  | Smith | red | the metals, diamonds, emeralds | iron pickaxe and axe (24), steel pickaxe (36) |
+  | Farmer | yellow | wheat, carrots, potatoes, apples (1 / 2), bread (2 / 5), cooked beef (2 / 6) | wheat seeds (1), oak saplings (3) |
+  | Hunter | green | fur (4 / 9), tusks (5 / 11), leather (2 / 5), feathers (1 / 3) | arrows (2), bows (14) |
+  | Builder | blue | fossil bones (1 / 2), white cloth (1 / 4) | glass (2), bricks and roof tiles (3), marble (4), lanterns (8), obsidian (12), bells (32) |
+
+  **What grows again they buy only a little of:** 8 a day of each kind from each player, 4 of bread and beef; leather, feathers and cloth count too. The next
+  morning they take more. So nobody gets rich from a field; metals, jewels, fur, tusks and fossils have no limit.
 - **You can buy only what you have had before** (the owner, 2026-12-29): the metal, jewel, fur or tusk itself, or a tool, armour, shield or block of it. So a
-  treasure full of coins doesn't buy nickel steel on the first day. Each player for themselves, for good, also after dying; the rest stands grey in the window,
-  "find one first". Selling is never limited. A friend can open something up for you by handing you one. In Minecraft it depends on the villager's level.
+  treasure full of coins doesn't buy nickel steel on the first day. Each player for themselves, for good, also after dying. The rest isn't shown; one line
+  says how many there are ("5 more things you haven't found yet"). A smith's tools open up with their metal. A friend can open something up for you by handing you one. In Minecraft it depends on the villager's level.
 - Tool tiers: copper → iron → steel → nickel steel or diamond → diamond-tipped. There's no bronze (that needs tin, which isn't in the list).
 - Systems, in order of value for the owner: live market prices; geology (ores depend on rock type and biome; gold to pan in
   rivers); mining claims; processing chains (ore → crushed → smelted → ingot → alloy); minting coins at the

@@ -61,7 +61,7 @@ export class WorldMaker {
 
   /** Sites that change the ground or keep trees away, near a rectangle. */
   private shapers(x0: number, z0: number, x1: number, z1: number): Site[] {
-    return (['village', 'ghost', 'castle', 'crater', 'city'] as const).flatMap(k => this.sites.near(k, x0 - 90, z0 - 90, x1 + 90, z1 + 90));
+    return (['village', 'ghost', 'castle', 'crater', 'city', 'spare_big', 'spare_small', 'spare_high'] as const).flatMap(k => this.sites.near(k, x0 - 90, z0 - 90, x1 + 90, z1 + 90));
   }
   /** The land with room made for towns and castles, and craters dug. Leaves the climate in this.o. */
   height(x: number, z: number, shapers: readonly Site[]): number {
@@ -73,7 +73,8 @@ export class WorldMaker {
         h = mix(h, s.y, smooth(s.r * 2, s.r, d) * 0.8);
         if (d < s.r) h -= s.r * 0.46 * (1 - (d / s.r) * (d / s.r));
         h += 2.6 * smooth(s.r * 0.55, s.r, d) * smooth(s.r * 1.5, s.r, d);
-      } else if (d < s.r + 34) h = mix(h, s.y + 0.5, smooth(s.r + 34, s.r - 8, d));
+      } else if (s.kind.startsWith('spare')) { if (d < s.r + 16) h = mix(h, s.y + 0.5, smooth(s.r + 16, s.r - 3, d)); }
+      else if (d < s.r + 34) h = mix(h, s.y + 0.5, smooth(s.r + 34, s.r - 8, d));
     }
     return h;
   }
@@ -99,7 +100,7 @@ export class WorldMaker {
     if (y < SEA + 3 || y > 110 || b < PLAINS || b > DESERT || b === SNOW || this.entrance(x, z) > 0.25) return null;
     if (green) { if (b === DESERT) return null; const l = this.sites.mostly(x, z, 60); if (l.desert > 0.05 || l.woods < 0.3) return null; }
     for (const [a, d] of [[7, 0], [-7, 0], [0, 7], [0, -7]]) if (Math.abs(this.ground(x + a, z + d) - y) > 3) return null;
-    if (this.sites.openMine(x, z, 30) || this.sites.closest('village', x, z, 135) || this.sites.closest('city', x, z, 75)) return null;
+    if (this.sites.openMine(x, z, 30) || this.sites.closest('village', x, z, 135) || this.sites.closest('city', x, z, 75) || this.sites.closest('spare_big', x, z, 50) || this.sites.closest('spare_small', x, z, 35)) return null;
     let wet = 0; for (let k = 1; k < 40; k++) if (this.land.at(v.x + (x - v.x) * k / 40, v.z + (z - v.z) * k / 40, this.o).h < SEA + 1 && ++wet > 5) return null;
     const out: [number, number, number][] = [], made = new Map<string, Uint16Array>();
     for (const q of [0, 1, -1, 2, -2]) {
@@ -133,7 +134,7 @@ export class WorldMaker {
     const T = (x: number, z: number): number => top[(x + 1) + (z + 1) * 18];
 
     // rock that must stay whole, for structures built later
-    const keep = this.sites.near('vault', x0 - 70, z0 - 70, x0 + 85, z0 + 85).map(s => s.box!);
+    const keep = (['vault', 'spare_deep'] as const).flatMap(k => this.sites.near(k, x0 - 70, z0 - 70, x0 + 85, z0 + 85)).map(s => s.box!);
     const kept = (x: number, y: number, z: number): boolean => keep.some(b => x >= b[0] - 2 && x <= b[3] + 2 && y >= b[1] - 2 && y <= b[4] + 2 && z >= b[2] - 2 && z <= b[5] + 2);
 
     this.rock(x0, z0, highest, T, (x, y, z) => keep.length > 0 && kept(x, y, z));

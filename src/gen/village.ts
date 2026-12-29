@@ -1,5 +1,6 @@
 // A village: a square with a well, market stalls and benches, two crossing roads with houses, and its people.
 // Houses, wells and stalls come from saved designs; there is a simple well and stall for when nobody designed one.
+import { tradeOf, type Trade } from '../sim/trade.ts';
 import { AIR, DX, DZ, textToCell } from '../world/blocks.ts';
 import { rotateDesign, type Design } from '../world/design.ts';
 import { chanceAt, hash, Rng } from './noise.ts';
@@ -9,7 +10,8 @@ import { frontOf, stamp, type Pen } from './structures.ts';
 const c = (name: string): number => textToCell(name);
 const FENCE = c('oak_fence'), PATH = c('path'), TORCH = c('torch'), COBBLE = c('cobblestone'), WATER = c('water'), BRICKS = c('stone_bricks');
 const ROOF = c('spruce_planks'), EDGE = c('spruce_slab'), COUNTER = c('oak_slab[part=top]'), CRATE = c('crate');
-const CLOTHS = ['red_cloth', 'blue_cloth', 'yellow_cloth', 'green_cloth', 'orange_cloth'].map(c), WHITE = c('white_cloth');
+/** The roof tells from afar what is sold there. */
+const CLOTHS: Record<Trade, number> = { smith: c('red_cloth'), farmer: c('yellow_cloth'), hunter: c('green_cloth'), builder: c('blue_cloth') }, WHITE = c('white_cloth');
 
 /** Half the width of the square. */
 const SQUARE = 7;
@@ -24,16 +26,23 @@ const CHURCH = -27;
 const VILLAGE_SITES = ['house', 'church', 'well', 'stall'];
 /** The saved designs that villages are built from, by name (the owner, 2026-12-28). Everything else in designs/ stays out of the world. */
 export const VILLAGE_DESIGNS = ['long-house', 'square-house', 'churchwithbell', 'well'];
-export const inVillages = (name: string, site: string): boolean => VILLAGE_DESIGNS.includes(name) && VILLAGE_SITES.includes(site);
+/** Market stalls, if somebody designs them: 'stall' for every trade, or one named after a trade for that one. Without them the code builds simple ones. */
+export const STALL_DESIGNS = ['stall', 'stall-smith', 'stall-farmer', 'stall-hunter', 'stall-builder'];
+export const inVillages = (name: string, site: string): boolean => site === 'stall' ? STALL_DESIGNS.includes(name) : VILLAGE_DESIGNS.includes(name) && VILLAGE_SITES.includes(site);
 export interface Buildings { house: Design[]; church: Design[]; well: Design[]; stall: Design[]; pyramid: Design[]; ship: Design[]; treasure: Design[] }
 export const noBuildings = (): Buildings => ({ house: [], church: [], well: [], stall: [], pyramid: [], ship: [], treasure: [] });
+/** The design named after a trade ('stall-smith') is for that trade only; the one called 'stall' is for all the others. */
+function ownStall(l: Design[], of: Trade, q: { d: Design | null; pick: number }): { d: Design | null; pick: number } {
+  const own = l.findIndex(d => d.name === `stall-${of}`), any = l.filter(d => !d.name.startsWith('stall-')); if (own >= 0) return { d: l[own], pick: own };
+  const d = any[q.pick % Math.max(1, any.length)] ?? null; return { d, pick: d ? l.indexOf(d) : 0 };
+}
 interface Lot { d: Design | null; pick: number; x: number; z: number; front: number }
 interface Plan { houses: Lot[]; stalls: Lot[]; well: Lot; church: Lot | null }
 function plan(s: Site, b: Buildings): Plan {
   const r = new Rng(s.seed), houses: Lot[] = [], stalls: Lot[] = [];
   const choose = (l: Design[]): { d: Design | null; pick: number } => { const pick = r.int(Math.max(1, l.length)); return { d: l[pick] ?? null, pick }; };
   for (const [x, z, front] of PLOTS) { const luck = r.next(), q = choose(b.house); if (luck <= 0.8) houses.push({ ...q, x, z, front }); }
-  for (const [x, z, front] of STALLS) { const luck = r.next(), q = choose(b.stall); if (luck <= 0.75 || stalls.length < 1) stalls.push({ ...q, x, z, front }); }
+  for (const [x, z, front] of STALLS) { const luck = r.next(), q = choose(b.stall); if (luck <= 0.75 || stalls.length < 1) stalls.push({ ...q, ...ownStall(b.stall, tradeOf(s.seed, stalls.length), q), x, z, front }); }
   const well = { ...choose(b.well), x: 0, z: 0, front: 2 };
   if (!b.church.length) return { houses, stalls, well, church: null };
   const pick = new Rng(hash(s.seed, 78)).int(b.church.length), d = b.church[pick], deep = (2 - frontOf(d)) & 1 ? d.w : d.l;     // its own dice: a church moves nothing else
@@ -72,7 +81,7 @@ export function drawVillage(p: Pen, s: Site, b: Buildings): void {
   }
   for (const [i, l] of v.stalls.entries()) {
     if (l.d) { build(p, s, 'stall', l, 0); continue; }
-    const f = DZ[l.front], colour = CLOTHS[(s.seed + i) % CLOTHS.length];
+    const f = DZ[l.front], colour = CLOTHS[tradeOf(s.seed, i)];
     for (const a of [-1, 1]) for (const d of [-1, 1]) { put(l.x + a, 1, l.z + d, FENCE); put(l.x + a, 2, l.z + d, FENCE); }
     for (let a = -1; a <= 1; a++) { for (let d = -1; d <= 1; d++) put(l.x + a, 3, l.z + d, a ? colour : WHITE); if (!a) put(l.x, 1, l.z + f, COUNTER); }
     put(l.x - 1, 1, l.z, CRATE);
@@ -86,12 +95,12 @@ export function drawVillage(p: Pen, s: Site, b: Buildings): void {
 }
 
 /** The people of a village. They stand or sit where they are, and turn their heads towards you. */
-export interface Villager { /** The seed of their village, and their number in it. */ home: number; n: number; name: string; x: number; y: number; z: number; yaw: number; sitting: boolean; trader: boolean; seed: number }
+export interface Villager { /** The seed of their village, and their number in it. */ home: number; n: number; name: string; x: number; y: number; z: number; yaw: number; sitting: boolean; /** Has a stall, and what is sold there. */ trader: boolean; trade: Trade | null; seed: number; /** Their own height; y is lower when somebody dug the ground away. */ base: number }
 const NAMES = ['Alice', 'Arthur', 'Clara', 'Edith', 'Emma', 'Frank', 'George', 'Grace', 'Harry', 'Henry', 'Jack', 'Jane', 'Lucy', 'Martha', 'Molly', 'Oliver', 'Peter', 'Rose', 'Ruth', 'Sam', 'Simon', 'Thomas', 'Violet', 'William'];
 export function villagersOf(s: Site, b: Buildings): Villager[] {
   const v = plan(s, b), r = new Rng(hash(s.seed, 77)), out: Villager[] = [], first = r.int(NAMES.length);
-  const add = (a: number, up: number, d: number, way: number, sitting = false, trader = false): void => { out.push({ home: s.seed, n: out.length, name: NAMES[(first + out.length * 5) % NAMES.length], x: s.x + a + 0.5, y: s.y + 1 + up, z: s.z + d + 0.5, yaw: way * Math.PI / 2, sitting, trader, seed: hash(s.seed, out.length, 3) }); };
-  for (const l of v.stalls) add(l.x, 0, l.z, l.front, false, true);
+  const add = (a: number, up: number, d: number, way: number, sitting = false, trade: Trade | null = null): void => { out.push({ home: s.seed, n: out.length, name: NAMES[(first + out.length * 5) % NAMES.length], x: s.x + a + 0.5, y: s.y + 1 + up, z: s.z + d + 0.5, yaw: way * Math.PI / 2, sitting, trader: trade !== null, trade, seed: hash(s.seed, out.length, 3), base: s.y + 1 + up }); };
+  v.stalls.forEach((l, k) => add(l.x, 0, l.z, l.front, false, tradeOf(s.seed, k)));
   for (const [a, d, back] of BENCHES) if (r.chance(0.75)) { const q = r.int(3) - 1; add(a + (DX[back] ? 0 : q), 0, d + (DX[back] ? q : 0), (back + 2) & 3, true); }
   for (const l of v.houses) if (l.d && r.chance(0.55)) add(l.x + DX[l.front] * 6 + (DX[l.front] ? 0 : 1), 0, l.z + DZ[l.front] * 6 + (DZ[l.front] ? 0 : 1), l.front);
   add(-2, 0, 2, 1);

@@ -25,7 +25,7 @@ for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
   last = h; count[b]++;
   for (let k = 0; k < 3; k++) rgb[(i + j * N) * 3 + k] = Math.max(0, Math.min(255, COLOR[b][k] * light));
 }
-const DOT: Record<string, number[]> = { village: [255, 0, 0], mine: [0, 0, 0], crater: [255, 0, 255], vault: [0, 255, 255], ghost: [150, 0, 0], castle: [255, 140, 0], tombs: [120, 60, 0], ship: [255, 255, 0], treasure: [255, 200, 0], city: [120, 0, 255] };
+const DOT: Record<string, number[]> = { village: [255, 0, 0], mine: [0, 0, 0], crater: [255, 0, 255], vault: [0, 255, 255], ghost: [150, 0, 0], castle: [255, 140, 0], tombs: [120, 60, 0], ship: [255, 255, 0], treasure: [255, 200, 0], city: [120, 0, 255], spare_big: [255, 255, 255], spare_small: [200, 200, 200], spare_high: [255, 180, 220], spare_deep: [0, 120, 120], spare_sea: [180, 255, 0] };
 const lines: string[] = [];
 for (const k of Object.keys(RULES) as SiteKind[]) {
   const all = maker.sites.near(k, left, up, left + across, up + across);

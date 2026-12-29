@@ -3,16 +3,16 @@
 // Only animals near a player move.
 import { ANIMALS, BEAR, BOAR, CROWD, GROW, LOVE, PAUSE, SMALL, WOLF, type AnimalKind } from '../src/sim/animals.ts';
 import { solidAt } from '../src/sim/arrow.ts';
-import { BIRCH, FOREST, MIN_Y, MOUNTAIN, PLAINS, SNOW as SNOWFIELD, spot, TAIGA } from '../src/gen/land.ts';
+import { groundAt } from '../src/sim/ground.ts';
+import { BIRCH, FOREST, MOUNTAIN, PLAINS, SNOW as SNOWFIELD, spot, TAIGA } from '../src/gen/land.ts';
 import { GLOW } from '../src/world/light.ts';
 import { hash, Rng } from '../src/gen/noise.ts';
 import { AIR, blockId, defOf, idOf } from '../src/world/blocks.ts';
 import type { Cells } from '../src/world/placement.ts';
-import { solidBoxesOf } from '../src/world/shapes.ts';
 import type { Store } from './store.ts';
 import type { ServerWorld } from './world.ts';
 
-export interface Animal { id: number; kind: number; x: number; y: number; z: number; yaw: number; hp: number; flee: number; wait: number; walking: boolean; hurt: number; /** Goes up when it moves, turns or is hit. */ seen: number; saved: boolean;
+export interface Animal { id: number; kind: number; x: number; y: number; z: number; yaw: number; hp: number; flee: number; wait: number; walking: boolean; hurt: number; /** How far it has fallen, and seconds until lava burns it again. */ fell: number; hot: number; /** Goes up when it moves, turns or is hit. */ seen: number; saved: boolean;
   /** When it is grown up, and when it can have young again (the world's clock); how many seconds it still looks for another one. */ young: number; rest: number; love: number;
   // only the fierce ones:
   does: 'calm' | 'circle' | 'dash' | 'back' | 'aim' | 'charge' | 'rest' | 'hunt' | 'flee'; /** Seconds until it does something else. */ left: number; /** The player it is after, 0: nobody. */ after: number; /** Seconds since it last got somebody. */ since: number; /** Seconds until it can bite again, until it growls again, and of growling now. */ next: number; quiet: number; voice: number; side: number; pack: Pack | null }
@@ -20,20 +20,10 @@ export interface Animal { id: number; kind: number; x: number; y: number; z: num
 interface Pack { size: number; all: Animal[] }
 /** Somebody an animal could go for. ok: not dead, and not just back from the dead. */
 export interface Prey { id: number; x: number; y: number; z: number; ok: boolean; sneaks: boolean; /** What is in their hands. */ holds?: readonly string[] }
+const LAVA = blockId('lava'), CHICKEN = 2;
 const NEAR = 60, SQUARE = 48, GRASS = blockId('grass'), SNOW = blockId('snow'), OUTSIDE = new Set([GRASS, SNOW, blockId('dirt'), blockId('stone'), blockId('gravel'), blockId('sand')]);
 /** Seconds of play until a square whose animals are all gone gets new ones. */
 const AGAIN = 3600;
-
-/** The height of the ground under a place, looking from a little above y; null: nothing to stand on within 4 blocks (or `deep`). */
-export function groundAt(w: Cells, x: number, y: number, z: number, up = 1, deep = 5): number | null {
-  const bx = Math.floor(x), bz = Math.floor(z);
-  for (let by = Math.floor(y + 0.01) + up; by > y - deep && by >= MIN_Y; by--) {
-    const c = w.get(bx, by, bz); if (!c) continue;
-    if (defOf(c).kind === 'liquid') return by + 0.55;                         // they swim
-    const boxes = solidBoxesOf(c, (a, b, d) => w.get(bx + a, by + b, bz + d)); if (boxes.length) return by + Math.max(...boxes.map(b => b[4])) / 16;
-  }
-  return null;
-}
 
 export class Animals {
   readonly all = new Map<number, Animal>();
@@ -48,12 +38,14 @@ export class Animals {
   }
   add(kind: number, x: number, y: number, z: number, hp = ANIMALS[kind].hp, id = this.next): Animal {
     this.next = Math.max(this.next, id + 1);
-    const a: Animal = { id, kind, x, y, z, yaw: Math.random() * 6.28, hp, flee: 0, wait: Math.random() * 5, walking: false, hurt: 0, seen: 1, saved: false, young: 0, rest: 0, love: 0, does: 'calm', left: 0, after: 0, since: 0, next: 0, quiet: 0, voice: 0, side: Math.random() < .5 ? 1 : -1, pack: null };
+    const a: Animal = { id, kind, x, y, z, yaw: Math.random() * 6.28, hp, flee: 0, wait: Math.random() * 5, walking: false, hurt: 0, fell: 0, hot: 0, seen: 1, saved: false, young: 0, rest: 0, love: 0, does: 'calm', left: 0, after: 0, since: 0, next: 0, quiet: 0, voice: 0, side: Math.random() < .5 ? 1 : -1, pack: null };
     this.all.set(id, a); return a;
   }
   remove(a: Animal): void { this.all.delete(a.id); if (!a.pack) this.gone.push(a.id); else a.pack.all = a.pack.all.filter(q => q !== a); }
   /** An animal got somebody. */
   onBite: (who: number, a: Animal) => void = () => {};
+  /** An animal died of a fall. */
+  onFall: (a: Animal) => void = () => {};
 
   /** New herds around a player: at most one square at a time. time: the world's clock. */
   populate(px: number, pz: number, time: number): void {
@@ -170,8 +162,13 @@ export class Animals {
       if (!players.some(p => Math.abs(p.x - a.x) < NEAR && Math.abs(p.z - a.z) < NEAR)) { if (a.pack) this.remove(a); continue; }
       const k = ANIMALS[a.kind], w = this.world, under = groundAt(w, a.x, a.y, a.z, 0);
       if (a.hurt > 0) a.hurt -= dt;
-      if (under === null || under < a.y - 0.02) { const y = Math.max(under ?? a.y - 8 * dt, a.y - 8 * dt); a.y = y; a.seen++; a.saved = false; if (y < -64) this.remove(a); continue; }
+      const on = (u: number): number => w.get(Math.floor(a.x), Math.floor(a.y) + u, Math.floor(a.z)), wet = defOf(on(0)).kind === 'liquid';
+      if (wet && defOf(on(1)).kind === 'liquid' && idOf(on(0)) !== LAVA) { a.y += Math.min(1.6 * dt, 1); a.fell = 0; a.seen++; a.saved = false; continue; }      // up to the air
+      if (under === null || under < a.y - 0.02) { const y = Math.max(under ?? a.y - 8 * dt, a.y - 8 * dt); a.fell += a.y - y; a.y = y; a.seen++; a.saved = false; if (y < -64) this.remove(a); continue; }
       if (under > a.y) { a.y = under; a.seen++; }
+      const fell = a.fell; a.fell = 0;
+      if (fell > 3.5 && defOf(on(0)).kind !== 'liquid' && a.kind !== CHICKEN && this.ache(a, Math.floor(fell - 2.5))) { this.onFall(a); continue; }                 // chickens flutter
+      a.hot -= dt; if (idOf(on(0)) === LAVA && a.hot <= 0) { a.hot = .5; a.flee = 2; if (this.ache(a, 4)) continue; }                     // nothing is left of it
       if (k.fierce && this.hunt(a, k, dt, players, night)) continue;
       a.flee -= dt; a.wait -= dt; if (this.tame(a, k, dt, players)) continue;
       if (a.wait <= 0 && a.flee <= 0) { a.walking = !a.walking && Math.random() < 0.7; a.wait = a.walking ? 1.5 + Math.random() * 3 : 2 + Math.random() * 6; a.yaw += (Math.random() - 0.5) * 3; a.seen++; }
@@ -209,6 +206,8 @@ export class Animals {
     if (p) this.follow(a, k, p.x, p.z, 1.8, 2.3, dt); return !!p;
   }
 
+  /** It hurts itself. true: it is dead. */
+  private ache(a: Animal, n: number): boolean { a.hp -= n; a.hurt = .4; a.seen++; a.saved = false; if (a.hp > 0) return false; this.remove(a); return true; }
   /** Somebody at (x, z) hits it. by: who. true: it is dead. */
   hit(a: Animal, x: number, z: number, damage: number, by = 0): boolean {
     const k = ANIMALS[a.kind]; a.hp -= damage; a.saved = false; a.hurt = 0.4; a.seen++;

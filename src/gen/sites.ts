@@ -4,7 +4,7 @@
 import { BEACH, BIRCH, DESERT, FOREST, MOUNTAIN, OCEAN, PEAK, PLAINS, RIVER, SEA, SNOW, spot, TAIGA, type Land } from './land.ts';
 import { hash, Rng } from './noise.ts';
 
-export type SiteKind = 'village' | 'ghost' | 'castle' | 'city' | 'vault' | 'tombs' | 'crater' | 'ship' | 'treasure' | 'mine' | 'geode' | 'fossil';
+export type SiteKind = 'village' | 'ghost' | 'castle' | 'city' | 'vault' | 'tombs' | 'crater' | 'ship' | 'treasure' | 'mine' | 'geode' | 'fossil' | 'spare_big' | 'spare_small' | 'spare_high' | 'spare_deep' | 'spare_sea';
 export interface Site {
   kind: SiteKind; x: number; y: number; z: number; seed: number;
   /** Size of a round thing: crater, geode, flattened ground. */
@@ -28,8 +28,16 @@ export const RULES: Record<SiteKind, Rule> = {
   ghost: { grid: 1100, tries: 24, label: 'Ghost town (reserved)', built: false },
   castle: { grid: 3300, tries: 24, label: 'Castle (reserved)', built: false },
   city: { grid: 2200, tries: 300, label: 'Lost city', built: true },
+  // Room for ideas nobody has had yet (the owner, 2026-12-29). A new kind goes into one of these. Only add rules at the end: a rule's number is in its dice.
+  spare_big: { grid: 800, tries: 24, label: 'Spare place, 36 x 36 (reserved)', built: false },
+  spare_small: { grid: 480, tries: 16, label: 'Spare place, 16 x 16 (reserved)', built: false },
+  spare_high: { grid: 600, tries: 60, label: 'Spare place on a mountain, 16 x 16 (reserved)', built: false },
+  spare_deep: { grid: 560, tries: 6, label: 'Spare place in the rock, 48 x 20 x 48 (reserved)', built: false },
+  spare_sea: { grid: 600, tries: 14, label: 'Spare place on the sea floor, 24 x 24 (reserved)', built: false },
 };
 const KINDS = Object.keys(RULES) as SiteKind[];
+/** What later places keep away from. */
+const TOWNS: SiteKind[] = ['village', 'ghost', 'castle', 'crater', 'city'];
 const RING = [[1, 0], [0.707, 0.707], [0, 1], [-0.707, 0.707], [-1, 0], [-0.707, -0.707], [0, -1], [0.707, -0.707]];
 const WAYS = [[0, -1], [1, 0], [0, 1], [-1, 0]];
 
@@ -109,6 +117,28 @@ export class Sites {
         return site(y, open ? 1 : 0);
       }
       case 'geode': { const big = r.chance(1 / 7), size = big ? r.range(9, 12) : r.range(5, 7), y = r.range(-46, 26); return this.h(x, z) > y + size + 9 ? site(y, size) : null; }
+      case 'spare_big': {
+        const a = this.around(x, z, [18, 32]), b = this.biome(x, z);
+        if (a.lo < 65 || a.hi > 110 || a.hi - a.lo > 12 || b < PLAINS || b > DESERT || this.taken(TOWNS, x, z, 160) || this.taken(['tombs'], x, z, 130) || this.openMine(x, z, 60)) return null;
+        return site(Math.round(a.mid), 27);
+      }
+      case 'spare_small': {
+        const a = this.around(x, z, [8, 16]), b = this.biome(x, z);
+        if (a.lo < 65 || a.hi > 118 || a.hi - a.lo > 7 || b < PLAINS || b > DESERT || this.taken([...TOWNS, 'spare_big'], x, z, 110) || this.taken(['tombs'], x, z, 110) || this.openMine(x, z, 45)) return null;
+        return site(Math.round(a.mid), 13);
+      }
+      case 'spare_high': {                                                   // higher than what is around it, so that you see it from far away
+        const a = this.around(x, z, [7, 13]); if (a.lo < 100 || a.hi > 200 || a.hi - a.lo > 16 || !isHigh(this.biome(x, z))) return null;
+        const far = this.around(x, z, [60]); return a.mid > far.mid + 6 && !this.taken(TOWNS, x, z, 110) && !this.openMine(x, z, 45) ? site(Math.round(a.mid), 13) : null;
+      }
+      case 'spare_deep': {
+        const a = this.around(x, z, [20, 36]); if (a.lo < 64 || this.taken(['vault'], x, z, 130) || this.taken(['mine'], x, z, 80)) return null;
+        const top = Math.floor(a.lo) - r.range(16, 40); return site(top - 19, 24, { box: [x - 24, top - 19, z - 24, x + 23, top, z + 23] });
+      }
+      case 'spare_sea': {
+        const h = this.h(x, z); if (h < 38 || h > 56 || this.o.land >= 0 || this.biome(x, z) !== OCEAN) return null;
+        const a = this.around(x, z, [8, 17]); return a.hi - a.lo < 6 && a.hi < 59 && !this.taken(TOWNS, x, z, 110) && !this.taken(['ship'], x, z, 70) ? site(Math.floor(a.mid), 17) : null;
+      }
       case 'fossil': { const h = this.h(x, z), y = Math.floor(h) - r.range(9, 34); return h > 50 ? site(y, r.range(2, 4)) : null; }
     }
   }
