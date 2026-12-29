@@ -23,6 +23,11 @@ export function multiply(a: Mat4, b: Mat4): Mat4 {
   for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) o[c * 4 + r] = a[r] * b[c * 4] + a[4 + r] * b[c * 4 + 1] + a[8 + r] * b[c * 4 + 2] + a[12 + r] * b[c * 4 + 3];
   return o;
 }
+/** Where the eye is, seen from a thing drawn with this matrix: the one point that lands in the middle of nowhere (x, y and w all 0). */
+export function eyeOf(m: Mat4): [number, number, number] {
+  const [a, b, c] = [0, 1, 3].map(i => [m[i], m[4 + i], m[8 + i], -m[12 + i]]), det = (p: number, q: number, r: number): number => a[p] * (b[q] * c[r] - b[r] * c[q]) - a[q] * (b[p] * c[r] - b[r] * c[p]) + a[r] * (b[p] * c[q] - b[q] * c[p]);
+  const d = det(0, 1, 2); return d ? [det(3, 1, 2) / d, det(0, 3, 2) / d, det(0, 1, 3) / d] : [0, 0, 0];
+}
 /** The six sides of the visible space, for skipping what is out of view. */
 export function frustum(m: Mat4): number[][] {
   const row = (i: number): number[] => [m[i], m[4 + i], m[8 + i], m[12 + i]], w = row(3);

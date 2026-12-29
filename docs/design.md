@@ -193,6 +193,13 @@ Made before 4 January, because a kept world remembers the houses it began with, 
 - **Grey and light blue** cloth: white with black or blue.
 - **Stairs and slabs** of plain stone, plaster and ochre plaster.
 
+## Shiny metal (the owner, 2026-12-29)
+
+Blocks of metal, diamond and emerald, and the metal in their ores, **mirror a simple sky, the ground, the sun and lamps**, and the shine moves as you walk. Painted stripes
+were the other choice: they looked like glass. Coal stays dull. The mirror is made up (it never shows real blocks or people), and at night it nearly goes out so that metal
+doesn't seem to glow. Which points shine is in the alpha of the picture on the graphics card (`polish` in `src/render/textures.ts`, `polished` in the block shader). Tools,
+ingots and armour don't have it.
+
 ## Where players start (the owner, 2026-12-27)
 
 About **200 blocks from the first village**, so that finding it is the first adventure: everybody next to each other, on dry, open, fairly
@@ -320,6 +327,8 @@ Size limits (each design must fit its site):
   with the ground.)
 - The code adds what lies between them: a worn square with broken pillars, streets, up to twelve ruined houses, trees, and moss, grass and ferns on the
   pyramids. The design itself is not changed.
+- **All five are solid** (the owner, 2026-12-29), like the base of the big one: only the rooms with something in them stay open, the one with lava, water and torches
+  and the one with the crates. The code fills every closed hollow without treasure (`filled` in `src/gen/city.ts`); the design keeps its hollow.
 - No pyramid has an open way in (confirmed by the owner, 2026-12-28): you have to dig. Inside are the lava, the water and the crates of the design.
 - Crates: gold, silver, emeralds and diamonds in the big pyramid; copper, iron, coal, food and now and then an emerald in the rest.
 - No larger design for the middle and no ruined houses of the owner's own: the city is good as it is (the owner, 2026-12-28).

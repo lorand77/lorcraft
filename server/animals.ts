@@ -97,7 +97,7 @@ export class Animals {
     const way = Math.random() * 6.28, far = 28 + Math.random() * 12, x = Math.floor(p.x + Math.sin(way) * far), z = Math.floor(p.z + Math.cos(way) * far), b = this.biome(x, z), y = this.world.maker.ground(x, z);
     if (![FOREST, BIRCH, TAIGA, SNOWFIELD].includes(b) || Math.abs(y - p.y) > 14 || !this.lonely(x, z)) return false;
     for (let a = -9; a <= 9; a++) for (let c = -9; c <= 9; c++) for (let u = -3; u <= 6; u++) if (GLOW[this.world.get(x + a, y + u, z + c)] > 6) return false;
-    return this.packAt(x, z, 3 + Math.floor(Math.random() * Math.random() * 3.6)) > 1;                     // mostly three, seldom five
+    return this.packAt(x, z, 3 + Math.min(2, Math.floor(Math.random() * Math.random() * 3.6))) > 1;                     // mostly three, seldom five
   }
   /** Puts down a pack. Returns how many there was room for. */
   packAt(x: number, z: number, size: number): number {

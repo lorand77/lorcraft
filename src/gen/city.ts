@@ -1,7 +1,7 @@
 // The lost city: a big pyramid on a square, four smaller ones around it, and between them ruins that the forest took back.
 // The pyramids are a saved design. The middle one stands on a base that goes on with its steps, so that it is the biggest;
-// only there are the gold and silver blocks of the design real, in the others they are cobblestone.
-import { AIR, DX, DZ, idOf, OPAQUE, textToCell, withProp } from '../world/blocks.ts';
+// only there are the gold and silver blocks of the design real, in the others they are cobblestone. All five are solid but for the treasure rooms.
+import { AIR, defOf, DX, DZ, idOf, OPAQUE, textToCell, withProp } from '../world/blocks.ts';
 import { rotateDesign, type Design } from '../world/design.ts';
 import { chanceAt, hash, noise2, noise3, Rng } from './noise.ts';
 import type { Site } from './sites.ts';
@@ -31,11 +31,34 @@ const PLOTS = [[30, 17, 9, 7], [17, 30, 7, 9], [32, 31, 9, 9]];
 /** Is this place in the middle pyramid of a city, or in the rest of it? For what its crates hold. */
 export const partOf = (s: Site, x: number, z: number): 'big' | 'rest' => Math.max(Math.abs(x + 0.5 - s.x), Math.abs(z + 0.5 - s.z)) < 16 ? 'big' : 'rest';
 
+/** What makes a room in a pyramid worth keeping open. */
+const TREASURE = new Set(['crate', 'lava', 'water', 'gold_block', 'silver_block']);
+const full = new WeakMap<Design, Design>();
+/** The design with every closed hollow filled up, torches in it too, except the rooms with something in them (the owner, 2026-12-29). */
+export function filled(d: Design): Design {
+  const known = full.get(d); if (known) return known;
+  const cells = d.cells.slice(), layer = d.w * d.l, seen = new Uint8Array(cells.length), open = (i: number): boolean => cells[i] === AIR || defOf(cells[i]).kind === 'torch';
+  for (let from = 0; from < cells.length; from++) {
+    if (seen[from] || !open(from)) continue;
+    const room = [from]; let keep = false; seen[from] = 1;
+    for (let n = 0; n < room.length; n++) {
+      const i = room[n], x = i % d.w, z = Math.floor(i / d.w) % d.l, y = Math.floor(i / layer);
+      if (!x || !z || x === d.w - 1 || z === d.l - 1 || y === d.h - 1) keep = true;                          // the open air
+      for (const [ok, j] of [[x > 0, i - 1], [x < d.w - 1, i + 1], [z > 0, i - d.w], [z < d.l - 1, i + d.w], [y > 0, i - layer], [y < d.h - 1, i + layer]] as const) {
+        if (!ok || seen[j]) continue;
+        if (open(j)) { seen[j] = 1; room.push(j); } else if (TREASURE.has(defOf(cells[j]).name)) keep = true;
+      }
+    }
+    if (!keep) for (const i of room) cells[i] = COBBLE;
+  }
+  const f = { ...d, cells }; full.set(d, f); return f;
+}
+
 const small = new WeakMap<Design, Design[]>();
-/** The design without its riches, turned four ways. */
+/** The design without its riches and its empty hollows, turned four ways. */
 function poor(d: Design): Design[] {
   let l = small.get(d);
-  if (!l) { const plain = { ...d, cells: d.cells.map(q => RICH.includes(q) ? COBBLE : q) }; small.set(d, l = [0, 1, 2, 3].map(k => rotateDesign(plain, k))); }
+  if (!l) { const f = filled(d), plain = { ...f, cells: f.cells.map(q => RICH.includes(q) ? COBBLE : q) }; small.set(d, l = [0, 1, 2, 3].map(k => rotateDesign(plain, k))); }
   return l;
 }
 
@@ -120,7 +143,7 @@ export function drawCity(p: Pen, s: Site, pyramids: readonly Design[]): void {
         else if (edge >= wall) p.put(x, foot + up - k, z, k & 1 && edge === wall + 1 ? GRASS : COBBLE);
       }
     });
-    stand(middle, s.x, foot + up, s.z);
+    stand(filled(middle), s.x, foot + up, s.z);
   }
   if (others.length) for (const [i, [a, b]] of AROUND.entries()) {
     const l = poor(others[hash(s.seed, i, 21) % others.length]), d = l[(hash(s.seed, i, 22)) & 3];

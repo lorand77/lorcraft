@@ -93,8 +93,21 @@ function leaves(name: string, c: RGB): Img {
   for (let k = 0; k < 30; k++) { let x = r.int(16), y = r.int(16); for (let m = 1 + r.int(3); m > 0; m--) { put(img, x, y, shade(c, .7), 0); x += r.int(3) - 1; y += r.int(3) - 1; } }
   return img;
 }
+/** Which points of a picture are polished: all of a metal block, the metal in an ore. The renderer lets them mirror the sky and the sun. Coal stays dull. */
+const polish = new Map<string, Set<number>>();
+const whiter = (c: RGB, k: number): RGB => [c[0] + (255 - c[0]) * k, c[1] + (255 - c[1]) * k, c[2] + (255 - c[2]) * k];
+function polished(name: string, c: RGB): Img {
+  const r = new Rng(name); polish.set(name, new Set(Array.from({ length: 256 }, (_, i) => i)));
+  return each(blank(), (x, y) => {
+    if (x === 0 || y === 0) return whiter(c, .55);
+    if (x === 15 || y === 15) return shade(c, .55);
+    if (x === 1 || y === 1) return shade(c, 1.06);
+    if (x === 14 || y === 14) return shade(c, .78);
+    return shade(c, (1.04 - y * .012) * r.between(.985, 1.015));
+  });
+}
 function ore(name: string, c: RGB): Img {
-  const img = drawn(STONE_ART, STONE), r = new Rng(name), spots: [number, number][] = [];
+  const img = drawn(STONE_ART, STONE), r = new Rng(name), spots: [number, number][] = [], shiny = new Set<number>(); if (name !== 'coal_ore') polish.set(name, shiny);
   for (let tries = 0; spots.length < 4 && tries < 500; tries++) {
     const p: [number, number] = [r.int(16), r.int(16)];
     if (spots.every(q => { const a = Math.abs(p[0] - q[0]), b = Math.abs(p[1] - q[1]); return Math.hypot(Math.min(a, 16 - a), Math.min(b, 16 - b)) > 6; })) spots.push(p);
@@ -102,11 +115,14 @@ function ore(name: string, c: RGB): Img {
   for (const [x, y] of spots) {
     const shape = [[0, 0], [1, 0], [0, 1], [1, 1], [-1, 1], [2, 0], [1, -1], [0, 2], [2, 1], [-1, 0]].filter((_, k) => k < 4 || r.next() < .55);
     for (const [a, b] of shape) put(img, x + a + 1, y + b + 1, shade(STONE[0], .85));
-    for (const [a, b] of shape) put(img, x + a, y + b, shade(c, a + b <= 0 ? 1.22 : a + b >= 2 ? .74 : 1));
+    for (const [a, b] of shape) {
+      const k = a + b <= 0 ? 1.22 : a + b >= 2 ? .74 : 1; if (name === 'coal_ore') { put(img, x + a, y + b, shade(c, k)); continue; }
+      put(img, x + a, y + b, a === 0 && b === 0 ? whiter(c, .75) : shade(c, k === 1 ? 1.1 : k)); shiny.add(((y + b) & 15) * 16 + ((x + a) & 15));
+    }
   }
   return img;
 }
-function metal(name: string, c: RGB): Img {
+function dull(name: string, c: RGB): Img {
   const r = new Rng(name);
   return each(blank(), (x, y) => {
     if (x === 0 || y === 0) return shade(c, 1.18);
@@ -452,8 +468,8 @@ function makeAll(): Map<string, Img> {
   }
   const metals: [string, RGB][] = [['coal', [48, 48, 52]], ['copper', [208, 118, 74]], ['iron', [212, 186, 166]], ['gold', [244, 202, 66]], ['silver', [208, 218, 228]],
     ['nickel', [186, 180, 142]], ['aluminium', [178, 192, 204]], ['emerald', [44, 182, 96]], ['diamond', [118, 220, 222]]];
-  for (const [m, c] of [['steel', [132, 150, 178]], ['nickel_steel', [120, 184, 170]]] as [string, RGB][]) T.set(`${m}_block`, metal(`${m}_block`, c));
-  for (const [m, c] of metals) { T.set(`${m}_ore`, ore(`${m}_ore`, c)); T.set(`${m}_block`, metal(`${m}_block`, m === 'iron' ? [204, 204, 206] : c)); }
+  for (const [m, c] of [['steel', [132, 150, 178]], ['nickel_steel', [120, 184, 170]]] as [string, RGB][]) T.set(`${m}_block`, polished(`${m}_block`, c));
+  for (const [m, c] of metals) { T.set(`${m}_ore`, ore(`${m}_ore`, c)); T.set(`${m}_block`, (m === 'coal' ? dull : polished)(`${m}_block`, m === 'iron' ? [204, 204, 206] : c)); }
   const cloth: [string, RGB][] = [['white', [232, 232, 230]], ['black', [38, 38, 42]], ['red', [172, 46, 42]], ['orange', [222, 126, 44]], ['yellow', [236, 198, 66]],
     ['green', [84, 134, 56]], ['blue', [54, 84, 158]], ['purple', [118, 62, 146]], ['brown', [112, 76, 48]], ['pink', [226, 142, 172]], ['grey', [128, 130, 136]], ['light_blue', [122, 178, 220]]];
   for (const [n, c] of cloth) {
@@ -613,5 +629,10 @@ export const textureImage = (name: string): Img => all.get(name)!;
 export const pileOf = (name: string): 0 | 1 => isThing(name) ? 1 : 0;
 /** Its place in its pile. */
 export function layerOf(name: string): number { const i = places.get(name); if (i === undefined) throw new Error(`Unknown texture: ${name}`); return i; }
-/** All pictures of a pile after each other, ready for the graphics card. */
-export function texturePixels(pile: 0 | 1): Uint8Array { const out = new Uint8Array(piles[pile].length * TS * TS * 4); piles[pile].forEach((n, i) => out.set(all.get(n)!, i * TS * TS * 4)); return out; }
+/** All pictures of a pile after each other, ready for the graphics card. Polished points have a lower alpha there (SHINE), only there: a block's own picture is solid. */
+export function texturePixels(pile: 0 | 1): Uint8Array {
+  const out = new Uint8Array(piles[pile].length * TS * TS * 4); piles[pile].forEach((n, i) => { out.set(all.get(n)!, i * TS * TS * 4); for (const q of polish.get(n) ?? []) out[(i * TS * TS + q) * 4 + 3] = SHINE; }); return out;
+}
+const SHINE = 140;
+/** One bit for every picture of the first pile: may its alpha mean polish? Not leaves and the like, whose edges are half clear from far away. */
+export function shinyLayers(): Uint32Array { const m = new Uint32Array(8); for (const n of polish.keys()) { const l = layerOf(n); m[l >> 5] |= 1 << (l & 31); } return m; }

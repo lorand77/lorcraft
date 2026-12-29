@@ -166,6 +166,10 @@ def play(page):
       for (let x = 21; x < 25; x++) set(x, 67, 1, 'oak_planks'); for (const y of [65, 66]) set(21, y, 1, 'chain'); set(21, 64, 1, 'lantern[hang=ceiling]'); set(23, 66, 1, 'chain[axis=x]'); set(24, 66, 1, 'chain[axis=z]');
       POTTED.forEach((n, i) => { set(i, 64, 4, 'oak_planks'); set(i, 65, 4, `flower_pot[holds=${n}]`); }); }""")
     go(66, 66.2, -31); look(0, -.22); wait(400); shot("15-new-blocks"); go(79, 66, -34.5); look(0, -.2); wait(400); shot("15-new-blocks-2"); go(63, 65, -33.2); look(-.1, -.35); wait(350); shot("15-pots")
+    # polished metal, and ores in a wall
+    page.evaluate("""async () => { const { textToCell } = await import('/src/world/blocks.ts'); const w = window.game.world, set = (x, y, z, t) => w.set(60 + x, y, -20 + z, textToCell(t));
+      ['copper', 'iron', 'nickel', 'steel', 'nickel_steel', 'silver', 'gold', 'diamond', 'emerald', 'coal'].forEach((m, i) => { set(i, 64, 0, `${m}_block`); for (let y = 65; y < 67; y++) set(i, y, 0, m === 'steel' || m === 'nickel_steel' ? 'stone' : `${m}_ore`); }); }""")
+    go(65, 64.6, -15); look(0, -.05); wait(350); shot("16-metals")
     run("game.ui.show('blocks')"); wait(200); page.locator("#blocks h3:text-is('Colours'), h3:text-is('Colours')").first.scroll_into_view_if_needed(); wait(200); shot("15-picker"); run("game.ui.show('none')"); wait(100)
     go(-41.5, 65, -42.2); look(-.35, -.1); wait(300); shot("11-close")            # square pixels must be crisp here
     go(lo[0] + 14, 72, lo[2] + 16); look(-.75, -.42); wait(500); shot("9-house")

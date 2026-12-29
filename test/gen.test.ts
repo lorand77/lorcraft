@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { CITY_DESIGNS, partOf } from '../src/gen/city.ts';
+import { CITY_DESIGNS, filled, partOf } from '../src/gen/city.ts';
 import { inWorld, WorldMaker } from '../src/gen/generate.ts';
 import { MIN_Y, MAX_Y, SEA } from '../src/gen/land.ts';
 import { layers2, noise2, noise3, seedOf } from '../src/gen/noise.ts';
@@ -120,6 +120,10 @@ test('a lost city: five pyramids on flat ground, gold and silver only in the big
   const read = (n: string): Design => fileToDesign(JSON.parse(readFileSync(new URL(`../designs/${n}.json`, import.meta.url), 'utf8'))), l = CITY_DESIGNS.map(read), d = l[0];
   assert.ok(inWorld('maya-pyramid', d.site) && ['4thofmayapyramid', 'partofship', 'stones'].every(n => !inWorld(n, read(n).site)), 'the helpers stay out of the world');
   const count = (n: string): number => d.cells.filter(c => defOf(c).name === n).length, far: number[] = []; let cities = 0;
+  // All five are solid but for the rooms with something in them; everything that is not air or a torch stays as designed.
+  const f = filled(d), at = (q: Design, x: number, y: number, z: number): string => defOf(q.cells[y * d.w * d.l + z * d.w + x]).name, open = (q: Design, y: number): number => { let n = 0; for (let x = 4; x < 16; x++) for (let z = 4; z < 16; z++) if (at(q, x, y, z) === 'air') n++; return n; };
+  assert.deepEqual([0, 1, 2, 3, 4, 5].map(y => open(f, y)), [0, 12, 10, 0, 36 + 12, 44 + 15], 'only the treasure rooms, and the air around the narrow top'); assert.ok(open(d, 0) > 90, 'the design itself is not changed');
+  d.cells.forEach((q, i) => { if (q !== f.cells[i]) { assert.ok(!q || defOf(q).kind === 'torch'); assert.equal(defOf(f.cells[i]).name, 'cobblestone'); } }); for (const q of ['crate', 'lava', 'water']) assert.equal([...f.cells].filter(e => defOf(e).name === q).length, count(q));
   for (const name of ['lorcraft', 'second', 'w4', 'w7']) {
     const m = new WorldMaker(seedOf(name)); m.setHouses(l); assert.equal(m.buildings.pyramid.length, 1); const v = m.sites.spawn(), s = m.sites.closest('city', v.x, v.z, 2600)!; assert.ok(s, name); cities++; far.push(Math.round(Math.hypot(s.x - v.x, s.z - v.z)));
     for (const k of ['village', 'ghost', 'castle', 'crater'] as const) assert.equal(m.sites.closest(k, s.x, s.z, 180), null, k);
@@ -130,6 +134,9 @@ test('a lost city: five pyramids on flat ground, gold and silver only in the big
       for (let y = s.y; y < s.y + 20; y++) { const q = defOf(get(x, y, z)).name; if (/^(gold|silver)_block$/.test(q)) { add(q); assert.equal(partOf(s, x, z), 'big', `${q} at ${x - s.x} ${z - s.z}`); } else if (q === 'lava' || q === 'spruce_trapdoor') add(q); else if (q === 'crate') add(partOf(s, x, z)); }
     }
     assert.deepEqual([n.gold_block, n.silver_block, n.lava, n.spruce_trapdoor], [count('gold_block'), count('silver_block'), 5 * count('lava'), 5 * count('spruce_trapdoor')], 'five whole pyramids, one of them rich'); assert.equal(n.big, count('crate')); assert.ok(n.rest >= 4 * count('crate'));
+    for (const [a, b] of [[0, -34], [34, 0], [0, 34], [-34, 0]]) for (let x = -9; x < 9; x++) for (let z = -9; z < 9; z++) assert.ok(/cobblestone$/.test(defOf(get(s.x + a + x, s.y + 1, s.z + b + z)).name), 'the bottom of a small one is solid');
+    for (let y = 1; y <= 5; y++) for (let x = -9; x < 9; x++) for (let z = -9; z < 9; z++) assert.ok(/cobblestone$|^(gold|silver)_block$|^grass$/.test(defOf(get(s.x + x, s.y + y, s.z + z)).name), 'so is the big one, up to its treasure');
+    for (let y = 0; y < 8; y++) for (let x = -10; x < 10; x++) for (let z = -10; z < 10; z++) { const want = f.cells[y * 400 + (z + 10) * 20 + x + 10], got = get(s.x + x, s.y + 5 + y, s.z + z); if (want) assert.equal(defOf(got).name.replace('mossy_', ''), defOf(want).name, 'the big one is the filled design'); }
     // A stair goes up the middle of all four sides of the big one, one block at a time, from the ground to the top.
     for (const [a, b] of [[0, -34], [34, 0], [0, 34], [-34, 0]]) for (const o of [9, -10]) for (const [x, z] of [[s.x + a + o, s.z + b], [s.x + a, s.z + b + o]]) assert.equal(defOf(get(x, s.y + 1, z)).name, 'cobblestone_stairs', 'the lowest step stands on the ground');
     for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) for (let k = 0; k < 12; k++) { const o = 13 - k, x = s.x + (dx > 0 ? o : dx < 0 ? -o - 1 : 0), z = s.z + (dz > 0 ? o : dz < 0 ? -o - 1 : 0), y = s.y + 1 + k; assert.equal(defOf(get(x, y, z)).name, 'cobblestone_stairs', `${name} ${dx} ${dz} step ${k}`); for (const u of [1, 2]) assert.ok([undefined, 'plant'].includes(get(x, y + u, z) ? defOf(get(x, y + u, z)).kind : undefined), 'room to walk'); }

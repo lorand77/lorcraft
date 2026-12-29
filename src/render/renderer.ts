@@ -1,14 +1,14 @@
 // Draws the world with WebGL2: sky, solid faces, lines and boxes, then see-through faces.
 // Daylight and lamp light come with every corner (mesher); the sun's sharp shadows from a picture taken from the sun.
 import type { World } from '../world/world.ts';
-import { boxVisible, frustum, inHand, multiply, perspective, placed, viewRotation, type Mat4 } from './math.ts';
+import { boxVisible, eyeOf, frustum, inHand, multiply, perspective, placed, viewRotation, type Mat4 } from './math.ts';
 import type { Pool } from '../stream.ts';
 import { copyPadded, meshSection, PADDED, type SectionMesh } from './mesher.ts';
 import { drawAnimal, drawArrow, drawPerson, handOf, PEOPLE_FS, PEOPLE_VS, type Beast, type Dart, type Person } from './people.ts';
 import { skyAt } from './sky.ts';
 import { bowDrawn, flatPicture, itemFaces } from './itemMesh.ts';
 import { itemOf } from '../sim/items.ts';
-import { LAYERS, layerOf, pileOf, texturePixels, THING_LAYERS, TS } from './textures.ts';
+import { LAYERS, layerOf, pileOf, shinyLayers, texturePixels, THING_LAYERS, TS } from './textures.ts';
 
 const BLOCK_VS = `#version 300 es
 layout(location = 0) in highp uvec2 aV;
@@ -32,6 +32,7 @@ precision highp float; precision mediump sampler2DArray;
 in highp vec3 vTex; in vec4 vLight; in vec3 vPos; in highp vec3 vSh; flat in vec3 vN;
 uniform highp sampler2D uSunMap; uniform float uShadowOn;
 uniform sampler2DArray uTex; uniform vec3 uFog; uniform float uFogEnd; uniform float uAlpha; uniform vec4 uTint; uniform vec3 uDay, uSunColor, uLeast; uniform float uRun, uWater;
+uniform vec3 uSun, uEye; uniform highp uvec4 uShiny[2]; uniform float uShine;                       // which pictures are polished metal (a bit each), and from where one looks
 out vec4 o;
 float curve(float x) { float c = x / (4.0 - 3.0 * x); return mix(c, 1.0 - pow(1.0 - c, 4.0), 0.55); }        // how bright a light level looks
 // The distance from the sun is kept in the colours of a plain picture. Not in a depth texture: only reading one makes the
@@ -46,6 +47,19 @@ float sunny() {
   vec4 s = step(vec4(vSh.z - 0.00025 - 0.0003 * (1.0 - vLight.w)), vec4(sunFar(i), sunFar(i + ivec2(1, 0)), sunFar(i + ivec2(0, 1)), sunFar(i + ivec2(1, 1))));
   return mix(mix(mix(s.x, s.y, f.x), mix(s.z, s.w, f.x), f.y), 1.0, edge);
 }
+// Polished metal mirrors a simple sky, the ground, the sun and lamps. Every block is a little rounded, and the shine comes in whole pixels.
+// The slopes (how much changes from one point of the screen to the next) come from outside: they may not be asked for inside an if.
+vec3 polished(vec3 own, float shine, vec3 light, vec3 lamp, float sun, vec2 a, vec2 b, vec3 X, vec3 Y, bool close) {
+  float det = a.x * b.y - a.y * b.x; if (abs(det) < 1e-12) return own * light;
+  vec3 U = (X * b.y - Y * a.y) / det, W = (Y * a.x - X * b.x) / det;                              // along the picture, one block long
+  vec2 at = fract(vTex.xy - 0.0001), q = (floor(at * 16.0) + 0.5) / 16.0, d = close ? q - at : vec2(0.0);
+  vec3 eye = normalize(vPos - uEye + U * d.x + W * d.y), n = normalize(vN + (U * (q.x - 0.5) + W * (q.y - 0.5)) * 0.32), r = reflect(eye, n);
+  vec3 sky = r.y > 0.0 ? mix(vec3(1.0, 1.02, 1.05), vec3(0.56, 0.68, 0.9), sqrt(r.y)) : mix(vec3(0.62, 0.66, 0.5), vec3(0.2, 0.2, 0.16), min(-r.y * 1.6, 1.0));
+  vec3 bright = mix(own, vec3(1.0), 0.18); float face = pow(max(dot(n, -eye), 0.0), 22.0);
+  float dark = dot(uDay, vec3(0.333)), grey = clamp(dark * 1.25, 0.35, 1.0);                          // little to mirror at night
+  vec3 c = own * light * mix(0.95, 0.62, grey) + bright * sky * mix(vec3(dark), uDay, 0.5) * curve(max(vLight.x, 0.0)) * 0.78 * grey * vLight.z + bright * lamp * (0.25 + 1.5 * face);
+  return mix(own * light, c, shine) + mix(own, vec3(1.0), 0.6) * uSunColor * pow(max(dot(r, uSun), 0.0), 26.0) * sun * 1.3 * shine;
+}
 void main() {
   // Sharp square pixels near you, smooth far away. Done here and not with NEAREST: together with anisotropic
   // filtering, Direct3D (Chrome and Edge on Windows) ignores NEAREST and blurs every block.
@@ -55,11 +69,14 @@ void main() {
   vec4 t = textureGrad(uTex, vec3(uv, vTex.z), dFdx(vTex.xy), dFdy(vTex.xy));
   if (t.a < 0.5) discard;
   float shade = 0.50 + 0.10 * (vN.y * 0.5 + 0.5) + (abs(vN.x) > 0.5 ? 0.05 : 0.0);
-  float direct = vLight.w > 0.0 && vLight.x > 0.3 ? 0.45 * vLight.w * sunny() * smoothstep(0.3, 0.8, vLight.x) : 0.0;
+  float sun = vLight.w > 0.0 && vLight.x > 0.3 ? sunny() * smoothstep(0.3, 0.8, vLight.x) : 0.0, direct = 0.45 * vLight.w * sun;
   vec3 day = curve(vLight.x) * shade * uDay + direct * uSunColor;
   vec3 lamp = curve(vLight.y) * vec3(1.0, 0.84, 0.62) * (0.7 + 0.3 * shade);
   vec3 light = vLight.x < 0.0 ? vec3(1.08) : max(max(day, lamp), uLeast) * vLight.z;
-  vec3 c = mix(t.rgb * light, uTint.rgb, uTint.a);
+  vec3 c = t.rgb * light, X = dFdx(vPos), Y = dFdy(vPos); vec2 a = dFdx(vTex.xy), b = dFdy(vTex.xy); int layer = int(vTex.z + 0.5);
+  if (uShine > 0.5 && t.a < 0.98 && ((uShiny[layer >> 7][(layer >> 5) & 3] >> uint(layer & 31)) & 1u) == 1u)
+    c = polished(t.rgb, min((1.0 - t.a) * 2.2, 1.0), light, lamp, sun, a, b, X, Y, max(w.x, w.y) < 0.9);
+  c = mix(c, uTint.rgb, uTint.a);
   float f = smoothstep(uFogEnd * 0.55, uFogEnd, length(vPos.xz));
   o = vec4(mix(c, uFog, f), uRun > 0.0 ? uAlpha * t.a : uAlpha);                                // coloured glass is clearer than its frame
 }`;
@@ -183,6 +200,7 @@ export class Renderer {
   dim = 1;
   readonly gl: WebGL2RenderingContext;
   private readonly canvas: HTMLCanvasElement;
+  private readonly shiny = shinyLayers();
   private readonly block; private readonly sky; private readonly line; private readonly people;
   private readonly index: WebGLBuffer; private indexQuads = 0;
   private readonly cube: WebGLVertexArrayObject; private readonly empty: WebGLVertexArrayObject;
@@ -295,6 +313,7 @@ export class Renderer {
     const B = this.block;
     gl.useProgram(B.p); gl.uniformMatrix4fv(B.u('uMVP'), false, mvp); gl.uniform3fv(B.u('uSun'), SUN); gl.uniform3fv(B.u('uFog'), haze); if (this.under) gl.uniform3f(B.u('uLeast'), .56 * lit, .64 * lit, .68 * lit); else gl.uniform3f(B.u('uLeast'), .06, .06, .06); gl.uniform3fv(B.u('uDay'), L.day); gl.uniform3fv(B.u('uSunColor'), L.sunColor);
     gl.uniform1f(B.u('uFogEnd'), far); gl.uniform1f(B.u('uAlpha'), 1); gl.uniform4f(B.u('uTint'), 0, 0, 0, 0);
+    gl.uniform4uiv(B.u('uShiny'), this.shiny); gl.uniform1f(B.u('uShine'), 1); gl.uniform3f(B.u('uEye'), 0, 0, 0);
     gl.uniform1i(B.u('uSunMap'), 1); gl.uniform1f(B.u('uShadowOn'), shadows ? 1 : 0); gl.uniformMatrix4fv(B.u('uShadow'), false, this.sunMatrix);
     gl.uniform3f(B.u('uShadowAt'), cam.x - this.sunAt[0], cam.y - this.sunAt[1], cam.z - this.sunAt[2]);
     this.faces = 0;
@@ -354,8 +373,9 @@ export class Renderer {
     gl.useProgram(B.p); gl.disable(gl.CULL_FACE); gl.uniformMatrix4fv(B.u('uMVP'), false, m); gl.uniform1f(B.u('uShadowOn'), 0); gl.uniform1f(B.u('uAlpha'), 1); gl.uniform4f(B.u('uTint'), 0, 0, 0, 0);
     gl.uniform3f(B.u('uOffset'), 0, 0, 0); gl.uniform3f(B.u('uSunColor'), 0, 0, 0); gl.uniform3f(B.u('uDay'), light * 1.65, light * 1.65, light * 1.65);
     const pic = flatPicture(item), thing = pic !== null && pileOf(pic) === 1; if (thing) gl.bindTexture(gl.TEXTURE_2D_ARRAY, this.piles[1]);
+    gl.uniform1f(B.u('uShine'), thing ? 0 : 1); gl.uniform3fv(B.u('uEye'), eyeOf(m));
     gl.bindVertexArray(g.vao); gl.drawElements(gl.TRIANGLES, g.quads * 6, gl.UNSIGNED_INT, 0); if (thing) gl.bindTexture(gl.TEXTURE_2D_ARRAY, this.piles[0]);
-    gl.enable(gl.CULL_FACE); gl.uniform1f(B.u('uShadowOn'), this.shadows && this.light.direct > 0.02 ? 1 : 0);
+    gl.enable(gl.CULL_FACE); gl.uniform1f(B.u('uShine'), 1); gl.uniform3f(B.u('uEye'), 0, 0, 0); gl.uniform1f(B.u('uShadowOn'), this.shadows && this.light.direct > 0.02 ? 1 : 0);
   }
 
   /** The sun's picture is only taken again when you walked on, something changed, or the sun moved a little (every two seconds or so). */
