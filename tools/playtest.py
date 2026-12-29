@@ -152,6 +152,10 @@ def play(page):
       for (const [x, m, h, o] of doors) for (const [y, q] of [[64, 'lower'], [65, 'upper']]) w.set(20 + x, y, -40, textToCell(`${m}_door[facing=north,part=${q},open=${o},hinge=${h}]`)); }""")
     for name, x, z, yaw in (("12-doors", 23.5, -35.6, 0), ("12-doors-back", 23.5, -43.4, 3.1416), ("13-doors-open", 30.6, -35.6, .1)):
         go(x, 64, z); look(yaw, -.06); wait(350); shot(name)
+    # a wall of half blocks, two in each place, with a single one in the middle: no side may be missing beside it (the owner's picture, 29 December)
+    page.evaluate("""async () => { const { textToCell } = await import('/src/world/blocks.ts'); const w = window.game.world;
+      for (let x = 0; x < 5; x++) for (let y = 64; y < 67; y++) w.set(40 + x, y, -40, textToCell(`stone_bricks_slab[part=${x === 1 && y === 66 ? 'bottom' : x === 3 && y === 66 ? 'top' : 'double'}]`)); }""")
+    go(43.2, 65.2, -37.2); look(-.45, -.05); wait(350); shot("14-half-blocks")
     go(-41.5, 65, -42.2); look(-.35, -.1); wait(300); shot("11-close")            # square pixels must be crisp here
     go(lo[0] + 14, 72, lo[2] + 16); look(-.75, -.42); wait(500); shot("9-house")
     n = g("(async () => { let n = 0; const t = performance.now(); while (performance.now() - t < 2000) { await new Promise(requestAnimationFrame); n++; } return n / 2; })()")

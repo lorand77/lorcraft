@@ -111,8 +111,8 @@ feel like a phone game to them, and finding recipes by trying shapes is part of 
   in their settings. `LORCRAFT_PVP` only says how a server starts until somebody has chosen.
 - Weapons hurt people 0.6 times as much as animals: five blows of an iron sword without armour. After dying you are safe for 12 seconds, after joining
   for 8, or until you hit somebody yourself.
-- **Armour** (the owner wanted all four pieces, 2026-12-28): helmet, body armour, leg armour and boots, of leather, copper, iron, steel, nickel steel or (since 2026-12-29) diamond (metal
-  or diamonds outside, leather inside; leather ones are lined with cloth). A whole suit stops 15, 24, 34, 43, 52 or 58 % of every blow, arrow, bite and cactus: 6, 7, 8, 9,
+- **Armour** (the owner wanted all four pieces, 2026-12-28): helmet, body armour, leg armour and boots, of leather, copper, iron, steel, nickel steel or (since 2026-12-29) diamond, all
+  of one material in the shapes Minecraft veterans know, 24 for a suit (the owner, 2026-12-29; before, less metal and a leather lining). A whole suit stops 15, 24, 34, 43, 52 or 58 % of every blow, arrow, bite and cactus: 6, 7, 8, 9,
   11 or 12 blows of an iron sword instead of 5. Nothing against falls, lava, water and hunger. Each blow wears every piece (80 to 750 blows). It is put on in the bag, or
   with a right click or a tap while you hold it. It goes into the grave with everything else. Light aluminium armour comes with electricity. `src/sim/armour.ts`.
 - **Shield** (the owner, 2026-12-28): of wood, iron or steel, with boards and leather. It goes into the **second hand** (F, Shift + click, or on phones a tap), so that
@@ -478,7 +478,7 @@ until after the break. Realistic animals, no monsters, so the overworld stays re
 - **Alloys** (2026-12-28), one piece each, in the furnace: iron ingot + coal → steel; steel ingot + nickel ingot → nickel steel.
 - **Diamond tools** (2026-12-29): **diamond** (diamonds and sticks) is about as good as nickel steel, a little slower and 800 uses instead of 950, but needs no
   furnace and no nickel. **Diamond-tipped** (a nickel steel tool and two diamonds laid together, 1700 uses) is the best there is, and keeps the wear the tool
-  had. No block needs either of them yet. **Diamond armour** is the best suit and takes 15 diamonds ("Fighting").
+  had. No block needs either of them yet. **Diamond armour** is the best suit and takes 24 diamonds ("Fighting").
 - **Coin and prices** (2026-12-28): one coin, called "coin", 100 in a pile. It can't be crafted: it comes from selling to traders, and some lies in shipwrecks and
   buried treasure. All
   traders have the same fixed prices for one ingot, sell / buy: copper 2 / 4, iron 3 / 6, nickel 5 / 9, steel 5 / 9, nickel steel 12 / 20, silver 8 / 14,

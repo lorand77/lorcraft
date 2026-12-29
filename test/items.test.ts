@@ -102,5 +102,6 @@ test('diamonds: plain tools, and tips that keep how worn the tool was; the recip
   const t = (id: string) => TIERS.find(q => q.id === id)!; assert.ok(t('tipped').speed > t('nickel_steel').speed && t('nickel_steel').uses > t('diamond').uses && t('diamond').speed > t('steel').speed);
   assert.deepEqual(crafted([['nickel_steel_axe', 1, 475], ['diamond', 1], null, ['diamond', 1], null, null, null, null, null]), ['tipped_axe', 1, 850]);
   const b = new Bag(); b.add(['nickel_steel_axe', 1, 475]); b.add(['diamond', 2]); b.do(['lay', RECIPES.findIndex(r => r.out[0] === 'tipped_axe')]); assert.deepEqual(b.result, ['tipped_axe', 1, 850]);
+  for (const [m, id] of [['leather', 'leather'], ['iron_ingot', 'iron'], ['diamond', 'diamond']]) for (const [p, rows] of [['helmet', 'MMMM M   '], ['body_armour', 'M MMMMMMM'], ['leg_armour', 'MMMM MM M'], ['boots', 'M MM M   ']]) assert.deepEqual(crafted([...rows].map((q): Slot => q === 'M' ? [m, 1] : null)), [`${id}_${p}`, 1], 'the shapes everybody knows');
   for (const m of ['gold', 'steel', 'nickel_steel']) assert.deepEqual(crafted([[`${m}_block`, 1], ...Array(8).fill(null)]), [`${m}_ingot`, 9]);
 });

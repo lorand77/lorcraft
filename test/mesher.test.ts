@@ -13,6 +13,12 @@ test('only visible faces are built', () => {
   put(w, 6, 70, 5, 'dirt'); assert.equal(quads(w), 10);
   put(w, 5, 71, 5, 'glass'); put(w, 6, 71, 5, 'glass'); assert.equal(quads(w), 10 + 8);   // glass: no inner wall and no hidden underside; the tops under it stay
 });
+test('two half blocks in one place keep their side next to a single half block of the same kind', () => {
+  const w = new World(32, 0, 128), sides = (d: number): number => { const m = meshSection(w, 0, 4, 0).solid; let n = 0; for (let q = 0; q < m.length; q += 8) if ((m[q] >> 27 & 7) === d && (m[q] & 511) === 6 * 16) n++; return n; };
+  put(w, 5, 70, 5, 'stone_bricks_slab[part=double]');
+  for (const part of ['bottom', 'top']) { put(w, 6, 70, 5, `stone_bricks_slab[part=${part}]`); assert.equal(sides(0), 1, part); }
+  put(w, 6, 70, 5, 'stone_bricks_slab[part=double]'); assert.equal(sides(0), 0, 'nothing between two whole ones');
+});
 test('faces against the next section are hidden too, and flat ground is one layer of tops', () => {
   assert.equal(meshSection(flat(), 0, 3, 0).solid.length / 8, 256);
   assert.equal(meshSection(flat(), 0, 2, 0).solid.length, 0);             // nobody sees the underside of the world

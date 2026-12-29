@@ -43,9 +43,9 @@ for (const t of TIERS) if (t.id !== 'tipped') {
 }
 for (const k of TOOLS) mix([`tipped_${k}`, 1], `nickel_steel_${k}`, 'diamond', 'diamond');      // a worn tool stays as worn as it was
 for (const s of SHIELDS) shape([s.id, 1], ['MPM', 'PLP', ' M '], { M: s.from, P: '#planks', L: 'leather' });
-for (const s of SUITS) {                                                       // armour: the metal outside, leather inside
-  const key = { M: s.from, L: s.lining };
-  shape([`${s.id}_helmet`, 1], ['MMM', 'L L'], key); shape([`${s.id}_body_armour`, 1], ['M M', 'MLM', 'MLM'], key); shape([`${s.id}_leg_armour`, 1], ['MLM', 'M M'], key); shape([`${s.id}_boots`, 1], ['M M', 'L L'], key);
+for (const s of SUITS) {                                                       // armour: all of one material, 24 for a suit
+  const key = { M: s.from };
+  shape([`${s.id}_helmet`, 1], ['MMM', 'M M'], key); shape([`${s.id}_body_armour`, 1], ['M M', 'MMM', 'MMM'], key); shape([`${s.id}_leg_armour`, 1], ['MMM', 'M M', 'M M'], key); shape([`${s.id}_boots`, 1], ['M M', 'M M'], key);
 }
 for (const m of ['copper', 'iron', 'gold', 'silver', 'nickel', 'steel', 'nickel_steel']) { shape([`${m}_block`, 1], ['MMM', 'MMM', 'MMM'], { M: `${m}_ingot` }); mix([`${m}_ingot`, 9], `${m}_block`); }
 for (const m of ['coal', 'emerald', 'diamond']) { shape([`${m}_block`, 1], ['MMM', 'MMM', 'MMM'], { M: m }); mix([m, 9], `${m}_block`); }

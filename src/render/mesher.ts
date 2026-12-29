@@ -129,7 +129,7 @@ export function meshPadded(cells: Uint16Array, light: Uint8Array, sx: number, sy
       if (flush) {
         const c = pad[here + STEP[d]];
         if (OPAQUE[c]) continue;
-        if (idOf(c) === id && (full ? !IS_LEAF[id] : def.kind === 'liquid')) continue;   // no walls inside glass, ice and water
+        if (idOf(c) === id && (full ? !IS_LEAF[id] && !OPAQUE[cell] : def.kind === 'liquid')) continue;   // no walls inside glass, ice and water; but two slabs in one place show theirs beside a single one
         if (id === WATER && idOf(c) === ICE) continue;                      // the ice shows its own side
         if (id === WATER && SOAKS[idOf(c)] && (idOf(pad[here + P * P]) === WATER || idOf(pad[here + STEP[d] + P * P]) === WATER)) continue;      // deep under water there is no air around stairs and chairs
       }

@@ -57,13 +57,13 @@ export const SHIELDS: { id: string; label: string; from: string; uses: number }[
 for (const s of SHIELDS) add(s.id, s.label, { max: 1, tool: { kind: 'shield', tier: 0, speed: 1, uses: s.uses, damage: 1 } });
 
 /** Armour. stops: all four pieces together; uses: how many blows a piece takes. */
-export const SUITS: { id: string; label: string; from: string; lining: string; stops: number; uses: number }[] = [
-  { id: 'leather', label: 'Leather', from: 'leather', lining: '#cloth', stops: .15, uses: 80 },
-  { id: 'copper', label: 'Copper', from: 'copper_ingot', lining: 'leather', stops: .24, uses: 120 },
-  { id: 'iron', label: 'Iron', from: 'iron_ingot', lining: 'leather', stops: .34, uses: 180 },
-  { id: 'steel', label: 'Steel', from: 'steel_ingot', lining: 'leather', stops: .43, uses: 320 },
-  { id: 'nickel_steel', label: 'Nickel steel', from: 'nickel_steel_ingot', lining: 'leather', stops: .52, uses: 560 },
-  { id: 'diamond', label: 'Diamond', from: 'diamond', lining: 'leather', stops: .58, uses: 750 }];
+export const SUITS: { id: string; label: string; from: string; stops: number; uses: number }[] = [
+  { id: 'leather', label: 'Leather', from: 'leather', stops: .15, uses: 80 },
+  { id: 'copper', label: 'Copper', from: 'copper_ingot', stops: .24, uses: 120 },
+  { id: 'iron', label: 'Iron', from: 'iron_ingot', stops: .34, uses: 180 },
+  { id: 'steel', label: 'Steel', from: 'steel_ingot', stops: .43, uses: 320 },
+  { id: 'nickel_steel', label: 'Nickel steel', from: 'nickel_steel_ingot', stops: .52, uses: 560 },
+  { id: 'diamond', label: 'Diamond', from: 'diamond', stops: .58, uses: 750 }];
 /** The pieces from top to bottom, and their share of what the whole suit stops. */
 export const PIECES: { id: string; label: string; share: number }[] = [{ id: 'helmet', label: 'helmet', share: .2 }, { id: 'body_armour', label: 'body armour', share: .4 }, { id: 'leg_armour', label: 'leg armour', share: .25 }, { id: 'boots', label: 'boots', share: .15 }];
 for (const s of SUITS) PIECES.forEach((p, on) => add(`${s.id}_${p.id}`, `${s.label} ${p.label}`, { max: 1, armour: { on, of: s.id, stops: s.stops * p.share, uses: s.uses } }));
