@@ -484,6 +484,9 @@ until after the break. Realistic animals, no monsters, so the overworld stays re
   traders have the same fixed prices for one ingot, sell / buy: copper 2 / 4, iron 3 / 6, nickel 5 / 9, steel 5 / 9, nickel steel 12 / 20, silver 8 / 14,
   gold 15 / 25, diamond 25 / 45, emerald 30 / 55 (`src/sim/trade.ts`; numbers chosen by Claude, free to change). They always ask more than they give, and an alloy never sells for what its
   metals cost to buy, so nobody gets rich without digging (a test watches this).
+- **You can buy only what you have had before** (the owner, 2026-12-29): the metal, jewel, fur or tusk itself, or a tool, armour, shield or block of it. So a
+  treasure full of coins doesn't buy nickel steel on the first day. Each player for themselves, for good, also after dying; the rest stands grey in the window,
+  "find one first". Selling is never limited. A friend can open something up for you by handing you one. In Minecraft it depends on the villager's level.
 - Tool tiers: copper → iron → steel → nickel steel or diamond → diamond-tipped. There's no bronze (that needs tin, which isn't in the list).
 - Systems, in order of value for the owner: live market prices; geology (ores depend on rock type and biome; gold to pan in
   rivers); mining claims; processing chains (ore → crushed → smelted → ingot → alloy); minting coins at the

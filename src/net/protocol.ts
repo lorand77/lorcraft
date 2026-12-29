@@ -6,7 +6,7 @@ import type { Mood } from '../sim/trade.ts';
 import type { DesignFile, Packed } from '../world/design.ts';
 
 /** Goes up when old browsers would no longer understand the server: they reload. */
-export const VERSION = 11;
+export const VERSION = 12;
 /** Most blocks one action may change (placing a big design). */
 export const MAX_EDIT = 20000;
 export const MAX_MESSAGE = 1 << 20;
@@ -53,7 +53,7 @@ export const isNight = (clock: number): boolean => clock % DAY_SECONDS > DAY_SEC
 export interface Health { hp: number; food: number; air: number; dead: string | null; asleep: boolean }
 export const FULL = 20;
 /** What a new or returning player needs to know in survival. */
-export interface Survival { me: Health; n: number; s: Slot[]; clock: number; said: [name: string, text: string][]; /** Do your things wait in a grave when you die? */ grave: boolean; /** Villagers who are dead (home/number), and villages that are angry with you. */ gone: string[]; moods: [home: number, mood: Mood][]; pvp: Pvp }
+export interface Survival { me: Health; n: number; s: Slot[]; clock: number; said: [name: string, text: string][]; /** Do your things wait in a grave when you die? */ grave: boolean; /** Villagers who are dead (home/number), and villages that are angry with you. */ gone: string[]; /** What you have had before (sim/trade.ts). */ goods: string[]; moods: [home: number, mood: Mood][]; pvp: Pvp }
 /** What you see somebody hold and wear. worn: head, body, legs, feet; off: in the second hand; '' for nothing. */
 export type Looks = [id: number, held: string, does: Does, worn: string[], off: string];
 
@@ -96,6 +96,8 @@ export type ToBrowser =
   /** All dead villagers, and one who was just hit. */
   | { t: 'folk'; gone: string[]; hit?: string }
   | { t: 'moods'; l: [home: number, mood: Mood][] }
+  /** What you have had before: traders sell you only that. */
+  | { t: 'goods'; l: string[] }
   /** Players who look different now. */
   | { t: 'looks'; l: Looks[] }
   | { t: 'rules'; pvp: Pvp }

@@ -5,7 +5,7 @@ import { growEdits, WOODS } from '../src/gen/trees.ts';
 import { Bag, CRATE, GRID, HAND, PLACES } from '../src/sim/bag.ts';
 import { RECIPES } from '../src/sim/craft.ts';
 import { allItems, ALLOYS, dropsOf, FIRE, FUEL, itemOf, MELT, melts, MIX, OVEN_SIZE, ovenTakes, READY, type Slot } from '../src/sim/items.ts';
-import { has, PRICES, trade } from '../src/sim/trade.ts';
+import { goodsOf, has, learn, PRICES, trade } from '../src/sim/trade.ts';
 import { AIR, blockId, defOf, idOf } from '../src/world/blocks.ts';
 import { placeEdits } from '../src/world/placement.ts';
 import { flat, put, textToCell } from './helpers.ts';
@@ -37,11 +37,12 @@ test('coins only come from selling, and trading in a circle never makes a profit
   for (const a of ALLOYS) assert.ok(PRICES[a.out].gives < a.of.reduce((n, id) => n + (PRICES[id]?.asks ?? 0), 0), a.out);
   for (const r of RECIPES) if (PRICES[r.out[0]]) assert.ok(/_block$/.test(r.any?.[0] ?? ''), 'only from its own block');
 });
+const ALL = new Set(Object.keys(PRICES));
 test('buying and selling: as much as you have, never without room, never something else', () => {
-  const b = new Bag(); assert.equal(trade(b, 'copper_ingot', true, 5), 0); b.add(['copper_ingot', 70]); assert.equal(trade(b, 'copper_ingot', true, 10), 10); assert.deepEqual([has(b, 'copper_ingot'), has(b, 'coin')], [60, 20]);
-  assert.equal(trade(b, 'iron_ingot', false, 10), 3); assert.deepEqual([has(b, 'iron_ingot'), has(b, 'coin')], [3, 2]); assert.equal(trade(b, 'iron_ingot', false, 1), 0); for (const id of ['dirt', 'coin', 'toString', '__proto__']) assert.equal(trade(b, id, true, 1), 0); assert.equal(trade(b, 'copper_ingot', true, -5), 0);
-  const f = new Bag(); f.s.fill(['dirt', 64], 0, PLACES); f.s[7] = ['gold_ingot', 9]; const was = JSON.stringify(f.s); assert.equal(trade(f, 'gold_ingot', true, 2), 0); assert.equal(JSON.stringify(f.s), was); assert.equal(trade(f, 'gold_ingot', true, 64), 0);
-  f.s[8] = ['coin', 95]; assert.equal(trade(f, 'gold_ingot', true, 9), 0); f.s[8] = ['coin', 80]; assert.equal(trade(f, 'gold_ingot', true, 9), 1); assert.deepEqual([f.s[7], f.s[8]], [['gold_ingot', 8], ['coin', 95]]);
+  const b = new Bag(); assert.equal(trade(b, 'copper_ingot', true, 5, 0, ALL), 0); b.add(['copper_ingot', 70]); assert.equal(trade(b, 'copper_ingot', true, 10, 0, ALL), 10); assert.deepEqual([has(b, 'copper_ingot'), has(b, 'coin')], [60, 20]);
+  assert.equal(trade(b, 'iron_ingot', false, 10, 0, ALL), 3); assert.deepEqual([has(b, 'iron_ingot'), has(b, 'coin')], [3, 2]); assert.equal(trade(b, 'iron_ingot', false, 1, 0, ALL), 0); for (const id of ['dirt', 'coin', 'toString', '__proto__']) assert.equal(trade(b, id, true, 1, 0, ALL), 0); assert.equal(trade(b, 'copper_ingot', true, -5, 0, ALL), 0);
+  const f = new Bag(); f.s.fill(['dirt', 64], 0, PLACES); f.s[7] = ['gold_ingot', 9]; const was = JSON.stringify(f.s); assert.equal(trade(f, 'gold_ingot', true, 2, 0, ALL), 0); assert.equal(JSON.stringify(f.s), was); assert.equal(trade(f, 'gold_ingot', true, 64, 0, ALL), 0);
+  f.s[8] = ['coin', 95]; assert.equal(trade(f, 'gold_ingot', true, 9, 0, ALL), 0); f.s[8] = ['coin', 80]; assert.equal(trade(f, 'gold_ingot', true, 9, 0, ALL), 1); assert.deepEqual([f.s[7], f.s[8]], [['gold_ingot', 8], ['coin', 95]]);
   f.s[GRID] = ['gold_ingot', 5]; assert.equal(has(f, 'gold_ingot'), 8);
 });
 test('saplings: from leaves, only on earth, and they become whole trees that break nothing', () => {
@@ -57,4 +58,10 @@ test('saplings: from leaves, only on earth, and they become whole trees that bre
     put(g, 8, y + 2, 8, 'oak_planks'); assert.equal(growEdits(g, 8, y, 8, w, 1), null, 'no room'); assert.equal(idOf(g.get(8, y, 8)), id);
   }
   assert.ok(FUEL.coal > 0);
+});
+test('traders sell only what you have had before, or a tool, armour or block of it', () => {
+  const b = new Bag(), known = new Set<string>(); b.add(['coin', 100]); assert.equal(learn(known, b), false); assert.equal(trade(b, 'iron_ingot', false, 1, 0, known), 0);
+  b.add(['iron_ingot', 1]); assert.equal(learn(known, b), true); assert.equal(learn(known, b), false, 'only once'); assert.equal(trade(b, 'iron_ingot', true, 1, 0, known), 1); assert.equal(has(b, 'iron_ingot'), 0);
+  assert.equal(trade(b, 'iron_ingot', false, 2, 0, known), 2, 'also when none is left'); assert.equal(trade(b, 'diamond', false, 1, 0, known), 0);
+  for (const [id, l] of [['steel_boots', ['steel_ingot']], ['iron_shield', ['iron_ingot']], ['gold_block', ['gold_ingot']], ['nickel_steel_block', ['nickel_steel_ingot']], ['diamond_block', ['diamond']], ['diamond_hoe', ['diamond']], ['tipped_axe', ['diamond', 'nickel_steel_ingot']], ['fur', ['fur']], ['wooden_axe', []], ['bow', []], ['iron_ore', []], ['coin', []]] as [string, string[]][]) assert.deepEqual(goodsOf(id).sort(), l, id);
 });

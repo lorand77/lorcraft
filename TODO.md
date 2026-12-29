@@ -31,7 +31,7 @@ From the owner's testing on 27 December.
 26. A chest: curved lid, metal bands, faces you, 27 places like the crate. For the treasure, vault ruins and tombs, so with milestones 9 and 10. The
     crate stays the ordinary storage; no locks.
 28. Simplified in milestone 5: traders never run out of metal or coins, all ask the same fixed prices and buy only metals, jewels, fur and tusks (living prices: milestone 7;
-    fossils: design.md); everything in a furnace takes four seconds; no smoke. A sapling becomes a whole tree at once, without steps in between, needs no
+    fossils can be dug, but nobody buys them yet); everything in a furnace takes four seconds; no smoke. A sapling becomes a whole tree at once, without steps in between, needs no
     light, and its leaves may grow into a room with an open side.
 29. Simplified in falling things (28 December): only sand and gravel fall, one block at a time (it looks a little jerky) and never onto a person; sand the
     world was made with hangs until somebody changes the block below it. A trunk cut at the bottom stays in the air, and so do the leaves its logs hold.

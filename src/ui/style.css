@@ -145,7 +145,7 @@ body.touch .oven { width: 218px; } body.touch .oven p { font-size: 12.5px; } bod
 /* a trader's stall */
 #trade .panel { width: min(590px, 100%); padding: 16px 20px; } #trade p { margin: 4px 0 10px; } #trade .head { gap: 14px; } #trade h2 { flex: 1; }
 .purse { display: flex; align-items: center; gap: 5px; font-size: 18px; } .amounts { display: flex; gap: 4px; } .amounts button { padding: 5px 10px; font-size: 14px; } .amounts .on { background: var(--gold); color: #221a08; }
-.goods { display: grid; grid-template-columns: 34px 1fr auto auto; gap: 6px 8px; align-items: center; } .what { display: flex; gap: 0 10px; align-items: baseline; flex-wrap: wrap; } .what small { color: var(--dim); }
+.goods { display: grid; grid-template-columns: 34px 1fr auto auto; gap: 6px 8px; align-items: center; } .what { display: flex; gap: 0 10px; align-items: baseline; flex-wrap: wrap; } .what small { color: var(--dim); } .goods .unknown { opacity: .5; }
 .goods button { display: flex; align-items: center; justify-content: flex-end; gap: 5px; min-width: 112px; padding: 6px 10px; white-space: nowrap; touch-action: manipulation; } .goods button b { margin-left: auto; font-weight: 600; }
 body.touch #trade { padding: 6px; } body.touch #trade .panel { padding: 8px 12px; } body.touch #trade p { margin: 0 0 4px; font-size: 13px; } body.touch .goods { gap: 3px 8px; } body.touch .goods button { min-height: 38px; }
 /* a phone held sideways: two columns, so that nothing needs scrolling */

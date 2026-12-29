@@ -64,7 +64,7 @@ export class Life {
   private peak = -Infinity; private aim: Aim = { hit: null, mob: 0, man: 0, who: null };
   // fighting
   private readonly arrows = new Map<number, Shot>(); private readonly hurtAt = new Map<number, number>(); /** Drawing the bow: seconds, and the way it pointed last. */ private pull = 0; private way: Ray = [0, 0, -1];
-  private gone = new Set<string>(); private readonly moods = new Map<number, Mood>(); private warned: { who: Villager; at: number } | null = null; private readonly folkHurt = new Map<string, number>();
+  private gone = new Set<string>(); private readonly moods = new Map<number, Mood>(); private goods: ReadonlySet<string> = new Set(); private warned: { who: Villager; at: number } | null = null; private readonly folkHurt = new Map<string, number>();
   /** Where players may hurt each other. */ pvp: Pvp = 'on';
   /** What the others hold and wear. swing: a blow, 0 to 1; draw: how far their bow is drawn; guard: how far their shield is up. */ private readonly looks = new Map<number, { held: string; does: Does; worn: string[]; off: string; swing: number; draw: number; guard: number }>(); /** The shield is up; and how far, for the picture; until when an axe keeps it down. */ private guard = false; private raised = 0; private downUntil = 0; private told2 = ''; private toldAt = 0;
   // villagers
@@ -74,7 +74,7 @@ export class Life {
     this.g = g; this.grave = start.grave; this.me = start.me; this.clockAt = start.clock; this.bag.s = start.s; this.pvp = start.pvp; this.folk(start);
     this.hud = new Hud(t => g.net!.say({ t: 'say', text: t }), () => g.back(), () => { this.askedLife = performance.now(); g.net!.say({ t: 'respawn' }); g.back(); });
     this.window = new BagWindow(() => this.bag, o => this.op(o), () => g.back(), () => g.phone);
-    this.stall = new TradeWindow(() => this.bag, (what, sell, of) => this.trade(what, sell, of), () => g.back());
+    this.stall = new TradeWindow(() => this.bag, () => this.goods, (what, sell, of) => this.trade(what, sell, of), () => g.back());
     g.ui.addScreen('bag', this.window.root); g.ui.addScreen('trade', this.stall.root); g.ui.addScreen('chat', this.hud.chat); g.ui.addScreen('dead', this.hud.dead);
     for (const [name, text] of start.said) this.hud.say(name, text, name ? shirtOf(name) : '');
     this.hud.health(this.me, g.net!.world.name, this.grave); g.touch.mining = true; g.controls.runKey = 'KeyR';
@@ -107,7 +107,7 @@ export class Life {
   hear(m: ToBrowser): void {
     if (m.t === 'resume') {
       const l = m.life; if (!l) return;
-      this.n = 0; this.bag.s = l.s; this.bag.crate = null; this.bag.wide = false; this.me = l.me; this.setClock(l.clock); this.mobs.clear(); this.things.clear(); this.fires.clear(); this.arrows.clear(); this.pvp = l.pvp; this.folk(l); this.told2 = '';
+      this.n = 0; this.bag.s = l.s; this.bag.crate = null; this.bag.wide = false; this.me = l.me; this.setClock(l.clock); this.mobs.clear(); this.things.clear(); this.fires.clear(); this.arrows.clear(); this.pvp = l.pvp; this.folk(l); this.goods = new Set(l.goods); this.told2 = '';
       this.wasOpen = false; if (this.g.ui.screen === 'bag' || this.g.ui.screen === 'trade') this.g.back();                      // the server has closed it too
       this.health(); this.redraw();
     } else if (m.t === 'bag') { if (m.n !== this.n) return; this.bag.s = m.s; this.bag.crate = m.crate; this.redraw(); }
@@ -143,6 +143,7 @@ export class Life {
     else if (m.t === 'blocked') { if (m.down && m.id === this.g.net!.world.you) this.knocked(m.down); const o = this.g.net!.others.get(m.id)?.to; const s = m.down ? 'smash' : 'shield'; if (o) this.sound(s, o[0], o[1], o[2]); else this.sound(s); }
     else if (m.t === 'looks') for (const [id, held, does, worn, off] of m.l) { const o = this.looks.get(id); this.looks.set(id, { held, does, worn, off, swing: o?.swing ?? 1, draw: o?.draw ?? 0, guard: o?.guard ?? 0 }); }
     else if (m.t === 'rules') { this.pvp = m.pvp; this.g.ui.rulesChanged(); }
+    else if (m.t === 'goods') { this.goods = new Set(m.l); if (this.g.ui.screen === 'trade') this.stall.show(); }
     else if (m.t === 'moods') this.folk({ gone: [...this.gone], moods: m.l });
     else if (m.t === 'folk') {
       this.gone = new Set(m.gone); if (!m.hit) return; const v = this.villagers.find(q => `${q.home}/${q.n}` === m.hit); if (!v) return;
@@ -175,7 +176,7 @@ export class Life {
   }
   private openBag(): void { this.wasOpen = true; this.g.openScreen('bag'); this.redraw(); }
   private trade(what: string, sell: boolean, of: number): void {
-    if (!this.online) return; const n = trade(this.bag, what, sell, of, this.selling); if (!n) { this.note(sell ? 'There is no room for coins in your bag' : 'There is no room in your bag'); return; }
+    if (!this.online) return; const n = trade(this.bag, what, sell, of, this.selling, this.goods); if (!n) { this.note(sell ? 'There is no room for coins in your bag' : 'There is no room in your bag'); return; }
     this.n++; this.g.net!.say({ t: 'trade', n: this.n, what, sell, of: n }); this.sound('coin'); this.redraw();
   }
   /** What the village of the open stall thinks of you. */
