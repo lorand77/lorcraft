@@ -374,7 +374,7 @@ export class Survival {
   // ---------- things on the ground ----------
   /** Something falls on the ground. not: who can't pick it up for `wait` seconds. */
   drop(x: number, y: number, z: number, s: Stack, not: number, wait: number): void {
-    const g = groundAt(this.world, x, y, z, 0), at = Math.max(-63, g ?? y - 5), now = seconds();
+    const g = groundAt(this.world, x, y, z, 0, 400), at = Math.max(-63, g ?? -63), now = seconds();
     if (idOf(this.world.get(Math.floor(x), Math.floor(at + 0.01), Math.floor(z))) === LAVA) return;             // burned
     for (const o of this.ground.values()) if (o.s[0] === s[0] && s.length < 3 && o.s[1] + s[1] <= itemOf(s[0])!.max && Math.hypot(o.x - x, o.y - at, o.z - z) < 0.8) { this.ground.delete(o.id); s = [s[0], s[1] + o.s[1]]; }
     const id = this.nextThing++; this.ground.set(id, { id, x, y: at, z, from: y, born: now, s, until: now + 900, not, free: now + wait });
@@ -442,6 +442,7 @@ export class Survival {
     if (what === 'give' && itemOf(a)) this.give(b, [a, Math.max(1, Math.min(itemOf(a)!.max, Number(n) || 1))]);
     else if (what === 'time' && (a === 'day' || a === 'night')) { this.time = Math.ceil(this.time / DAY_SECONDS) * DAY_SECONDS + (a === 'day' ? 60 : DAY_SECONDS * DAY_PART + 20); this.host.tell({ t: 'clock', at: this.time }); }
     else if (what === 'heal') { b.me.hp = b.me.food = FULL; b.me.air = 15; this.meTo(b); } else if (what === 'hurt') this.hurt(b, Number(a) || 1, 'tested the pain');
+    else if (what === 'animal' && a === 'none') { const p = this.host.place(b.id); for (const q of [...this.animals.all.values()]) if (p && Math.hypot(q.x - p[0], q.z - p[2]) < 60) this.animals.remove(q); }       // so that none walks into a test
     else if (what === 'animal') { const p = this.host.place(b.id), k = ANIMALS.findIndex(q => q.name.toLowerCase() === a); if (p && k === WOLF && Number(n) > 1) this.animals.packAt(Math.floor(p[0] + Math.sin(p[3]) * 14), Math.floor(p[2] - Math.cos(p[3]) * 14), Math.min(6, Number(n))); else if (p && k >= 0) { const d = Math.max(3, Math.min(30, Number(n) || 3)); this.animals.add(k, p[0] + Math.sin(p[3]) * d, p[1] + 0.5, p[2] - Math.cos(p[3]) * d); } }
     else if (what === 'village' || what === 'city') { if (what === 'city' && !this.world.maker.buildings.pyramid.length) this.say(b, 'This world began before the pyramid design was there, so its cities have only ruins. A new world has pyramids.', true); const m = this.world.maker, v = m.sites.spawn(), s = what === 'city' ? m.sites.closest('city', v.x, v.z, 6000) ?? v : v, far = what === 'city' ? 19 : START_Z; let k = 0; for (const q of this.bodies.values()) { const x = s.x + [0, 1, -1, 2, -2][k++ % 5]; this.host.move(q.id, [x + 0.5, m.ground(x, s.z + far) + 1, s.z + far + 0.5, 0, 0, 0], ''); } }      // everybody
     else if (what === 'ship' || what === 'treasure') {
@@ -479,7 +480,7 @@ export class Survival {
       else if (t.k === 'field' && this.time > t.t) this.soak(k, t);
       else if (t.k === 'bush' && this.time > t.t) { const [x, y, z] = k.split(',').map(Number); if (idOf(this.world.get(x, y, z)) === BARE) this.commit(0, 0, [x, y, z, BARE, BUSH]); this.setThing(x, y, z, null); }
     }
-    if (n % 10 === 0 && places.length) { const p = places[(n / 10) % places.length]; this.animals.populate(p[0], p[2], this.time); for (const t of this.ground.values()) { const g = groundAt(this.world, t.x, t.y + 0.1, t.z, 0); if (g !== null && g < t.y - 0.1) { this.ground.delete(t.id); this.drop(t.x, t.y, t.z, t.s, 0, 0); } } }
+    if (n % 10 === 0 && places.length) { const p = places[(n / 10) % places.length]; this.animals.populate(p[0], p[2], this.time); for (const t of this.ground.values()) { const g = groundAt(this.world, t.x, t.y + 0.1, t.z, 0, 400); if (g !== null && g < t.y - 0.1) { this.ground.delete(t.id); this.drop(t.x, t.y, t.z, t.s, 0, 0); } } }
     if (n % 600 === 0) this.host.tell({ t: 'clock', at: this.time });
   }
 

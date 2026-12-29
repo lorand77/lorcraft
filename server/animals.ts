@@ -3,7 +3,7 @@
 // Only animals near a player move.
 import { ANIMALS, BEAR, BOAR, CROWD, GROW, LOVE, PAUSE, SMALL, WOLF, type AnimalKind } from '../src/sim/animals.ts';
 import { solidAt } from '../src/sim/arrow.ts';
-import { BIRCH, FOREST, MOUNTAIN, PLAINS, SNOW as SNOWFIELD, spot, TAIGA } from '../src/gen/land.ts';
+import { BIRCH, FOREST, MIN_Y, MOUNTAIN, PLAINS, SNOW as SNOWFIELD, spot, TAIGA } from '../src/gen/land.ts';
 import { GLOW } from '../src/world/light.ts';
 import { hash, Rng } from '../src/gen/noise.ts';
 import { AIR, blockId, defOf, idOf } from '../src/world/blocks.ts';
@@ -24,10 +24,10 @@ const NEAR = 60, SQUARE = 48, GRASS = blockId('grass'), SNOW = blockId('snow'), 
 /** Seconds of play until a square whose animals are all gone gets new ones. */
 const AGAIN = 3600;
 
-/** The height of the ground under a place, looking from a little above y; null: nothing to stand on within 4 blocks. */
-export function groundAt(w: Cells, x: number, y: number, z: number, up = 1): number | null {
+/** The height of the ground under a place, looking from a little above y; null: nothing to stand on within 4 blocks (or `deep`). */
+export function groundAt(w: Cells, x: number, y: number, z: number, up = 1, deep = 5): number | null {
   const bx = Math.floor(x), bz = Math.floor(z);
-  for (let by = Math.floor(y + 0.01) + up; by > y - 5; by--) {
+  for (let by = Math.floor(y + 0.01) + up; by > y - deep && by >= MIN_Y; by--) {
     const c = w.get(bx, by, bz); if (!c) continue;
     if (defOf(c).kind === 'liquid') return by + 0.55;                         // they swim
     const boxes = solidBoxesOf(c, (a, b, d) => w.get(bx + a, by + b, bz + d)); if (boxes.length) return by + Math.max(...boxes.map(b => b[4])) / 16;
@@ -125,7 +125,8 @@ export class Animals {
     if (a.pack && !night && a.does !== 'flee') { a.does = 'flee'; a.left = 99; }
     if (a.does === 'flee') {
       const near = prey.reduce<Prey | null>((b, q) => !b || far(q) < far(b) ? q : b, null); if (near) to(near, Math.PI);
-      if (a.pack && (!near || far(near) > (a.left < 89 ? 20 : 38))) { this.remove(a); return true; }                                // after ten seconds nearer is enough: water or a cliff may be in its way
+      // After ten seconds nearer is enough: water or a cliff may be in its way. By day it is gone after 15 wherever it is, or one stuck between trees would stand there all day.
+      if (a.pack && (!near || far(near) > (a.left < 89 ? 20 : 38) || (!night && a.left < 84))) { this.remove(a); return true; }
       if (a.left <= 0) { a.does = 'calm'; a.left = 6; } else run(k.run); return true;
     }
     if (a.does !== 'calm' && !p) { a.does = 'calm'; a.after = 0; if (a.left < 3) a.left = 3; }

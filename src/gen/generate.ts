@@ -81,22 +81,23 @@ export class WorldMaker {
   ground(x: number, z: number): number { return Math.floor(this.height(x, z, this.shapers(x, z, x, z))); }
   private begin: [x: number, y: number, z: number][] | null = null;
   /** Where player number n starts: about 200 blocks from the first village, so that finding it is the first adventure. Everybody next to each other,
-   *  on open, fairly flat land that is no cave entrance, and from where you can walk to the village without crossing a lot of water. */
+   *  on open, fairly flat, green land with trees close by, that is no cave entrance, and from where you can walk to the village without crossing a lot of water. */
   start(n: number): [x: number, y: number, z: number] {
     if (!this.begin) {
       const v = this.sites.spawn(), r = new Rng(hash(this.seed + 97, v.x, 0, v.z)); let found: [number, number, number][] | null = null;
-      for (let k = 0; k < 6000 && !found; k++) {
+      for (let k = 0; k < 9000 && !found; k++) {
         const wide = k < 3000 ? 15 : 60, x = v.x + r.range(-260, 260), z = v.z + r.range(-260, 260), d = Math.sqrt((x - v.x) * (x - v.x) + (z - v.z) * (z - v.z));
-        if (Math.abs(d - 200) < wide) found = this.fit(x, z, v);
+        if (Math.abs(d - 200) < wide) found = this.fit(x, z, v, k < 6000);
       }
       this.begin = found ?? [0, 1, -1, 2, -2].map(q => [v.x + q, this.ground(v.x + q, v.z + 10) + 1, v.z + 10]);
     }
     return this.begin[Math.abs(n) % this.begin.length];
   }
   /** Five places to stand next to each other, if this is a good spot to start. */
-  private fit(x: number, z: number, v: Site): [number, number, number][] | null {
+  private fit(x: number, z: number, v: Site, green: boolean): [number, number, number][] | null {
     const y = this.ground(x, z), b = this.land.biome(this.land.at(x, z, this.o), x, z, 0);
     if (y < SEA + 3 || y > 110 || b < PLAINS || b > DESERT || b === SNOW || this.entrance(x, z) > 0.25) return null;
+    if (green) { if (b === DESERT) return null; const l = this.sites.mostly(x, z, 60); if (l.desert > 0.05 || l.woods < 0.3) return null; }
     for (const [a, d] of [[7, 0], [-7, 0], [0, 7], [0, -7]]) if (Math.abs(this.ground(x + a, z + d) - y) > 3) return null;
     if (this.sites.openMine(x, z, 30) || this.sites.closest('village', x, z, 135) || this.sites.closest('city', x, z, 75)) return null;
     let wet = 0; for (let k = 1; k < 40; k++) if (this.land.at(v.x + (x - v.x) * k / 40, v.z + (z - v.z) * k / 40, this.o).h < SEA + 1 && ++wet > 5) return null;

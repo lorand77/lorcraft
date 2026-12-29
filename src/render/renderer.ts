@@ -48,17 +48,18 @@ float sunny() {
   return mix(mix(mix(s.x, s.y, f.x), mix(s.z, s.w, f.x), f.y), 1.0, edge);
 }
 // Polished metal mirrors a simple sky, the ground, the sun and lamps. Every block is a little rounded, and the shine comes in whole pixels.
+// Sky and ground run softly into each other and the sun's spot is wide: with sharp edges, one pixel after another jumped while you walked.
 // The slopes (how much changes from one point of the screen to the next) come from outside: they may not be asked for inside an if.
 vec3 polished(vec3 own, float shine, vec3 light, vec3 lamp, float sun, vec2 a, vec2 b, vec3 X, vec3 Y, bool close) {
   float det = a.x * b.y - a.y * b.x; if (abs(det) < 1e-12) return own * light;
   vec3 U = (X * b.y - Y * a.y) / det, W = (Y * a.x - X * b.x) / det;                              // along the picture, one block long
   vec2 at = fract(vTex.xy - 0.0001), q = (floor(at * 16.0) + 0.5) / 16.0, d = close ? q - at : vec2(0.0);
   vec3 eye = normalize(vPos - uEye + U * d.x + W * d.y), n = normalize(vN + (U * (q.x - 0.5) + W * (q.y - 0.5)) * 0.32), r = reflect(eye, n);
-  vec3 sky = r.y > 0.0 ? mix(vec3(1.0, 1.02, 1.05), vec3(0.56, 0.68, 0.9), sqrt(r.y)) : mix(vec3(0.62, 0.66, 0.5), vec3(0.2, 0.2, 0.16), min(-r.y * 1.6, 1.0));
-  vec3 bright = mix(own, vec3(1.0), 0.18); float face = pow(max(dot(n, -eye), 0.0), 22.0);
+  vec3 sky = mix(mix(vec3(0.5, 0.52, 0.42), vec3(0.2, 0.2, 0.16), clamp(-r.y * 1.3, 0.0, 1.0)), mix(vec3(0.9, 0.93, 0.98), vec3(0.52, 0.62, 0.82), clamp(r.y, 0.0, 1.0)), smoothstep(-0.4, 0.4, r.y));
+  vec3 bright = mix(own, vec3(1.0), 0.1); float face = pow(max(dot(n, -eye), 0.0), 9.0);
   float dark = dot(uDay, vec3(0.333)), grey = clamp(dark * 1.25, 0.35, 1.0);                          // little to mirror at night
-  vec3 c = own * light * mix(0.95, 0.62, grey) + bright * sky * mix(vec3(dark), uDay, 0.5) * curve(max(vLight.x, 0.0)) * 0.78 * grey * vLight.z + bright * lamp * (0.25 + 1.5 * face);
-  return mix(own * light, c, shine) + mix(own, vec3(1.0), 0.6) * uSunColor * pow(max(dot(r, uSun), 0.0), 26.0) * sun * 1.3 * shine;
+  vec3 c = own * light * mix(0.95, 0.55, grey) + bright * sky * mix(vec3(dark), uDay, 0.5) * curve(max(vLight.x, 0.0)) * 0.5 * grey * vLight.z + bright * lamp * (0.12 + 0.75 * face);
+  return mix(own * light, c, shine) + mix(own, vec3(1.0), 0.6) * uSunColor * pow(max(dot(r, uSun), 0.0), 9.0) * sun * 0.5 * shine;
 }
 void main() {
   // Sharp square pixels near you, smooth far away. Done here and not with NEAREST: together with anisotropic

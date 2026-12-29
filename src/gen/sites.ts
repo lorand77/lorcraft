@@ -1,7 +1,7 @@
 // Where every structure goes, also the ones that are built later (the plan's "Reserved sites"). A site follows from the
 // seed alone, so nothing has to be stored: a structure finished after the break finds its place waiting in every world.
 // Each kind has its own invisible grid with at most one site per square. ONCE THE REAL WORLD EXISTS, DON'T CHANGE A RULE.
-import { BEACH, DESERT, MOUNTAIN, OCEAN, PEAK, PLAINS, RIVER, SEA, SNOW, spot, TAIGA, type Land } from './land.ts';
+import { BEACH, BIRCH, DESERT, FOREST, MOUNTAIN, OCEAN, PEAK, PLAINS, RIVER, SEA, SNOW, spot, TAIGA, type Land } from './land.ts';
 import { hash, Rng } from './noise.ts';
 
 export type SiteKind = 'village' | 'ghost' | 'castle' | 'city' | 'vault' | 'tombs' | 'crater' | 'ship' | 'treasure' | 'mine' | 'geode' | 'fossil';
@@ -147,15 +147,25 @@ export class Sites {
     const d = (s: Site): number => (s.x - x) * (s.x - x) + (s.z - z) * (s.z - z);
     return this.near('mine', x - far, z - far, x + far, z + far).filter(s => s.r && d(s) < far * far).sort((a, b) => d(a) - d(b))[0] ?? null;
   }
-  /** The first village: the one nearest to the middle that has an open mine, a crater and a vault within 1 km. Players start some way off: WorldMaker.start. */
-  spawn(): Site {
+  /** How much of the land around a place is desert, and how much is woods (0 to 1). */
+  mostly(x: number, z: number, far: number): { desert: number; woods: number } {
+    let n = 0, desert = 0, woods = 0; const step = far / 10;
+    for (let a = -10; a <= 10; a++) for (let b = -10; b <= 10; b++) if (a * a + b * b <= 100) { n++; const q = this.biome(Math.floor(x + a * step), Math.floor(z + b * step)); if (q === DESERT) desert++; else if (q === FOREST || q === BIRCH || q === TAIGA) woods++; }
+    return { desert: desert / n, woods: woods / n };
+  }
+  /** The first village: the one nearest to the middle that has an open mine, a crater and a vault within 1 km, in green country with woods (the owner,
+   *  2026-12-29: without trees there are no tools). Players start some way off: WorldMaker.start. */
+  spawn(): Site { return this.first ??= this.findFirst(true) ?? this.findFirst(false)!; }
+  private first: Site | null = null;
+  private isGreen(x: number, z: number): boolean { if (this.biome(x, z) === DESERT) return false; const l = this.mostly(x, z, 250); return l.desert < 0.1 && l.woods > 0.2; }
+  private findFirst(green: boolean): Site | null {
     let fallback: Site | null = null;
     for (const far of [700, 1500, 3000, 6000]) {
       const all = this.near('village', -far, -far, far, far).sort((a, b) => a.x * a.x + a.z * a.z - b.x * b.x - b.z * b.z);
       fallback ??= all[0] ?? null;
-      for (const v of all) if (this.biome(v.x, v.z) !== SNOW && (['crater', 'vault'] as const).every(k => this.closest(k, v.x, v.z, 1000)) && this.openMine(v.x, v.z, 1000)) return v;
+      for (const v of all) if (this.biome(v.x, v.z) !== SNOW && (!green || this.isGreen(v.x, v.z)) && (['crater', 'vault'] as const).every(k => this.closest(k, v.x, v.z, 1000)) && this.openMine(v.x, v.z, 1000)) return v;
     }
-    return fallback ?? { kind: 'village', x: 0, y: Math.max(SEA + 1, Math.floor(this.h(0, 0))), z: 0, seed: 1, r: 0 };
+    return green ? null : fallback ?? { kind: 'village', x: 0, y: Math.max(SEA + 1, Math.floor(this.h(0, 0))), z: 0, seed: 1, r: 0 };
   }
 }
 export const isHigh = (b: number): boolean => b === MOUNTAIN || b === PEAK;

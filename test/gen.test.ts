@@ -203,17 +203,20 @@ test('no pieces of land hang in the air where caves open', () => {
 });
 const NAMES = BLOCKS.map(b => b.name);
 
-test('players start about 200 blocks from the first village, together, on open ground, in 12 worlds', () => {
-  const far: number[] = [];
+test('players start about 200 blocks from the first village, together, on open ground, in green country with trees, in 12 worlds', () => {
+  const far: number[] = [], woods: number[] = [];
   for (let k = 0; k < 12; k++) {
     const m = new WorldMaker(seedOf(k ? `w${k}` : 'lorcraft')), v = m.sites.spawn(), all = [0, 1, 2, 3, 4].map(n => m.start(n)), [x, y, z] = all[0]; far.push(Math.round(Math.hypot(x - v.x, z - v.z)));
     assert.ok(far[k] >= 140 && far[k] <= 260, `${k}: ${far[k]}`); assert.equal(new Set(all.join(';').split(';')).size, 5); assert.deepEqual(new WorldMaker(m.seed).start(0), all[0], 'the server and the browser agree');
+    const land = m.sites.mostly(v.x, v.z, 250); assert.ok(land.desert < .1 && land.woods > .2, `${k}: the village is in green country`); assert.equal(m.sites.mostly(x, z, 10).desert, 0, `${k}: nobody starts in a desert`);
+    let trees = 0; for (let a = (x - 50) >> 4; a <= (x + 50) >> 4; a++) for (let c = (z - 50) >> 4; c <= (z + 50) >> 4; c++) { const { cells } = m.column(a, c); for (let i = 256; i < cells.length; i++) if (defOf(cells[i]).name.endsWith('_log') && /^(grass|dirt)$/.test(defOf(cells[i - 256]).name) && Math.hypot(a * 16 + (i & 15) - x, c * 16 + (i >> 4 & 15) - z) <= 50) trees++; }
+    woods.push(trees); assert.ok(trees >= 30, `${k}: only ${trees} trees near the start`);
     for (const [a, b, c] of all) {
       const { cells } = m.column(a >> 4, c >> 4), at = (u: number): number => cells[(a & 15) | (c & 15) << 4 | (u - MIN_Y) << 8] ?? 0;
       assert.ok(Math.abs(a - x) < 3 && Math.abs(b - y) < 4 && c === z); assert.ok(b > SEA + 2); assert.equal(defOf(at(b - 1)).kind, 'cube'); for (const u of [0, 1]) assert.ok(at(b + u) === 0 || defOf(at(b + u)).kind === 'plant');
     }
   }
-  console.log(`from the village: ${far.join(' ')}`);
+  console.log(`from the village: ${far.join(' ')}; trees within 50 blocks: ${woods.join(' ')}`);
 });
 test('one mine in three has a way in: a single hole over a ladder that goes all the way down', () => {
   let open = 0, all = 0, looked = 0, floor = 0, rough = 0;

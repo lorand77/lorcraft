@@ -126,6 +126,12 @@ test('a boar runs straight at you and throws you far', () => {
   const c = arena(); c.at.set(2, [c.X + 29, c.Y, c.Z + 29, 0, 0, 0]); const calm = c.life.animals.add(BOAR, c.X + 15, c.Y, c.Z); c.run(1); assert.equal(calm.does, 'calm', 'far away it does nothing');
 });
 
+test('wolves that are stuck somewhere are gone in the morning too', () => {
+  const a = arena(), A = a.life.animals, e: number[] = []; a.night(); a.at.set(2, [a.X + 29, a.Y, a.Z + 29, 0, 0, 0]); const p = { size: 3, all: [] as ReturnType<typeof A.add>[] };
+  for (let x = 5; x <= 9; x++) for (let z = -2; z <= 2; z++) if (x === 5 || x === 9 || Math.abs(z) === 2) for (let y = 0; y < 3; y++) e.push(a.X + x, a.Y + y, a.Z + z, AIR, textToCell('stone')); a.world.change(e, 0);
+  for (let k = 0; k < 3; k++) { const w = A.add(WOLF, a.X + 6.5 + k, a.Y, a.Z + .5); w.pack = p; p.all.push(w); } const wolves = (): number => [...A.all.values()].filter(w => w.kind === WOLF).length;
+  a.run(20); assert.equal(wolves(), 3, 'at night they stay'); a.day(); a.run(17); assert.equal(wolves(), 0);
+});
 test('wolves come as a pack at night, circle and bite, run when half are dead, and are gone in the morning', () => {
   const a = arena(), A = a.life.animals; a.night(); a.at.set(2, [a.X + 29, a.Y, a.Z + 29, 0, 0, 0]);
   const pack = (n: number): void => { const p = { size: n, all: [] as ReturnType<typeof A.add>[] }; for (let k = 0; k < n; k++) { const w = A.add(WOLF, a.X + 12, a.Y, a.Z - 3 + k * 2); w.pack = p; p.all.push(w); } }, wolves = (): number => [...A.all.values()].filter(w => w.kind === WOLF).length;

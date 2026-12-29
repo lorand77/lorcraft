@@ -1,10 +1,10 @@
 """Dragging in the bag, the second hand, arrows that come back, mending, diamond tools, fields, crops and young animals, in real
 (headless) browsers: a PC and a phone (real touches) on the real server. Pictures shots/g-*.png. Run: npm run playtest:farm. Temporary data only.
 """
-import json, subprocess, sys
+import json, sys
 from contextlib import contextmanager
 
-from playtest_online import ROOT, Fingers, SETTLED, SHOTS, URL, check, main, tools
+from playtest_online import Fingers, SETTLED, SHOTS, URL, block_ids, check, main, tools
 
 
 ONLY = sys.argv[1:]        # some parts only: npm run playtest:farm -- bag hands
@@ -19,7 +19,7 @@ def play(browser, start_server, invite, watch):
         page.goto(URL); page.wait_for_selector("#login"); page.click("text=I am new here"); page.fill("input[name=username]", name); page.fill("input[name=password]", "building"); page.fill("input[placeholder^=Invite]", invite); page.click("button:text-is('Join')")
         page.wait_for_selector("html[data-ready='1']", state="attached", timeout=15000)
     pc.click("button:text-is('Play')"); ph.tap("button:text-is('Play')"); puntil(SETTLED, 15); huntil(SETTLED, 15)
-    ID = json.loads(subprocess.check_output(["node", "-e", "import('./src/world/blocks.ts').then(m => console.log(JSON.stringify(Object.fromEntries(m.BLOCKS.map(b => [b.name, b.id])))))"], cwd=ROOT))
+    ID = block_ids()
     ask = lambda run, page, text: (run(f"game.net.say({{t: 'say', text: '{text}'}})"), page.wait_for_timeout(130))
     say = lambda text: ask(prun, pc, text)
     count = lambda who, i: who(f"game.life.bag.s.reduce((n, s) => n + (s && s[0] === '{i}' ? s[1] : 0), 0)")
@@ -77,7 +77,7 @@ def play(browser, start_server, invite, watch):
         x, z = pg("game.player.x"), pg("game.player.z"); far = max(abs(X - x), abs(Z - z)); n = int(far // 25) + 1
         for k in range(1, n):
             run(f"game.player.teleport({x} + ({X} - {x}) * {k} / {n}, {Y} + 12, {z} + ({Z} - {z}) * {k} / {n}); game.life.landed()"); page.wait_for_timeout(500)
-    pc.mouse.move(640, 360); stand(prun, pc, X, Z + 3, X, Z); stand(hrun, ph, X - 3, Z + 3, X, Z); puntil(SETTLED, 10); huntil(SETTLED, 10)
+    pc.mouse.move(640, 360); stand(prun, pc, X, Z + 3, X, Z); stand(hrun, ph, X - 3, Z + 3, X, Z); puntil(SETTLED, 10); huntil(SETTLED, 10); say("/animal none")          # a sheep in the way gets the click that was meant for the field
 
     def seen(x, y, z):
         return hg(f"(() => {{ for (let sy = -.9; sy < .9; sy += .04) for (let sx = -.6; sx < .6; sx += .04) {{ const q = game.hitAt(sx, sy), px = (sx + 1) / 2 * innerWidth, py = (1 - sy) / 2 * innerHeight; if (q && q.x === {x} && q.y === {y} && q.z === {z} && q.ny === 1 && document.elementFromPoint(px, py)?.tagName === 'CANVAS') return [px, py]; }} return null; }})()")
@@ -108,6 +108,7 @@ def play(browser, start_server, invite, watch):
     # ---------- a field, on the PC ----------
     if not ONLY or "field" in ONLY:
       with part("field"):
+            say("/animal none")
             empty(prun, pc); say("/give water_bucket"); say("/give iron_shovel"); hold("iron_shovel", 2); stand(prun, pc, X, Z + 2, X, Z); pc.mouse.down(); dug = puntil(f"game.world.get({X}, {Y}, {Z}) === 0", 4); pc.mouse.up(); hold("water_bucket", 0)
             prun(f"game.controls.pitch = Math.atan2({Y} + .6 - game.player.y - 1.62, 2.5)"); pc.wait_for_timeout(200); pc.mouse.click(640, 360, button="right"); pc.wait_for_timeout(300); check("a hole with water", dug and pg(f"game.world.get({X}, {Y}, {Z})") == ID["water"] and block(X, Y + 1, Z + 1) == 0, [dug, pg(f"game.world.get({X}, {Y}, {Z})")])
             say("/give iron_hoe"); hold("iron_hoe", 3); field = [(X - 1, Z), (X + 1, Z), (X - 1, Z - 1), (X, Z - 1), (X + 1, Z - 1)]
@@ -124,6 +125,7 @@ def play(browser, start_server, invite, watch):
     # ---------- the phone: a hoe, seeds, harvest ----------
     if not ONLY or "phone" in ONLY:
       with part("phone"):
+            say("/animal none")
             check("the phone gets a hoe and seeds", hand_over("iron_hoe", "wheat_seeds 5", "wheat 6", "carrot 3"), hg("game.life.bag.s.filter(s => s)"))
             a, b = X - 2, Z; stand(hrun, ph, X - 3, Z + 3, a, b); hold("iron_hoe", 0, hrun, hg); at = seen(a, Y, b); f.tap(*at) if at else None; ph.wait_for_timeout(300); check("a tap with the hoe makes farmland", block(a, Y, b) in (ID["farmland"], ID["wet_farmland"]), [at, block(a, Y, b)])
             hold("wheat_seeds", 1, hrun, hg); at = seen(a, Y, b); f.tap(*at) if at else None; ph.wait_for_timeout(300); check("a tap plants seeds", block(a, Y + 1, b) == ID["wheat_crop"], [at, block(a, Y + 1, b)]); shot(ph, "08-phone-field")

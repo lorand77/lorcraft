@@ -466,10 +466,10 @@ function makeAll(): Map<string, Img> {
       T.set(`sign_${n}`, i);
     }
   }
-  const metals: [string, RGB][] = [['coal', [48, 48, 52]], ['copper', [208, 118, 74]], ['iron', [212, 186, 166]], ['gold', [244, 202, 66]], ['silver', [208, 218, 228]],
+  const metals: [string, RGB][] = [['coal', [48, 48, 52]], ['copper', [208, 118, 74]], ['iron', [212, 186, 166]], ['gold', [244, 202, 66]], ['silver', [238, 244, 252]],
     ['nickel', [186, 180, 142]], ['aluminium', [178, 192, 204]], ['emerald', [44, 182, 96]], ['diamond', [118, 220, 222]]];
   for (const [m, c] of [['steel', [132, 150, 178]], ['nickel_steel', [120, 184, 170]]] as [string, RGB][]) T.set(`${m}_block`, polished(`${m}_block`, c));
-  for (const [m, c] of metals) { T.set(`${m}_ore`, ore(`${m}_ore`, c)); T.set(`${m}_block`, (m === 'coal' ? dull : polished)(`${m}_block`, m === 'iron' ? [204, 204, 206] : c)); }
+  for (const [m, c] of metals) { T.set(`${m}_ore`, ore(`${m}_ore`, c)); T.set(`${m}_block`, (m === 'coal' ? dull : polished)(`${m}_block`, m === 'iron' ? [204, 204, 206] : m === 'nickel' ? [198, 184, 158] : c)); }          // iron and nickel look different in the rock
   const cloth: [string, RGB][] = [['white', [232, 232, 230]], ['black', [38, 38, 42]], ['red', [172, 46, 42]], ['orange', [222, 126, 44]], ['yellow', [236, 198, 66]],
     ['green', [84, 134, 56]], ['blue', [54, 84, 158]], ['purple', [118, 62, 146]], ['brown', [112, 76, 48]], ['pink', [226, 142, 172]], ['grey', [128, 130, 136]], ['light_blue', [122, 178, 220]]];
   for (const [n, c] of cloth) {
@@ -566,7 +566,7 @@ function drawItems(T: Map<string, Img>): void {
   const blob = (name: string, c: RGB, f: (x: number, y: number) => number, spots = 10, lightest = 1.25): Img => { const r = new Rng(name), i = blank(); for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) if (f(x - 7.5, y - 7.5) < 1) put(i, x, y, shade(c, (x + y < 12 ? lightest : x + y > 19 ? .78 : 1) * r.between(.93, 1.07))); for (let k = 0; k < spots; k++) { const x = r.int(16), y = r.int(16); if (i[px(x, y) + 3]) put(i, x, y, shade(c, .7)); } return i; };
   const set = (n: string, i: Img): void => { T.set(`item_${n}`, edge(i)); };
   set('coal', blob('coal', [54, 54, 60], (x, y) => Math.hypot(x, y * 1.15) / (5.4 + Math.sin(Math.atan2(y, x) * 5) * .7), 16, 1.6));
-  for (const [n, c] of [['copper', [212, 122, 78]], ['iron', [204, 204, 208]], ['gold', [248, 206, 70]], ['silver', [214, 224, 234]], ['nickel', [190, 184, 146]], ['steel', [122, 144, 178]], ['nickel_steel', [116, 186, 170]]] as [string, RGB][]) {
+  for (const [n, c] of [['copper', [212, 122, 78]], ['iron', [204, 204, 208]], ['gold', [248, 206, 70]], ['silver', [236, 242, 250]], ['nickel', [202, 188, 162]], ['steel', [122, 144, 178]], ['nickel_steel', [116, 186, 170]]] as [string, RGB][]) {
     const i = blank(); for (let y = 5; y < 12; y++) for (let x = 0; x < 16; x++) { const top = y < 8, l = top ? 5 - (y - 5) : 2, r = top ? 14 - (y - 5) : 11; if (x >= l && x <= r + (top ? 0 : Math.max(0, 11 - y))) put(i, x, y, shade(c, top ? 1.15 : x > r ? .62 : y === 8 ? .95 : .82)); } set(`${n}_ingot`, i);
   }
   for (const [n, c, tall] of [['emerald', [44, 190, 100], 1], ['diamond', [120, 226, 228], 0]] as [string, RGB, number][]) {

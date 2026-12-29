@@ -1,8 +1,8 @@
 """Milestone 8 in real (headless) browsers: bow, sword, wolves, a bear, a boar and an angry village, with a PC and a phone (real
 touches) on the real server. Pictures shots/k-*.png. Run: npm run playtest:fight. Temporary data only.
 """
-import time
-from playtest_online import Fingers, SETTLED, SHOTS, URL, check, main, tools
+import json, time
+from playtest_online import Fingers, SETTLED, SHOTS, URL, block_ids, check, main, tools
 
 
 def play(browser, start_server, invite, watch):
@@ -22,6 +22,11 @@ def play(browser, start_server, invite, watch):
     # a flat, open place outside the village: where the game begins
     x, y, z = pg("(() => { const s = game.maker.start(0); return [s[0], s[1], s[2]]; })()")
     away = pg("(() => { const s = game.maker.sites.spawn(), p = game.maker.start(0); return Math.hypot(s.x - p[0], s.z - p[2]); })()")
+    # and nothing in the way of an arrow: a strip of 3 x 15 blocks without trees, nearly level, as close as there is one
+    trees = json.dumps([i for n, i in block_ids().items() if n.endswith(("_log", "_leaves"))])
+    x, z = pg(f"""(() => {{ const w = game.world, m = game.maker, trees = new Set({trees}), free = (X, Z) => {{ const g = m.ground(X, Z); for (let a = -1; a <= 1; a++) for (let b = -8; b <= 6; b++) {{ const h = m.ground(X + a, Z + b); if (Math.abs(h - g) > 1) return false; for (let u = 1; u < 5; u++) if (trees.has(w.get(X + a, h + u, Z + b) & 1023)) return false; }} return true; }};
+      for (let r = 0; r < 30; r++) for (let a = -r; a <= r; a++) for (let b = -r; b <= r; b++) if (Math.max(Math.abs(a), Math.abs(b)) === r && free({x} + a, {z} + b)) return [{x} + a, {z} + b]; return [{x}, {z}]; }})()""")
+    print("a clear strip at", x, z)
     # clear view: Bob the phone stands 3 blocks from Ann, both with things to fight with
     to = lambda run, a, b, yaw, pitch=0: run(f"const y = game.maker.ground({a}, {b}) + 1; game.player.teleport({a} + .5, y, {b} + .5); game.controls.yaw = {yaw}; game.controls.pitch = {pitch}; game.life.landed()")
     look = lambda run, page: (run("const p = game.player, o = [...game.net.others.values()][0], q = o.to; game.controls.yaw = Math.atan2(q[0] - p.x, -(q[2] - p.z)); game.controls.pitch = Math.atan2(q[1] + 1.1 - p.y - 1.62, Math.hypot(q[0] - p.x, q[2] - p.z))"), page.wait_for_timeout(150))

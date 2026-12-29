@@ -197,8 +197,11 @@ Made before 4 January, because a kept world remembers the houses it began with, 
 
 Blocks of metal, diamond and emerald, and the metal in their ores, **mirror a simple sky, the ground, the sun and lamps**, and the shine moves as you walk. Painted stripes
 were the other choice: they looked like glass. Coal stays dull. The mirror is made up (it never shows real blocks or people), and at night it nearly goes out so that metal
-doesn't seem to glow. Which points shine is in the alpha of the picture on the graphics card (`polish` in `src/render/textures.ts`, `polished` in the block shader). Tools,
+doesn't seem to glow. The same day the owner found it too bright and too jumpy: it is about a fifth darker, and sky and ground run softly into each other, so no pixel jumps
+while you walk. Which points shine is in the alpha of the picture on the graphics card (`polish` in `src/render/textures.ts`, `polished` in the block shader). Tools,
 ingots and armour don't have it.
+**Colours** (the owner, 2026-12-29): silver is the brightest and whitest, so that nobody takes it for iron; nickel is a warm silver as a block and an ingot, and olive only in
+the rock, where it would look like iron ore.
 
 ## Where players start (the owner, 2026-12-27)
 
@@ -206,6 +209,9 @@ About **200 blocks from the first village**, so that finding it is the first adv
 flat land, not at a cave or a mine, from where you can walk to the village. You look in a random direction, and the first line in the chat
 says that there is a village about 200 steps away, but not where. Whoever dies without a bed wakes up there too, so beds matter.
 `WorldMaker.start` works it out from the seed (tested in 12 worlds: 185 to 214 blocks). 100 blocks was the first idea: too close, phones see 112.
+**In green country (the owner, 2026-12-29):** the first village is never in a desert or beside one, and there are woods around it and around the place where you start:
+without trees there are no tools. Before, the world `lorcraft` began in a desert without a single tree within 100 blocks. In 36 worlds there were at least 48 trees within
+50 blocks. Only where you begin follows this rule: the land and all other villages stay as they were.
 In the designer's worlds and on `--build` servers you still start in the village.
 
 ## Sounds (decided 2026-12-23: bare minimum)

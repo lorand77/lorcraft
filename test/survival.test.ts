@@ -148,6 +148,13 @@ test('sand falls on the server for everybody, but not on people; a cut tree lose
   set([x, Y, z, 'air'], [x, Y, z + 2, 'air'], [x, Y + 9, z, 'oak_log'], [x + 1, Y + 9, z, 'oak_leaves'], [x - 1, Y + 9, z, 'oak_leaves[placed=yes]']); set([x, Y + 9, z, 'air']); assert.equal(life().falling.list().leaves.length, 3); life().time += 11; await wait(800);
   assert.equal(W.get(x + 1, Y + 9, z), AIR); assert.equal(W.get(x - 1, Y + 9, z), textToCell('oak_leaves[placed=yes]')); set([x - 1, Y + 9, z, 'air']); life().ground.clear(); assert.equal(life().falling.busy, false);
 });
+test('what falls out of a high tree comes down to the ground, also when the leaves below it go later', async () => {
+  const wait = (ms: number): Promise<unknown> => new Promise(r => setTimeout(r, ms)), x = X - 5, z = Z - 5, set = (y: number, t: string): void => { assert.equal(life()['commit'](0, 0, [x, y, z, world().get(x, y, z), textToCell(t)]), null); };
+  const lies = (n: string): number[] => [...life().ground.values()].filter(q => q.s[0] === n).map(q => Math.round((q.y - Y) * 10) / 10); life().ground.clear();
+  life().drop(x + .5, Y + 25.3, z + .5, ['apple', 1], 0, 99); assert.deepEqual(lies('apple'), [0], 'nothing in between: straight down');
+  set(Y + 20, 'oak_leaves[placed=yes]'); life().drop(x + .5, Y + 21.3, z + .5, ['stick', 2], 0, 99); assert.deepEqual(lies('stick'), [21], 'on the leaves');
+  set(Y + 20, 'air'); await wait(1400); assert.deepEqual(lies('stick'), [0], 'and down when they are gone'); life().ground.clear();
+});
 test('a trader buys and sells beside the stall, and nowhere else', async () => {
   await A.give('copper_ingot', 10); await A.move({ t: 'trade', what: 'copper_ingot', sell: true, of: 10 }); assert.equal(A.count('coin'), 0, 'no trader up here');
   const m = s.world.maker, v = m.sites.near('village', X - 60, Z - 120, X + 60, Z + 60).flatMap(q => villagersOf(q, m.buildings)).find(q => q.trader)!, was = life()['host'].place(1)!; life()['host'].move(1, [v.x + 2, v.y, v.z, 0, 0, 0], '');

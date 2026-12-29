@@ -66,6 +66,11 @@ def tools(page):
     return g, run, until
 
 
+def block_ids():
+    """The number of every block, by name."""
+    return json.loads(subprocess.check_output(["node", "-e", "import('./src/world/blocks.ts').then(m => console.log(JSON.stringify(Object.fromEntries(m.BLOCKS.map(b => [b.name, b.id])))))"], cwd=ROOT))
+
+
 SETTLED = "game.stream.around(game.player.x, game.player.z, game.settings.far - 1) && ![...game.world.dirty.values()].some(p => Math.hypot(p[0]*16+8-game.player.x, p[2]*16+8-game.player.z) < game.settings.far * 16 - 24)"
 
 
@@ -97,7 +102,7 @@ def play(browser, start_server, invite, watch):
     # a clean stage in the air over the village: a stone floor, made by the PC, seen by the phone
     fy = pg(f"game.maker.ground({sx}, {sz})") + 30
     prun(f"game.player.flying = true; game.player.teleport({sx}.5, {fy + 1}, {sz + 6}.5); game.controls.yaw = 0; game.controls.pitch = -.2"); pc.wait_for_timeout(300)
-    stage = f"""const e = [], to = {{ id: 0 }}; const stone = game.maker && {pg("game.world.get(Math.floor(game.maker.sites.spawn().x), -40, Math.floor(game.maker.sites.spawn().z))")};
+    stage = f"""const e = [], to = {{ id: 0 }}; const stone = {block_ids()['stone']};
       for (let x = {sx - 9}; x <= {sx + 9}; x++) for (let z = {sz - 9}; z <= {sz + 9}; z++) e.push({{ x, y: {fy}, z, from: game.world.get(x, {fy}, z), to: stone }}); game.history.do(e);"""
     prun(stage)
     check("the phone sees what the PC builds", huntil(f"[[-9,-9],[9,9],[0,0]].every(([a, b]) => game.world.get({sx} + a, {fy}, {sz} + b) !== 0)"))
