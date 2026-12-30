@@ -232,6 +232,21 @@ def play_world(page):
     run("const p = game.player, s = window.wreck; p.teleport(s.x + 14, 76, s.z + 18); game.controls.yaw = Math.atan2(-14, 18); game.controls.pitch = -.5"); wait(200); settle(); shot("7-ship-above")
     run("game.visit('treasure'); const p = game.player, s = game.maker.sites.closest('treasure', p.x, p.z, 300); p.teleport(s.x + 4.5, game.maker.ground(s.x, s.z) + 3, s.z + 5.5); game.controls.yaw = Math.atan2(-4, 5); game.controls.pitch = -.3"); wait(300); settle(); shot("7-treasure")
 
+    # a valley of tombs: a door from outside, on foot through the painted corridor, the chamber with a torch, and from the air
+    run("game.visit('tombs'); const p = game.player; window.valley = game.maker.sites.closest('tombs', p.x, p.z, 200); window.tomb = game.maker.tombs(window.valley)[0]; const t = window.tomb, [dx, dz] = [[0, -1], [1, 0], [0, 1], [-1, 0]][t.way]; window.at = (a, k) => [t.x + dz * (a - t.door) + dx * (t.court + k) + .5, t.z - dx * (a - t.door) + dz * (t.court + k) + .5]"); wait(300); settle(); shot("8-tomb")
+    run("const p = game.player, t = window.tomb, [x, z] = window.at(t.door + 1, -1); p.flying = false; p.teleport(x, t.y + 1, z); game.controls.yaw = t.way * Math.PI / 2; game.controls.pitch = -.05"); wait(300); settle(); shot("8-tomb-door")
+    for turn, k in ((0, 16), (1, None), (0, 21), (1, None)):              # turn 1: to the right, as you walk in
+        run(f"game.controls.yaw = (window.tomb.way + {turn}) * Math.PI / 2"); kb.down("w"); until = time.time() + 6
+        goal = f"(() => {{ const p = game.player, t = window.tomb, [x, z] = window.at(0, {k or 0}), [dx, dz] = [[0, -1], [1, 0], [0, 1], [-1, 0]][t.way]; return (p.x - x) * dx + (p.z - z) * dz > .1; }})()" if k else f"(() => {{ const p = game.player, t = window.tomb, [x, z] = window.at({'7' if turn and not g('window.half') else '3'}, 0), [dx, dz] = [[0, -1], [1, 0], [0, 1], [-1, 0]][t.way]; return (p.x - x) * dz - (p.z - z) * dx < .3; }})()"
+        while time.time() < until and not g(goal):
+            wait(15)
+        kb.up("w"); wait(120)
+        if turn:
+            run("window.half = true")
+    check("one can walk from the door of a tomb to its chamber", g("(() => { const p = game.player, [x, z] = window.at(3, 21); return Math.hypot(p.x - x, p.z - z) < 1.6 && Math.abs(p.y - window.tomb.y - 1) < .1; })()"), g("[game.player.x, game.player.y, game.player.z, ...window.at(3, 21)]"))
+    run("const p = game.player, t = window.tomb, [x, z] = window.at(7, 19); p.teleport(x, t.y + 1, z); game.controls.yaw = (t.way + 1) * Math.PI / 2; game.controls.pitch = -.2; const [a, b] = window.at(6, 21); game.world.apply([{ x: Math.floor(a), y: t.y + 1, z: Math.floor(b), from: 0, to: game.hotbar[8] }])"); wait(400); shot("8-tomb-chamber")
+    run("const p = game.player, s = window.valley, t = window.tomb, [x, z] = window.at(t.door, -46); p.flying = true; p.teleport(x, t.y + 42, z); game.controls.yaw = t.way * Math.PI / 2; game.controls.pitch = -.6"); wait(300); settle(); shot("8-tomb-valley")
+
     # the lost city, from the air, from the square and from the top of the big pyramid
     run("game.visit('city')"); wait(300); settle(); shot("6-city")
     run("const m = game.maker, p = game.player, s = m.sites.closest('city', p.x, p.z, 200); window.city = s; p.teleport(s.x + 62, s.y + 34, s.z + 62); game.controls.yaw = -.785; game.controls.pitch = -.5"); wait(200); settle(); shot("6-city-corner")

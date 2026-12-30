@@ -1,6 +1,6 @@
 // Survival on the real server: bags, digging, crates, furnace, dying, sleeping, chat. Time runs by hand where it can.
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, before, test } from 'node:test';
@@ -10,6 +10,7 @@ import { DAY_SECONDS, isNight, type ToBrowser } from '../src/net/protocol.ts';
 import { CRATE, GRID, HAND } from '../src/sim/bag.ts';
 import { RECIPES } from '../src/sim/craft.ts';
 import { FIRE, MELT, MIX, OVEN_SIZE, READY, type Slot } from '../src/sim/items.ts';
+import { tombPlace } from '../src/gen/tombs.ts';
 import { villagersOf } from '../src/gen/village.ts';
 import { AIR, defOf, idOf, prop, textToCell } from '../src/world/blocks.ts';
 import { bucketEdits, placeEdits, useEdits, breakEdits } from '../src/world/placement.ts';
@@ -17,7 +18,7 @@ import type { Hit } from '../src/world/raycast.ts';
 import type { World } from '../src/world/world.ts';
 
 const dir = mkdtempSync(join(tmpdir(), 'lorcraft-life-')), opt = { data: join(dir, 'data'), designs: join(dir, 'designs'), dist: join(dir, 'dist'), port: 0, host: '127.0.0.1', quiet: true, world: 'testland', mode: 'survival' as const, test: true };
-mkdirSync(opt.dist); writeFileSync(join(opt.dist, 'index.html'), 'x');
+mkdirSync(opt.dist); writeFileSync(join(opt.dist, 'index.html'), 'x'); mkdirSync(opt.designs); copyFileSync(new URL('../designs/egyptian-tomb-2.json', import.meta.url), join(opt.designs, 'egyptian-tomb-2.json'));
 let s: Running, base = '', ann = '', bob = '', A: Client, B: Client, X = 0, Y = 0, Z = 0;
 const join1 = async (name: string): Promise<string> => { const r = await fetch(`${base}/api/join`, { method: 'POST', body: JSON.stringify({ name, password: 'secret1', invite: s.invite }), headers: { 'content-type': 'application/json', origin: base } }); assert.equal(r.status, 200); return r.headers.get('set-cookie')!.split(';')[0]; };
 class Client {
@@ -204,4 +205,14 @@ test('coins in the crates of ships and in buried treasure, gold and silver above
   const m = s.world.maker, v = m.sites.spawn(), a = m.sites.closest('ship', v.x, v.z, 6000)!, b = m.sites.closest('treasure', v.x, v.z, 6000)!, loot = (x: number, y: number, z: number): Slot[] => (life() as unknown as { loot(x: number, y: number, z: number): Slot[] }).loot(x, y, z).filter(q => q);
   let coins = 0, full = 0; for (let k = 0; k < 40; k++) { const l = loot(a.x + k % 7 - 3, a.y + 1, a.z + Math.floor(k / 7)); if (l.length) full++; coins += l.reduce((n, q) => n + (q![0] === 'coin' ? q![1] : 0), 0); assert.ok(!l.some(q => q![0].endsWith('pickaxe'))); } assert.ok(full > 34 && coins > 60 && coins < 260, `${full} ${coins}`);
   const t = loot(b.x, m.ground(b.x, b.z) - 2, b.z); assert.ok(t.some(q => q![0] === 'coin' && q![1] >= 12)); assert.ok(!loot(a.x, 20, a.z).some(q => q![0] === 'white_cloth'), 'a mine under a ship is still a mine');
+});
+
+test('tombs: gold only in the chest and in what is hidden under the floor', () => {
+  const m = s.world.maker, v = m.sites.spawn(), t = m.sites.near('tombs', v.x - 3000, v.z - 3000, v.x + 3000, v.z + 3000).flatMap(q => m.tombs(q))[0]; assert.ok(t, 'the design is in this world');
+  const loot = (x: number, y: number, z: number): Slot[] => (life() as unknown as { loot(x: number, y: number, z: number): Slot[] }).loot(x, y, z).filter(q => q), n = { chest: 0, hidden: 0, plain: 0 }; let i = 0;
+  for (let y = 0; y < t.d.h; y++) for (let k = 0; k < t.d.l; k++) for (let a = 0; a < t.d.w; a++) {
+    const name = defOf(t.d.cells[i++]).name; if (!/^(crate|chest|barrel)$/.test(name)) continue; const [x, z] = tombPlace(t, a, k), l = loot(x, t.y - t.floor + y, z), gold = l.some(q => q![0] === 'gold_ingot'), kind = name === 'chest' ? 'chest' : y < t.floor ? 'hidden' : 'plain'; n[kind]++;
+    if (kind === 'chest') assert.ok(gold); if (kind === 'plain') assert.ok(!l.some(q => /^(gold_ingot|silver_ingot|coin|emerald|diamond)$/.test(q![0])), 'supplies'); if (kind !== 'plain') assert.ok(!l.some(q => q![0].endsWith('pickaxe')));
+  }
+  assert.deepEqual(n, { chest: 1, hidden: 2, plain: 9 });
 });

@@ -6,7 +6,8 @@ import { inWorld, WorldMaker } from '../src/gen/generate.ts';
 import { MIN_Y, MAX_Y, SEA } from '../src/gen/land.ts';
 import { layers2, noise2, noise3, seedOf } from '../src/gen/noise.ts';
 import { RULES, type SiteKind } from '../src/gen/sites.ts';
-import { inVillages, VILLAGE_DESIGNS, villagersOf } from '../src/gen/village.ts';
+import { inVillages, TRADE_STALLS, VILLAGE_DESIGNS, villagersOf } from '../src/gen/village.ts';
+import { inTomb, TOMB_DESIGNS, tombPlace } from '../src/gen/tombs.ts';
 import { SHIP_DESIGNS, TREASURE_DESIGNS, wreck } from '../src/gen/wreck.ts';
 import { BLOCKS, blockId, defOf, OPAQUE, textToCell } from '../src/world/blocks.ts';
 import { fileToDesign, rotateDesign, type Design } from '../src/world/design.ts';
@@ -176,6 +177,32 @@ test('buried treasure: a crate two blocks under the sand, below a pile of stones
   console.log(`${seen} treasures, the nearest from the first village: ${far.join(', ')}`); assert.ok(seen >= 16);
 });
 
+test('egyptian tombs: whole, inside the cliff, and you can walk from the valley to the sarcophagus', () => {
+  const read = (n: string): Design => fileToDesign(JSON.parse(readFileSync(new URL(`../designs/${n}.json`, import.meta.url), 'utf8'))), l = TOMB_DESIGNS.map(read), SAND = blockId('sand'), far: number[] = [], many: number[] = [], lost: string[] = []; let seen = 0, box = 0;
+  assert.ok(inTomb('egyptian-tomb-2', l[0].site) && inWorld('egyptian-tomb-2', 'tomb') && !inWorld('egyptian-tomb', 'tomb'), 'the first try stays out of the world');
+  for (const name of ['lorcraft', 'second', 'w5', 'w7']) {
+    const m = new WorldMaker(seedOf(name)); assert.deepEqual(m.sites.near('tombs', -3000, -3000, 3000, 3000).flatMap(s => m.tombs(s)), [], 'none without the design'); m.setHouses(l);
+    const v = m.sites.spawn(), all = m.sites.near('tombs', v.x - 3000, v.z - 3000, v.x + 3000, v.z + 3000).sort((a, b) => Math.hypot(a.x - v.x, a.z - v.z) - Math.hypot(b.x - v.x, b.z - v.z)).filter(s => m.tombs(s).length); far.push(Math.round(Math.hypot(all[0].x - v.x, all[0].z - v.z)));
+    const made = new Map<string, Uint16Array>(), get = (x: number, y: number, z: number): number => { const k = `${x >> 4},${z >> 4}`; let c = made.get(k); if (!c) made.set(k, c = m.column(x >> 4, z >> 4).cells); return c[(x & 15) | (z & 15) << 4 | (y - MIN_Y) << 8] ?? 0; };
+    many.push(...all.map(s => m.tombs(s).length)); for (const t of all.slice(0, 3).flatMap(s => m.tombs(s))) {
+      const { d } = t, where = `${name} ${t.x} ${t.y} ${t.z} way ${t.way}`; seen++; let i = 0;
+      for (let y = 0; y < d.h; y++) for (let k = 0; k < d.l; k++) for (let a = 0; a < d.w; a++, i++) {
+        const [x, z] = tombPlace(t, a, k), u = t.y - t.floor + y, c = get(x, u, z), own = m.tombAt(x, u, z)!; assert.equal(own.deep, t.floor - y);
+        if (d.cells[i] === SAND) { if (u < m.ground(x, z)) assert.equal(defOf(c).kind, 'cube', `a hole beside it: ${where}`); continue; }
+        assert.equal(c, own.cell, where); assert.equal(defOf(c).name, defOf(d.cells[i]).name); if (/^(crate|chest|barrel)$/.test(defOf(c).name)) box++; if (k) assert.ok(m.ground(x, z) >= u + 2, `it shows: ${where}`);
+      }
+      // On foot: up or down one block at a time, two blocks of air, from ten blocks before the door.
+      const free = (x: number, y: number, z: number): boolean => { const q = defOf(get(x, y, z)); return get(x, y, z) === 0 || ['plant', 'torch', 'log'].includes(q.kind) && q.name !== 'chain'; }, stand = (x: number, y: number, z: number): boolean => free(x, y, z) && free(x, y + 1, z) && !free(x, y - 1, z);
+      const goal = [...Array(d.w * d.l).keys()].find(q => defOf(d.cells[q + (t.floor + 1) * d.w * d.l]).name === 'sarcophagus')!, [gx, gz] = tombPlace(t, goal % d.w, Math.floor(goal / d.w)), [x0, z0] = tombPlace(t, t.door, -t.court - 5), y0 = m.ground(x0, z0) + 1;
+      const been = new Set<string>([`${x0},${y0},${z0}`]), todo = [[x0, y0, z0]]; let there = false; if (!stand(x0, y0, z0)) { lost.push(`nowhere to stand: ${where} ${defOf(get(x0, y0, z0)).name} on ${defOf(get(x0, y0 - 1, z0)).name}`); continue; }
+      while (todo.length && !there) { const [x, y, z] = todo.pop()!; for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) for (const u of [y, y + 1, y - 1]) { const X = x + a, Z = z + b, k = `${X},${u},${Z}`; if (X === gx && Z === gz) there = true; if (been.has(k) || Math.abs(X - t.x) > 45 || Math.abs(Z - t.z) > 45 || !stand(X, u, Z) || (u > y && !free(x, y + 2, z))) continue; been.add(k); todo.push([X, u, Z]); } }
+      if (!there) lost.push(where);
+    }
+  }
+  assert.deepEqual(lost, [], 'no way in'); many.sort((a, b) => a - b); assert.equal(box, seen * l[0].cells.filter(c => /^(crate|chest|barrel)$/.test(defOf(c).name)).length);
+  console.log(`${seen} tombs looked at; tombs in a valley: ${many.join(' ')}; the nearest valley from the first village: ${far.join(', ')}`); assert.ok(seen >= 25 && many[many.length >> 1] >= 3);
+});
+
 test('ores: all ten, the common ones common, the rare ones deep', () => {
   const n = new Map<string, number>(), deep = new Map<string, number>(); const m = new WorldMaker(seedOf('lorcraft')), v = m.sites.spawn(); const K = 220;
   for (let i = 0; i < K; i++) { const { cells } = m.column((v.x >> 4) + i * 37 % 211 - 105, (v.z >> 4) + i * 53 % 199 - 99); for (let k = 0; k < cells.length; k++) { const q = defOf(cells[k]).name; if (q.endsWith('_ore')) { n.set(q, (n.get(q) ?? 0) + 1); deep.set(q, (deep.get(q) ?? 0) + (k >> 8) + MIN_Y); } } }
@@ -217,6 +244,16 @@ test('players start about 200 blocks from the first village, together, on open g
     }
   }
   console.log(`from the village: ${far.join(' ')}; trees within 50 blocks: ${woods.join(' ')}`);
+});
+test('the owner\'s stalls: each at its trader, on the ground, open towards the square', () => {
+  const read = (n: string): Design => fileToDesign(JSON.parse(readFileSync(new URL(`../designs/${n}.json`, import.meta.url), 'utf8'))), m = new WorldMaker(seedOf('stalls')); m.setHouses(TRADE_STALLS.map(read)); assert.equal(m.buildings.stall.length, 4);
+  for (const t of TRADE_STALLS) assert.ok(inWorld(t, 'stall') && !inWorld(t, 'house')); let seen = 0;
+  for (const s of m.sites.near('village', 0, 0, 3000, 2000).slice(0, 8)) for (const v of villagersOf(s, m.buildings).filter(q => q.trade)) {
+    const X = Math.floor(v.x), Z = Math.floor(v.z), out = Z < s.z ? 1 : -1, get = (x: number, y: number, z: number): string => defOf(m.column(x >> 4, z >> 4).cells[(x & 15) | (z & 15) << 4 | (y - MIN_Y) << 8] ?? 0).name; seen++;
+    const roof = new Set<string>(); for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) roof.add(get(X + a, s.y + 3, Z + b)); assert.deepEqual([...roof].sort(), { smith: ['blue_cloth', 'white_cloth'], farmer: ['green_cloth', 'white_cloth'], hunter: ['red_cloth', 'white_cloth'], builder: ['red_cloth', 'yellow_cloth'] }[v.trade!], v.trade!);
+    for (const y of [1, 2]) for (const z of [Z, Z + out, Z + out * 2]) assert.equal(get(X, s.y + y, z), 'air', `the way to the ${v.trade}`); assert.notEqual(get(X, s.y, Z), 'air'); assert.match(get(X, s.y + 1, Z - out), /^(crate|barrel)$/); assert.equal(get(X, s.y + 2, Z - out), 'lantern');
+  }
+  assert.ok(seen > 12, `${seen}`);
 });
 test('one mine in three has a way in: a single hole over a ladder that goes all the way down', () => {
   let open = 0, all = 0, looked = 0, floor = 0, rough = 0;

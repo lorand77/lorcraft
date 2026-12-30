@@ -5,6 +5,7 @@ import { growEdits, WOODS } from '../src/gen/trees.ts';
 import { SEA } from '../src/gen/land.ts';
 import { START_Z } from '../src/gen/village.ts';
 import { hash, Rng } from '../src/gen/noise.ts';
+import { tombPlace, type Tomb } from '../src/gen/tombs.ts';
 import { DAY_PART, DAY_SECONDS, FULL, isNight, PVPS, type Does, type Health, type Looks, type Place, type Pvp, type Survival as Start, type ToBrowser, type ToServer } from '../src/net/protocol.ts';
 import { ANIMALS, WOLF } from '../src/sim/animals.ts';
 import { shieldAt, stops, through, wearArmour, wornOf } from '../src/sim/armour.ts';
@@ -201,12 +202,15 @@ export class Survival {
     for (const o of this.bodies.values()) if (o.open === k) { o.open = null; o.bag.crate = null; this.host.send(o.id, { t: 'open', what: 'none' }); this.bagTo(o); }
     return (t.s as Slot[]).filter(s => s !== null);
   }
-  /** What is in a crate nobody has opened yet: old tools and metal in mines, food and cloth in houses; in a lost city the best is in the big pyramid; coins and goods in ships. */
+  /** What is in a crate nobody has opened yet: old tools and metal in mines, food and cloth in houses; in a lost city the best is in the big pyramid; coins and goods in ships; in a tomb gold only in the chest and in what is hidden under the floor. */
   private loot(x: number, y: number, z: number): Slot[] {
-    const r = new Rng(hash(this.world.maker.seed + 900, x, y, z)), s: Slot[] = Array.from({ length: CRATE_SIZE }, () => null), at = this.world.maker.sites, wreck = at.closest('ship', x, z, 17), chest = y > 50 && at.closest('treasure', x, z, 3) !== null, ship = !!wreck && y >= wreck.y && y < wreck.y + 12, mine = y < 60 && !ship && !chest, city = mine ? null : this.world.maker.sites.closest('city', x, z, 70), part = city && partOf(city, x, z);
+    const r = new Rng(hash(this.world.maker.seed + 900, x, y, z)), s: Slot[] = Array.from({ length: CRATE_SIZE }, () => null), at = this.world.maker.sites, wreck = at.closest('ship', x, z, 17), chest = y > 50 && at.closest('treasure', x, z, 3) !== null, tomb = this.world.maker.tombAt(x, y, z), rich = tomb && (defOf(tomb.cell).name === 'chest' ? 2 : tomb.deep > 0 ? 1 : 0), ship = !!wreck && y >= wreck.y && y < wreck.y + 12, mine = y < 60 && !ship && !chest && !tomb, city = mine ? null : this.world.maker.sites.closest('city', x, z, 70), part = city && partOf(city, x, z);
     const put = (id: string, n: number, wear?: number): void => { s[r.int(CRATE_SIZE)] = wear === undefined ? [id, n] : [id, n, wear]; };
     const list: [string, number, number, number][] = mine ? [['coal', 0.8, 2, 9], ['torch', 0.7, 2, 8], ['copper_ingot', 0.5, 1, 5], ['iron_ingot', 0.45, 1, 4], ['rail', 0.5, 4, 14], ['stick', 0.4, 2, 6], ['silver_ingot', 0.2, 1, 3], ['gold_ingot', 0.15, 1, 3], ['apple', 0.3, 1, 3], ['diamond', 0.03, 1, 1], ['bucket', 0.15, 1, 1]]
       : chest ? [['coin', 1, 12, 30], ['gold_ingot', 0.8, 2, 5], ['silver_ingot', 0.7, 2, 6], ['emerald', 0.6, 1, 3], ['diamond', 0.45, 1, 2]]
+      : rich === 2 ? [['silver_ingot', 0.7, 2, 6], ['emerald', 0.6, 1, 3], ['diamond', 0.4, 1, 2], ['coin', 0.6, 4, 12], ['gold_ingot', 1, 3, 6]]
+      : rich === 1 ? [['silver_ingot', 0.8, 2, 5], ['gold_ingot', 0.6, 1, 3], ['emerald', 0.35, 1, 2], ['coin', 0.5, 3, 9]]
+      : tomb ? [['white_cloth', 0.5, 1, 5], ['torch', 0.5, 2, 6], ['bread', 0.4, 1, 3], ['copper_ingot', 0.45, 1, 5], ['leather', 0.35, 1, 4], ['arrow', 0.3, 3, 10], ['coal', 0.35, 1, 5], ['iron_ingot', 0.2, 1, 3], ['wheat_seeds', 0.3, 2, 6]]
       : ship ? [['coin', 0.6, 2, 9], ['copper_ingot', 0.5, 2, 6], ['white_cloth', 0.5, 2, 6], ['iron_ingot', 0.35, 1, 4], ['leather', 0.35, 1, 4], ['arrow', 0.3, 4, 12], ['apple', 0.3, 1, 4], ['torch', 0.3, 2, 8], ['silver_ingot', 0.2, 1, 3], ['gold_ingot', 0.08, 1, 2]]
       : part === 'big' ? [['gold_ingot', 0.9, 2, 6], ['silver_ingot', 0.9, 3, 8], ['emerald', 0.6, 1, 4], ['diamond', 0.35, 1, 2], ['iron_ingot', 0.5, 2, 6], ['torch', 0.5, 2, 8]]
       : part ? [['copper_ingot', 0.6, 2, 6], ['iron_ingot', 0.4, 1, 4], ['emerald', 0.15, 1, 2], ['coal', 0.6, 2, 8], ['torch', 0.6, 2, 8], ['leather', 0.4, 1, 4], ['berries', 0.4, 2, 6]]
@@ -494,11 +498,16 @@ export class Survival {
       const m = this.world.maker, v = m.sites.spawn(), s = m.sites.closest(what, v.x, v.z, 6000); if (!m.buildings[what].length) this.say(b, `This world began before the ${what} design was there. A new world has it.`, true);
       let k = 0; if (s) for (const q of this.bodies.values()) { const x = s.x + [0, 1, -1, 2, -2][k++ % 5], z = s.z + (what === 'ship' ? 17 : 5); this.host.move(q.id, [x + 0.5, Math.max(SEA + 0.5, m.ground(x, z) + 1), z + 0.5, 0, 0, 0], ''); }
     }
+    else if (what === 'tomb') {
+      const m = this.world.maker, v = m.sites.spawn(), l = m.sites.near('tombs', v.x - 6000, v.z - 6000, v.x + 6000, v.z + 6000).sort((p, q) => Math.hypot(p.x - v.x, p.z - v.z) - Math.hypot(q.x - v.x, q.z - v.z)); let t: Tomb | undefined; for (const s of l) if ((t = m.tombs(s)[0])) break;
+      if (!t) this.say(b, 'This world began before the tomb design was there. A new world has tombs.', true);
+      let k = 0; if (t) for (const q of this.bodies.values()) { const [x, z] = tombPlace(t, t.door + (k++ & 1), 1 - t.court); this.host.move(q.id, [x + 0.5, t.y + 1, z + 0.5, t.way * Math.PI / 2, 0, 0], ''); }
+    }
     else if (what === 'grow') {
       for (const a of this.animals.all.values()) if (a.young) a.young = 1;
       for (const [k, t] of this.things) if (t.k === 'crop') { const [x, y, z] = k.split(',').map(Number), c = this.world.get(x, y, z); if (isCrop(c) && this.bright(x, y, z)) this.commit(0, 0, [x, y, z, c, withProp(c, 'age', RIPE)], false); }
       for (const t of this.things.values()) if (t.k === 'reeds' || t.k === 'field') t.t = 0; else if (t.k === 'sapling') { t.t = 0; if (Number(a) > 0) t.as = Math.floor(Number(a)); } }
-    else { this.say(b, 'Test commands: /give iron_ingot 10, /time night, /time day, /heal, /hurt 5, /animal cow, /animal bear 10 (10 steps away), /animal wolf 4 (a pack), /village, /city, /ship, /treasure, /grow'); return; }
+    else { this.say(b, 'Test commands: /give iron_ingot 10, /time night, /time day, /heal, /hurt 5, /animal cow, /animal bear 10 (10 steps away), /animal wolf 4 (a pack), /village, /city, /ship, /treasure, /tomb, /grow'); return; }
     this.bagTo(b);
   }
 

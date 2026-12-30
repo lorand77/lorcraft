@@ -1,5 +1,6 @@
 // Ties everything together: the frame loop, breaking and placing, the structure designer, saving.
 import { inWorld, WorldMaker } from './gen/generate.ts';
+import { tombPlace } from './gen/tombs.ts';
 import { BIOMES, MAX_Y, MIN_Y, spot } from './gen/land.ts';
 import { seedOf } from './gen/noise.ts';
 import { START_Z, startX } from './gen/village.ts';
@@ -29,7 +30,7 @@ import { GROUND, History, lightFlatWorld, makeFlatWorld, World, type Edit } from
 const HOTBAR = ['oak_planks', 'oak_log', 'plaster', 'cobblestone', 'glass_pane', 'oak_door', 'roof_tiles_stairs', 'roof_tiles_slab', 'torch'];
 const REACH = 6, REACH_FLYING = 12, REACH_DESIGN = 60;
 const FOV = 72 * Math.PI / 180;
-const VISIT: SiteKind[] = ['village', 'mine', 'crater', 'geode', 'fossil', 'city', 'ship', 'treasure'];           // what G shows
+const VISIT: SiteKind[] = ['village', 'mine', 'crater', 'geode', 'fossil', 'city', 'ship', 'treasure', 'tombs'];           // what G shows
 interface Held { design: Design; view: WorldView; clear: boolean; up: number }
 
 export class Game {
@@ -206,7 +207,9 @@ export class Game {
     const top = this.maker!.ground(t.x, t.z);
     if (kind === 'mine') { p.teleport(t.x + 2.5, t.y + 0.01, t.z + 2.5); p.flying = false; }
     else if (kind === 'geode' || kind === 'fossil') { p.teleport(t.x + 0.5, t.y + 0.5, t.z + 0.5); p.flying = true; if (kind === 'fossil') this.dig = t; }
-    else {
+    else if (kind === 'tombs' && this.maker!.tombs(t).length) {              // to one of its doors
+      const l = this.maker!.tombs(t), q = l[k % l.length], [x, z] = tombPlace(q, q.door, -q.court - 9); p.teleport(x + 0.5, Math.max(q.y, this.maker!.ground(x, z)) + 4, z + 0.5); p.flying = true; this.controls.yaw = q.way * Math.PI / 2; this.controls.pitch = -0.2;
+    } else {
       const z = t.z + t.r + 14; p.teleport(t.x + 0.5, Math.max(top, this.maker!.ground(t.x, z)) + 24, z); p.flying = true;
       this.controls.yaw = 0; this.controls.pitch = -0.62;
     }

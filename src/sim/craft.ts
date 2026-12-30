@@ -47,7 +47,7 @@ for (const t of TIERS) if (t.id !== 'tipped') {
   shape([`${t.id}_hoe`, 1], ['MM', ' /', ' /'], key); shape([`${t.id}_spear`, 1], ['  M', ' / ', '/  '], key);
 }
 for (const k of TOOLS) mix([`tipped_${k}`, 1], `nickel_steel_${k}`, 'diamond', 'diamond');      // a worn tool stays as worn as it was
-for (const s of SHIELDS) shape([s.id, 1], ['MPM', 'PLP', ' M '], { M: s.from, P: '#planks', L: 'leather' });
+for (const s of SHIELDS) shape([s.id, 1], ['PMP', 'PPP', ' P '], { M: s.from, P: '#planks' });      // as in Minecraft: six planks and one ingot; the wooden one is all planks
 for (const s of SUITS) {                                                       // armour: all of one material, 24 for a suit
   const key = { M: s.from };
   shape([`${s.id}_helmet`, 1], ['MMM', 'M M'], key); shape([`${s.id}_body_armour`, 1], ['M M', 'MMM', 'MMM'], key); shape([`${s.id}_leg_armour`, 1], ['MMM', 'M M', 'M M'], key); shape([`${s.id}_boots`, 1], ['M M', 'M M'], key);

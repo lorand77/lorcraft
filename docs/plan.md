@@ -3,13 +3,13 @@
 The milestones in order. Work on the first one that isn't done; when one is finished, mark it here in the same commit.
 Decisions and reasons are in [design.md](design.md), the open fixes and later wishes in [../TODO.md](../TODO.md).
 
-**Status 2026-12-29: milestones 1, 2, 3, 4, 5 and 8, and farming, are built, about 4 to 6 days ahead of the dates below.**
+**Status 2026-12-30: milestones 1, 2, 3, 4, 5 and 8, farming and the Egyptian tombs are built, about 4 to 6 days ahead of the dates below.**
 **It is online** on lorcraft.lorand77.dev as a test world, with the nightly backup and the monitor, and the owner tried it on a real phone on
 27 December.
 
 ## Next, in this order
 
-1. **Update the server** to the code of 29 December, with a new test world (a world keeps the houses it began with).
+1. **Update the server** to the code of 30 December, with a new test world (a world keeps the houses it began with).
 2. **What is left in [../TODO.md](../TODO.md), "Before 4 January"**, and item 17 there (it changes the world).
 3. **Try milestones 5 and 8 on a real phone**: furnace, traders, saplings; the bow, wolves, bears and boars, fighting each other. And what came on
    29 December: dragging in the bag, fields, feeding animals.
@@ -19,7 +19,7 @@ Decisions and reasons are in [design.md](design.md), the open fixes and later wi
 That world is **kept, never reset** (decided 2026-12-23). Land that exists is not made again, so before that day:
 
 - [ ] Everything in TODO.md marked **world** is done or dropped.
-- [ ] The owner's house, church and pyramid designs are final and in `designs/`: a world remembers the houses it began with.
+- [ ] The owner's house, church, pyramid, tomb and stall designs are final and in `designs/`: a world remembers the houses it began with.
 - [ ] `G` (visit the next structure) is only in the designer's worlds, not in the online game (so it is today).
 - [ ] The fingerprints in `test/gen.test.ts` are final. **From then on they never change**, nor do the rules in `src/gen/`; block ids are only added at the end.
 - [ ] The server starts with a **new, empty data folder** and **without `--test`** ([operations.md](operations.md), "Starting the real world").
@@ -43,6 +43,7 @@ reserved (design.md, "Reserved sites").
 | + ✅ | 28 Dec | **More that grows wild** (it changes the land) | Four flowers, mushrooms, reeds, water lilies, ivy, maple groves with their own wood (design.md, "More that grows wild") | — |
 | + ✅ | 29 Dec | **What Minecraft veterans expect**, and **farming** (moved forward from 7) | Dragging and gathering in the bag, everything in the second hand, arrows to pull out, mending, diamond tools and armour; fields, three crops, breeding (design.md, "Farming and breeding") | — |
 | + ✅ | 29 Dec | **Blocks for the designs**, a bow that moves | Chain, flower pot, barrel, hay bale, carpets, coloured glass, more stairs and slabs, grey and light blue; the bow is drawn in steps; traders buy fossils (design.md, "Blocks for the villages") | — |
+| + ✅ | 30 Dec | **Egyptian tombs** (moved forward from 10: they are cut into the cliffs) | Up to six in a desert valley, a chamber with a sarcophagus, gold (design.md, "Egyptian tombs") | — |
 | – | 3 Jan | Buffer | Bug fixes, whatever ran over | — |
 | 6 | 4 Jan | **Playtest** | A full survival session with all three, on PC and phone | 3–5 |
 
@@ -54,7 +55,7 @@ Milestone numbers are fixed names; the table is in the order of the dates.
 |---|---|---|
 | 7 | Market and claims: live prices, mining claims, prospecting; gold, silver and cupronickel coins and minting (farming is built) | 4–7 |
 | 9 | Vault ruins (the trial-chamber replacement, see "Vault ruins in detail"); legendary weapons; fuller combat | 5–8 |
-| 10 | Blueprint structures: Egyptian-style tombs, ghost towns (shipwrecks and buried treasure are built) | 2–4 |
+| 10 | Ghost towns (tombs, shipwrecks and buried treasure are built) | 1–2 |
 | 11 | Late extras: abandoned castles, walking villagers (if wanted), hang glider, electricity (copper wire), polish, phone tuning (speed, battery, small screens) | 7–12 |
 | 12 | **Hell, last:** the way in, hell generation, layers, demon market towns, citadels, hell metal | 8–14 |
 

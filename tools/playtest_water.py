@@ -86,6 +86,7 @@ def play(browser, start_server, invite, watch):
         print(name, q); check(f"there are {name}", q and q[3] > 3); pc.wait_for_timeout(6000); look(q[0] + .5, q[1] + .05, q[2] + .5, 0, pitch); puntil(SETTLED, 6); check("and the server lets me go there", pg(f"Math.hypot(game.player.x - {q[0]}, game.player.z - {q[2]}) < 3"));      # the wait: the server only allows as much way as there was time for
         shot(pc, f"12-{name}")
     wrecks(pc, ph, f, shot, say, hold)
+    tomb(pc, ph, f, shot, say)
     plants(pc, ph, f, shot, say, hold)
     m = pg("(() => { const s = game.maker.sites, p = s.spawn(), l = s.near('mine', p.x - 500, p.z - 500, p.x + 500, p.z + 500).sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z)); return l.length ? [l[0].x, l[0].y, l[0].z] : null; })()"); print("mine:", m)
     n = pg("(async () => { let n = 0; const t = performance.now(); while (performance.now() - t < 1000) { await new Promise(requestAnimationFrame); n++; } return n; })()"); print("pictures per second (PC size):", n)
@@ -127,6 +128,22 @@ def wrecks(pc, ph, f, shot, say, hold):
         pc.mouse.down(); ok = puntil(f"game.world.get({s[0]}, {y}, {s[2]}) === 0", 6); pc.mouse.up(); pc.wait_for_timeout(150); check(f"dug {top + 1 - y} below the sand's top" if y <= top else "a stone of the cairn is gone", seen and ok, pg("game.hit && [game.hit.x, game.hit.y, game.hit.z]"))
     prun(f"game.player.teleport({s[0]} + .5, {c + 1}.02, {s[2]} + .5); game.controls.pitch = -1.5"); pc.wait_for_timeout(300)      # into the hole, like anybody would
     check("the crate is at the bottom of the hole", pg(f"game.hit && game.hit.x === {s[0]} && game.hit.y === {c} && game.hit.z === {s[2]}")); shot(pc, "16-dug"); pc.mouse.click(640, 360, button="right"); check("the treasure opens, with coins in it", puntil("game.life.bag.crate && game.life.bag.crate.some(s => s && s[0] === 'coin' && s[1] >= 12)", 3), pg("[game.life.bag.crate, game.hit && [game.hit.x, game.hit.y, game.hit.z]]")); pc.wait_for_timeout(200); shot(pc, "17-treasure"); pc.keyboard.press("e") if pg("!!game.life.bag.crate") else None; pc.wait_for_timeout(200)
+
+
+def tomb(pc, ph, f, shot, say):
+    """An Egyptian tomb: the PC looks at the door, the phone walks in with a thumb and opens the chest in the chamber."""
+    pg, prun, puntil = tools(pc); hg, hrun, huntil = tools(ph); say("/heal"); say("/tomb"); pc.wait_for_timeout(1500); puntil(SETTLED, 20); huntil(SETTLED, 20)
+    here = "const m = game.maker, p = game.player, t = m.sites.near('tombs', p.x - 125, p.z - 125, p.x + 125, p.z + 125).flatMap(s => m.tombs(s)).sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z))[0], [dx, dz] = t ? [[0, -1], [1, 0], [0, 1], [-1, 0]][t.way] : [0, 0]; window.tomb = t; window.at = (a, k) => [t.x + dz * (a - t.door) + dx * (t.court + k) + .5, t.z - dx * (a - t.door) + dz * (t.court + k) + .5]"
+    prun(here); hrun(here); near = "window.tomb && Math.hypot(game.player.x - window.tomb.x, game.player.z - window.tomb.z) < 6"; check("everybody is taken to a tomb", pg(near) and hg(near), pg("[game.player.x, game.player.y, game.player.z]")); shot(pc, "18-tomb"); shot(ph, "18-phone-tomb")
+    along = "(() => { const t = window.tomb, [x, z] = window.at(0, 0), p = game.player; return [[0, -1], [1, 0], [0, 1], [-1, 0]][t.way].reduce((s, d, i) => s + d * (i ? p.z - z : p.x - x), 0); })()"
+    hrun("const [x, z] = window.at(window.tomb.door + 1, -1); game.player.teleport(x, window.tomb.y + 1, z); game.controls.yaw = window.tomb.way * Math.PI / 2; game.controls.pitch = 0"); ph.wait_for_timeout(300)
+    f.put(1, 120, 290); f.move(1, 120, 230); ok = huntil(f"{along} > 9", 6); f.lift(1); check("a thumb walks into the hall", ok, hg(along)); ph.wait_for_timeout(300); shot(ph, "19-phone-hall")
+    ph.wait_for_timeout(3000); hrun("const [x, z] = window.at(4, 19), t = window.tomb; game.player.teleport(x, t.y + 1, z); game.controls.yaw = (t.way + 1) * Math.PI / 2; game.controls.pitch = -.55"); ph.wait_for_timeout(700); shot(ph, "20-phone-chamber")
+    q = hg("(() => { const [x, z] = window.at(2, 19); return [Math.floor(x), window.tomb.y + 1, Math.floor(z)]; })()")
+    at = hg(f"(() => {{ for (let sy = -0.9; sy < .9; sy += .04) for (let sx = -.6; sx < .6; sx += .04) {{ const h = game.hitAt(sx, sy), px = (sx + 1) / 2 * innerWidth, py = (1 - sy) / 2 * innerHeight; if (h && h.x === {q[0]} && h.y === {q[1]} && h.z === {q[2]} && [[0, 0], [-14, 0], [14, 0], [0, -14], [0, 14]].every(([i, j]) => document.elementFromPoint(px + i, py + j)?.tagName === 'CANVAS')) return [px, py]; }} return null; }})()")
+    check("the phone sees the chest", at is not None, q)
+    if at:
+        f.tap(*at); check("a tap opens it, with gold in it", huntil("game.life.bag.crate && game.life.bag.crate.some(s => s && s[0] === 'gold_ingot' && s[1] >= 3)", 3), hg("game.life.bag.crate && game.life.bag.crate.filter(s => s)")); ph.wait_for_timeout(200); shot(ph, "21-phone-chest"); ph.tap("#bag .close"); ph.wait_for_timeout(200)
 
 
 def plants(pc, ph, f, shot, say, hold):

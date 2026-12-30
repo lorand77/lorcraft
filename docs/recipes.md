@@ -836,28 +836,28 @@ M M
 / . .
 ```
 
-**Wooden shield**: M = any planks, P = any planks, L = leather
+**Wooden shield**: M = any planks, P = any planks
 
 ```
-M P M
-P L P
-. M .
+P M P
+P P P
+. P .
 ```
 
-**Iron shield**: M = iron ingot, P = any planks, L = leather
+**Iron shield**: M = iron ingot, P = any planks
 
 ```
-M P M
-P L P
-. M .
+P M P
+P P P
+. P .
 ```
 
-**Steel shield**: M = steel ingot, P = any planks, L = leather
+**Steel shield**: M = steel ingot, P = any planks
 
 ```
-M P M
-P L P
-. M .
+P M P
+P P P
+. P .
 ```
 
 **Leather helmet**: M = leather

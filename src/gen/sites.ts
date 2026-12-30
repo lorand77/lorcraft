@@ -22,7 +22,7 @@ export const RULES: Record<SiteKind, Rule> = {
   geode: { grid: 150, tries: 1, label: 'Geode', built: true },
   fossil: { grid: 100, tries: 1, label: 'Fossil', built: true },
   vault: { grid: 600, tries: 4, label: 'Vault ruin (reserved)', built: false },
-  tombs: { grid: 620, tries: 8, label: 'Tomb valley (reserved)', built: false },
+  tombs: { grid: 620, tries: 8, label: 'Tomb valley', built: true },
   ship: { grid: 400, tries: 14, label: 'Shipwreck', built: true },
   treasure: { grid: 300, tries: 10, label: 'Buried treasure', built: true },
   ghost: { grid: 1100, tries: 24, label: 'Ghost town (reserved)', built: false },

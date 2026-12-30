@@ -138,7 +138,8 @@ feel like a phone game to them, and finding recipes by trying shapes is part of 
   of one material in the shapes Minecraft veterans know, 24 for a suit (the owner, 2026-12-29; before, less metal and a leather lining). A whole suit stops 15, 24, 34, 43, 52 or 58 % of every blow, arrow, bite and cactus: 6, 7, 8, 9,
   11 or 12 blows of an iron sword instead of 5. Nothing against falls, lava, water and hunger. Each blow wears every piece (80 to 750 blows). It is put on in the bag, or
   with a right click or a tap while you hold it. It goes into the grave with everything else. Light aluminium armour comes with electricity. `src/sim/armour.ts`.
-- **Shield** (the owner, 2026-12-28): of wood, iron or steel, with boards and leather. It goes into the **second hand** (F, Shift + click, or on phones a tap), so that
+- **Shield** (the owner, 2026-12-28): of wood, iron or steel. **Made as in Minecraft** (the owner, 2026-12-30): six planks and one ingot at the top in the middle, no leather;
+  the wooden one is planks only. Before: three ingots, three planks and leather. It goes into the **second hand** (F, Shift + click, or on phones a tap), so that
   the sword stays in the other one; it also works in the hand itself. Hold it up with the right button, when that has nothing else to do (eat, build, open, draw a
   bow), or with its own button on phones; a finger on that button also turns you. It stops everything from the front half, blows, arrows and bites, after a
   quarter of a second, and wears as much as it stops (90, 300 or 650), but not from blows under 3. Behind it you walk as slowly as when sneaking and can't hit.
@@ -227,7 +228,7 @@ Made before 4 January, because a kept world remembers the houses it began with, 
 - **Chest:** 27 places like a crate, looks at whoever puts it down. Seven planks, an iron ingot and a copper ingot. The crate stays the cheap one; no locks.
 - **Cobweb:** you walk through it at about a sixth of your speed and sink slowly, so it also breaks a fall. A sword cuts it fast. Five cloth give four.
 - **Painted walls:** sun, eye, bird, boat and a border; the stripes above and below run on from one to the next. Polished limestone and flowers. Our own pictures.
-- **Sarcophagus:** two long, laid down like a bed. Three blocks and two slabs of polished limestone, and a gold ingot. Only to look at until the tombs are built (milestone 10).
+- **Sarcophagus:** two long, laid down like a bed. Three blocks and two slabs of polished limestone, and a gold ingot. Only to look at; one stands in every Egyptian tomb.
 
 ## Shiny metal (the owner, 2026-12-29)
 
@@ -278,7 +279,7 @@ Decided 2026-12-22 after scoring each structure on the players' wishes, how ofte
 | Village | **Kept:** villages with simple villagers who stand or sit, and traders (see "Villages and NPCs") | 4, 5 |
 | Trial chamber | **Vault ruins:** traps and puzzles give keys; each player can open each vault once; reward: a legendary weapon or rare metal | 9 |
 | Mineshaft | **Abandoned mines:** leftover ore, old tools, collapsing supports; **railways in the tunnels** (see below) | 2 |
-| Desert pyramid | **Egyptian-style tombs, cheap** (2–3 h): a "valley of the kings" in deserts, tomb doors cut into the cliffs; inside, a corridor, a hidden pit trap and a burial chamber with a sarcophagus, gold and painted walls. Blueprints, our own look. | 10 |
+| Desert pyramid | **Egyptian-style tombs**, built 2026-12-30: a "valley of the kings" in deserts, tomb doors cut into the cliffs; inside, painted corridors and a burial chamber with a sarcophagus and gold. No pit trap. See "Egyptian tombs" | built |
 | Buried treasure | **Built 2026-12-28:** a crate two blocks under a beach, marked by a small stone cairn. No maps. See "Shipwrecks and buried treasure" | built |
 | Shipwreck | **Merchant shipwrecks** with coins (no treasure maps), built 2026-12-28 | built |
 | Woodland mansion | **Abandoned castle** (blueprint, the builder can make it) | 11 |
@@ -322,7 +323,7 @@ than in Minecraft. Counts are per 1 km × 1 km.
 | Villages | 400–500 m | 3–5 | Plains, deserts, forests |
 | Vault ruins | 600 m | 2–3 | Underground |
 | Meteorite craters | 700 m | 1–2 | Anywhere, visible from afar (nickel must not be too rare) |
-| Egyptian tomb valleys | one per desert | 0–1 | Deserts, 3–6 tombs each |
+| Egyptian tomb valleys | one per desert | 0–1 | Deserts, up to 6 tombs each |
 | Ghost towns | 1–1.5 km | 0–1 | Like villages |
 | Castle | 3–4 km | 0.1 | Hills |
 | Lost city | 2.2 km | 0.2 | On fairly flat green land, 180 blocks or more from any village, ghost town, castle or crater |
@@ -406,6 +407,20 @@ They keep away from every other site and from each other's ground. Like all site
   into blue about 46 blocks away.
 - Simplified: a crate instead of a chest (TODO 26); one ship and one treasure design (enough, says the owner); no water inside stairs and slabs; nothing guards them.
 
+### Egyptian tombs (built 2026-12-30)
+
+- From the owner's design `egyptian-tomb`, in a changed copy, `egyptian-tomb-2` (15 × 24 × 8), by name (`TOMB_DESIGNS` in `src/gen/tombs.ts`). The copy has a door in the
+  front instead of stairs from above (the owner chose the cliff), brick instead of loose sand, and no holes under the floor. The first one stays out of the world.
+- **How the code reads the design:** the first row is the front with the door in it, the lowest open place there is the way in. **Plain sand means "the hill"**: there the
+  land stays as it is, so the tomb needs no block of its own for that.
+- Up to six tombs in a valley (in more than half of them four or more; 2 of 78 valleys had none), each turned the way its cliff faces. The hill must hide the whole tomb. The front stands where the cliff is as high as the
+  wall, and a court is cut before it, open to the sky. You can always walk to the door; none is beside a cave mouth, a mine shaft, a town or another tomb.
+- In 10 worlds the nearest valley was 400 to 2500 blocks from the first village, usually about 1300. The place of the valleys (`sites.ts`) has not changed.
+- **One torch only**, in the storeroom, where somebody seems to camp (a bed, a table, supplies). Torches that burn in a closed tomb made no sense (the owner asked). Bring your own.
+- **Gold only in the chest and in the two crates hidden under trapdoors**: gold, silver, coins, emeralds, now and then a diamond in the chest. The other crates and barrels
+  have supplies: cloth, bread, torches, copper, leather, arrows, coal.
+- Simplified: one design, so all tombs are the same inside; no pit trap, nothing guards them, and the sarcophagus can't be opened.
+
 ### More that grows wild (built 2026-12-28)
 
 It changes the land, so it had to be there before 4 January. The rules are Minecraft's where there is something like it, the looks are ours.
@@ -431,9 +446,9 @@ Marking a design (decided 2026-12-27): mark any two blocks, then push the sides 
 still have to build towers to put it up there) and marking the air itself (hard to judge how far away it is).
 
 **Which designs villages use (the owner, 2026-12-28):** only `long-house`, `square-house`, `churchwithbell` and `well`, by name (`VILLAGE_DESIGNS` in
-`src/gen/village.ts`). Everything else in `designs/` stays out of the world, also what players save online. The market stalls are still
-the simple ones made by code, until somebody designs them (at most 3 × 3 × 5): save one as `stall` for every trade, or as `stall-smith`, `stall-farmer`,
-`stall-hunter` or `stall-builder` for one trade. Those names are known already. Any other new design for villages must be added to the list, before 4 January.
+`src/gen/village.ts`). Everything else in `designs/` stays out of the world, also what players save online. The market stalls are
+the owner's `smith`, `farmer`, `hunter` and `builder` since 2026-12-30 (at most 3 × 3 × 5; before that simple ones made by code). A stall opens towards the square, because there nothing
+is in the way of a click on its trader. One without a floor stands on the ground: the code sees that by the empty middle of its lowest layer. Any other new design for villages must be added to the list, before 4 January.
 
 **The owner designs them in the game while Claude codes** (the "about 40–50% Claude coding" time in "What the hours
 mean"), so designing costs no extra hours. To make that possible from the start, milestone 1 includes a structure
@@ -448,7 +463,7 @@ What is needed when:
 |---|---|
 | Milestone 4 (Dec 30) | Village: 3–5 house types, a well, 2–3 market stalls, a market square; a bed, a bench |
 | Milestone 9 (after the break) | Vault ruin rooms: arrow corridor, pit room, collapsing bridge, lever puzzle, weight puzzle, storeroom, vault hall, entrance stairway |
-| Milestone 10 | Egyptian tomb (corridor, pit trap, burial chamber); the ship and the treasure are done |
+| Milestone 10 | Nothing: the tomb, the ship and the treasure are done, ghost towns use the village's houses |
 | Milestone 11 | Abandoned castle |
 | Milestone 12 | Demon market town buildings, citadel, the hell side of the well |
 
@@ -572,10 +587,10 @@ until after the break. Realistic animals, no monsters, so the overworld stays re
 
   | Trade | Roof | Buys and sells | Only sells |
   |---|---|---|---|
-  | Smith | red | the metals, diamonds, emeralds | iron pickaxe and axe (24), steel pickaxe (36) |
-  | Farmer | yellow | wheat, carrots, potatoes, apples (1 / 2), bread (2 / 5), cooked beef (2 / 6) | wheat seeds (1), oak saplings (3) |
-  | Hunter | green | fur (4 / 9), tusks (5 / 11), leather (2 / 5), feathers (1 / 3), sulphur (2 / 5) | arrows (2), bows (14), crossbows (30) |
-  | Builder | blue | fossil bones (1 / 2), white cloth (1 / 4) | glass (2), bricks and roof tiles (3), marble (4), lanterns (8), obsidian (12), bells (32) |
+  | Smith | blue and white | the metals, diamonds, emeralds | iron pickaxe and axe (24), steel pickaxe (36) |
+  | Farmer | green and white | wheat, carrots, potatoes, apples (1 / 2), bread (2 / 5), cooked beef (2 / 6) | wheat seeds (1), oak saplings (3) |
+  | Hunter | red and white | fur (4 / 9), tusks (5 / 11), leather (2 / 5), feathers (1 / 3), sulphur (2 / 5) | arrows (2), bows (14), crossbows (30) |
+  | Builder | yellow and red | fossil bones (1 / 2), white cloth (1 / 4) | glass (2), bricks and roof tiles (3), marble (4), lanterns (8), obsidian (12), bells (32) |
 
   **What grows again they buy only a little of:** 8 a day of each kind from each player, 4 of bread and beef; leather, feathers and cloth count too. The next
   morning they take more. So nobody gets rich from a field; metals, jewels, fur, tusks and fossils have no limit.

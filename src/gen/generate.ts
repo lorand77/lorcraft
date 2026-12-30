@@ -7,7 +7,8 @@ import { Sites, type Site } from './sites.ts';
 import { cellNamed as c, drawFossil, drawGeode, drawMeteorite, drawMine, type Pen } from './structures.ts';
 import { drawTree, LEAF, LOG } from './trees.ts';
 import { BIG, CITY, CITY_DESIGNS, drawCity, inCity } from './city.ts';
-import { drawVillage, forgetTurned, inVillages, noBuildings, VILLAGE_DESIGNS, type Buildings } from './village.ts';
+import { drawVillage, forgetTurned, inVillages, noBuildings, TRADE_STALLS, VILLAGE_DESIGNS, type Buildings } from './village.ts';
+import { drawTomb, inTomb, planTombs, TOMBS, TOMB_DESIGNS, tombCell, type Tomb } from './tombs.ts';
 import { drawShip, drawTreasure, inWreck, SHIP, SHIP_DESIGNS, TREASURE_DESIGNS } from './wreck.ts';
 
 const STONE = c('stone'), GRANITE = c('granite'), LIMESTONE = c('limestone'), BASALT = c('basalt'), DEEP = c('deep_rock');
@@ -41,9 +42,9 @@ function isCave(a: number, b: number, hall: number, depth: number, y: number, do
 }
 
 /** The saved designs that structures are built from. Everything else in designs/ stays out of the world. */
-export const inWorld = (name: string, site: string): boolean => inVillages(name, site) || inCity(name, site) || inWreck(name, site);
+export const inWorld = (name: string, site: string): boolean => inVillages(name, site) || inCity(name, site) || inWreck(name, site) || inTomb(name, site);
 /** The names of all of them: a world without one never gets it. */
-export const WORLD_DESIGNS = [...VILLAGE_DESIGNS, ...CITY_DESIGNS, ...SHIP_DESIGNS, ...TREASURE_DESIGNS];
+export const WORLD_DESIGNS = [...VILLAGE_DESIGNS, ...TRADE_STALLS, ...CITY_DESIGNS, ...SHIP_DESIGNS, ...TREASURE_DESIGNS, ...TOMB_DESIGNS];
 
 export interface Column { cells: Uint16Array }
 const H = MAX_Y - MIN_Y;
@@ -54,10 +55,10 @@ export class WorldMaker {
   buildings: Buildings = noBuildings();
   private readonly o = spot();
   constructor(seed: number) { this.seed = seed; this.land = new Land(seed); this.sites = new Sites(this.land); }
-  /** Saved designs for the villages (houses, churches, wells, stalls) the lost cities (pyramids), wrecks and treasure. */
+  /** Saved designs for the villages (houses, churches, wells, stalls) the lost cities (pyramids), wrecks, treasure and tombs. */
   setHouses(d: Design[]): void {
     const fit = (site: string, n: number): Design[] => d.filter(q => q.site === site && q.w <= n && q.l <= n && q.h > 1);
-    this.buildings = { house: fit('house', 9), church: d.filter(q => q.site === 'church' && q.h > 1 && fitsSite('church', q.w, q.h, q.l)), well: fit('well', 5), stall: fit('stall', 3), pyramid: fit('city', BIG), ship: d.filter(q => q.site === 'shipwreck' && q.h > 1 && fitsSite('shipwreck', q.w, q.h, q.l)), treasure: fit('treasure', 3) }; forgetTurned();
+    this.buildings = { house: fit('house', 9), church: d.filter(q => q.site === 'church' && q.h > 1 && fitsSite('church', q.w, q.h, q.l)), well: fit('well', 5), stall: fit('stall', 3), pyramid: fit('city', BIG), ship: d.filter(q => q.site === 'shipwreck' && q.h > 1 && fitsSite('shipwreck', q.w, q.h, q.l)), treasure: fit('treasure', 3), tomb: d.filter(q => q.site === 'tomb' && q.h > 1 && fitsSite('tomb', q.w, q.h, q.l)) }; forgetTurned(); this.valleys.clear();
   }
 
   /** Sites that change the ground or keep trees away, near a rectangle. */
@@ -78,6 +79,19 @@ export class WorldMaker {
       else if (d < s.r + 34) h = mix(h, s.y + 0.5, smooth(s.r + 34, s.r - 8, d));
     }
     return h;
+  }
+  private readonly valleys = new Map<number, Tomb[]>();
+  /** The tombs of a valley, in the cliffs as they are after everything else has shaped the land. */
+  tombs(s: Site): Tomb[] {
+    let l = this.valleys.get(s.seed); if (l) return l;
+    const near = this.shapers(s.x - TOMBS, s.z - TOMBS, s.x + TOMBS, s.z + TOMBS);
+    l = planTombs(s, this.buildings.tomb, (x, z) => Math.floor(this.height(x, z, near)), (x, z, far) => near.some(q => { const r = q.r + 34 + far; return (q.x - x) * (q.x - x) + (q.z - z) * (q.z - z) < r * r; }) || this.sites.openMine(x, z, far + 6) !== null, (x, z) => this.entrance(x, z) > 0.3);
+    if (this.valleys.size > 200) this.valleys.clear(); this.valleys.set(s.seed, l); return l;
+  }
+  /** What a tomb has at this place: its own block, and how far below its floor. */
+  tombAt(x: number, y: number, z: number): { cell: number; deep: number } | null {
+    for (const s of this.sites.near('tombs', x - TOMBS, z - TOMBS, x + TOMBS, z + TOMBS)) for (const t of this.tombs(s)) { const c = tombCell(t, x, y, z); if (c) return c; }
+    return null;
   }
   /** The highest ground block of a place (for standing on it). */
   ground(x: number, z: number): number { return Math.floor(this.height(x, z, this.shapers(x, z, x, z))); }
@@ -161,6 +175,7 @@ export class WorldMaker {
     for (const s of near('treasure', 3)) drawTreasure(pen, s, this.buildings.treasure, this.ground(s.x, s.z));
     this.trees(pen, shapers);
     this.plants(x0, z0, T, biome, shapers);
+    for (const s of near('tombs', TOMBS)) for (const t of this.tombs(s)) drawTomb(pen, t, (x, z) => T(x - x0, z - z0));
     for (const s of shapers) if (s.kind === 'village') drawVillage(pen, s, this.buildings); else if (s.kind === 'city') drawCity(pen, s, this.buildings.pyramid);
 
     let end = all.length;

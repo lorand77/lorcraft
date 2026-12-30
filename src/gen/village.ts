@@ -26,14 +26,16 @@ const CHURCH = -27;
 const VILLAGE_SITES = ['house', 'church', 'well', 'stall'];
 /** The saved designs that villages are built from, by name (the owner, 2026-12-28). Everything else in designs/ stays out of the world. */
 export const VILLAGE_DESIGNS = ['long-house', 'square-house', 'churchwithbell', 'well'];
-/** Market stalls, if somebody designs them: 'stall' for every trade, or one named after a trade for that one. Without them the code builds simple ones. */
-export const STALL_DESIGNS = ['stall', 'stall-smith', 'stall-farmer', 'stall-hunter', 'stall-builder'];
+/** The owner's market stalls, each named after its trade (2026-12-30). */
+export const TRADE_STALLS: Trade[] = ['smith', 'farmer', 'hunter', 'builder'];
+/** 'stall' would do for every trade without its own ('stall-smith' works too). Without any the code builds simple ones. */
+export const STALL_DESIGNS = ['stall', ...TRADE_STALLS, ...TRADE_STALLS.map(t => `stall-${t}`)];
 export const inVillages = (name: string, site: string): boolean => site === 'stall' ? STALL_DESIGNS.includes(name) : VILLAGE_DESIGNS.includes(name) && VILLAGE_SITES.includes(site);
-export interface Buildings { house: Design[]; church: Design[]; well: Design[]; stall: Design[]; pyramid: Design[]; ship: Design[]; treasure: Design[] }
-export const noBuildings = (): Buildings => ({ house: [], church: [], well: [], stall: [], pyramid: [], ship: [], treasure: [] });
-/** The design named after a trade ('stall-smith') is for that trade only; the one called 'stall' is for all the others. */
+export interface Buildings { house: Design[]; church: Design[]; well: Design[]; stall: Design[]; pyramid: Design[]; ship: Design[]; treasure: Design[]; tomb: Design[] }
+export const noBuildings = (): Buildings => ({ house: [], church: [], well: [], stall: [], pyramid: [], ship: [], treasure: [], tomb: [] });
+/** The design named after a trade is for that trade only; the one called 'stall' is for all the others. */
 function ownStall(l: Design[], of: Trade, q: { d: Design | null; pick: number }): { d: Design | null; pick: number } {
-  const own = l.findIndex(d => d.name === `stall-${of}`), any = l.filter(d => !d.name.startsWith('stall-')); if (own >= 0) return { d: l[own], pick: own };
+  const own = l.findIndex(d => d.name === of || d.name === `stall-${of}`), any = l.filter(d => d.name === 'stall'); if (own >= 0) return { d: l[own], pick: own };
   const d = any[q.pick % Math.max(1, any.length)] ?? null; return { d, pick: d ? l.indexOf(d) : 0 };
 }
 interface Lot { d: Design | null; pick: number; x: number; z: number; front: number }
@@ -55,8 +57,15 @@ export const START_Z = 10;
 
 const turned = new Map<string, Design>();
 export const forgetTurned = (): void => turned.clear();
+/** A stall is open towards the square: there you see its trader, and nothing is in the way of a click. */
+function openSide(d: Design): number {
+  const a = d.w >> 1, b = d.l >> 1, free = (x: number, z: number): boolean => [0, 1].every(y => d.h > y && d.cells[x + z * d.w + y * d.w * d.l] === AIR);
+  const l = [[a, 0], [d.w - 1, b], [a, d.l - 1], [0, b]].map(([x, z]) => free(x, z)); return l[2] || !l.includes(true) ? 2 : l.indexOf(true);
+}
+/** With nothing in the middle of its lowest layer a stall has no floor of its own: then it stands on the ground, not in it. */
+const lift = (d: Design): number => d.cells[(d.w >> 1) + (d.l >> 1) * d.w] === AIR ? 1 : 0;
 function build(p: Pen, s: Site, kind: string, l: Lot, away: number): void {
-  const turn = (l.front - frontOf(l.d!)) & 3, key = `${kind}|${l.pick}|${turn}`;
+  const turn = (l.front - (kind === 'stall' ? openSide(l.d!) : frontOf(l.d!))) & 3, key = `${kind}|${l.pick}|${turn}`;
   let d = turned.get(key); if (!d) turned.set(key, d = rotateDesign(l.d!, turn));
   stamp(p, d, s.x + l.x - (d.w >> 1), s.y + away, s.z + l.z - (d.l >> 1));
 }
@@ -80,7 +89,7 @@ export function drawVillage(p: Pen, s: Site, b: Buildings): void {
     }
   }
   for (const [i, l] of v.stalls.entries()) {
-    if (l.d) { build(p, s, 'stall', l, 0); continue; }
+    if (l.d) { build(p, s, 'stall', l, lift(l.d)); continue; }
     const f = DZ[l.front], colour = CLOTHS[tradeOf(s.seed, i)];
     for (const a of [-1, 1]) for (const d of [-1, 1]) { put(l.x + a, 1, l.z + d, FENCE); put(l.x + a, 2, l.z + d, FENCE); }
     for (let a = -1; a <= 1; a++) { for (let d = -1; d <= 1; d++) put(l.x + a, 3, l.z + d, a ? colour : WHITE); if (!a) put(l.x, 1, l.z + f, COUNTER); }
