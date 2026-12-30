@@ -1,15 +1,16 @@
 // The player's body: walking, jumping, swimming, climbing, flying, and bumping into block shapes.
 // Fixed 60 steps a second; no drawing or browser code, so the server can run the same thing later.
-import { defOf, DX, DZ, idOf, prop } from '../world/blocks.ts';
+import { defOf, prop } from '../world/blocks.ts';
 import { LIQUID_HIGH, solidBoxesOf } from '../world/shapes.ts';
 import type { World } from '../world/world.ts';
+import { current, DRIFT } from './current.ts';
 
 export const DT = 1 / 60;
 export const TUNE = {
   half: 0.3, tall: 1.8, eye: 1.62, sneakEye: 1.42,
   gravity: 32, jump: 9.2, walk: 4.3, sprint: 5.8, sneak: 1.5, guard: 1.5,
   fly: 11, flyFast: 24, step: 0.6,
-  swim: 2.4, climb: 2.6, drift: 1.3, /** So much of your speed is left in a cobweb. */ web: 0.18,
+  swim: 2.4, climb: 2.6, /** So much of your speed is left in a cobweb. */ web: 0.18,
   groundGrip: 16, airGrip: 5, flyGrip: 9,          // how fast the speed follows the keys
 };
 export interface Intent { forward: number; side: number; jump: boolean; down: boolean; sprint: boolean; yaw: number; /** Jump by itself against a block (phones). */ hop?: boolean }
@@ -21,6 +22,7 @@ export class Player {
   px = 0.5; py = 64; pz = 0.5;                      // one step earlier, for smooth drawing
   vx = 0; vy = 0; vz = 0;
   onGround = false; flying = false; sneaking = false; /** Behind a shield: slower. */ guarding = false; inWater = false; eyesInWater = false; onLadder = false; /** In a cobweb: hardly gets anywhere, and falls slowly. */ inWeb = false;
+  /** Animals that stand where you are push you: blocks a second. */ shoveX = 0; shoveZ = 0;
   /** Left-over height after walking up a step; the camera catches up smoothly. */
   lift = 0;
   private readonly solids: Solid[] = [];
@@ -90,13 +92,7 @@ export class Player {
     const top = this.flying ? (i.sprint ? T.flyFast : T.fly) : this.sneaking ? T.sneak : this.guarding ? T.guard : (i.sprint && i.forward > 0 ? T.sprint : T.walk) * (this.inWater ? 0.55 : 1) * (this.inWeb ? T.web : 1);
     const sin = Math.sin(i.yaw), cos = Math.cos(i.yaw), grip = this.flying ? T.flyGrip : this.onGround || this.inWater || this.onLadder ? T.groundGrip : T.airGrip;
     const k = 1 - Math.exp(-grip * DT);
-    let pushX = 0, pushZ = 0;                                                    // running water and lava take you along
-    const run = cell(this.y + 0.1), low = defOf(run).kind === 'liquid' && !this.flying ? prop(run, 'level') : 0;
-    if (low) for (let q = 0; q < 4; q++) {
-      const c = w.get(bx + DX[q], Math.floor(this.y + 0.1), bz + DZ[q]), l = idOf(c) === idOf(run) ? prop(c, 'level') & 7 : c === 0 ? 8 : -1;
-      if (l >= 0) { pushX += DX[q] * (l - (low & 7)); pushZ += DZ[q] * (l - (low & 7)); }
-    }
-    const push = Math.hypot(pushX, pushZ); if (push) { pushX *= T.drift / push; pushZ *= T.drift / push; }
+    const run = this.flying ? [0, 0] : current(w, bx, Math.floor(this.y + 0.1), bz), pushX = run[0] * DRIFT + this.shoveX, pushZ = run[1] * DRIFT + this.shoveZ;       // running water and lava take you along
     this.vx += ((sin * f + cos * s) * top + pushX - this.vx) * k;
     this.vz += ((-cos * f + sin * s) * top + pushZ - this.vz) * k;
 

@@ -34,6 +34,7 @@ A browser block-building game for three friends: TypeScript + Vite and our own W
 - Only erasable TypeScript (no enum, no constructor parameter properties); imports name the real `.ts` file.
 - Block ids follow the list in `src/world/blocks.ts`. Once a real world is stored, only add at the end.
 - `boxesOf` in `src/world/shapes.ts` is for walking and aiming, `drawnBoxes` is what is seen (finer for chain and pot). Coloured glass is drawn in the see-through pass, with water.
+- Marble is one picture of 4 x 4 blocks; the mesher takes the piece for each place (`MARBLE`). For another such stone do the same, but count the pictures: 32 are left.
 - Shiny blocks are made with `polished` or `ore` in `src/render/textures.ts`; in a shader never ask for `dFdx`/`fwidth` inside an `if`.
 - What stores like a crate goes into `holds` in `server/survival.ts` (crate, barrel, chest).
 - Textures are drawn by `src/render/textures.ts` (style E). No image from Minecraft, ever. Two piles, one for blocks and one for
@@ -52,7 +53,8 @@ A browser block-building game for three friends: TypeScript + Vite and our own W
   ignores answers with an older `n`.
 - Water and lava (`src/sim/flow.ts`) run only in survival, only on the server and only next to changed blocks. In `server/survival.ts` change blocks with
   `this.commit`, never `host.commit`: it wakes the water. State `level` 0 is a spring; anything that asks "is this water" compares `idOf(cell)`.
-- Sand, gravel and leaves (`src/sim/falling.ts`) go the same way: `commit` wakes them. Leaves put down by hand have state `placed`; a design's or the
+- Sand, gravel and leaves (`src/sim/falling.ts`) go the same way: `commit` wakes them. Sand in the air is no block but a `Grain`; the browser is told where it began and draws the same
+  fall (`fallen`). It is saved together with the blocks, or a crash would lose or double it. Leaves put down by hand have state `placed`; a design's or the
   world's own have not.
 - Fields, crops, saplings and reeds are `things` in `server/survival.ts` with the time of their next step: they grow without anybody near. A crop that a design or the
   world put there is ripe and has none.
@@ -113,7 +115,7 @@ src/sim/      player.ts (walk, jump, swim, climb, fly; 60 steps a second), items
               trade.ts (what each stall buys and sells), talk.ts (what villagers say), ground.ts (what ground is below something),
               bag.ts (every move in the bag), animals.ts (kinds, what they eat, and what makes some of them dangerous),
               arrow.ts (how arrows fly, what weapons do to people), armour.ts (what armour and shields stop, how armour wears),
-              flow.ts (running water and lava), falling.ts (sand, gravel, leaves without a tree)
+              flow.ts (running water and lava), current.ts (what running water takes along), falling.ts (sand, gravel, leaves without a tree)
 src/render/   textures.ts, mesher.ts (visible faces per 16x16x16 section), renderer.ts (WebGL2), math.ts
               people.ts (players, villagers, animals), itemMesh.ts (things in the hand and on the ground), sky.ts (day and night)
 src/input/    controls.ts (keyboard, mouse), touch.ts (phones)

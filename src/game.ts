@@ -424,7 +424,7 @@ export class Game {
     this.renderer.under = p.eyesInWater; this.renderer.draw(cam, this.view, at ? { view: this.held!.view, at, bad } : null, boxes, L ? people.concat(L.people) : people, L?.extras ?? null);
     this.labels.show(L ? names.concat(L.labels) : names, cam);
 
-    this.ui.setWater(p.eyesInWater);
+    this.ui.setWater(p.eyesInWater, this.life?.buried);
     this.ui.setInfo(this.phone ? `${Math.floor(p.x)} ${Math.floor(p.y + 1e-6)} ${Math.floor(p.z)}  ${FACINGS[facingOf(this.controls.yaw)]}  ${this.life ? `${this.life.time}  ` : ''}${this.where(p.x, p.z, t)}${Math.round(this.fps)} fps` : `X ${Math.floor(p.x)}  Y ${Math.floor(p.y + 1e-6)}  Z ${Math.floor(p.z)}   ${FACINGS[facingOf(this.controls.yaw)]}   ${this.life ? this.life.time : p.flying ? 'flying' : 'walking'}   ${this.where(p.x, p.z, t)}${Math.round(this.fps)} fps`);
     const b = this.corners.length === 2 ? boxOf(this.corners[0], this.corners[1]) : null;
     this.ui.setHint(this.phone ? this.held ? `${this.held.design.name}: look where it should stand` : this.corners.length === 1 ? 'First corner marked. Look at the opposite corner and tap Mark.' : b ? `Marked ${b.w} × ${b.l}, ${b.h} high · Bigger and Smaller move the white side · Designs saves it · Mark removes it` : '' : this.held ? `${this.held.design.name}: left click places it · R turns · wheel up or down · right click puts it away`

@@ -11,9 +11,10 @@ import { shieldAt, stops, through, wearArmour, wornOf } from '../src/sim/armour.
 import { Bag, CRATE_SIZE, OFF, validOp } from '../src/sim/bag.ts';
 import { cleanStack, digTime, dropsOf, FIRE, FUEL, hasRoom, itemOf, labelOf, melts, OVEN_SIZE, READY, SMELT_SECONDS, type Oven, type Slot, type Stack } from '../src/sim/items.ts';
 import { learn, trade } from '../src/sim/trade.ts';
+import { current, DRIFT } from '../src/sim/current.ts';
 import { Falling, isLoose } from '../src/sim/falling.ts';
 import { Flow, LAVA, WATER } from '../src/sim/flow.ts';
-import { AIR, blockId, defOf, idOf, isCrop, isFarmland, OPAQUE, POTTED, prop, RIPE, withProp } from '../src/world/blocks.ts';
+import { AIR, blockId, defOf, DX, DZ, idOf, isCrop, isFarmland, OPAQUE, POTTED, prop, RIPE, withProp } from '../src/world/blocks.ts';
 import { breakEdits, bucketEdits, BUCKETS, hoeEdits, placeEdits, useEdits } from '../src/world/placement.ts';
 import { GLOW, STOPS } from '../src/world/light.ts';
 import type { Hit } from '../src/world/raycast.ts';
@@ -36,8 +37,8 @@ export interface Host {
 }
 export interface Rules { /** What happens to your things when you die. */ death: 'grave' | 'keep'; /** Test commands in the chat, for whoever runs the server. */ test: boolean; /** Where players may hurt each other, until whoever runs the server chooses something else in the settings. */ pvp?: Pvp }
 type Thing = { k: 'crate'; s: Slot[] } | ({ k: 'furnace' } & Oven) | { k: 'grave'; name: string; s: Stack[] } | { k: 'bush'; t: number } | { k: 'reeds'; t: number } | { k: 'crop'; t: number } | { k: 'field'; t: number; /** How often it was found dry. */ dry: number } | { k: 'sapling'; t: number; /** For tests: always this same tree. */ as?: number };
-export interface Body { /** What is in the hand, what the arm does, and how the others last saw all of it; what is left of a blow after rounding. */ slot: number; does: Does; looks: string; rest: number; /** When the shield went up, and until when an axe keeps it down. */ up: number; down: number; /** What they have had before: traders sell them only that. */ known: Set<string>; /** What they sold today, and which day that is. */ sold: Map<string, number>; soldOn: number; /** What villages hold against this player (sim/trade.ts), and what they were last told about it. */ anger: Map<number, { v: number; at: number }>; mood: string; /** Nothing hurts them until then, and when they last shot. */ safe: number; shot: number; id: number; name: string; admin: boolean; bag: Bag; n: number; me: Health; bed: [number, number, number] | null; dug: number; ate: number; hits: number; heal: number; tired: number; moved: number; wet: number; burn: number; open: string | null; dirty: boolean; mobs: Map<number, number>; things: Set<number>; fires: Set<string>; talk: number; /** Told that the bag is full: when, and for which things on the ground. */ full: number; told: Set<number> }
-interface Lying { id: number; x: number; y: number; z: number; /** The height it fell from, and when. */ from: number; born: number; s: Stack; until: number; not: number; free: number }
+export interface Body { /** What is in the hand, what the arm does, and how the others last saw all of it; what is left of a blow after rounding. */ slot: number; does: Does; looks: string; rest: number; /** When the shield went up, and until when an axe keeps it down. */ up: number; down: number; /** What they have had before: traders sell them only that. */ known: Set<string>; /** What they sold today, and which day that is. */ sold: Map<string, number>; soldOn: number; /** What villages hold against this player (sim/trade.ts), and what they were last told about it. */ anger: Map<number, { v: number; at: number }>; mood: string; /** Nothing hurts them until then, and when they last shot. */ safe: number; shot: number; id: number; name: string; admin: boolean; bag: Bag; n: number; me: Health; bed: [number, number, number] | null; dug: number; ate: number; hits: number; heal: number; tired: number; moved: number; wet: number; burn: number; /** Seconds with the head in sand. */ buried: number; open: string | null; dirty: boolean; mobs: Map<number, number>; things: Map<number, number>; fires: Set<string>; talk: number; /** Told that the bag is full: when, and for which things on the ground. */ full: number; told: Set<number> }
+interface Lying { id: number; x: number; y: number; z: number; /** The height it fell from, and when. */ from: number; born: number; s: Stack; until: number; not: number; free: number; /** Goes up when water moves it. */ seen: number }
 
 const key = (x: number, y: number, z: number): string => `${x},${y},${z}`;
 const REACH = 8, SEE = 72;
@@ -46,6 +47,8 @@ const PICK = 2;
 /** Blocks that keep things: a crate, a barrel or a chest. */
 const holds = (id: number): boolean => id === CRATE || id === BARREL || id === CHEST;
 const CRATE = blockId('crate'), BARREL = blockId('barrel'), CHEST = blockId('chest'), POT = blockId('flower_pot'), BENCH = blockId('workbench'), FURNACE = blockId('furnace'), BED = blockId('bed'), BUSH = blockId('berry_bush'), BARE = blockId('bare_bush'), GRAVE = blockId('grave'), CACTUS = blockId('cactus'), REEDS = blockId('reeds'), DIRT = blockId('dirt'), FARMLAND = blockId('farmland'), WET = blockId('wet_farmland');
+/** Hay takes away four fifths of a fall. */
+const HAY = blockId('hay_bale'), SOFT = .2;
 const SAPLINGS = new Map(WOODS.map(w => [blockId(`${w}_sapling`), w]));
 /** A sapling takes half a day to a whole day (10 to 20 minutes of play). */
 /** Reeds grow one block in 10 to 20 minutes, up to three high. */
@@ -90,7 +93,7 @@ export class Survival {
     let b = this.bodies.get(id);
     if (!b) {
       const v = (life ? JSON.parse(life) : {}) as { me?: Health; bag?: unknown; bed?: [number, number, number] | null; anger?: [number, { v: number; at: number }][]; known?: string[]; sold?: [string, number][]; soldOn?: number };
-      b = { slot: 0, does: 0, looks: '', rest: 0, up: 0, down: 0, anger: new Map(v.anger ?? []), known: new Set(v.known ?? []), sold: new Map(v.sold ?? []), soldOn: v.soldOn ?? -1, mood: '', safe: 0, shot: 0, id, name, admin, bag: Bag.from(v.bag), n: 0, me: { hp: FULL, food: FULL, air: 15, dead: null, ...v.me, asleep: false }, bed: v.bed ?? null, dug: 0, ate: 0, hits: 0, heal: 0, tired: 0, moved: 0, wet: 0, burn: 0, open: null, dirty: !life, mobs: new Map(), things: new Set(), fires: new Set(), talk: 5, full: -99, told: new Set() };
+      b = { slot: 0, does: 0, looks: '', rest: 0, up: 0, down: 0, anger: new Map(v.anger ?? []), known: new Set(v.known ?? []), sold: new Map(v.sold ?? []), soldOn: v.soldOn ?? -1, mood: '', safe: 0, shot: 0, id, name, admin, bag: Bag.from(v.bag), n: 0, me: { hp: FULL, food: FULL, air: 15, dead: null, ...v.me, asleep: false }, bed: v.bed ?? null, dug: 0, ate: 0, hits: 0, heal: 0, tired: 0, moved: 0, wet: 0, burn: 0, buried: 0, open: null, dirty: !life, mobs: new Map(), things: new Map(), fires: new Set(), talk: 5, full: -99, told: new Set() };
       this.bodies.set(id, b);
     }
     this.shut(b); b.n = 0; b.mobs.clear(); b.things.clear(); b.fires.clear(); b.safe = Math.max(b.safe, seconds() + SAFE_JOIN); const moods = this.fight.moods(b); b.mood = JSON.stringify(moods); if (learn(b.known, b.bag)) b.dirty = true;
@@ -131,7 +134,7 @@ export class Survival {
     else if (m.t === 'feed') this.feed(b, m.id, hand(m.slot));
     else if (m.t === 'hit') this.fight.hit(b, m, slot(m.slot));
     else if (m.t === 'shoot') return this.fight.shoot(b, m, slot(m.slot));
-    else if (m.t === 'fall') { const n = Math.floor(Number(m.h) - 3); if (n > 0 && Number.isFinite(n)) this.hurt(b, Math.min(n, 60), 'fell from a high place'); }
+    else if (m.t === 'fall') { const n = Math.floor((Number(m.h) - 3) * (this.onHay(b) ? SOFT : 1)); if (n > 0 && Number.isFinite(n)) this.hurt(b, Math.min(n, 60), 'fell from a high place'); }
     else if (m.t === 'up') this.wake(b);
     else return false;
     return true;
@@ -147,15 +150,16 @@ export class Survival {
     if (this.commit(0, 0, l.flatMap(q => [q.x, q.y, q.z, q.from, q.to]), false)) return;
     for (const q of l) if (q.from !== AIR && defOf(q.from).kind !== 'liquid') for (const s of dropsOf(q.from, null, Math.random)) this.pop(q.x, q.y, q.z, s);        // washed away
   }
+  /** Sand and gravel in the air. One that comes down on a torch or a slab breaks, and lies there. */
+  private sand(dt: number): void {
+    const f = this.falling.step(dt); if (f.began.length || f.ended.length) { this.flew = true; this.host.tell({ t: 'sand', l: f.began.map(g => [g.id, g.x, g.y, g.z, g.cell]), gone: f.ended }); }
+    this.fall(f.edits); for (const [x, y, z, c] of f.broke) this.pop(x, y, z, [defOf(c).name, 1]);
+  }
+  /** Something began to fall or came down since the last save. */ private flew = false;
   /** Sand falls, or leaves go. What broke on the way lies on the ground; of the leaves only what else they give. */
   private fall(l: Edit[]): void {
     if (!l.length || this.commit(0, 0, l.flatMap(q => [q.x, q.y, q.z, q.from, q.to]), false)) return;
     for (const q of l) if (q.from !== AIR && !isLoose(q.from) && defOf(q.from).kind !== 'liquid') for (const s of dropsOf(q.from, null, Math.random)) if (!s[0].endsWith('_leaves')) this.pop(q.x, q.y, q.z, s);
-  }
-  /** Is somebody in this block? Sand never falls on people. */
-  private somebody(x: number, y: number, z: number): boolean {
-    for (const b of this.bodies.values()) { const p = this.host.place(b.id); if (p && !b.me.dead && Math.abs(p[0] - x - .5) < .85 && Math.abs(p[2] - z - .5) < .85 && p[1] < y + 1 && p[1] + 1.8 > y + .01) return true; }
-    return false;
   }
   /** Something comes out of a block that is gone, and lies on the ground. */
   private pop(x: number, y: number, z: number, s: Stack): void { this.drop(x + .3 + Math.random() * .4, y + .3, z + .3 + Math.random() * .4, s, 0, .3); }
@@ -364,12 +368,23 @@ export class Survival {
       this.sleepy = 0; if (n) for (const b of l) this.wake(b);
     }
   }
+  /** Did they come down on hay? Looks at the highest block under their feet; they may still be a little above it here. */
+  private onHay(b: Body): boolean {
+    const p = this.host.place(b.id); if (!p) return false; let top = -Infinity, hay = false;
+    for (const [a, c] of [[0, 0], [.29, .29], [-.29, .29], [.29, -.29], [-.29, -.29]]) {
+      const x = Math.floor(p[0] + a), z = Math.floor(p[2] + c), g = groundAt(this.world, p[0] + a, p[1] + .1, p[2] + c, 0, 12); if (g === null || g < top) continue;
+      const h = idOf(this.world.get(x, Math.floor(g - .01), z)) === HAY; hay = g > top ? h : hay || h; top = g;
+    }
+    return hay;
+  }
   private body(b: Body, dt: number, now: number): void {
     const p = this.host.place(b.id), m = b.me; if (!p || m.dead) return;
     const at = (u: number): number => idOf(this.world.get(Math.floor(p[0]), Math.floor(p[1] + u), Math.floor(p[2])));
     if (!this.world.inside(Math.floor(p[0]), Math.floor(p[1]), Math.floor(p[2]))) { if (p[1] < -64) this.hurt(b, 99, 'fell out of the world'); return; }
     if (at(0.1) === LAVA || at(1) === LAVA) { b.burn -= dt; if (b.burn <= 0) { b.burn = 0.5; this.hurt(b, 4, 'burned in lava'); if (m.dead) return; } } else b.burn = Math.max(0, b.burn - dt);
     if (b.burn <= 0 && [[.4, 0], [-.4, 0], [0, .4], [0, -.4]].some(([a, c]) => [0.2, 1.2].some(u => idOf(this.world.get(Math.floor(p[0] + a), Math.floor(p[1] + u), Math.floor(p[2] + c))) === CACTUS))) { b.burn = 0.8; this.strike(b, 1, 'was pricked by a cactus'); if (m.dead) return; }
+    const head = at(p[5] & 2 ? 1.42 : 1.62);
+    if (!m.asleep && isLoose(head)) { b.buried += dt; if (b.buried >= .5) { b.buried = 0; this.hurt(b, 1, `was smothered by ${defOf(head).label.toLowerCase()}`); if (m.dead) return; } } else b.buried = 0;
     if (defOf(at(1.6)).name === 'water') { b.wet += dt; if (b.wet >= 1) { b.wet = 0; if (m.air > 0) { m.air--; this.meTo(b); } else this.hurt(b, 2, 'drowned'); } } else if (m.air < 15) { m.air = 15; b.wet = 0; this.meTo(b); }
     if (now - b.moved < 10) { b.tired += dt; if (b.tired > 50) { b.tired = 0; if (m.food > 0) { m.food--; this.meTo(b); if (m.food === 4 || m.food === 0) this.say(b, m.food ? 'You are getting hungry' : 'You are hungry: you don\'t heal until you eat', !m.food); } } }
     if (m.hp < FULL && m.food > 0) { b.heal += dt; if (b.heal > 3) { b.heal = 0; m.hp++; b.tired += 12; this.meTo(b); } } else b.heal = 0;
@@ -381,7 +396,7 @@ export class Survival {
     const g = groundAt(this.world, x, y, z, 0, 400), at = Math.max(-63, g ?? -63), now = seconds();
     if (idOf(this.world.get(Math.floor(x), Math.floor(at + 0.01), Math.floor(z))) === LAVA) return;             // burned
     for (const o of this.ground.values()) if (o.s[0] === s[0] && s.length < 3 && o.s[1] + s[1] <= itemOf(s[0])!.max && Math.hypot(o.x - x, o.y - at, o.z - z) < 0.8) { this.ground.delete(o.id); s = [s[0], s[1] + o.s[1]]; }
-    const id = this.nextThing++; this.ground.set(id, { id, x, y: at, z, from: y, born: now, s, until: now + 900, not, free: now + wait });
+    const id = this.nextThing++; this.ground.set(id, { id, x, y: at, z, from: y, born: now, s, until: now + 900, not, free: now + wait, seen: 1 });
   }
   /** What lies around falls when its block is gone, comes out on top when somebody builds over it, and burns when lava comes. */
   private settle(): void {
@@ -390,6 +405,19 @@ export class Survival {
       if (idOf(this.world.get(x, y, z)) === LAVA) this.ground.delete(t.id);
       else if (g !== null && g < t.y - 0.1) { this.ground.delete(t.id); this.drop(t.x, t.y, t.z, t.s, 0, 0); }
       else if (g !== null && g > t.y + .05 && defOf(this.world.get(x, y, z)).kind !== 'liquid' && !solidAt(this.world, t.x, g + .1, t.z)) { this.ground.delete(t.id); this.drop(t.x, g + .02, t.z, t.s, 0, 0); }
+    }
+  }
+  /** Running water takes along what lies in it, and down where it falls. */
+  private drift(dt: number): void {
+    const w = this.world;
+    for (const t of this.ground.values()) {
+      const x = Math.floor(t.x), z = Math.floor(t.z), y = Math.floor(t.y + .05), c = w.get(x, y, z); if (idOf(c) !== WATER || !prop(c, 'level')) continue;
+      const falls = prop(c, 'level') === 8, below = w.get(x, y - 1, z), deep = (idOf(below) === WATER && (falls || prop(below, 'level') === 8)) || (falls && below === AIR), low = deep ? -Infinity : y + .55;
+      let [a, b] = deep ? [0, 0] : current(w, x, y, z), moved = false;
+      if (falls && !deep && !a && !b) for (let q = 0; q < 4; q++) { const i = q + t.id & 3; if (idOf(w.get(x + DX[i], y, z + DZ[i])) === WATER) { a = DX[i]; b = DZ[i]; break; } }     // under a fall it runs to all sides
+      if (t.y > low + .01) { t.y = Math.max(low, t.y - 3 * dt); moved = true; }
+      for (const [p, q] of [[a, 0], [0, b]]) if ((p || q) && !solidAt(w, t.x + p * DRIFT * dt + Math.sign(p) * .15, t.y + .1, t.z + q * DRIFT * dt + Math.sign(q) * .15)) { t.x += p * DRIFT * dt; t.z += q * DRIFT * dt; moved = true; }
+      if (moved) t.seen++;
     }
   }
   private pick(now: number): void {
@@ -418,8 +446,8 @@ export class Survival {
       for (const id of b.mobs.keys()) { const a = this.animals.all.get(id); if (!a || !close(a.x, a.z, SEE + 12)) { b.mobs.delete(id); gone.push(id); } }
       if (l.length || gone.length) this.host.send(b.id, { t: 'mobs', l, gone });
       const tl: Extract<ToBrowser, { t: 'things' }>['l'] = [], tg: number[] = [];
-      for (const t of this.ground.values()) if (!b.things.has(t.id) && close(t.x, t.z, 40)) { b.things.add(t.id); tl.push([t.id, r(t.x), r(t.y), r(t.z), t.s[0], t.s[1], seconds() - t.born < 1 ? r(t.from) : r(t.y)]); }
-      for (const id of b.things) { const t = this.ground.get(id); if (!t || !close(t.x, t.z, 48)) { b.things.delete(id); tg.push(id); } }
+      for (const t of this.ground.values()) if (b.things.get(t.id) !== t.seen && close(t.x, t.z, 40)) { b.things.set(t.id, t.seen); tl.push([t.id, r(t.x), r(t.y), r(t.z), t.s[0], t.s[1], seconds() - t.born < 1 ? r(t.from) : r(t.y)]); }
+      for (const id of b.things.keys()) { const t = this.ground.get(id); if (!t || !close(t.x, t.z, 48)) { b.things.delete(id); tg.push(id); } }
       if (tl.length || tg.length) this.host.send(b.id, { t: 'things', l: tl, gone: tg });
       for (const [k, t] of this.things) if (t.k === 'furnace') { const [x, , z] = k.split(',').map(Number), here = close(x, z, 24); if (here && !b.fires.has(k)) { b.fires.add(k); this.fireTo(b, k, t); } else if (!here && !close(x, z, 32)) b.fires.delete(k); }
     }
@@ -482,7 +510,7 @@ export class Survival {
     this.showLooks();
     if (n % 2 === 0) { this.pick(now); this.show(); this.night(dt * 2); }
     if (n % 2 === 0) this.run(WATER); if (n % 10 === 0) this.run(LAVA);
-    this.fall(this.falling.drop((x, y, z) => this.somebody(x, y, z))); if (n % 5 === 0) this.fall(this.falling.rot(this.time));
+    this.sand(dt); this.drift(dt); if (n % 5 === 0) this.fall(this.falling.rot(this.time));
     if (n % 5 === 0) for (const [k, t] of this.things) {
       if (t.k === 'furnace' && t.t && this.time >= t.t) {
         while (t.t && this.time >= t.t) { this.melt(t); t.t = this.works(t) ? t.t + SMELT_SECONDS : 0; }                             // more than one after a night was slept away
@@ -500,12 +528,13 @@ export class Survival {
   // ---------- keeping it ----------
   private saves = 0;
   /** Asked every second: is there anything to write? */
-  due(): boolean { this.saves++; return this.changed.size > 0 || [...this.bodies.values()].some(b => b.dirty) || (this.bodies.size > 0 && this.saves % 15 === 0); }
+  due(): boolean { this.saves++; return this.changed.size > 0 || this.flew || [...this.bodies.values()].some(b => b.dirty) || (this.bodies.size > 0 && this.saves % 15 === 0); }
   /** Called inside the server's save, together with the blocks. */
   write(all = false): void {
     for (const k of this.changed) { const [x, y, z] = k.split(',').map(Number), t = this.things.get(k); if (t) this.store.run('INSERT OR REPLACE INTO things VALUES (?, ?, ?, ?)', x, y, z, JSON.stringify(t)); else this.store.run('DELETE FROM things WHERE x = ? AND y = ? AND z = ?', x, y, z); }
     this.changed.clear();
     for (const b of this.bodies.values()) if (b.dirty) { b.dirty = false; this.store.run('UPDATE players SET life = ? WHERE id = ?', JSON.stringify({ me: b.me, bag: b.bag.s, bed: b.bed, anger: [...b.anger], known: [...b.known], sold: [...b.sold], soldOn: b.soldOn }), b.id); }
-    if (all || this.saves % 15 === 0) { this.animals.write(); this.store.setMeta('time', String(this.time)); this.store.setMeta('folk', JSON.stringify(this.fight.list())); this.store.setMeta('flow', JSON.stringify(this.flow.list())); this.store.setMeta('falling', JSON.stringify(this.falling.list())); this.store.setMeta('ground', JSON.stringify([...this.ground.values()].map(t => [t.x, t.y, t.z, t.s]))); }
+    if (all || this.flew || this.saves % 15 === 0) { this.flew = false; this.store.setMeta('falling', JSON.stringify(this.falling.list())); }                  // together with the blocks: a crash neither loses nor doubles sand
+    if (all || this.saves % 15 === 0) { this.animals.write(); this.store.setMeta('time', String(this.time)); this.store.setMeta('folk', JSON.stringify(this.fight.list())); this.store.setMeta('flow', JSON.stringify(this.flow.list())); this.store.setMeta('ground', JSON.stringify([...this.ground.values()].map(t => [t.x, t.y, t.z, t.s]))); }
   }
 }

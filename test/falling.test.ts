@@ -3,29 +3,38 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { drawTree, growEdits, LEAF, LOG, WOODS } from '../src/gen/trees.ts';
 import { Rng } from '../src/gen/noise.ts';
-import { Falling } from '../src/sim/falling.ts';
+import { fallen, Falling, type Fall } from '../src/sim/falling.ts';
 import { AIR, cellToText, defOf, idOf, prop, validCell } from '../src/world/blocks.ts';
 import { placeEdits } from '../src/world/placement.ts';
 import type { World } from '../src/world/world.ts';
 import { blockId, flat, put, textToCell } from './helpers.ts';
 
-const Y = 64, nobody: Parameters<Falling['drop']>[0] = () => false;
+const Y = 64;
 const change = (w: World, f: Falling, x: number, y: number, z: number, text: string): void => { const from = w.get(x, y, z); put(w, x, y, z, text); f.wake(x, y, z, from, 0); };
-const apply = (w: World, f: Falling, l: ReturnType<Falling['drop']>): void => { w.apply(l); for (const e of l) f.wake(e.x, e.y, e.z, e.from, 0); };
-const settle = (w: World, f: Falling, busy = nobody): number => { let n = 0; for (let l = f.drop(busy); l.length; l = f.drop(busy)) { apply(w, f, l); assert.ok(++n < 100); } return n; };
+const step = (w: World, f: Falling): Fall => { const l = f.step(.1); w.apply(l.edits); for (const e of l.edits) f.wake(e.x, e.y, e.z, e.from, 0); return l; };
+/** Until all lies still. How many steps that took, and what broke. */
+const settle = (w: World, f: Falling): { n: number; broke: Fall['broke'] } => { let n = 0; const broke: Fall['broke'] = []; while (f.busy) { broke.push(...step(w, f).broke); assert.ok(++n < 200); } return { n, broke }; };
 const is = (w: World, x: number, y: number, z: number): string => defOf(w.get(x, y, z)).name;
 
-test('a heap of sand falls together, block by block, with what stands on it; nothing is lost', () => {
+test('a heap of sand falls together, faster and faster, with what stands on it; nothing is lost', () => {
   const w = flat(), f = new Falling(w); put(w, 3, Y + 5, 3, 'stone'); for (const u of [6, 7, 8]) put(w, 3, Y + u, 3, u === 7 ? 'gravel' : 'sand'); put(w, 3, Y + 9, 3, 'torch'); put(w, 4, Y + 7, 3, 'torch[wall=west]');
-  assert.equal(settle(w, f), 0, 'it lies on stone'); change(w, f, 3, Y + 5, 3, 'air'); const l = f.drop(nobody); assert.deepEqual(l.filter(e => defOf(e.from).kind === 'torch').length, 2, 'the torches come off'); apply(w, f, l);
-  assert.deepEqual([5, 6, 7, 8].map(u => is(w, 3, Y + u, 3)), ['sand', 'gravel', 'sand', 'air']); assert.equal(settle(w, f), 5); assert.deepEqual([0, 1, 2, 3].map(u => is(w, 3, Y + u, 3)), ['sand', 'gravel', 'sand', 'air']); assert.equal(f.busy, false);
+  assert.equal(f.busy, false); change(w, f, 3, Y + 5, 3, 'air'); const l = step(w, f); assert.equal(l.edits.filter(e => defOf(e.from).kind === 'torch').length, 2, 'the torches come off');
+  assert.deepEqual(l.began.map(g => [g.y - Y, defOf(g.cell).name]), [[6, 'sand'], [7, 'gravel'], [8, 'sand']]); assert.deepEqual([6, 7, 8].map(u => is(w, 3, Y + u, 3)), ['air', 'air', 'air']);
+  const { n, broke } = settle(w, f); assert.ok(n >= 8 && n <= 12, `six blocks take a little less than a second: ${n}`); assert.equal(broke.length, 0); assert.deepEqual([0, 1, 2, 3].map(u => is(w, 3, Y + u, 3)), ['sand', 'gravel', 'sand', 'air']);
 });
-test('sand breaks plants, sinks in water, rests on torches and slabs, and waits above people', () => {
+test('sand breaks plants, sinks in water, and breaks on torches, slabs and carpets', () => {
   const w = flat(), f = new Falling(w); put(w, 0, Y, 0, 'red_flower'); change(w, f, 0, Y + 2, 0, 'sand'); settle(w, f); assert.equal(is(w, 0, Y, 0), 'sand');
   put(w, 2, Y, 0, 'water'); change(w, f, 2, Y + 1, 0, 'gravel'); settle(w, f); assert.equal(is(w, 2, Y, 0), 'gravel');
-  for (const [x, t] of [[4, 'torch'], [6, 'oak_slab']] as const) { put(w, x, Y, 0, t); change(w, f, x, Y + 3, 0, 'sand'); settle(w, f); assert.equal(is(w, x, Y + 1, 0), 'sand'); assert.equal(is(w, x, Y, 0), t); }
-  let here = true; const busy = (x: number, y: number): boolean => here && x === 8 && y <= Y + 1; change(w, f, 8, Y + 4, 0, 'sand'); settle(w, f, busy); assert.equal(is(w, 8, Y + 2, 0), 'sand'); assert.ok(f.busy); here = false; settle(w, f, busy); assert.equal(is(w, 8, Y, 0), 'sand');
-  put(w, 10, Y + 6, 0, 'sand'); assert.equal(settle(w, f), 0, 'nobody touched it'); const g = new Falling(w); change(w, f, 10, Y + 5, 0, 'dirt'); change(w, f, 10, Y + 5, 0, 'air'); g.load(JSON.parse(JSON.stringify(f.list())), 0); settle(w, g); assert.equal(is(w, 10, Y, 0), 'sand', 'also after a restart');
+  for (const [x, t] of [[4, 'torch'], [6, 'oak_slab'], [7, 'red_carpet'], [9, 'chest']] as const) { put(w, x, Y, 0, t); change(w, f, x, Y + 3, 0, 'sand'); const { broke } = settle(w, f); assert.deepEqual(broke.map(b => [b[0], b[1], defOf(b[3]).name]), [[x, Y, 'sand']], t); assert.equal(is(w, x, Y, 0), t); assert.equal(w.get(x, Y + 1, 0), AIR); }
+  put(w, 12, Y, 0, 'torch'); change(w, f, 12, Y + 1, 0, 'sand'); settle(w, f); assert.equal(is(w, 12, Y + 1, 0), 'sand', 'put on a torch it stays there');
+  put(w, 14, Y, 0, 'oak_fence'); change(w, f, 14, Y + 4, 0, 'sand'); settle(w, f); assert.equal(is(w, 14, Y + 1, 0), 'sand', 'on a fence it lies');
+});
+test('sand in the air: something in its way, a deep fall, and a restart', () => {
+  const w = flat(), f = new Falling(w); change(w, f, 0, Y + 9, 0, 'sand'); for (let k = 0; k < 6; k++) step(w, f); const g = [...f.air.values()][0], at = Math.floor(g.y - fallen(g.t)); put(w, 0, at, 0, 'stone'); settle(w, f); assert.equal(is(w, 0, at + 1, 0), 'sand', 'on top of what somebody built there');
+  put(w, 10, Y + 6, 0, 'sand'); assert.equal(f.busy, false, 'nobody touched it'); change(w, f, 10, Y + 5, 0, 'dirt'); change(w, f, 10, Y + 5, 0, 'air'); for (let k = 0; k < 4; k++) step(w, f); assert.equal(f.air.size, 1);
+  const h = new Falling(w); h.load(JSON.parse(JSON.stringify(f.list())), 0); settle(w, h); assert.equal(is(w, 10, Y, 0), 'sand', 'also after a restart');
+  const many = new Falling(w); for (let u = 2; u < 14; u++) { put(w, 20, Y + u * 2, 0, 'sand'); many.wake(20, Y + u * 2, 0, AIR, 0); } settle(w, many); assert.deepEqual(Array.from({ length: 13 }, (_, u) => is(w, 20, Y + u, 0)), [...Array(12).fill('sand'), 'air'], 'twelve, one above the other with gaps: twelve lie there');
+  assert.ok(Math.abs(fallen(2.5) - 50) < 1e-9 && fallen(3) - fallen(2.9) < 4.01);
 });
 test('a log holds every leaf of the trees we grow, and when the last log goes they all go', () => {
   for (const w of WOODS) for (let s = 1; s < 60; s++) {

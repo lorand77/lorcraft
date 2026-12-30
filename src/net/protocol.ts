@@ -6,7 +6,7 @@ import type { Mood } from '../sim/trade.ts';
 import type { DesignFile, Packed } from '../world/design.ts';
 
 /** Goes up when old browsers would no longer understand the server: they reload. */
-export const VERSION = 15;
+export const VERSION = 16;
 /** Most blocks one action may change (placing a big design). */
 export const MAX_EDIT = 20000;
 export const MAX_MESSAGE = 1 << 20;
@@ -79,7 +79,9 @@ export type ToBrowser =
   | { t: 'sleep'; n: number; of: number }
   /** Animals near you that moved, and the ones that are gone. hurt: 1 just hit, 2 growls, 4 young, 8 looks for another one; added up. */
   | { t: 'mobs'; l: [id: number, kind: number, x: number, y: number, z: number, yaw: number, hurt: number][]; gone: number[] }
-  /** Things lying on the ground near you. from: the height they just fell from. */
+  /** Sand and gravel in the air (sim/falling.ts): where they began to fall, and the ones that are down. */
+  | { t: 'sand'; l: [id: number, x: number, y: number, z: number, cell: number][]; gone: number[] }
+  /** Things lying on the ground near you, also again when water moved them. from: the height they just fell from. */
   | { t: 'things'; l: [id: number, x: number, y: number, z: number, item: string, n: number, from: number][]; gone: number[] }
   /** A furnace near you: its places (sim/items.ts), how many things the fire is still good for, and seconds until the next one is ready (0: no fire). */
   | { t: 'fire'; x: number; y: number; z: number; s: Slot[]; fuel: number; left: number }

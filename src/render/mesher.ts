@@ -7,7 +7,7 @@ import { BLOCKS, blockId, CROPS, defOf, idOf, isCrop, OPAQUE, POTTED, SIGNS } fr
 import { DAY, STOPS } from '../world/light.ts';
 import { boxesOf, drawnBoxes, LIQUID_HIGH, type Box } from '../world/shapes.ts';
 import { cellIndex, type World } from '../world/world.ts';
-import { layerOf } from './textures.ts';
+import { layerOf, WIDE } from './textures.ts';
 
 /** dark: a cave. No daylight reaches any of its faces. */
 export interface SectionMesh { solid: Uint32Array; blend: Uint32Array; dark: boolean }
@@ -42,6 +42,8 @@ const STEP = [1, -1, P * P, -P * P, P, -P];
 const LAYER = BLOCKS.map(b => b.name === 'air' ? [0, 0, 0] : [layerOf(b.top), layerOf(b.side), layerOf(b.bottom)]);
 const FIRE = layerOf('furnace_front'), FIRE_LIT = layerOf('furnace_lit'), CURVE = layerOf('rail_curve');
 const COFFIN_FOOT = layerOf('sarcophagus_foot');
+/** The 4 x 4 pieces of marble. */
+const MARBLE = Array.from({ length: WIDE * WIDE }, (_, k) => layerOf(k ? `marble_${k}` : 'marble'));
 const WEB = [[0, 0, 16, 16], [16, 16, 0, 0], [0, 16, 16, 0], [16, 0, 0, 16]];
 const BED_FOOT = layerOf('bed_foot'), BED_END = layerOf('bed_end');
 const PARTS = BLOCKS.map(b => b.parts?.map(t => t ? layerOf(t) : -1)), SIGN_LAYERS = SIGNS.map(s => layerOf(`sign_${s}`)), SIGN_WOOD = layerOf('oak_planks');
@@ -180,6 +182,7 @@ export function meshPadded(cells: Uint16Array, light: Uint8Array, sx: number, sy
         layer = axis === la ? layers[0] : layers[1];
         if (axis !== la && !(axis === 1 && la === 2)) spin = 1;
       }
+      if (layer === MARBLE[0]) layer = MARBLE[((axis === 1 ? (up ? wz : -1 - wz) : -1 - wy) & 3) * WIDE + ((axis === 1 ? wx : axis === 0 ? (up ? -1 - wz : wz) : up ? wx : -1 - wx) & 3)];
       for (let k = 0; k < 4; k++) {
         const c = CORNERS[d][k], q = [c[0] ? b[3] : b[0], c[1] ? b[4] : b[1], c[2] ? b[5] : b[2]]; if (slope && c[1]) q[1] = wave[c[0] + c[2] * 2];
         const eu = q[u] === 16 ? su : q[u] === 0 ? -su : 0, ev = q[v] === 16 ? sv : q[v] === 0 ? -sv : 0;

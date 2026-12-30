@@ -13,7 +13,7 @@ import { isShield, RAISE, shieldAt, stops, wornOf } from './sim/armour.ts';
 import { Bag, CRATE, HAND, OFF, PLACES, type Op } from './sim/bag.ts';
 import { talk } from './sim/talk.ts';
 import { trade, type Mood } from './sim/trade.ts';
-import { isLoose } from './sim/falling.ts';
+import { fallen, isLoose, stopsAt, type Grain } from './sim/falling.ts';
 import { digTime, FIRE, gives, itemOf, labelOf, MELT, MIX, READY, type Slot } from './sim/items.ts';
 import type { Intent } from './sim/player.ts';
 import { TUNE } from './sim/player.ts';
@@ -59,7 +59,7 @@ export class Life {
   /** Goes up with everything that changes the bag; an answer with an older number is out of date. */
   private n = 0;
   private clockAt: number; private clockWhen = performance.now();
-  private readonly mobs = new Map<number, Mob>(); private readonly things = new Map<number, Lying & { n: number; from: number; born: number }>(); private caught: (Lying & { when: number })[] = []; private readonly fires = new Map<string, Fired>(); /** The open furnace. */ private openAt = '';
+  private readonly mobs = new Map<number, Mob>(); private readonly things = new Map<number, Lying & { n: number; from: number; born: number; /** Water moves it: where from, and since when. */ was?: number[]; when: number }>(); /** Sand in the air; down: it lies there already, and is drawn until the new faces are ready. */ private readonly grains = new Map<number, Grain & { since: number; /** Where it is drawn now. */ now: number; down: number; /** Where it lies. */ end: number }>(); private caught: (Lying & { when: number })[] = []; private readonly fires = new Map<string, Fired>(); /** The open furnace. */ private openAt = '';
   private wasOpen = false; private askedUp = 0; private askedLife = 0; private named = false;
   // digging, building, eating
   private at = ''; private done = 0; private knock = 0; private rest = 0; private swing = 1; private eating = 0; private wait = 0; private told = 0;
@@ -115,7 +115,7 @@ export class Life {
   hear(m: ToBrowser): void {
     if (m.t === 'resume') {
       const l = m.life; if (!l) return;
-      this.n = 0; this.bag.s = l.s; this.bag.crate = null; this.bag.wide = false; this.me = l.me; this.setClock(l.clock); this.mobs.clear(); this.things.clear(); this.fires.clear(); this.arrows.clear(); this.pvp = l.pvp; this.folk(l); this.goods = new Set(l.goods); this.sold = new Map(l.sold); this.told2 = '';
+      this.n = 0; this.bag.s = l.s; this.bag.crate = null; this.bag.wide = false; this.me = l.me; this.setClock(l.clock); this.mobs.clear(); this.things.clear(); this.grains.clear(); this.fires.clear(); this.arrows.clear(); this.pvp = l.pvp; this.folk(l); this.goods = new Set(l.goods); this.sold = new Map(l.sold); this.told2 = '';
       this.wasOpen = false; if (this.g.ui.screen === 'bag' || this.g.ui.screen === 'trade') this.g.back();                      // the server has closed it too
       this.health(); this.redraw();
     } else if (m.t === 'bag') { if (m.n !== this.n) return; this.bag.s = m.s; this.bag.crate = m.crate; this.redraw(); }
@@ -137,8 +137,12 @@ export class Life {
       for (const id of m.gone) this.mobs.delete(id);
     } else if (m.t === 'things') {
       const p = this.g.player, now = performance.now();
-      for (const [id, x, y, z, item, n, from] of m.l) this.things.set(id, { item, x, y, z, yaw: 0, size: itemOf(item)?.tex ? 0.42 : 0.28, light: 1, n, from, born: now });
+      for (const [id, x, y, z, item, n, from] of m.l) { const o = this.things.get(id); if (o) { o.was = this.lies(o, now); o.when = now; o.x = x; o.y = y; o.z = z; } else this.things.set(id, { item, x, y, z, yaw: 0, size: itemOf(item)?.tex ? 0.42 : 0.28, light: 1, n, from, born: now, when: now }); }
       let near = false; for (const id of m.gone) { const t = this.things.get(id); if (t && Math.hypot(t.x - p.x, t.z - p.z) < 2.6 && Math.abs(t.y - p.y) < 3 && !m.l.some(q => q[4] === t.item)) { near = true; this.caught.push({ ...t, y: t.y + .24, when: now }); } this.things.delete(id); } if (near) this.sound('pick');
+    } else if (m.t === 'sand') {
+      const now = performance.now(); for (const [id, x, y, z, cell] of m.l) if (this.g.world.ready(x, z)) this.grains.set(id, { id, x, y, z, t: 0, cell, since: now, now: y, down: 0, end: 0 });
+      const tops = new Map<string, number>();                                                                       // this comes before the block that then lies there: what is under it now is what it lies on
+      for (const q of m.gone.map(id => this.grains.get(id)).filter(q => !!q).sort((a, b) => a.now - b.now)) { const k = `${q.x},${q.z}`; q.down = now; q.end = Math.ceil(Math.max(this.under(q, q.now - 60), tops.get(k) ?? -Infinity) - .01); tops.set(k, q.end + 1); }
     } else if (m.t === 'fire') { const k = `${m.x},${m.y},${m.z}`; if (m.fuel || m.s.some(s => s)) this.fires.set(k, { ...m, since: performance.now() }); else this.fires.delete(k); }
     else if (m.t === 'shot') { this.arrows.set(m.id, { f: m.f, since: performance.now(), at: null, t: 0, gone: performance.now() + 9000 }); this.sound('bow', ...(m.f.slice(0, 3) as [number, number, number])); }
     else if (m.t === 'stuck') { const a = this.arrows.get(m.id); if (!a) return; this.sound(m.block ? 'arrow' : 'hit', ...m.at); if (!m.block) { this.arrows.delete(m.id); return; } a.t = (performance.now() - a.since) / 1000; a.at = m.at; a.gone = performance.now() + 65000; }
@@ -166,7 +170,7 @@ export class Life {
   /** Blocks somebody else changed near you make a sound. */
   others(e: number[]): void {
     if (e.length > 12) return; const w = this.g.world;
-    for (let i = 0; i < e.length; i += 4) if (isLoose(e[i + 3]) && w.ready(e[i], e[i + 2]) && w.get(e[i], e[i + 1] - 1, e[i + 2]) === 0) return;              // still falling: it is heard when it lands
+    for (let i = 0; i < e.length; i += 4) if (e[i + 3] === 0) for (const q of this.grains.values()) if (q.x === e[i] && q.y === e[i + 1] && q.z === e[i + 2] && !q.down) return;              // begins to fall: it is heard when it lands
     for (let i = 0; i < e.length; i += 4) if (w.ready(e[i], e[i + 2])) { const was = w.get(e[i], e[i + 1], e[i + 2]); if (defOf(was).kind === 'liquid' || defOf(e[i + 3]).kind === 'liquid') continue; if (idOf(was) !== idOf(e[i + 3])) { this.sound(e[i + 3] ? 'put' : 'dig', e[i], e[i + 1], e[i + 2]); return; } } }
 
   // ---------- the bag ----------
@@ -393,6 +397,27 @@ export class Life {
     const f = Math.min(1, (now - m.when) / m.step), [a, b] = [m.from, m.to]; let turn = b[3] - a[3]; turn -= Math.round(turn / (2 * Math.PI)) * 2 * Math.PI;
     return [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f, a[3] + turn * f];
   }
+  /** Where something lies, also while water moves it. */
+  private lies(q: Lying & { was?: number[]; when: number }, now: number): number[] { const f = Math.min(1, (now - q.when) / 220), o = q.was ?? [q.x, q.y, q.z]; return [o[0] + (q.x - o[0]) * f, o[1] + (q.y - o[1]) * f, o[2] + (q.z - o[2]) * f]; }
+  /** What a falling block meets first on its way down to `low`; `low` if there is nothing. */
+  private under(q: { x: number; z: number; now: number }, low: number): number { for (let u = Math.ceil(q.now) - 1; u >= Math.floor(low); u--) { const s = stopsAt(this.g.world, q.x, u, q.z); if (s !== null && s <= q.now + .01) return Math.max(low, s); } return low; }
+  /** Sand and gravel in the air, from the lowest up: none sinks into the ground or into the one below while the server's word is on its way. */
+  private sand(now: number, out: Lying[]): void {
+    const tops = new Map<string, number>();
+    for (const q of [...this.grains.values()].sort((a, b) => a.now - b.now)) {
+      if ((q.down && now - q.down > 150) || now - q.since > 20000) { this.grains.delete(q.id); continue; }
+      const k = `${q.x},${q.z}`, y = q.y - fallen((now - q.since) / 1000); q.now = q.down ? Math.max(y, q.end) : Math.max(this.under(q, y), tops.get(k) ?? -Infinity); tops.set(k, q.now + 1);
+      out.push({ item: defOf(q.cell).name, x: q.x + .5, y: q.now + .5, z: q.z + .5, yaw: 0, size: .985, light: this.g.lightAt(q.x + .5, q.now + .5, q.z + .5) });
+    }
+  }
+  /** Animals that stand where you are push you away, gently. */
+  private shoved(now: number): void {
+    const p = this.g.player; p.shoveX = p.shoveZ = 0; if (this.me.dead || this.me.asleep || p.flying) return;
+    for (const m of this.mobs.values()) { const [x, y, z] = this.where(m, now), k = ANIMALS[m.kind], f = m.young ? SMALL : 1, dx = p.x - x, dz = p.z - z, d = Math.hypot(dx, dz), over = k.half * f + TUNE.half - d; if (over < .05 || d < .01 || p.y > y + k.tall * f || y > p.y + TUNE.tall) continue; p.shoveX += dx / d * over * 2.2; p.shoveZ += dz / d * over * 2.2; }
+    const v = Math.hypot(p.shoveX, p.shoveZ); if (v > 1.6) { p.shoveX *= 1.6 / v; p.shoveZ *= 1.6 / v; }
+  }
+  /** Is your head in sand or gravel? */
+  get buried(): boolean { const [x, y, z] = this.g.eyeAt; return isLoose(this.g.world.get(Math.floor(x), Math.floor(y), Math.floor(z))); }
   /** What the keys may do to your body right now. */
   intent(i: Intent): Intent {
     if (this.me.dead || this.me.asleep) { if (this.me.asleep && (i.forward || i.side || i.jump) && performance.now() - this.askedUp > 500) { this.askedUp = performance.now(); this.g.net!.say({ t: 'up' }); } return { forward: 0, side: 0, jump: false, down: false, sprint: false, yaw: i.yaw }; }
@@ -418,7 +443,8 @@ export class Life {
       beasts.push({ kind: m.kind, x, y, z, yaw, stride: Math.sin(m.walked * (m.kind === 2 ? 9 : 4)) * m.swing, light: g.lightAt(x, y + 0.6, z), hurt: now - m.hurt < 300, seed: id, size: m.young ? SMALL : 1 });
       if (m.love && Math.hypot(x - p.x, z - p.z) < 16) labels.push({ key: `m${id}`, x, y: y + ANIMALS[m.kind].tall + .3 + Math.sin(t / 250) * .06, z, text: '♥', color: '#c8405a' });
     }
-    for (const q of this.things.values()) { const a = (now - q.born) / 1000; things.push({ ...q, y: Math.max(q.y, q.from + 2.4 * a - 9 * a * a) + 0.24 + Math.sin(t / 400 + q.x * 7) * 0.05, yaw: t / 900 + q.x * 5, light: g.lightAt(q.x, q.y + 0.4, q.z) }); }
+    this.shoved(now); this.sand(now, things);
+    for (const q of this.things.values()) { const a = (now - q.born) / 1000, [x, y, z] = this.lies(q, now); things.push({ ...q, x, z, y: (a < 3 ? Math.max(y, q.from + 2.4 * a - 9 * a * a) : y) + 0.24 + Math.sin(t / 400 + q.x * 7) * 0.05, yaw: t / 900 + q.x * 5, light: g.lightAt(q.x, q.y + 0.4, q.z) }); }
     this.caught = this.caught.filter(q => now - q.when < 160); for (const q of this.caught) { const f = (now - q.when) / 160, m = (a: number, b: number): number => a + (b - a) * f * f; things.push({ ...q, x: m(q.x, p.x), y: m(q.y, p.y + .9), z: m(q.z, p.z), size: q.size * (1 - f * .5), light: g.lightAt(p.x, p.y + 1, p.z) }); }
     for (const v of this.villagers) {
       const floor = standsAt(g.world, v.x, v.base, v.z); v.y = floor > v.y ? floor : Math.max(floor, v.y - 9 * dt);

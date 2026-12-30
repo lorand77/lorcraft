@@ -141,11 +141,11 @@ test('reeds: cut ones grow again, up to three high, and all that falls can be pi
   soon(); await wait(); assert.equal(high(), 2); await A.act('dig', x, Y, z); assert.equal(high(), 0); soon(); await wait(); assert.equal(high(), 0);
   assert.equal(s.world.change([x, Y - 1, z, W.get(x, Y - 1, z), was[0], x + 1, Y - 1, z, W.get(x + 1, Y - 1, z), was[1]], 0), null);
 });
-test('sand falls on the server for everybody, but not on people; a cut tree loses its leaves; both go on after a restart', async () => {
+test('sand falls on the server for everybody, also on people; a cut tree loses its leaves; both go on after a restart', async () => {
   const wait = (ms: number): Promise<unknown> => new Promise(r => setTimeout(r, ms)), W = world(), x = X - 5, z = Z - 5, set = (...l: [number, number, number, string][]): void => { assert.equal(life()['commit'](0, 0, l.flatMap(([a, b, c, t]) => [a, b, c, W.get(a, b, c), textToCell(t)])), null); };
   set([x, Y + 6, z, 'stone'], [x, Y + 7, z, 'sand'], [x, Y, z, 'red_flower']); await wait(250); assert.equal(W.get(x, Y + 7, z), textToCell('sand')); B.got = []; set([x, Y + 6, z, 'air']); await wait(1300);
-  assert.equal(W.get(x, Y, z), textToCell('sand')); assert.equal(W.get(x, Y + 7, z), AIR); assert.ok(B.got.filter(m => m.t === 'edit').length >= 7); assert.ok([...life().ground.values()].some(q => q.s[0] === 'red_flower')); life().ground.clear();
-  const was = life()['host'].place(2)!; B.say({ t: 'at', p: [x + .5, Y, z + 2.5, 0, 0, 0] }); await wait(120); set([x, Y + 6, z + 2, 'gravel']); await wait(1000); assert.equal(W.get(x, Y + 2, z + 2), textToCell('gravel'), 'it waits over Bob'); B.say({ t: 'at', p: was }); await wait(700); assert.equal(W.get(x, Y, z + 2), textToCell('gravel'));
+  assert.equal(W.get(x, Y, z), textToCell('sand')); assert.equal(W.get(x, Y + 7, z), AIR); assert.equal(B.got.filter(m => m.t === 'sand').flatMap(m => m.t === 'sand' ? m.l : []).length, 1); assert.equal(B.got.filter(m => m.t === 'sand').flatMap(m => m.t === 'sand' ? m.gone : []).length, 1); assert.ok([...life().ground.values()].some(q => q.s[0] === 'red_flower')); life().ground.clear();
+  const was = life()['host'].place(2)!; B.say({ t: 'at', p: [x + .5, Y, z + 2.5, 0, 0, 0] }); await wait(120); set([x, Y + 6, z + 2, 'gravel']); await wait(1300); assert.equal(W.get(x, Y, z + 2), textToCell('gravel'), 'it lands on Bob'); B.say({ t: 'at', p: was }); await wait(120);
   set([x, Y, z, 'air'], [x, Y, z + 2, 'air'], [x, Y + 9, z, 'oak_log'], [x + 1, Y + 9, z, 'oak_leaves'], [x - 1, Y + 9, z, 'oak_leaves[placed=yes]']); set([x, Y + 9, z, 'air']); assert.equal(life().falling.list().leaves.length, 3); life().time += 11; await wait(800);
   assert.equal(W.get(x + 1, Y + 9, z), AIR); assert.equal(W.get(x - 1, Y + 9, z), textToCell('oak_leaves[placed=yes]')); set([x - 1, Y + 9, z, 'air']); life().ground.clear(); assert.equal(life().falling.busy, false);
 });

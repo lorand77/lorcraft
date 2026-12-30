@@ -176,7 +176,8 @@ export class Ui {
   }
   setInfo(t: string): void { if (this.info.textContent !== t) this.info.textContent = t; }
   setHint(t: string): void { if (this.hint.textContent !== t) { this.hint.textContent = t; this.hint.hidden = !t; } }
-  setWater(on: boolean): void { this.water.hidden = !on; }
+  /** The colour of what your eyes are in. */
+  setWater(on: boolean, buried = false): void { this.water.hidden = !on && !buried; this.water.className = buried ? 'sand' : ''; }
   note(text: string, bad = false): void {
     const n = el('div', { textContent: text, className: bad ? 'bad' : '' }); this.notes.append(n);
     while (this.notes.children.length > 4) this.notes.firstChild!.remove();

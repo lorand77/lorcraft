@@ -153,6 +153,14 @@ def play(browser, start_server, invite, watch):
             worn = pg("game.life.held?.[2]"); say("/give iron_ingot 2"); pc.keyboard.press("e"); pc.wait_for_timeout(200); pc.locator("#bag .hot .place").nth(0).click(); place(pc, 36).click(); place(pc, find(pg, "iron_ingot")).click(); place(pc, 37).click(button="right"); pc.wait_for_timeout(150); shot(pc, "11-mending")
             check("a worn hoe and an iron ingot make a whole hoe", (worn or 0) > 0 and pg("game.life.bag.result?.[0] === 'iron_hoe' && !game.life.bag.result[2]"), [worn, pg("game.life.bag.s.slice(36, 40)"), pg("game.life.bag.result")]); pc.keyboard.press("e"); pc.wait_for_timeout(200); empty(prun, pc)
 
+    # ---------- animals push each other, and you ----------
+    if not ONLY or "push" in ONLY:
+      with part("push"):
+            say("/animal none"); stand(prun, pc, X, Z + 5, X, Z + 1); [say("/animal cow 4") for _ in range(4)]; cows = "[...game.life.mobs.values()].filter(m => m.kind === 0)"; apart = f"(() => {{ const l = {cows}; let d = 99; for (const a of l) for (const b of l) if (a !== b) d = Math.min(d, Math.hypot(a.to[0] - b.to[0], a.to[2] - b.to[2])); return l.length >= 4 ? d : 0; }})()"
+            check("four cows put down in one place move apart", puntil(f"{apart} > .72", 6), pg(apart)); shot(pc, "11b-cows-apart")
+            prun(f"const [x, y, z] = {cows}[0].to; game.player.teleport(x + .25, y + .01, z + .1); game.life.landed(); window.was = [game.player.x, game.player.z]; window.shoved = 0; const f = game.life.shoved.bind(game.life); game.life.shoved = t => {{ f(t); shoved = Math.max(shoved, Math.hypot(game.player.shoveX, game.player.shoveZ)); }}")
+            check("standing in a cow: she is pushed, and so is the cow", puntil(f"Math.min(...{cows}.map(m => Math.hypot(m.to[0] - game.player.x, m.to[2] - game.player.z))) > .6 && shoved > .3 && Math.hypot(game.player.x - was[0], game.player.z - was[1]) > .03", 4), pg(f"[shoved, game.player.x - was[0], game.player.z - was[1], ...{cows}.map(m => Math.hypot(m.to[0] - game.player.x, m.to[2] - game.player.z))]")); say("/animal none")
+
     # ---------- animals have young ----------
     if not ONLY or "cows" in ONLY:
       with part("cows"):

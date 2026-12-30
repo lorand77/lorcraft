@@ -3,6 +3,7 @@
 // Only animals near a player move.
 import { ANIMALS, BEAR, BOAR, CROWD, GROW, LOVE, PAUSE, SMALL, WOLF, type AnimalKind } from '../src/sim/animals.ts';
 import { solidAt } from '../src/sim/arrow.ts';
+import { current, DRIFT } from '../src/sim/current.ts';
 import { groundAt } from '../src/sim/ground.ts';
 import { BIRCH, FOREST, MOUNTAIN, PLAINS, SNOW as SNOWFIELD, spot, TAIGA } from '../src/gen/land.ts';
 import { GLOW } from '../src/world/light.ts';
@@ -20,7 +21,7 @@ export interface Animal { id: number; kind: number; x: number; y: number; z: num
 interface Pack { size: number; all: Animal[] }
 /** Somebody an animal could go for. ok: not dead, and not just back from the dead. */
 export interface Prey { id: number; x: number; y: number; z: number; ok: boolean; sneaks: boolean; /** What is in their hands. */ holds?: readonly string[] }
-const LAVA = blockId('lava'), CHICKEN = 2;
+const LAVA = blockId('lava'), HAY = blockId('hay_bale'), CHICKEN = 2;
 const NEAR = 60, SQUARE = 48, GRASS = blockId('grass'), SNOW = blockId('snow'), OUTSIDE = new Set([GRASS, SNOW, blockId('dirt'), blockId('stone'), blockId('gravel'), blockId('sand')]);
 /** Seconds of play until a square whose animals are all gone gets new ones. */
 const AGAIN = 3600;
@@ -155,11 +156,33 @@ export class Animals {
     if (g === null || here === null || g > a.y + 1.05 || here > a.y + 1.05 || g < a.y - 2.1 || (wet && !was)) return false;
     a.x = x; a.z = z; if (here > a.y) a.y = here; a.seen++; a.saved = false; return true;
   }
+  /** Pushes it a little, but not into a wall or a fence. safe: nor over an edge. */
+  private nudge(a: Animal, dx: number, dz: number, safe = false): void {
+    const half = this.body(a)[0], free = (x: number, z: number): boolean => { const g = groundAt(this.world, x, a.y, z); return g === null ? !safe : g <= a.y + .6 && !(safe && g < a.y - 2.1); }; let moved = false;
+    if (Math.abs(dx) > .002 && free(a.x + dx, a.z) && free(a.x + dx + Math.sign(dx) * half, a.z)) { a.x += dx; moved = true; }
+    if (Math.abs(dz) > .002 && free(a.x, a.z + dz) && free(a.x, a.z + dz + Math.sign(dz) * half)) { a.z += dz; moved = true; }
+    if (moved) { a.seen++; a.saved = false; }
+  }
+  /** Animals that stand in each other or in a player move apart. */
+  private crowd(l: Animal[], players: readonly Prey[]): void {
+    const apart = (a: Animal, x: number, y: number, z: number, room: number, tall: number, much: number, most: number, other: number): void => {
+      const [half, high] = this.body(a), dx = a.x - x, dz = a.z - z, d = Math.hypot(dx, dz), over = half + room - d; if (over < .05 || y > a.y + high || a.y > y + tall) return;
+      const v = Math.min(most, over * much), way = (d > .01 ? Math.atan2(dz, dx) : a.id * 2.4 + (a.id < other ? 0 : 3)) + (other ? 0 : a.side * .6); this.nudge(a, Math.cos(way) * v, Math.sin(way) * v, other > 0);      // around a player, not only back
+    };
+    l.sort((a, b) => a.x - b.x);
+    for (let i = 0; i < l.length; i++) for (let j = i + 1; j < l.length && l[j].x - l[i].x < 1.6; j++) {
+      const a = l[i], b = l[j], [ra, ta] = this.body(a), [rb, tb] = this.body(b), { x, y, z } = a; if (Math.abs(b.z - z) > ra + rb) continue;
+      apart(a, b.x, b.y, b.z, rb, tb, .3, .1, b.id); apart(b, x, y, z, ra, ta, .3, .1, a.id);
+    }
+    for (const p of players) if (p.ok) for (const a of l) if (Math.abs(a.x - p.x) < 1.5 && Math.abs(a.z - p.z) < 1.5) apart(a, p.x, p.y, p.z, .3, 1.8, .5, .25, 0);
+  }
   /** dt: seconds since the last time. */
   tick(dt: number, players: readonly Prey[], night = false): void {
+    const near: Animal[] = [];
     for (const a of [...this.all.values()]) {
       if (a.young && a.young <= this.time) { a.young = 0; a.seen++; a.saved = false; }                                              // grown up
       if (!players.some(p => Math.abs(p.x - a.x) < NEAR && Math.abs(p.z - a.z) < NEAR)) { if (a.pack) this.remove(a); continue; }
+      near.push(a);
       const k = ANIMALS[a.kind], w = this.world, under = groundAt(w, a.x, a.y, a.z, 0);
       if (a.hurt > 0) a.hurt -= dt;
       const on = (u: number): number => w.get(Math.floor(a.x), Math.floor(a.y) + u, Math.floor(a.z)), wet = defOf(on(0)).kind === 'liquid';
@@ -167,14 +190,16 @@ export class Animals {
       if (under === null || under < a.y - 0.02) { const y = Math.max(under ?? a.y - 8 * dt, a.y - 8 * dt); a.fell += a.y - y; a.y = y; a.seen++; a.saved = false; if (y < -64) this.remove(a); continue; }
       if (under > a.y) { a.y = under; a.seen++; }
       const fell = a.fell; a.fell = 0;
-      if (fell > 3.5 && defOf(on(0)).kind !== 'liquid' && a.kind !== CHICKEN && this.ache(a, Math.floor(fell - 2.5))) { this.onFall(a); continue; }                 // chickens flutter
+      if (fell > 3.5 && defOf(on(0)).kind !== 'liquid' && a.kind !== CHICKEN && this.ache(a, Math.floor((fell - 2.5) * (idOf(w.get(Math.floor(a.x), Math.floor(a.y - .01), Math.floor(a.z))) === HAY ? .2 : 1)))) { this.onFall(a); continue; }                 // chickens flutter
       a.hot -= dt; if (idOf(on(0)) === LAVA && a.hot <= 0) { a.hot = .5; a.flee = 2; if (this.ache(a, 4)) continue; }                     // nothing is left of it
+      if (wet) { const [x, z] = current(w, Math.floor(a.x), Math.floor(a.y), Math.floor(a.z)); if (x || z) this.nudge(a, x * DRIFT * dt, z * DRIFT * dt); }
       if (k.fierce && this.hunt(a, k, dt, players, night)) continue;
       a.flee -= dt; a.wait -= dt; if (this.tame(a, k, dt, players)) continue;
       if (a.wait <= 0 && a.flee <= 0) { a.walking = !a.walking && Math.random() < 0.7; a.wait = a.walking ? 1.5 + Math.random() * 3 : 2 + Math.random() * 6; a.yaw += (Math.random() - 0.5) * 3; a.seen++; }
       if (!a.walking && a.flee <= 0) continue;
       if (!this.go(a, k, a.flee > 0 ? k.run : k.walk, dt)) { a.yaw += 1.6 + Math.random() * 1.6; a.seen++; }
     }
+    this.crowd(near.filter(a => this.all.has(a.id)), players);
   }
   // ---------- herds of your own ----------
   isYoung(a: Animal): boolean { return a.young > this.time; }

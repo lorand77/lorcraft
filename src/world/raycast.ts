@@ -1,5 +1,5 @@
 // Which block is the player looking at?
-import { defOf } from './blocks.ts';
+import { defOf, OPAQUE } from './blocks.ts';
 import { boxesOf } from './shapes.ts';
 import type { World } from './world.ts';
 
@@ -15,6 +15,11 @@ export function raycast(world: World, ox: number, oy: number, oz: number, dx: nu
   const o = [ox, oy, oz], d = [dx, dy, dz], p = [Math.floor(ox), Math.floor(oy), Math.floor(oz)];
   const step = d.map(v => v > 0 ? 1 : -1), inv = d.map(v => v === 0 ? Infinity : Math.abs(1 / v));
   const next = d.map((v, i) => v === 0 ? Infinity : (v > 0 ? p[i] + 1 - o[i] : o[i] - p[i]) * inv[i]);
+  const eyes = world.get(p[0], p[1], p[2]);
+  if (OPAQUE[eyes]) {                                                          // buried: it is the block around your head
+    const a = Math.abs(dx) > Math.abs(dy) ? Math.abs(dx) > Math.abs(dz) ? 0 : 2 : Math.abs(dy) > Math.abs(dz) ? 1 : 2, n = [0, 0, 0]; n[a] = -step[a];
+    return { x: p[0], y: p[1], z: p[2], cell: eyes, nx: n[0], ny: n[1], nz: n[2], fx: ox - p[0], fy: oy - p[1], fz: oz - p[2], dist: 0 };
+  }
   for (let t = 0; t <= reach;) {
     const cell = world.get(p[0], p[1], p[2]);
     if (cell !== 0 && (defOf(cell).kind !== 'liquid' || (typeof liquids === 'function' ? liquids(cell) : liquids))) {

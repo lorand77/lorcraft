@@ -87,8 +87,15 @@ feel like a phone game to them, and finding recipes by trying shapes is part of 
 - **Leaves go when their tree is cut** (2026-12-28): a log holds leaves of its own kind up to four steps away; when no log is left near them they vanish one by
   one within ten seconds and drop saplings, apples and sticks (not leaf blocks). Leaves that somebody put there stay for good (state `placed`), so do
   those in designs.
-- **Sand and gravel fall** (2026-12-28), ten blocks a second, with what stands on them. They break plants and fill water, rest on anything else, and wait above
-  a person instead of burying them. Only where something changed, so deserts over caves don't collapse by themselves. Only in survival.
+- **Sand and gravel fall** (2026-12-28; smoothly since 2026-12-30), faster and faster as in Minecraft, up to 40 blocks a second. They break plants and fill water.
+  One that lands on a torch, slab, carpet, rail or chest breaks and lies there as a thing; one that is put on a torch stays there. Only where something changed, so
+  deserts over caves don't collapse by themselves. Only in survival. The server decides where they land; the browser draws the same fall.
+- **They fall on people too** (2026-12-30, before that they waited above them): with the head in sand or gravel it is dark and you lose 1 health every half second,
+  whatever you wear. You can walk out, or dig the block your head is in. Animals climb out on top. Only sand and gravel smother, no other block.
+- **Running water takes along** (2026-12-30) players, animals and things that lie in it, at 1.3 blocks a second, and things also down a waterfall.
+- **Animals push** (2026-12-30) each other apart and you a little; they make way when you walk into them, never through a wall or fence.
+  They don't push each other over an edge; you can push one over it. Unlike in Minecraft
+  players don't push each other, and villagers stand still.
 - **Crates** hold 27 stacks and can be opened by several people at once. Crates in mines and villages have something in them.
 - **Health and food:** 20 each. A full stomach lasts about 16 minutes of moving. No food: no healing and no running, but nobody starves.
 - **Day:** 20 minutes, 12 of them light. If at least half of the players are in bed, the night is skipped.
@@ -190,7 +197,7 @@ Made before 4 January, because a kept world remembers the houses it began with, 
 - **Chain:** iron links, standing or lying like a log; a lantern hangs from it. Two iron ingots on top of each other make four (Minecraft: one ingot and two nuggets make one).
 - **Flower pot:** three bricks. Takes a flower, fern, dry bush, mushroom or sapling; use it again and you have the plant back. Not cactus or reeds.
 - **Barrel:** 27 places like a crate, but looks different and stands or lies. Planks and slabs, as in Minecraft.
-- **Hay bale:** nine wheat, and back into nine. It softens no fall.
+- **Hay bale:** nine wheat, and back into nine. It takes away 80 % of a fall, for animals too (since 2026-12-30), as in Minecraft.
 - **Carpet** and **coloured glass** (blocks and panes) in all twelve colours. Glass is coloured **with cloth**, because we have no dyes: eight glass around
   one cloth make eight. It throws no coloured light. A carpet needs something below it and goes with it.
 - **Grey and light blue** cloth: white with black or blue.
@@ -199,6 +206,8 @@ Made before 4 January, because a kept world remembers the houses it began with, 
 ## Blocks for vaults, tombs and ruins (2026-12-29, the owner)
 
 - **Polished granite, basalt and limestone**, each with stairs and slabs: four of the rough stone give four.
+- **Marble** (2026-12-30) is one picture of 4 x 4 blocks: its grey veins run on from block to block, over stairs and slabs too. A single 16 x 16 picture always
+  looked like a pattern. It takes 16 of the 256 pictures (224 are used); pillars keep the calm marble without veins.
 - **Pillars** of stone, limestone and marble, which stand or lie like a log: two stones, one above the other, give two.
 - **Mossy stone bricks** with stairs, slabs and a wall: stone bricks and tall grass.
 - **Chest:** 27 places like a crate, looks at whoever puts it down. Seven planks, an iron ingot and a copper ingot. The crate stays the cheap one; no locks.

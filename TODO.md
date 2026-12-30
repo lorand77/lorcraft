@@ -30,7 +30,7 @@ From the owner's testing on 27 December.
     door come with milestone 9.
 28. Simplified in milestone 5: traders never run out of goods or coins and all of one trade ask the same fixed prices (living prices: milestone 7); everything in a furnace takes four seconds; no smoke. A sapling becomes a whole tree at once, without steps in between, needs no
     light, and its leaves may grow into a room with an open side.
-29. Simplified in falling things (28 December): only sand and gravel fall, one block at a time (it looks a little jerky) and never onto a person; sand the
+29. Simplified in falling things (28 December): only sand and gravel fall, and only they smother; sand the
     world was made with hangs until somebody changes the block below it. A trunk cut at the bottom stays in the air, and so do the leaves its logs hold.
 30. Simplified in the lost city (28 December): nothing guards it, nobody lives there, and all five pyramids are the same design (the owner: good as it is).
 31. Simplified in fighting (28 December): what others hold is only seen in survival, not on `--build` servers, and not what villagers or sleepers hold; you
@@ -45,9 +45,9 @@ From the owner's testing on 27 December.
 36. Simplified in farming and mending (29 December): only wheat, carrots and potatoes; nobody tramples a field and farmland is a whole block high; no bone meal,
     eggs, milk or shears; only cows, sheep and chickens can be fed; young animals are the same shape, only smaller; mending has no anvil and costs nothing but
     material. No fields in the villages: the owner could design one (**world**, so before 4 January).
-37. Simplified in the blocks of 29 December: a hay bale softens no fall; coloured glass throws no coloured light; a carpet stays in the air when the sand below it
+37. Simplified in the blocks of 29 December: coloured glass throws no coloured light; a carpet stays in the air when the sand below it
     falls; cactus and reeds don't fit into a pot; no bow zoom.
-38. Simplified in animals and gravity (29 December): animals don't drown and don't push each other or you; their bodies go a little into walls now and then;
-    beds, pots and graves stay in the air; nothing drifts along with running water; a sapling can grow around somebody.
+38. Simplified in animals and gravity (29 December): animals don't drown; players don't push each other and nobody pushes villagers; animals' bodies go a little into walls now and then;
+    beds, pots and graves stay in the air; villagers don't drift in running water; a sapling can grow around somebody.
 39. Simplified in the blocks for tombs and ruins (29 December): the lid of a chest doesn't move, and two chests don't become a big one; a sarcophagus can't be
     opened (with the tombs, milestone 10); cobwebs are made of cloth, for there is no thread, and don't slow down animals or arrows.

@@ -169,6 +169,24 @@ const STONE_ART = `
   3232323222433323 2325322233321222 3322333423223333 3214332231233330`;
 const FRINGE = [4, 3, 4, 4, 4, 5, 3, 4, 3, 5, 4, 3, 3, 3, 6, 4];                // how far the green hangs down a grass block's side
 
+/** Marble is one big picture of 4 x 4 blocks: its veins run on from block to block. The mesher takes the piece that belongs to a place. */
+export const WIDE = 4;
+function marble(): Img[] {
+  const N = TS * WIDE, r = new Rng('marble a'), noise = (n: number): ((x: number, y: number) => number) => { const f = soft(r, n); return (x, y) => f((x + .5) / WIDE - .5, (y + .5) / WIDE - .5); };
+  const cloud = noise(4), fade = noise(9), bend = noise(7), k = new Float32Array(N * N), wrap = (v: number): number => (Math.floor(v) % N + N) % N;
+  const dot = (x: number, y: number, v: number): void => { const i = wrap(y) * N + wrap(x); k[i] = Math.max(k[i], v); };
+  const walk = (x: number, y: number, way: number, long: number, strong: number, deep: number): void => {
+    for (let q = 0; q < long; q += .5) {
+      const a = way + (bend(wrap(x), wrap(y)) - .5) * 2.6, v = strong * Math.min(1, (1 - q / long) * (deep ? 1.6 : 5), deep ? 1 : q / 4) * (.55 + fade(wrap(x), wrap(y)) * .8);
+      x += Math.cos(a) * .5; y += Math.sin(a) * .5; dot(x, y, v); if (strong > .7) { dot(x + 1, y, v * .38); dot(x, y + 1, v * .38); dot(x - 1, y, v * .2); }
+      if (deep < 2 && r.next() < .016) walk(x, y, way + (r.next() < .5 ? -1 : 1) * r.between(.5, 1.1), long * r.between(.15, .35), strong * .55, deep + 1);      // a thinner one leaves it
+    }
+  };
+  for (const [x, y, way, long, strong] of [[0, 6, .75, 84, 1], [30, 2, .7, 66, .8], [4, 40, .85, 50, .62], [44, 30, .6, 40, .5]]) walk(x, y, way, long, strong, 0);
+  const all: RGB[] = Array.from({ length: N * N }, (_, i) => shade(mix([235, 234, 231], [128, 133, 146], Math.min(1, k[i]) * .62), (1 + (cloud(i % N, Math.floor(i / N)) - .5) * .07) * r.between(.99, 1.01)));
+  return Array.from({ length: WIDE * WIDE }, (_, n) => each(blank(), (x, y) => all[(Math.floor(n / WIDE) * TS + y) * N + ((n % WIDE + 1) * TS + x) % N]));       // begins one block further, where a vein is: that piece is also the picture in the bag
+}
+
 function makeAll(): Map<string, Img> {
   const T = new Map<string, Img>();
   T.set('dirt', drawn(DIRT_ART, DIRT));
@@ -187,7 +205,7 @@ function makeAll(): Map<string, Img> {
   T.set('ice', speckle('ice', family([150, 188, 232], .35), 2.7, 2.4, 9, .35));
   T.set('deep_rock', speckle('deep_rock', family([58, 58, 66], 1.3), 2.5, 2.4, 26, .8));
   T.set('obsidian', speckle('obsidian', family([44, 36, 62], 1.5), 2.2, 2.2, 14));
-  T.set('marble', speckle('marble', family([226, 224, 220], .28), 2.8, 2.6, 6, .3));
+  marble().forEach((img, k) => T.set(k ? `marble_${k}` : 'marble', img));
   T.set('plaster', speckle('plaster', family([232, 226, 210], .2), 2.6, 1, 8, .5));
   T.set('plaster_ochre', speckle('plaster_ochre', family([214, 170, 104], .3), 2.6, 1, 8, .5));
   T.set('water', speckle('water', family([52, 104, 190], .4), 2.5, 2.2, 8, .3));
@@ -513,7 +531,7 @@ function drawRuins(T: Map<string, Img>): void {
   const smooth = (name: string, from: Img, c: RGB): Img => { const r = new Rng(name); return each(blank(), (x, y) => shade(mix(get(from, x, y), c, .62), (x === 0 || y === 0 ? 1.12 : x === 15 || y === 15 ? .78 : 1) * r.between(.985, 1.015))); };
   T.set('polished_granite', smooth('polished_granite', T.get('granite')!, [152, 118, 106])); T.set('polished_basalt', smooth('polished_basalt', T.get('basalt')!, [70, 70, 80])); T.set('polished_limestone', smooth('polished_limestone', T.get('limestone')!, [198, 190, 166]));
   for (const [m, c] of [['stone', [134, 134, 136]], ['limestone', [194, 186, 162]], ['marble', [228, 226, 222]]] as [string, RGB][]) {
-    const from = T.get(m)!, r = new Rng(`${m} pillar`);
+    const from = m === 'marble' ? speckle('marble', family([226, 224, 220], .28), 2.8, 2.6, 6, .3) : T.get(m)!, r = new Rng(`${m} pillar`);              // a vein would make rings around it
     T.set(`${m}_pillar`, each(blank(), (x, y) => shade(mix(get(from, x, y), c, .5), (x === 0 || x === 15 ? .7 : [1.1, 1.02, .9, .68][(x + 3) & 3]) * r.between(.98, 1.02))));      // grooves from top to bottom
     T.set(`${m}_pillar_top`, each(blank(), (x, y) => { const d = Math.max(Math.abs(x - 7.5), Math.abs(y - 7.5)); return shade(mix(get(from, x, y), c, .6), (d > 7 ? .8 : d > 6 ? 1.08 : d > 5 ? .74 : 1) * r.between(.98, 1.02)); }));
   }

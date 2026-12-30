@@ -84,6 +84,19 @@ def play(browser, start_server, invite, watch):
     aim = lambda up: (prun(f"const p = game.player; p.teleport({q[0]} + .5, {q[1]}.01, {q[2]} + 2.8); game.controls.yaw = 0; game.controls.pitch = Math.atan2({q[1]} + {up} - p.y - 1.62, 2.3); game.life.landed()"), pc.wait_for_timeout(350))
     aim(1); prun(f"game.select({s})"); pc.wait_for_timeout(100); pc.mouse.click(640, 360, button="right"); pc.wait_for_timeout(300); sand = pg(over)
     aim(.4); pc.mouse.down(); ok = puntil(f"{under} === {sand} && {over} === 0", 5); pc.mouse.up(); check("sand falls when you dig away what holds it", sand != 0 and ok, [sand, pg(under), pg(over)])
+    # it falls smoothly, and onto people: Bob stands under it
+    prun("game.player.flying = true"); say("/give sand 8"); say("/give torch 2"); say("/give dirt 9")
+    def lay_on(item, u, up=None):                      # puts something on the side towards her of the block u above, or on top of it
+        prun(f"const p = game.player; p.flying = true; game.life.landed(); p.teleport({q[0]} + .5, {q[1]} + {u} + {.9 if up else -.9}, {q[2]} + 3.2); game.controls.yaw = 0; game.controls.pitch = Math.atan2({u} + {1 if up else .5} - {u} - {.9 if up else -.9} - 1.62, {2.5 if up else 2.2}); game.select({find(pg, item)})"); pc.wait_for_timeout(300); pc.mouse.click(640, 360, button="right"); pc.wait_for_timeout(120)
+    for u in range(5):
+        lay_on("dirt", u, True)
+    high = f"game.world.get({q[0]}, {q[1]} + 5, {q[2]})"; check("a pillar of earth", puntil(f"{high} !== 0", 3), pg(high))
+    hrun(f"game.player.teleport({q[0]} + .5, {q[1]}.01 + 0, {q[2]} + 1.5); game.controls.yaw = Math.PI; game.controls.pitch = 0; game.life.landed()"); ph.wait_for_timeout(500); foot = hg("Math.floor(game.player.y + .01)")
+    prun("window.fell = []; const old = game.renderer.draw.bind(game.renderer); game.renderer.draw = (...a) => { for (const g of game.life.grains.values()) fell.push(g.now); return old(...a); }"); lay_on("sand", 5); pc.wait_for_timeout(230); shot(pc, "07d-sand-falls")
+    check("the sand falls smoothly, faster and faster", puntil("game.life.grains.size === 0 && fell.length > 4", 4) and pg("new Set(fell.map(y => y.toFixed(3))).size > 5 && fell.every((y, i) => !i || y <= fell[i - 1] + .001)"), pg("fell.map(y => +y.toFixed(2)).slice(0, 40)"))
+    hp = hg("game.life.me.hp"); check("one block of sand buries nobody", not hg("game.life.buried")); lay_on("sand", 5); check("two do", huntil("game.life.buried", 4), [foot, hg("game.player.y")]); ph.wait_for_timeout(700); shot(ph, "07e-phone-buried")
+    check("it is dark, and it hurts", ph.is_visible("#water.sand") and huntil(f"game.life.me.hp < {hp}", 3), hg("game.life.me.hp")); f.put(9, 422, 150); free = huntil("!game.life.buried", 6); f.lift(9); check("a finger digs the head free", free); say("/heal"); prun("game.player.flying = false; game.life.landed()"); shot(ph, "07f-phone-free")
+    hrun(f"game.player.teleport({q[0]} + 6, {foot} + 1, {q[2]} + 5); game.life.landed()")
 
     # the trader, on the PC and on the phone
     v = pg("(() => { const v = game.life.villagers.find(v => v.trade === 'smith'); return [v.x, v.y, v.z, v.yaw]; })()"); row = lambda page, name, k: page.locator(f"xpath=//div[contains(@class, 'goods')]/div[span='{name}']/following-sibling::button[{k}]")                                                          # 1 sells, 2 buys

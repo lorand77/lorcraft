@@ -176,6 +176,11 @@ def play(page):
       ['stone', 'limestone', 'marble'].forEach((m, i) => { for (let y = 64; y < 67; y++) set(12 + i * 2, y, -3, `${m}_pillar`); set(12 + i * 2, 64, 2, `${m}_pillar[axis=x]`); });
       for (let x = 21; x < 25; x++) for (let y = 64; y < 67; y++) if (x < 24 || y < 65) set(x, y, 0, (x * 3 + y) % 4 ? 'mossy_stone_bricks' : 'cracked_stone_bricks'); set(25, 64, 0, 'mossy_stone_bricks_stairs[facing=west]'); set(26, 64, 0, 'mossy_stone_bricks_wall'); set(27, 64, 0, 'mossy_stone_bricks_wall'); set(24, 65, 0, 'cobweb'); }""")
     go(64.5, 65.6, -55.6); look(0, -.22); wait(450); shot("17-tomb"); go(62.9, 65, -57.6); look(0, -.35); wait(350); shot("17-chest"); go(67, 66.4, -58); look(-.95, -.55); wait(350); shot("17-sarcophagus"); go(79.5, 66, -53.8); look(0, -.12); wait(400); shot("17-stones")
+    # marble: the veins run on from block to block, over steps and slabs too
+    page.evaluate("""async () => { const { textToCell } = await import('/src/world/blocks.ts'); const w = window.game.world, set = (x, y, z, t) => w.set(60 + x, y, -84 + z, textToCell(t));
+      for (let x = 0; x < 9; x++) { for (let y = 64; y < 69; y++) set(x, y, 0, 'marble'); for (let z = 1; z < 7; z++) set(x, 63, z, 'marble'); } for (let z = 1; z < 5; z++) for (let y = 64; y < 67; y++) set(9, y, z, 'marble');
+      for (let x = 1; x < 4; x++) set(x, 64, 1, 'marble_stairs[facing=north]'); for (let x = 5; x < 8; x++) set(x, 64, 1, 'marble_slab'); set(4, 64, 2, 'marble_pillar'); set(4, 65, 2, 'marble_pillar'); }""")
+    go(63.6, 65.4, -76.4); look(.12, -.12); wait(400); shot("18-marble")
     # polished metal, and ores in a wall
     page.evaluate("""async () => { const { textToCell } = await import('/src/world/blocks.ts'); const w = window.game.world, set = (x, y, z, t) => w.set(60 + x, y, -20 + z, textToCell(t));
       ['copper', 'iron', 'nickel', 'steel', 'nickel_steel', 'silver', 'gold', 'diamond', 'emerald', 'coal'].forEach((m, i) => { set(i, 64, 0, `${m}_block`); for (let y = 65; y < 67; y++) set(i, y, 0, m === 'steel' || m === 'nickel_steel' ? 'stone' : `${m}_ore`); }); }""")

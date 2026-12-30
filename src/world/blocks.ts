@@ -57,7 +57,7 @@ add('stone_bricks', 'Stone bricks', 'Stone', 'cube', 'stone_bricks');
 add('cracked_stone_bricks', 'Cracked stone bricks', 'Stone', 'cube', 'cracked_stone_bricks');
 add('sandstone', 'Sandstone', 'Stone', 'cube', ['sandstone_top', 'sandstone', 'sandstone_top']);
 add('sandstone_bricks', 'Sandstone bricks', 'Stone', 'cube', 'sandstone_bricks');
-add('marble', 'Marble', 'Stone', 'cube', 'marble', { turn: 'mirror' });
+add('marble', 'Marble', 'Stone', 'cube', 'marble');                                      // never turned: its veins run on from block to block
 add('obsidian', 'Obsidian', 'Stone', 'cube', 'obsidian', { turn: 'all' });
 
 const WOODS: [string, string][] = [['oak', 'Oak'], ['birch', 'Birch'], ['spruce', 'Spruce']];
