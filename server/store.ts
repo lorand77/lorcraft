@@ -48,7 +48,7 @@ export class Store {
   one<T>(text: string, ...v: (string | number | null)[]): T | undefined { return this.sql(text).get(...v) as T | undefined; }
   run(text: string, ...v: (string | number | null)[]): number { this.changed = true; return Number(this.sql(text).run(...v).lastInsertRowid); }
   /** All of it, or nothing. */
-  together(f: () => void): void { this.db.exec('BEGIN IMMEDIATE'); try { f(); this.db.exec('COMMIT'); } catch (e) { this.db.exec('ROLLBACK'); throw e; } }
+  together(f: () => void): void { this.db.exec('BEGIN IMMEDIATE'); try { f(); this.db.exec('COMMIT'); } catch (e) { try { this.db.exec('ROLLBACK'); } catch { /* a full disk already ended it */ } throw e; } }
   meta(key: string): string | undefined { return this.one<{ value: string }>('SELECT value FROM meta WHERE key = ?', key)?.value; }
   setMeta(key: string, value: string): void { this.run('INSERT INTO meta VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value', key, value); }
 

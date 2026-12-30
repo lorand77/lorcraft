@@ -3,7 +3,7 @@
 // Every face is 4 corners of 2 numbers each:
 //   a: x | y << 9 | z << 18 (1/16 block inside the section, 0..256) | direction << 27 | corner brightness << 30
 //   b: texture | u << 10 | v << 15 (1/16 of the texture, 0..16) | glow << 20 | daylight << 21 | lamp light << 26 (both 0..30)
-import { BLOCKS, blockId, CROPS, defOf, idOf, isCrop, OPAQUE, POTTED, SIGNS } from '../world/blocks.ts';
+import { BLOCKS, blockId, CROPS, defOf, idOf, isCrop, lockOf, OPAQUE, POTTED, SIGNS } from '../world/blocks.ts';
 import { DAY, STOPS } from '../world/light.ts';
 import { boxesOf, drawnBoxes, LIQUID_HIGH, type Box } from '../world/shapes.ts';
 import { cellIndex, type World } from '../world/world.ts';
@@ -175,7 +175,7 @@ export function meshPadded(cells: Uint16Array, light: Uint8Array, sx: number, sy
         else if (d !== 3 && d === [4, 1, 5, 0][f] && !head) layer = BED_END;
       }
       if (def.kind === 'sarcophagus' && d === 2) { layer = cell >> 12 & 1 ? layers[0] : COFFIN_FOOT; spin = cell >> 10 & 3; }
-      if (def.kind === 'chest' && part < 0) { const f = cell >> 10 & 1; if (d === 2) spin = f; else if (axis === (f ? 2 : 0)) layer = layers[2]; }      // the bands run over it from front to back
+      if (def.kind === 'chest' && part < 0) { const f = cell >> 10 & 1; if (d === 2) spin = f; else if (axis === (f ? 2 : 0) || (lockOf(cell) && d !== [5, 0, 4, 1][cell >> 10 & 3])) layer = layers[2]; }      // the bands run over it from front to back; a vault chest has its lock only in front
       if (def.kind === 'furnace' && d === [5, 0, 4, 1][cell >> 10 & 3]) { layer = cell >> 12 & 1 ? FIRE_LIT : FIRE; shine = cell >> 12 & 1; }
       if (def.kind === 'slit' && d === [5, 0, 4, 1][cell >> 10 & 3]) layer = SLIT;
       if (def.kind === 'rail') { const s = cell >> 10 & 7; if (s > 1) { layer = CURVE; spin = s - 2; } else spin = s; }

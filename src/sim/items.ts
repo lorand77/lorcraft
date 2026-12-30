@@ -30,7 +30,7 @@ for (const m of METALS) add(`${m}_ingot`, `${m[0].toUpperCase()}${m.slice(1).rep
 /** Nobody can make coins: they only come from selling to traders (sim/trade.ts). */
 add('coin', 'Coin', { max: 100 });
 add('telescope', 'Telescope', { max: 1 });
-/** Nobody can make keys: they only lie in ruins. One opens one door once. */
+/** Nobody can make keys: they only lie in ruins. One opens one vault chest once, for whoever turns it. */
 add('copper_key', 'Copper key', { max: 16 }); add('gold_key', 'Gold key', { max: 16 });
 add('bucket', 'Bucket', { max: 16 }); add('water_bucket', 'Bucket of water', { max: 1 }); add('lava_bucket', 'Bucket of lava', { max: 1 });
 add('fur', 'Fur'); add('tusk', 'Boar tusk'); add('arrow', 'Arrow');
@@ -84,7 +84,7 @@ export const labelOf = (s: Stack): string => ITEMS.get(s[0])?.label ?? s[0];
 interface Hard { hard: number; tool: ToolKind | null; need: number }
 const HARD: Hard[] = BLOCKS.map(b => {
   const n = b.name, h = (hard: number, tool: ToolKind | null = null, need = -1): Hard => ({ hard, tool, need });
-  if (n.endsWith('_vault_door')) return h(25, 'pickaxe', 5);
+  if (n.endsWith('_vault_chest')) return h(25, 'pickaxe', 5);               // building freely only: in survival nobody can break it (server/survival.ts)
   if (n === 'crumbling_planks') return h(0.5, 'axe'); if (n === 'crumbling_stone') return h(0.5, 'pickaxe', 0);
   if (b.kind === 'plate' || b.kind === 'lever') return h(0.4, 'pickaxe'); if (b.kind === 'spikes' || b.kind === 'bowl') return h(2, 'pickaxe', 0);
   if (b.kind === 'jar') return h(0);

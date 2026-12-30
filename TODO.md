@@ -41,7 +41,7 @@ From the owner's testing on 27 December.
     (berries come back). Mushrooms don't become giant ones, there is no soup, and the fly agaric only gives red colour. Ivy doesn't grow longer by itself.
 36. Simplified in farming and mending (29 December): only wheat, carrots and potatoes; nobody tramples a field and farmland is a whole block high; no bone meal,
     eggs or milk; only cows, sheep and chickens can be fed; young animals are the same shape, only smaller; mending has no anvil and costs nothing but
-    material. No fields in the villages: the owner could design one (**world**, so by 2 January).
+    material. The gates of the farms in villages stand open, so animals walk in and out; nobody works there, and what is taken is not sown again.
 37. Simplified in the blocks of 29 December: coloured glass throws no coloured light; a carpet stays in the air when the sand below it
     falls; cactus and reeds don't fit into a pot; no bow zoom.
 38. Simplified in animals and gravity (29 December): animals don't drown; players don't push each other and nobody pushes villagers; animals' bodies go a little into walls now and then;
@@ -54,7 +54,7 @@ From the owner's testing on 27 December.
     (with the vault ruins), flintlock gun, powder keg.
 41. Simplified in the Egyptian tombs (30 December): one design, so all are the same inside (a second design would help; **world**); no pit trap; nothing guards them. The way
     in is always open.
-42. Simplified in the traps (30 December): plates and levers work only by nearness, no wires; the traps do nothing while designing (only with "Try it"); vault doors and keys only come with `/give` until
-    there are vault ruins (milestone 9); nothing stops anybody from digging around a vault door; spikes hurt people only; one key works in every door of its colour, and it is used up.
+42. Simplified in the traps (30 December): plates and levers work only by nearness, no wires; the traps do nothing while designing (only with "Try it"); vault chests and keys only come with `/give` until
+    there are vault ruins (milestone 9); one key works in every chest of its colour; the lid doesn't move, and others don't see that you opened one; spikes hurt people only.
 43. Simplified in the living prices (30 December): no news about prices, no list of all villages; wheat, bread, leather and the like don't get cheaper.
 44. Simplified in the telescope (30 December): no people or animals further than about 70 blocks; only in survival, not in the designer.

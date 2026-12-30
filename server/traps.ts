@@ -1,7 +1,7 @@
 // The traps of the vault ruins, decided by the server: pressure plates, arrow slits, floors that break, and pedestals.
 // There are no wires: a plate or a lever works on whatever is near it (placement.ts: DOOR_FAR, here: SLIT_FAR).
 import { dropsOf, itemOf, type Slot, type Stack } from '../src/sim/items.ts';
-import { AIR, blockId, crumbles, DX, DZ, idOf, prop, withProp } from '../src/world/blocks.ts';
+import { AIR, blockId, crumbles, defOf, DX, DZ, idOf, prop, withProp } from '../src/world/blocks.ts';
 import { breakEdits, DOOR_FAR, swings } from '../src/world/placement.ts';
 import type { Edit } from '../src/world/world.ts';
 import type { Body, Survival } from './survival.ts';
@@ -36,11 +36,12 @@ export class Traps {
     if (this.l.commit(0, 0, [x, y, z, c, withProp(c, 'pressed', 1), ...flat(swings(this.l.world, x, y, z, true))], false)) return;
     this.l.setThing(x, y, z, { k: 'plate', t: this.l.time + STAYS_DOWN }); this.fire(x, y, z);
   }
-  /** Nobody stands on it any more. A door that another plate still holds open stays open. */
+  /** Nobody stands on it any more, or it is gone. A door that another plate or a lever still holds open stays open. */
   release(k: string): void {
-    const [x, y, z] = k.split(',').map(Number), w = this.l.world, c = w.get(x, y, z); this.l.setThing(x, y, z, null); if (idOf(c) !== PLATE) return;
-    const down = [...this.l.things].filter(([q, t]) => t.k === 'plate' && q !== k).map(([q]) => q.split(',').map(Number)), held = (e: Edit): boolean => down.some(q => Math.abs(q[0] - e.x) <= DOOR_FAR && Math.abs(q[2] - e.z) <= DOOR_FAR && Math.abs(q[1] - e.y) <= DOOR_FAR + 1);
-    this.l.commit(0, 0, [x, y, z, c, withProp(c, 'pressed', 0), ...flat(swings(w, x, y, z, false).filter(e => !held(e)))], false);
+    const [x, y, z] = k.split(',').map(Number), w = this.l.world, c = w.get(x, y, z), R = DOOR_FAR; this.l.setThing(x, y, z, null);
+    const down = [...this.l.things].filter(([q, t]) => t.k === 'plate' && q !== k).map(([q]) => q.split(',').map(Number)), lever = (e: Edit): boolean => { for (let a = -R; a <= R; a++) for (let b = -R - 1; b <= R + 1; b++) for (let d = -R; d <= R; d++) { const q = w.get(e.x + a, e.y + b, e.z + d); if (idOf(q) === LEVER && prop(q, 'on')) return true; } return false; };
+    const held = (e: Edit): boolean => lever(e) || down.some(q => Math.abs(q[0] - e.x) <= DOOR_FAR && Math.abs(q[2] - e.z) <= DOOR_FAR && Math.abs(q[1] - e.y) <= DOOR_FAR + 1);
+    const e = [...(idOf(c) === PLATE ? [x, y, z, c, withProp(c, 'pressed', 0)] : []), ...flat(swings(w, x, y, z, false).filter(e => !held(e)))]; if (e.length) this.l.commit(0, 0, e, false);
   }
   /** The floor gives way. Whatever stood on it falls down too. */
   collapse(k: string): void {
@@ -51,9 +52,9 @@ export class Traps {
   }
   /** It is whole again, if nothing is there now. */
   mend(k: string, t: { t: number; cell: number }): void {
-    const [x, y, z] = k.split(',').map(Number), now = this.l.world.get(x, y, z); if (now !== AIR) { this.l.setThing(x, y, z, null); return; }
+    const [x, y, z] = k.split(',').map(Number), now = this.l.world.get(x, y, z); if (now !== AIR && !['grave', 'liquid', 'plant'].includes(defOf(now).kind)) { this.l.setThing(x, y, z, null); return; }      // somebody built here
     const by = (p: readonly number[] | null): boolean => !!p && Math.abs(p[0] - x - .5) < 1 && Math.abs(p[2] - z - .5) < 1 && p[1] > y - 2 && p[1] < y + 1;
-    if ([...this.l.bodies.keys()].some(id => by(this.l.host.place(id))) || this.l.commit(0, 0, [x, y, z, AIR, t.cell], false)) t.t = this.l.time + 3; else this.l.setThing(x, y, z, null);
+    if (defOf(now).kind === 'grave' || [...this.l.bodies.keys()].some(id => by(this.l.host.place(id))) || this.l.commit(0, 0, [x, y, z, now, t.cell], false)) t.t = this.l.time + 3; else this.l.setThing(x, y, z, null);
   }
 
   // ---------- arrow slits ----------

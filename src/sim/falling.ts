@@ -96,6 +96,12 @@ export class Falling {
     return w.edits();
   }
 
+  /** Whatever falls or waits to fall in there is forgotten. Gives the numbers of what was in the air. */
+  forget(within: (x: number, y: number, z: number) => boolean): number[] {
+    const gone: number[] = []; for (const l of [this.loose, this.leaves]) for (const [k, [x, y, z]] of l) if (within(x, y, z)) l.delete(k);
+    for (const g of this.air.values()) if (within(g.x, Math.floor(g.y - fallen(g.t)), g.z)) { this.air.delete(g.id); gone.push(g.id); } return gone;
+  }
+
   /** For saving. */
   list(): { loose: number[]; leaves: number[]; air: number[] } { return { air: [...this.air.values()].flatMap(g => [g.x, Math.floor(g.y - fallen(g.t) + 1e-6), g.z, g.cell]), loose: [...this.loose.values()].flat(), leaves: [...this.leaves.values()].flatMap(l => l.slice(0, 3)) }; }
   load(v: unknown, now: number): void {

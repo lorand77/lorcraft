@@ -7,7 +7,7 @@ import { Sites, type Site } from './sites.ts';
 import { cellNamed as c, drawFossil, drawGeode, drawMeteorite, drawMine, type Pen } from './structures.ts';
 import { drawTree, LEAF, LOG } from './trees.ts';
 import { BIG, CITY, CITY_DESIGNS, drawCity, inCity } from './city.ts';
-import { drawVillage, forgetTurned, inVillages, noBuildings, TRADE_STALLS, VILLAGE_DESIGNS, type Buildings } from './village.ts';
+import { drawVillage, FARM_DESIGNS, forgetTurned, inVillages, noBuildings, TRADE_STALLS, VILLAGE_DESIGNS, type Buildings } from './village.ts';
 import { drawTomb, inTomb, planTombs, TOMBS, TOMB_DESIGNS, tombCell, type Tomb } from './tombs.ts';
 import { drawShip, drawTreasure, inWreck, SHIP, SHIP_DESIGNS, TREASURE_DESIGNS } from './wreck.ts';
 
@@ -44,7 +44,7 @@ function isCave(a: number, b: number, hall: number, depth: number, y: number, do
 /** The saved designs that structures are built from. Everything else in designs/ stays out of the world. */
 export const inWorld = (name: string, site: string): boolean => inVillages(name, site) || inCity(name, site) || inWreck(name, site) || inTomb(name, site);
 /** The names of all of them: a world without one never gets it. */
-export const WORLD_DESIGNS = [...VILLAGE_DESIGNS, ...TRADE_STALLS, ...CITY_DESIGNS, ...SHIP_DESIGNS, ...TREASURE_DESIGNS, ...TOMB_DESIGNS];
+export const WORLD_DESIGNS = [...VILLAGE_DESIGNS, ...TRADE_STALLS, ...FARM_DESIGNS, ...CITY_DESIGNS, ...SHIP_DESIGNS, ...TREASURE_DESIGNS, ...TOMB_DESIGNS];
 
 export interface Column { cells: Uint16Array }
 const H = MAX_Y - MIN_Y;
@@ -55,10 +55,10 @@ export class WorldMaker {
   buildings: Buildings = noBuildings();
   private readonly o = spot();
   constructor(seed: number) { this.seed = seed; this.land = new Land(seed); this.sites = new Sites(this.land); }
-  /** Saved designs for the villages (houses, churches, wells, stalls) the lost cities (pyramids), wrecks, treasure and tombs. */
+  /** Saved designs for the villages (houses, churches, wells, stalls, fields), the lost cities (pyramids), wrecks, treasure and tombs. */
   setHouses(d: Design[]): void {
     const fit = (site: string, n: number): Design[] => d.filter(q => q.site === site && q.w <= n && q.l <= n && q.h > 1);
-    this.buildings = { house: fit('house', 9), church: d.filter(q => q.site === 'church' && q.h > 1 && fitsSite('church', q.w, q.h, q.l)), well: fit('well', 5), stall: fit('stall', 3), pyramid: fit('city', BIG), ship: d.filter(q => q.site === 'shipwreck' && q.h > 1 && fitsSite('shipwreck', q.w, q.h, q.l)), treasure: fit('treasure', 3), tomb: d.filter(q => q.site === 'tomb' && q.h > 1 && fitsSite('tomb', q.w, q.h, q.l)) }; forgetTurned(); this.valleys.clear();
+    this.buildings = { house: fit('house', 9), church: d.filter(q => q.site === 'church' && q.h > 1 && fitsSite('church', q.w, q.h, q.l)), well: fit('well', 5), stall: fit('stall', 3), farm: d.filter(q => FARM_DESIGNS.includes(q.name) && q.w <= 9 && q.l <= 9 && q.h > 1), pyramid: fit('city', BIG), ship: d.filter(q => q.site === 'shipwreck' && q.h > 1 && fitsSite('shipwreck', q.w, q.h, q.l)), treasure: fit('treasure', 3), tomb: d.filter(q => q.site === 'tomb' && q.h > 1 && fitsSite('tomb', q.w, q.h, q.l)) }; forgetTurned(); this.valleys.clear();
   }
 
   /** Sites that change the ground or keep trees away, near a rectangle. */
@@ -129,7 +129,12 @@ export class WorldMaker {
   }
   /** Places where caves break through to daylight. */
   private entrance(x: number, z: number): number { return noise2(this.seed + 31, x / 85, z / 85); }
-  private door(t: number, x: number, z: number): number { return t >= 70 ? smooth(0.36, 0.5, this.entrance(x, z)) : 0; }
+  /** Is there a cave mouth, and how wide? None where something stands or will stand: houses hung over them in most villages (30 December). */
+  private door(t: number, x: number, z: number, shapers: readonly Site[]): number {
+    let d = t >= 70 ? smooth(0.36, 0.5, this.entrance(x, z)) : 0;
+    if (d > 0) for (const s of shapers) if (s.kind !== 'crater') d *= smooth(s.r - 2, s.r + 8, Math.sqrt((x - s.x) * (x - s.x) + (z - s.z) * (z - s.z)));
+    return d;
+  }
 
   column(cx: number, cz: number): Column {
     const x0 = cx * 16, z0 = cz * 16, seed = this.seed, o = this.o;
@@ -152,7 +157,7 @@ export class WorldMaker {
     const keep = (['vault', 'spare_deep'] as const).flatMap(k => this.sites.near(k, x0 - 70, z0 - 70, x0 + 85, z0 + 85)).map(s => s.box!);
     const kept = (x: number, y: number, z: number): boolean => keep.some(b => x >= b[0] - 2 && x <= b[3] + 2 && y >= b[1] - 2 && y <= b[4] + 2 && z >= b[2] - 2 && z <= b[5] + 2);
 
-    this.rock(x0, z0, highest, T, (x, y, z) => keep.length > 0 && kept(x, y, z));
+    this.rock(x0, z0, highest, T, shapers, (x, y, z) => keep.length > 0 && kept(x, y, z));
     this.loose(x0, z0, shapers, (x, y, z) => keep.length > 0 && kept(x, y, z));
     this.cover(x0, z0, T, biome, wet, hill, shapers);
     this.ores(cx, cz, hill);
@@ -185,7 +190,7 @@ export class WorldMaker {
   }
 
   /** Stone, its other kinds, caves, lava at the bottom. */
-  private rock(x0: number, z0: number, highest: number, T: (x: number, z: number) => number, kept: (x: number, y: number, z: number) => boolean): void {
+  private rock(x0: number, z0: number, highest: number, T: (x: number, z: number) => number, shapers: readonly Site[], kept: (x: number, y: number, z: number) => boolean): void {
     const seed = this.seed, ny = ((highest - MIN_Y) >> 2) + 2, F = 4, g = new Float64Array(5 * 5 * ny * F), at = (i: number, j: number, k: number): number => (i + k * 5 + j * 25) * F;
     // The noise is worked out for every 4th block and blended in between: 40 times less work, and you can't see it.
     for (let j = 0; j < ny; j++) for (let k = 0; k < 5; k++) for (let i = 0; i < 5; i++) {
@@ -196,7 +201,7 @@ export class WorldMaker {
     const v = [0, 0, 0, 0];
     for (let z = 0; z < 16; z++) for (let x = 0; x < 16; x++) {
       const t = T(x, z), i = x >> 2, k = z >> 2, fx = (x & 3) / 4, fz = (z & 3) / 4, wx = x0 + x, wz = z0 + z;
-      const door = this.door(t, wx, wz), roof = roofOf(t, door);
+      const door = this.door(t, wx, wz, shapers), roof = roofOf(t, door);
       for (let y = MIN_Y; y <= t; y++) {
         if (y < MIN_Y + 4 && (y === MIN_Y || chanceAt(seed + 60, wx, y, wz) < 0.75 - (y - MIN_Y) * 0.2)) { all[idx(x, y, z)] = DEEP; continue; }
         const j = (y - MIN_Y) >> 2, fy = ((y - MIN_Y) & 3) / 4;
@@ -229,7 +234,7 @@ export class WorldMaker {
     // 1: rock, 2: rock that was looked at already
     const m = new Uint8Array(N * N * tall), stack: number[] = [], piece: number[] = [];
     for (let z = 0; z < N; z++) for (let x = 0; x < N; x++) {
-      const t = top[x + z * N], wx = xa + x, wz = za + z, door = this.door(t, wx, wz), roof = roofOf(t, door), i = x >> 2, k = z >> 2, fx = (x & 3) / 4, fz = (z & 3) / 4;
+      const t = top[x + z * N], wx = xa + x, wz = za + z, door = this.door(t, wx, wz, shapers), roof = roofOf(t, door), i = x >> 2, k = z >> 2, fx = (x & 3) / 4, fz = (z & 3) / 4;
       for (let y = LOOSE; y <= t; y++) {
         const j = (y - LOOSE) >> 2, fy = ((y - LOOSE) & 3) / 4;
         if (y < roof) for (let f = 0; f < F; f++) {

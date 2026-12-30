@@ -1,5 +1,5 @@
 // What breaking, placing and using do to the blocks. Every function returns the edits; the caller applies them.
-import { AIR, blockId, defOf, DX, DZ, idOf, isCrop, isFarmland, lockOf, makeCell, OPAQUE, POTTED, prop, SIGNS, withProp, WOOD_IDS } from './blocks.ts';
+import { AIR, blockId, defOf, DX, DZ, idOf, isCrop, isFarmland, makeCell, OPAQUE, POTTED, prop, SIGNS, withProp, WOOD_IDS } from './blocks.ts';
 import type { Hit } from './raycast.ts';
 import { solidBoxesOf } from './shapes.ts';
 import type { Edit } from './world.ts';
@@ -66,28 +66,24 @@ export function breakEdits(w: Cells, h: Hit): Edit[] {
 
 /** How far from it a lever or a pressure plate moves doors, gates and trapdoors. */
 export const DOOR_FAR = 2;
-/** Everything near this place that a lever or a plate opens or closes. Doors with a lock don't listen. */
+/** Everything near this place that a lever or a plate opens or closes. */
 export function swings(w: Cells, x: number, y: number, z: number, on: boolean): Edit[] {
   const out: Edit[] = [], open = on ? 1 : 0;
   for (let a = x - DOOR_FAR; a <= x + DOOR_FAR; a++) for (let b = y - DOOR_FAR; b <= y + DOOR_FAR; b++) for (let c = z - DOOR_FAR; c <= z + DOOR_FAR; c++) {
-    const cell = w.get(a, b, c), kind = defOf(cell).kind; if ((kind !== 'door' && kind !== 'gate' && kind !== 'trapdoor') || lockOf(cell) || prop(cell, 'open') === open) continue;
+    const cell = w.get(a, b, c), kind = defOf(cell).kind; if ((kind !== 'door' && kind !== 'gate' && kind !== 'trapdoor') || prop(cell, 'open') === open) continue;
     for (const v of kind === 'door' ? [b, doorOther(w, a, b, c)] : [b]) if (v !== null && !out.some(e => e.x === a && e.y === v && e.z === c)) { const at = w.get(a, v, c); if (prop(at, 'open') !== open) out.push(edit(w, a, v, c, withProp(at, 'open', open))); }
   }
   return out;
 }
-/** Does this door only open with a key now? Closed, and seen from outside: from inside it always opens. */
-export const locked = (h: Hit): boolean => { const f = prop(h.cell, 'facing'); return lockOf(h.cell) !== null && !prop(h.cell, 'open') && !(h.nx === DX[f] && h.nz === DZ[f]); };
 
-/** Right-click on something that reacts (doors, gates, trapdoors, levers, bells, signs, a flower in a pot). Empty if it doesn't.
- *  held: the thing in the hand, for doors with a lock; left out while building freely, when they simply open. */
-export function useEdits(w: Cells, h: Hit, held?: string | null): Edit[] {
+/** Right-click on something that reacts (doors, gates, trapdoors, levers, bells, signs, a flower in a pot). Empty if it doesn't. */
+export function useEdits(w: Cells, h: Hit): Edit[] {
   const kind = defOf(h.cell).kind;
   if (kind === 'bell') return [edit(w, h.x, h.y, h.z, withProp(h.cell, 'swung', prop(h.cell, 'swung') ^ 1))];
   if (kind === 'sign') return [edit(w, h.x, h.y, h.z, withProp(h.cell, 'shows', (prop(h.cell, 'shows') + 1) % SIGNS.length))];
   if (kind === 'pot') return prop(h.cell, 'holds') ? [edit(w, h.x, h.y, h.z, withProp(h.cell, 'holds', 0))] : [];           // whoever does it has the flower
   if (kind === 'lever') { const on = prop(h.cell, 'on') ^ 1; return [edit(w, h.x, h.y, h.z, withProp(h.cell, 'on', on)), ...swings(w, h.x, h.y, h.z, on === 1)]; }
   if (kind !== 'door' && kind !== 'gate' && kind !== 'trapdoor') return [];
-  if (held !== undefined && locked(h) && held !== lockOf(h.cell)) return [];
   const open = prop(h.cell, 'open') ? 0 : 1, out = [edit(w, h.x, h.y, h.z, withProp(h.cell, 'open', open))];
   if (kind === 'door') {
     const y2 = doorOther(w, h.x, h.y, h.z);

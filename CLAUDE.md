@@ -34,7 +34,7 @@ A browser block-building game for three friends: TypeScript + Vite and our own W
 - Only erasable TypeScript (no enum, no constructor parameter properties); imports name the real `.ts` file.
 - Block ids follow the list in `src/world/blocks.ts`. Once a real world is stored, only add at the end.
 - `boxesOf` in `src/world/shapes.ts` is for walking and aiming, `drawnBoxes` is what is seen (finer for chain and pot). Coloured glass is drawn in the see-through pass, with water.
-- Marble is one picture of 4 x 4 blocks; the mesher takes the piece for each place (`MARBLE`). For another such stone do the same, but count the pictures: 22 are left.
+- Marble is one picture of 4 x 4 blocks; the mesher takes the piece for each place (`MARBLE`). For another such stone do the same, but count the pictures: 21 are left.
 - Shiny blocks are made with `polished` or `ore` in `src/render/textures.ts`; in a shader never ask for `dFdx`/`fwidth` inside an `if`.
 - What stores like a crate goes into `holds` in `server/survival.ts` (crate, barrel, chest, arrow slit).
 - Textures are drawn by `src/render/textures.ts` (style E). No image from Minecraft, ever. Two piles, one for blocks and one for
@@ -62,10 +62,12 @@ A browser block-building game for three friends: TypeScript + Vite and our own W
 - Prices: only `sum` in `src/sim/trade.ts` says what something costs, with the `Market` of that village (what was sold there, and `few`: who has found what); both sides must get the same whole number, so no float functions there.
 - Fields, crops, saplings and reeds are `things` in `server/survival.ts` with the time of their next step: they grow without anybody near. A crop that a design or the
   world put there is ripe and has none.
+- Vault chests (`lockOf` in `src/world/blocks.ts`): what is in one is kept for each player (thing `vault` in `server/survival.ts`); in survival nothing may break one.
 - What is dug lies on the ground (`pop`); a test must walk there before it is in the bag.
 - A thrown spear leaves the bag: `server/fight.ts` must always give it back (stuck, on the ground, saved). A loaded crossbow is another item, `LOADED` in `src/sim/items.ts`; both kinds wear alike.
 - What others see in somebody's hand and on their body (`looks`) comes from the server's own bag. Places in the bag: `src/sim/bag.ts` (46-49 is what you wear, 50 the second hand,
   which takes anything). Which hand does what: `hand` in `src/survival.ts`; the server takes place 50 only for putting, eating and feeding.
+- Saving (`write` in `server/survival.ts`): what it takes off a list goes into `taken`, so that `unwrite` can put it back when the save fails. Bags, crates and what lies on the ground are written together. `test/keeping.test.ts` watches this.
 - Items are stored by name (`src/sim/items.ts`): never rename one once a real world is stored. After changing recipes: `npm run recipes`.
 - Change `src/net/protocol.ts` in a way old pages don't understand: raise `VERSION`.
 - `data/online/` is the shared world: never delete it or test on it. Look at a copy in `/tmp`. Everything in `data/` is git-ignored: it has passwords in it.
@@ -89,7 +91,7 @@ npm run playtest:water  # water, lava, buckets, recipe book, things on the groun
 npm run playtest:metals # the furnace window, steel, traders, saplings, falling leaves and sand; about 50 s; pictures shots/m-*.png
 npm run playtest:fight  # bow, shield, armour, wolves, a bear, a boar, player against player, angry villagers, on a PC and a phone; about a minute and a half; pictures shots/k-*.png
 npm run playtest:weapons # spear (also thrown and running), crossbow, shears, a bare sheep, sulphur, on a PC and a phone; about a minute; pictures shots/x-*.png
-npm run playtest:vault  # plates, lever, arrow slit, vault door and key, pedestal, spikes, a floor that breaks, the telescope, on a PC and a phone; a bit more than a minute; pictures shots/v-*.png
+npm run playtest:vault  # plates, lever, arrow slit, vault chest and key, pedestal, spikes, a floor that breaks, the telescope, on a PC and a phone; a bit more than a minute; pictures shots/v-*.png
 npm run playtest:farm   # dragging in the bag, second hand, arrows, a field, mending, breeding, on a PC and a phone; about a minute; pictures shots/g-*.png; only parts: python3 tools/playtest_farm.py field phone
 npm run playtest:try    # "Try it" in the designer: the example vault in survival, on a PC and a phone; about half a minute; pictures shots/t-*.png
 npm run load -- 3 20    # processor, memory and data for 3 simulated players, 20 s, temporary data
@@ -118,7 +120,7 @@ In survival the server puts you back after a jump of more than about 40 blocks: 
 src/world/    blocks.ts (list, states), shapes.ts (boxes of stairs, fences...), world.ts (sections, undo),
               light.ts (daylight and lamps), raycast.ts (aiming), placement.ts (break, place, open), design.ts (design files, turning, pasting)
 src/gen/      noise.ts, land.ts (heights, climate, biomes), sites.ts (where structures go, also later ones, the first village),
-              trees.ts (their shapes, also from saplings), structures.ts (mines, geodes, craters, fossils), village.ts (villages, stalls and who lives there), city.ts (the lost city: pyramids and ruins), wreck.ts (shipwrecks, buried treasure), tombs.ts (Egyptian tombs in desert cliffs), generate.ts (makes one 16x16 column; `start`: where players begin)
+              trees.ts (their shapes, also from saplings), structures.ts (mines, geodes, craters, fossils), village.ts (villages, stalls, farms and who lives there), city.ts (the lost city: pyramids and ruins), wreck.ts (shipwrecks, buried treasure), tombs.ts (Egyptian tombs in desert cliffs), generate.ts (makes one 16x16 column; `start`: where players begin)
 src/sim/      player.ts (walk, jump, swim, climb, fly; 60 steps a second), items.ts (items, tools, digging, furnace, alloys), craft.ts (recipes),
               trade.ts (what each stall buys and sells, and how prices move), talk.ts (what villagers say), ground.ts (what ground is below something),
               bag.ts (every move in the bag), animals.ts (kinds, what they eat, and what makes some of them dangerous),

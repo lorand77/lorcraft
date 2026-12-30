@@ -24,7 +24,7 @@ import type { Label } from './ui/labels.ts';
 import { play, type Sound } from './ui/sound.ts';
 import { glowOf } from './render/handLight.ts';
 import { defOf, idOf, isCrop, lockOf } from './world/blocks.ts';
-import { breakEdits, bucketEdits, BUCKETS, bucketSees, hoeEdits, locked, placeEdits, placeSees, useEdits } from './world/placement.ts';
+import { breakEdits, bucketEdits, BUCKETS, bucketSees, hoeEdits, placeEdits, placeSees, useEdits } from './world/placement.ts';
 import type { Hit } from './world/raycast.ts';
 import { boxesOf, drawnBoxes } from './world/shapes.ts';
 import type { Edit } from './world/world.ts';
@@ -40,7 +40,7 @@ export const REACH = 5;
 const EAT = 1.1, SWING = 0.28;
 /** Blocks that do something when you use them; the server knows what. */
 const ease = (x: number): number => x * x * (3 - 2 * x);
-const USABLE = new Set(['crate', 'barrel', 'chest', 'workbench', 'furnace', 'bed', 'berry_bush', 'grave', 'arrow_slit', 'pedestal']);
+const USABLE = new Set(['crate', 'barrel', 'chest', 'workbench', 'furnace', 'bed', 'berry_bush', 'grave', 'arrow_slit', 'pedestal', 'copper_vault_chest', 'gold_vault_chest']);
 const WAYS = ['north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west'];
 /** So long (ms) villagers talk about what happened. */
 const NEWS = 900_000;
@@ -277,6 +277,7 @@ export class Life {
     }
     const h = a.hit; if (!h) { if (first) this.wave(); this.at = ''; return null; }
     if (this.rest > 0) return null;
+    if (lockOf(h.cell)) { if (first) { this.wave(); this.sound('tap'); this.note(`Nobody can break this chest. A ${labelOf([lockOf(h.cell)!, 1]).toLowerCase()} opens it.`); } this.at = ''; return null; }
     const held = this.held, k = `${h.x},${h.y},${h.z},${idOf(h.cell)},${held?.[0]}`; if (k !== this.at) { this.at = k; this.done = 0; this.knock = 0; this.scratched = .05; }
     const e = breakEdits(this.g.world, h); if (!e.length) { this.at = ''; if (first) this.wave(); return null; }
     if (!gives(h.cell, held) && this.done === 0 && defOf(h.cell).kind !== 'liquid') this.note(`${defOf(h.cell).label}: you need a better tool to get something out of it`);
@@ -302,9 +303,8 @@ export class Life {
     if (isShield(held) && !this.answers(a)) { if (finger && first) { this.swap(g.slot); this.note('The shield is in your other hand. Hold its button to block.'); } return; }
     const sees = item?.block ? placeSees(item.block) : null, h = sees ? g.cast(d, sees) : a.man ? g.cast(d) : a.hit;
     if (h && !g.player.sneaking) {
-      const e = useEdits(g.world, h, this.held?.[0] ?? null);
-      if (!e.length && lockOf(h.cell)) { if (first) { this.sound('tap'); this.note(`This door is locked. Only a ${labelOf([lockOf(h.cell)!, 1]).toLowerCase()} opens it.`); } return; }
-      if (e.length) { if (first) { this.wave(); const key = locked(h); this.act('use', h, e); if (key) { this.bag.take(g.slot); this.note('The key stays in the lock'); this.redraw(); } this.sound(defOf(h.cell).kind === 'bell' ? 'bell' : 'tap'); } return; }
+      const e = useEdits(g.world, h);
+      if (e.length) { if (first) { this.wave(); this.act('use', h, e); this.sound(defOf(h.cell).kind === 'bell' ? 'bell' : 'tap'); } return; }
       if (USABLE.has(defOf(h.cell).name)) { if (first) { this.wave(); this.n++; g.net!.say({ t: 'touch', n: this.n, x: h.x, y: h.y, z: h.z, slot: g.slot }); } return; }
     }
     if (h && item?.tool?.kind === 'hoe') {

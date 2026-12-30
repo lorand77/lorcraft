@@ -215,8 +215,7 @@ add('lever', 'Lever', 'Building', 'lever', 'oak_planks', { parts: ['cobblestone'
 add('arrow_slit', 'Arrow slit', 'Building', 'slit', 'stone_bricks', { opaque: true });      // holds arrows; its front is drawn by the mesher
 add('crumbling_stone', 'Crumbling stone', 'Building', 'cube', 'crumbling_stone');           // breaks under whoever stands on it, and is whole again later
 add('crumbling_planks', 'Rotten planks', 'Building', 'cube', 'crumbling_planks');
-add('copper_vault_door', 'Vault door, copper lock', 'Building', 'door', ['copper_vault_door_upper', 'vault_door_lower', 'vault_door_lower']);
-add('gold_vault_door', 'Vault door, gold lock', 'Building', 'door', ['gold_vault_door_upper', 'vault_door_lower', 'vault_door_lower']);
+for (const m of ['copper', 'gold']) add(`${m}_vault_chest`, `Vault chest, ${m} lock`, 'Building', 'chest', ['vault_chest_top', `${m}_vault_chest_front`, 'vault_chest_side'], { parts: ['', '', '', '', `${m}_block`] });      // only opens with its key, and nobody can break it
 add('spikes', 'Spikes', 'Building', 'spikes', 'steel_block', { parts: ['cobblestone'] });
 add('fire_bowl', 'Fire bowl', 'Building', 'bowl', 'fire_bowl', { parts: ['', '', DARK, DARK, DARK] });
 add('pedestal', 'Pedestal', 'Building', 'pedestal', 'polished_limestone');                  // shows one thing
@@ -233,8 +232,9 @@ export function blockId(name: string): number {
 }
 export const hasBlock = (name: string): boolean => byName.has(name);
 const FIRST_CROP = blockId(CROPS[0]), FARMLAND = blockId('farmland'), WET_FARMLAND = blockId('wet_farmland');
-/** The key that opens this door, or null: it has no lock. */
-export const lockOf = (cell: number): 'copper_key' | 'gold_key' | null => { const n = defOf(cell).name; return n === 'copper_vault_door' ? 'copper_key' : n === 'gold_vault_door' ? 'gold_key' : null; };
+const COPPER_LOCK = blockId('copper_vault_chest'), GOLD_LOCK = blockId('gold_vault_chest');
+/** The key that opens this chest, or null: it has no lock. */
+export const lockOf = (cell: number): 'copper_key' | 'gold_key' | null => { const i = cell & ID_MASK; return i === COPPER_LOCK ? 'copper_key' : i === GOLD_LOCK ? 'gold_key' : null; };
 /** Floors that break under your feet. */
 const CRUMBLES = new Set(['crumbling_stone', 'crumbling_planks'].map(blockId));
 export const crumbles = (cell: number): boolean => CRUMBLES.has(cell & ID_MASK);
@@ -310,6 +310,9 @@ export function cellToText(cell: number): string {
 export function textToCell(text: string): number {
   const m = /^([a-z0-9_]+)(?:\[(.*)\])?$/.exec(text);
   if (!m) throw new Error(`Bad block text: ${text}`);
+  if (m[1].endsWith('_vault_door')) {                                       // for one day (30 December) there were vault doors: a chest stands where one was, with its lock to whoever comes
+    if (text.includes('part=upper')) return AIR; const f = FACINGS.findIndex(q => text.includes(`facing=${q}`)); return withProp(makeCell(blockId(m[1].replace('door', 'chest'))), 'facing', (f < 0 ? 0 : f) + 2 & 3);
+  }
   let cell = makeCell(blockId(m[1]));
   for (const part of m[2] ? m[2].split(',') : []) {
     const [n, v] = part.split('='), p = propsOf(defOf(cell)).find(q => q[0] === n), i = p ? p[1].indexOf(v) : -1;

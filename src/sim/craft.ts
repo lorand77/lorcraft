@@ -73,7 +73,7 @@ shape(['cobweb', 4], ['W W', ' W ', 'W W'], { W: 'white_cloth' });
 for (const [p, ...from] of [['sun', 'yellow_flower'], ['eye', 'blue_flower'], ['bird', 'red_flower'], ['boat', 'red_flower', 'yellow_flower'], ['border', 'red_flower', 'blue_flower']]) mix([`painted_wall_${p}`, 1], 'polished_limestone', ...from);
 shape(['sarcophagus', 1], ['SGS', 'LLL'], { S: 'polished_limestone_slab', G: 'gold_ingot', L: 'polished_limestone' });
 shape(['telescope', 1], ['GC', 'CG'], { G: 'glass', C: 'copper_ingot' });
-// traps for vaults. Vault doors and keys can't be made: whoever could, would open every ruin
+// traps for vaults. Vault chests and keys can't be made: whoever could, would open every ruin
 shape(['pressure_plate', 1], ['SS'], { S: 'stone' }); shape(['lever', 1], ['/', 'C'], { '/': 'stick', C: 'cobblestone' }); shape(['arrow_slit', 1], ['SSS', 'SBS', 'SCS'], { S: 'stone_bricks', B: 'bow', C: 'copper_ingot' });
 mix(['crumbling_stone', 2], 'cracked_stone_bricks', 'gravel'); mix(['crumbling_planks', 2], '#planks', '#planks', 'gravel'); shape(['spikes', 2], ['I I', 'III', 'CCC'], { I: 'iron_ingot', C: 'cobblestone' });
 shape(['fire_bowl', 1], ['OOO', 'CCC', ' C '], { O: 'coal', C: 'copper_ingot' }); shape(['pedestal', 1], ['LLL', ' L ', 'LLL'], { L: 'polished_limestone' }); shape(['clay_jar', 1], ['C C', 'C C', ' C '], { C: 'clay' });

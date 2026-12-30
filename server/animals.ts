@@ -251,10 +251,13 @@ export class Animals {
   }
   /** Half of its width, and how tall it is, now. */
   body(a: Animal): [half: number, tall: number] { const k = ANIMALS[a.kind], f = this.isYoung(a) ? SMALL : 1; return [k.half * f, k.tall * f]; }
-  /** Called inside the server's save. */
-  write(): void {
-    for (const id of this.gone.splice(0)) this.store.run('DELETE FROM animals WHERE id = ?', id);
-    for (const a of this.all.values()) if (!a.saved && !a.pack) { a.saved = true; this.store.run('INSERT OR REPLACE INTO animals (id, kind, x, y, z, hp, young, rest, bare) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)', a.id, a.kind, a.x, a.y, a.z, a.hp, a.young, a.rest, a.bare); }
-    for (const [gx, gz, t] of this.newHerds.splice(0)) this.store.run('INSERT OR REPLACE INTO herds VALUES (?, ?, ?)', gx, gz, t);
+  /** Called inside the server's save. The dead go at once, together with what they left behind; where the others are only now and then. */
+  private taken: { gone: number[]; all: Animal[]; herds: [number, number, number][] } | null = null;
+  unwrite(): void { const t = this.taken; if (!t) return; this.taken = null; this.gone.push(...t.gone); this.newHerds.push(...t.herds); for (const a of t.all) a.saved = false; }
+  write(all = true): void {
+    const t = this.taken = { gone: this.gone.splice(0), all: all ? [...this.all.values()].filter(a => !a.saved && !a.pack) : [], herds: this.newHerds.splice(0) };
+    for (const id of t.gone) this.store.run('DELETE FROM animals WHERE id = ?', id);
+    for (const a of t.all) { a.saved = true; this.store.run('INSERT OR REPLACE INTO animals (id, kind, x, y, z, hp, young, rest, bare) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)', a.id, a.kind, a.x, a.y, a.z, a.hp, a.young, a.rest, a.bare); }
+    for (const [gx, gz, at] of t.herds) this.store.run('INSERT OR REPLACE INTO herds VALUES (?, ?, ?)', gx, gz, at);
   }
 }

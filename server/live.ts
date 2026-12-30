@@ -37,17 +37,18 @@ export class Live {
   }
   get online(): number { return this.players.size; }
   /** Writes blocks, bags and animals, all together. */
-  save(all = false): void { const l = this.life; this.world.save(l && (l.due() || all) ? () => l.write(all) : null); }
+  save(all = false): void { const l = this.life; let wrote = false;
+    try { this.world.save(l && (l.due() || all) ? () => { wrote = true; l.write(all); } : null); } catch (e) { if (wrote) l!.unwrite(); throw e; } }
   private send(p: Player, m: ToBrowser): void { if (p.ws.readyState === WebSocket.OPEN) p.ws.send(JSON.stringify(m)); }
   private tell(m: ToBrowser, not?: Player): void { const s = JSON.stringify(m); for (const p of this.players.values()) if (p !== not && p.ws.readyState === WebSocket.OPEN) p.ws.send(s); }
   private list(): [number, string][] { return [...this.players.values()].map(p => [p.id, p.name]); }
 
   /** epoch and rev: what the browser already has, after a lost connection. */
   join(ws: WebSocket, row: PlayerRow, epoch: string, rev: number, free = false): void {
+    if (free && this.life?.bodies.has(row.id)) this.life.leave(row.id, () => this.save(true));      // the old window is still there: while it counts, what is in the hand can fall on the ground
     const old = this.players.get(row.id);
     if (old) { this.players.delete(row.id); old.ws.close(4001, 'opened somewhere else'); }
     const p: Player = { id: row.id, name: row.name, ws, at: old?.at ?? (row.at ? JSON.parse(row.at) as Place : null), when: Date.now(), moved: true, saved: true, alive: true, budget: MAX_EDIT * 2, talk: 400, refilled: Date.now(), slack: 30, free, sentTo: 0 }, start = this.life?.rules.trial?.start; if (start && !free && p.at && p.at[5] & 1) p.at = start();      // back on their feet
-    if (free && this.life?.bodies.has(p.id)) this.life.leave(p.id, () => this.save(true));      // the old window is still there
     this.players.set(p.id, p); const life = free ? null : this.life?.join(p.id, p.name, row.admin === 1, row.life) ?? null;
     const first = this.recent[0]?.rev ?? this.rev + 1;
     if (epoch === this.epoch && rev <= this.rev && rev >= first - 1) this.send(p, { t: 'resume', rev: this.rev, you: p.id, players: this.list(), missed: this.recent.filter(e => e.rev > rev), life });
@@ -77,7 +78,8 @@ export class Live {
     if (!Array.isArray(q) || q.length !== 6 || !q.every(Number.isFinite) || Math.abs(q[0]) > HALF || Math.abs(q[2]) > HALF || q[1] < MIN_Y - 10 || q[1] > MAX_Y + 400) throw new Nonsense('at');
     const s = (now - p.when) / 1000; p.when = now;
     if (p.at && p.sentTo) {                                                       // on its way to where the server put it
-      if (Math.hypot(q[0] - p.at[0], q[1] - p.at[1], q[2] - p.at[2]) < 6) p.sentTo = 0; else { if (now - p.sentTo > 2000) this.put(p, p.at, ''); return; }
+      const far = Math.hypot(q[0] - p.at[0], q[1] - p.at[1], q[2] - p.at[2]); if (far > .5 && now - p.sentTo < 1000) return;      // sent before the browser heard of it: it would wake whoever just lay down
+      if (far < 6) p.sentTo = 0; else { if (now - p.sentTo > 2000) this.put(p, p.at, ''); return; }
     }
     if (p.at) {
       const d = Math.sqrt((q[0] - p.at[0]) ** 2 + (q[2] - p.at[2]) ** 2);
@@ -97,9 +99,9 @@ export class Live {
     if (p.budget < 0) p.budget = 0;
     if (!why && !p.at) why = 'Where are you?';
     for (let i = 0; i < e.length && !why; i += 5) if (Math.abs(e[i] - p.at![0]) > FAR || Math.abs(e[i + 2] - p.at![2]) > FAR) why = 'Too far away';
-    if (!why && p.free) for (let i = 0; i < e.length; i += 5) if (idOf(e[i + 3]) !== idOf(e[i + 4])) this.life?.forget(e[i], e[i + 1], e[i + 2], e[i + 3]);
     why ??= this.life ? this.life.commit(p.id, seq, e) : this.commit(p.id, seq, e);
     if (why) this.refuse(p, seq, e, why);
+    else if (p.free) for (let i = 0; i < e.length; i += 5) if (idOf(e[i + 3]) !== idOf(e[i + 4])) this.life?.forget(e[i], e[i + 1], e[i + 2], e[i + 3]);
   }
   private refuse(p: Player, seq: number, e: number[], why: string): void {
     const real: number[] = [];
@@ -128,6 +130,6 @@ export class Live {
     if (++this.beats % 3) return;                                               // every 15 seconds
     for (const p of [...this.players.values()]) { if (!p.alive) p.ws.terminate(); else { p.alive = false; p.ws.ping(); } this.savePlace(p); }
   }
-  private savePlace(p: Player): void { if (!p.saved && p.at) { p.saved = true; this.store.run('UPDATE players SET at = ? WHERE id = ?', JSON.stringify(p.at), p.id); } }
+  private savePlace(p: Player): void { if (!p.saved && p.at) try { this.store.run('UPDATE players SET at = ? WHERE id = ?', JSON.stringify(p.at), p.id); p.saved = true; } catch (e) { console.error(e); } }      // later again
   stop(): void { for (const t of this.timers) clearInterval(t); this.stopped = true; this.life?.closeAll(); this.save(true); for (const p of this.players.values()) { this.savePlace(p); p.ws.close(1012, 'the server restarts'); } }
 }

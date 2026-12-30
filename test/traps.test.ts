@@ -1,8 +1,9 @@
-// The blocks of the vault ruins: plates, levers, arrow slits, floors that break, doors with a lock, spikes, pedestals and clay jars.
+// The blocks of the vault ruins: plates, levers, arrow slits, floors that break, chests with a lock, spikes, pedestals and clay jars.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { Body } from '../server/survival.ts';
 import { HOLDS, STAYS_DOWN, WHOLE } from '../server/traps.ts';
+import { CRATE } from '../src/sim/bag.ts';
 import { has } from '../src/sim/trade.ts';
 import type { Slot } from '../src/sim/items.ts';
 import { AIR, defOf, idOf, prop, rotateCell, textToCell } from '../src/world/blocks.ts';
@@ -17,14 +18,14 @@ const stand = (a: A, id: number, x: number, z: number, y = 0): void => { a.at.se
 const door = (a: A, x: number, z: number, name: string, facing = 'south'): void => put(a, [x, 0, z, `${name}[facing=${facing},part=lower]`], [x, 1, z, `${name}[facing=${facing},part=upper]`]);
 /** Right-click on the block here, from the side n. */
 const use = (a: A, b: Body, x: number, y: number, z: number, n: [number, number, number] = [0, 0, 1], slot = 0): void => {
-  const h = { x: a.X + x, y: a.Y + y, z: a.Z + z, cell: at(a, x, y, z), nx: n[0], ny: n[1], nz: n[2], fx: .5, fy: .5, fz: .5, dist: 1 }, e = useEdits(a.world, h, b.bag.s[slot]?.[0] ?? null).flatMap(q => [q.x, q.y, q.z, q.from, q.to]);
+  const h = { x: a.X + x, y: a.Y + y, z: a.Z + z, cell: at(a, x, y, z), nx: n[0], ny: n[1], nz: n[2], fx: .5, fy: .5, fz: .5, dist: 1 }, e = useEdits(a.world, h).flatMap(q => [q.x, q.y, q.z, q.from, q.to]);
   a.say(b, { t: 'act', what: 'use', seq: a.next(), n: a.next(), slot, h: [h.x, h.y, h.z, ...n], fy: .5, yaw: 0, e });
 };
 const touch = (a: A, b: Body, x: number, y: number, z: number, slot = 0): void => { a.say(b, { t: 'touch', n: a.next(), x: a.X + x, y: a.Y + y, z: a.Z + z, slot } as never); };
 
-test('a pressure plate opens the doors beside it while somebody stands there; far doors and locked doors stay shut', () => {
-  const a = arena(); stand(a, 2, -20, -20); put(a, [2, 0, 0, 'pressure_plate'], [4, 0, 2, 'pressure_plate']); door(a, 3, 0, 'oak_door'); door(a, 8, 0, 'oak_door'); door(a, 2, 2, 'copper_vault_door');
-  stand(a, 1, 0, 0); a.run(.5); assert.ok(!open(a, 3, 0)); stand(a, 1, 2, 0); a.run(.2); assert.ok(open(a, 3, 0) && prop(at(a, 3, 1, 0), 'open') === 1, 'both halves'); assert.ok(!open(a, 8, 0) && !open(a, 2, 2)); assert.equal(prop(at(a, 2, 0, 0), 'pressed'), 1);
+test('a pressure plate opens the doors beside it while somebody stands there; far doors stay shut', () => {
+  const a = arena(); stand(a, 2, -20, -20); put(a, [2, 0, 0, 'pressure_plate'], [4, 0, 2, 'pressure_plate']); door(a, 3, 0, 'oak_door'); door(a, 8, 0, 'oak_door');
+  stand(a, 1, 0, 0); a.run(.5); assert.ok(!open(a, 3, 0)); stand(a, 1, 2, 0); a.run(.2); assert.ok(open(a, 3, 0) && prop(at(a, 3, 1, 0), 'open') === 1, 'both halves'); assert.ok(!open(a, 8, 0)); assert.equal(prop(at(a, 2, 0, 0), 'pressed'), 1);
   a.run(3); assert.ok(open(a, 3, 0), 'as long as somebody stands there'); stand(a, 2, 4, 2); a.run(.2); stand(a, 1, 0, 0); a.run(STAYS_DOWN + .5); assert.ok(open(a, 3, 0), 'the other plate still holds it'); assert.equal(prop(at(a, 2, 0, 0), 'pressed'), 0);
   stand(a, 2, -20, -20); a.run(STAYS_DOWN + .5); assert.ok(!open(a, 3, 0)); const cow = a.life.animals.add(COW, a.X + 2.5, a.Y, a.Z + .5); cow.wait = 9; a.run(.5); assert.ok(open(a, 3, 0), 'a cow is heavy enough');
 });
@@ -34,12 +35,19 @@ test('a lever opens and closes, and falls off when its wall goes', () => {
   const e = breakEdits(a.world, { x: a.X + 2, y: a.Y, z: a.Z, cell: at(a, 2, 0, 0), nx: 0, ny: 0, nz: 1, fx: 0, fy: 0, fz: 0, dist: 1 }); assert.equal(e.length, 2); assert.equal(defOf(e[1].from).name, 'lever');
   assert.equal(rotateCell(textToCell('arrow_slit[facing=north]'), 1), textToCell('arrow_slit[facing=east]')); assert.equal(rotateCell(textToCell('lever[wall=north,on=yes]'), 1), textToCell('lever[wall=east,on=yes]'));
 });
-test('a vault door: only its own key opens it from outside, and the key is used up; from inside it opens without one', () => {
-  const a = arena(), shut = (): void => { const o = open(a, 3, 0); if (o) use(a, a.ann, 3, 0, 0, back); assert.ok(!open(a, 3, 0)); }; door(a, 3, 0, 'copper_vault_door'); const f = prop(at(a, 3, 0, 0), 'facing');
-  const inside: [number, number, number] = f === 2 ? [0, 0, 1] : [0, 0, -1], back = inside, out: [number, number, number] = [0, 0, -inside[2]]; stand(a, 1, 3, out[2] * 2);
-  hold(a.ann, null); use(a, a.ann, 3, 0, 0, out); assert.ok(!open(a, 3, 0)); hold(a.ann, ['gold_key', 1]); use(a, a.ann, 3, 0, 0, out); assert.ok(!open(a, 3, 0)); assert.equal(has(a.ann.bag, 'gold_key'), 1, 'the wrong key stays');
-  hold(a.ann, ['copper_key', 2]); use(a, a.ann, 3, 0, 0, out); assert.ok(open(a, 3, 0)); assert.equal(has(a.ann.bag, 'copper_key'), 1); shut(); assert.equal(has(a.ann.bag, 'copper_key'), 1, 'closing costs none');
-  stand(a, 1, 3, inside[2] * 2); hold(a.ann, null); use(a, a.ann, 3, 0, 0, inside); assert.ok(open(a, 3, 0), 'nobody is ever locked in');
+test('a vault chest: only its own key opens it, once for each player, everybody finds their own things in it, and nobody can break it', () => {
+  const a = arena(), X = a.X + 3, open = (b: Body): string | null => { a.got.length = 0; touch(a, b, 3, 0, 0); const m = a.got.find(q => q.to === b.id && q.m.t === 'open')?.m; return m?.t === 'open' ? m.name ?? '' : null; }, told = (): string => a.got.flatMap(q => q.m.t === 'tell' ? [q.m.text] : []).join(); put(a, [3, 0, 0, 'copper_vault_chest[facing=south]'], [6, 0, 0, 'gold_vault_chest[facing=south]']); stand(a, 1, 3, 2); stand(a, 2, 4, 2);
+  hold(a.ann, null); assert.equal(open(a.ann), null); assert.match(told(), /Hold a copper key/); hold(a.ann, ['gold_key', 1]); assert.equal(open(a.ann), null); assert.equal(has(a.ann.bag, 'gold_key'), 1, 'the wrong key stays');
+  hold(a.ann, ['copper_key', 2]); assert.equal(open(a.ann), 'Vault chest, copper lock'); assert.equal(has(a.ann.bag, 'copper_key'), 1); const hers = JSON.stringify(a.ann.bag.crate); assert.ok(a.ann.bag.crate!.some(s => s?.[0] === 'coin' && s[1] >= 8)); a.say(a.ann, { t: 'op', n: a.next(), op: ['close'] });
+  hold(a.ann, null); assert.ok(open(a.ann), 'from now on it is open for her'); assert.equal(JSON.stringify(a.ann.bag.crate), hers, 'and is not filled again'); const i = a.ann.bag.crate!.findIndex(s => s?.[0] === 'coin'), coins = a.ann.bag.crate![i]![1]; a.say(a.ann, { t: 'op', n: a.next(), op: ['quick', CRATE + i] } as never);
+  hold(a.bob, null); assert.equal(open(a.bob), null, 'but not for Bob'); hold(a.bob, ['copper_key', 1]); assert.ok(open(a.bob)); assert.notEqual(JSON.stringify(a.bob.bag.crate), hers); assert.equal(has(a.bob.bag, 'copper_key'), 0); assert.ok(a.bob.bag.crate!.some(s => s?.[0] === 'coin'), 'she left him his'); assert.ok(coins >= 8);
+  // nobody breaks it, however good the tool
+  a.say(a.bob, { t: 'op', n: a.next(), op: ['close'] }); hold(a.bob, ['diamond_pickaxe', 1]); const h = { x: X, y: a.Y, z: a.Z, cell: at(a, 3, 0, 0), nx: 0, ny: 0, nz: 1, fx: .5, fy: .5, fz: .5, dist: 1 }, e = breakEdits(a.world, h).flatMap(q => [q.x, q.y, q.z, q.from, q.to]); a.bob.dug = -999; a.run(30);
+  a.say(a.bob, { t: 'act', what: 'dig', seq: a.next(), n: a.next(), slot: 0, h: [X, a.Y, a.Z, 0, 0, 1], fy: .5, yaw: 0, e }); assert.equal(defOf(at(a, 3, 0, 0)).name, 'copper_vault_chest'); assert.ok(Number.isFinite(a.bob.dug));
+  // over a restart
+  const left = JSON.stringify((a.life.things.get(`${X},${a.Y},${a.Z}`) as { of: Record<number, Slot[]> }).of); a.life.write(true); const b = arena({ dir: a.dir }); assert.equal(JSON.stringify((b.life.things.get(`${X},${a.Y},${a.Z}`) as { of: Record<number, Slot[]> }).of), left);
+  hold(a.bob, ['gold_key', 1]); stand(a, 2, 6, 2); touch(a, a.bob, 6, 0, 0); assert.ok(a.bob.bag.crate!.some(s => s && /^diamond_/.test(s[0])), 'gold: something of diamond');
+  assert.equal(textToCell('copper_vault_door[facing=north,part=lower,open=yes,hinge=left]'), textToCell('copper_vault_chest[facing=south]'), 'the doors of before'); assert.equal(textToCell('gold_vault_door[facing=north,part=upper,open=no,hinge=left]'), AIR);
 });
 test('a plate fires the arrow slits near it, as long as they have arrows', () => {
   const a = arena(); put(a, [2, 0, 0, 'pressure_plate'], [2, 1, -5, 'arrow_slit[facing=south]'], [2, 1, 20, 'arrow_slit[facing=north]']); stand(a, 1, 2, 9); a.say(a.ann, { t: 'say', text: 'hi' }); const s = a.life.stock(a.X + 2, a.Y + 1, a.Z - 5); assert.ok(s.some(q => q?.[0] === 'arrow' && q[1] >= 8), 'in a ruin it has arrows');

@@ -34,10 +34,12 @@ export class Controls {
     });
     addEventListener('keyup', e => { this.down.delete(e.code); if (e.code === 'KeyW') this.runTap = false; });
     addEventListener('blur', () => this.release());
-    document.addEventListener('pointerlockchange', () => { if (this.touching) return; this.release(); a.lockChange(this.locked); });
+    let fresh = false;                                                      // the mouse was just taken: its first movement can be a jump from where it was before
+    document.addEventListener('pointerlockchange', () => { if (this.touching) return; this.release(); fresh = true; a.lockChange(this.locked); });
     this.lockChange = a.lockChange;
     document.addEventListener('mousemove', e => {
       if (!this.locked || this.touching || Math.abs(e.movementX) > 400 || Math.abs(e.movementY) > 400) return;     // some browsers send one wild jump
+      if (fresh) { fresh = false; return; }
       const k = this.mouse * this.calm * 0.0022; this.turn(e.movementX * k, e.movementY * k);
     });
     document.addEventListener('mousedown', e => {

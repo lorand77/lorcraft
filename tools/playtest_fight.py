@@ -36,7 +36,7 @@ def play(browser, start_server, invite, watch):
     # Ann's sword and Bob
     to(hrun, x, z, 0); to(prun, x, z + 2, 0); pc.wait_for_timeout(8200); look(prun, pc)                       # nobody can be hurt just after joining
     prun("game.select(8)"); pc.mouse.click(640, 360); pc.wait_for_timeout(250); check("a bare hand hurts nobody and reaches past them", hg("game.life.me.hp") == 20 and pg("game.life.aim.man") == 0, pg("game.life.aim.man"))
-    pick(pg, prun, "iron_sword"); pc.wait_for_timeout(500); look(prun, pc); check("with a sword you aim at them", pg("game.life.aim.man") > 0); was = hg("[game.player.x, game.player.z]"); pc.mouse.click(640, 360); pc.wait_for_timeout(110); shot(pc, "01-hit"); check("a sword does", huntil("game.life.me.hp <= 16", 2), hg("game.life.me.hp"))
+    pick(pg, prun, "iron_sword"); pc.wait_for_timeout(500); look(prun, pc); check("with a sword you aim at them", pg("game.life.aim.man") > 0); was = hg("[game.player.x, game.player.z]"); hrun("window.low = 20; window.lowTimer = setInterval(() => window.low = Math.min(window.low, game.life.me.hp), 50)"); pc.mouse.click(640, 360); pc.wait_for_timeout(110); shot(pc, "01-hit"); check("a sword does", huntil("window.low <= 16", 2), hg("window.low")); hrun("clearInterval(window.lowTimer)")      # the lowest: they heal while a slow picture is taken
     ph.wait_for_timeout(500); now = hg("[game.player.x, game.player.z]"); far = ((now[0] - was[0]) ** 2 + (now[1] - was[1]) ** 2) ** .5; check("and throws the phone back", .5 < far < 5, round(far, 2)); shot(ph, "02-phone-hurt")
 
     # the bow on the PC: hold right, let go

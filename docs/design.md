@@ -99,7 +99,7 @@ feel like a phone game to them, and finding recipes by trying shapes is part of 
 - **Crates** hold 27 stacks and can be opened by several people at once. Crates in mines and villages have something in them.
 - **Health and food:** 20 each. A full stomach lasts about 16 minutes of moving. No food: no healing and no running, but nobody starves.
 - **Day:** 20 minutes, 12 of them light. If at least half of the players are in bed, the night is skipped.
-- **Dying:** you wake up at your bed, or where everybody started (see below). Your things wait in a grave that anybody can open and that
+- **Dying:** you wake up at your bed (beside it when something is built over it), or where everybody started (see below), at the nearest place with room. Your things wait in a grave that anybody can open and that
   never disappears, or you keep them: whoever runs the server chooses in the settings.
 - **Teleporting** (2026-12-30): `/tp` in the chat, for everybody, if whoever runs the server allows it in the settings. *Off* (at first), *to players* (`/tp NAME`), or
   *anywhere* (also `/tp bed`, `/tp X Z`, `/tp X Y Z`: always onto a floor with room to stand). Ten seconds between two times; everybody reads who went. In Minecraft
@@ -169,7 +169,7 @@ feel like a phone game to them, and finding recipes by trying shapes is part of 
   after a few minutes, under a block at once.
 - **Crops:** wheat, carrots and potatoes, in eight steps, about 20 minutes on wet farmland (a day) and twice as long on dry. They need the open sky (glass is fine)
   or a lamp close by. They also grow while nobody is near.
-- **Where they come from:** tall grass gives wheat seeds one time in eight. Carrots and potatoes come from crates in village houses, and seeds and bread too.
+- **Where they come from:** the farms in most villages, and tall grass gives wheat seeds one time in eight. Carrots, potatoes, seeds and bread are also in the crates of village houses.
 - **Harvest:** ripe wheat gives one wheat and 1 to 3 seeds, ripe carrots and potatoes 2 to 5; unripe ones only give back what was sown. Three wheat make a bread.
   Potatoes are baked in the furnace.
 - **Breeding:** cows and sheep eat wheat, chickens eat wheat seeds. They run after whoever holds that. Two that were fed go to each other (a heart shows above them)
@@ -203,7 +203,7 @@ feel like a phone game to them, and finding recipes by trying shapes is part of 
 - **Dug things pop out** and lie on the ground until you come within 2 blocks. What falls into lava is gone.
 - **Things you hold or drop** (2026-12-26): their picture cut out of a thin board, every pixel with edges (`src/render/itemMesh.ts`). Before, three flat
   copies one behind the other. Finer 32 × 32 pictures were an option for later; real 3D models were not chosen.
-- **A full bag** says so once for each thing lying there, at most every 15 seconds; things on the ground are gone after 15 minutes.
+- **A full bag** says so once for each thing lying there, at most every 15 seconds; things on the ground are gone after 15 minutes. While nobody plays, that time stands still.
 
 ## Blocks for the villages (2026-12-28, the owner)
 
@@ -233,10 +233,10 @@ Made before the real world begins, because a kept world remembers the houses it 
 
 - **Polished granite, basalt and limestone**, each with stairs and slabs: four of the rough stone give four.
 - **Marble** (2026-12-30) is one picture of 4 x 4 blocks: its grey veins run on from block to block, over stairs and slabs too. A single 16 x 16 picture always
-  looked like a pattern. It takes 16 of the 256 pictures (234 are used); pillars keep the calm marble without veins.
+  looked like a pattern. It takes 16 of the 256 pictures (235 are used); pillars keep the calm marble without veins.
 - **Pillars** of stone, limestone and marble, which stand or lie like a log: two stones, one above the other, give two.
 - **Mossy stone bricks** with stairs, slabs and a wall: stone bricks and tall grass.
-- **Chest:** 27 places like a crate, looks at whoever puts it down. Seven planks, an iron ingot and a copper ingot. The crate stays the cheap one; no locks.
+- **Chest:** 27 places like a crate, looks at whoever puts it down. Seven planks, an iron ingot and a copper ingot. The crate stays the cheap one; only vault chests have a lock.
 - **Cobweb:** you walk through it at about a sixth of your speed and sink slowly, so it also breaks a fall. A sword cuts it fast. Five cloth give four.
 - **Painted walls:** sun, eye, bird, boat and a border; the stripes above and below run on from one to the next. Polished limestone and flowers. Our own pictures.
 - **Traps and locks** (the owner, 2026-12-30; built before milestone 9, so that vaults can be designed; the server decides all of it in `server/traps.ts`). **No wires:**
@@ -248,15 +248,19 @@ Made before the real world begins, because a kept world remembers the houses it 
   | Lever | The same with a click, and it stays so |
   | Arrow slit | One arrow each time, straight ahead. Holds arrows like a crate; in a ruin it has 8 to 20. Hurts also where players may not fight |
   | Crumbling stone, rotten planks | Break half a second after somebody steps on them, whole again after 30 seconds. Animals are safe |
-  | Vault doors, copper and gold | Open from outside only with their own key, which is used up; from inside always, so nobody is locked in. Levers and plates don't move them |
-  | Copper key, gold key | Can't be made, neither can the doors: they are for the ruins (now only with `/give`) |
+  | Vault chests, copper and gold | Open only with their own key, which is used up; from then on that chest is open for that player, for good. Everybody finds other things in it and nobody sees what is somebody else's. It is not filled again. Nobody can break one in survival |
+  | Copper key, gold key | Can't be made, neither can the chests: they are for the ruins (now only with `/give`) |
   | Spikes | 3 health each time, and a fall on them hurts twice as much |
   | Fire bowl | As bright as a lantern |
   | Pedestal | Shows one thing. Click to put it there or to take it |
   | Clay jar | A tool smashes it, an empty hand takes it. In a ruin there may be coins, arrows, torches, seeds or copper in it |
 
-  Different from Minecraft: there a dispenser needs redstone; here the slit is loaded the same way but needs only the plate. Crumbling floors, locks and spikes are ours.
-  While designing, doors, levers and all doors with a lock simply open; the traps work only in survival. To try a design with its traps: a server with `--test`, then
+  Different from Minecraft: there a dispenser needs redstone; here the slit is loaded the same way but needs only the plate. Crumbling floors and spikes are ours; the vault chest works like the vault of a trial chamber, but it stays a chest where you
+  can also leave things.
+  **Why a chest and no door** (the owner, 2026-12-30): first there were vault doors, but anybody could dig around them. Where a door stood in a saved design there is now such a chest.
+  In a copper one: coins, always one piece of steel or a crossbow, and some iron, silver, gold or emeralds. In a gold one: many coins, gold, diamonds and one thing of diamond. The legendary
+  weapons come with milestone 9.
+  While designing, doors and levers simply open; the traps work only in survival. To try a design with its traps: a server with `--test`, then
   `/design example-vault 3` puts it north of you, 3 blocks deep. `example-vault` (made by Claude, 13 × 46) shows every one of these blocks at work, one room after the other; it is
   not used in any world.
 - **Sarcophagus:** two long, laid down like a bed. Three blocks and two slabs of polished limestone, and a gold ingot. Only to look at; one stands in every Egyptian tomb.
@@ -498,6 +502,11 @@ still have to build towers to put it up there) and marking the air itself (hard 
 `src/gen/village.ts`). Everything else in `designs/` stays out of the world, also what players save online. The market stalls are
 the owner's `smith`, `farmer`, `hunter` and `builder` since 2026-12-30 (at most 3 × 3 × 5; before that simple ones made by code). A stall opens towards the square, because there nothing
 is in the way of a click on its trader. One without a floor stands on the ground: the code sees that by the empty middle of its lowest layer. Any other new design for villages must be added to the list, before the real world begins.
+**Farms** (the owner, 2026-12-30: `wheatfarm`, `carrotfarm`, `potatofarm`, site "something else", at most 9 × 9): on the plots along the roads where no house stands, 2 to 3 in most villages (one in 14 has
+no free plot). The gate looks to the road, with a short path to it, and one crop follows the other, so a village with three has all three. Everything is ripe, and taking it angers nobody. Not
+chosen: always all three at the edge of the village, or a house less where there is no free plot.
+**No cave mouths in villages** (2026-12-30): in 45 of 56 villages looked at, a cave opened between the houses, and some houses hung over it. Now caves stay five blocks below villages and
+the places kept for ghost towns, castles, the lost city and later buildings; outside nothing changed.
 
 **The owner designs them in the game while Claude codes** (the "about 40–50% Claude coding" time in "What the hours
 mean"), so designing costs no extra hours. To make that possible from the start, milestone 1 includes a structure

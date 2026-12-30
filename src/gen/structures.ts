@@ -171,10 +171,10 @@ export function drawMine(p: Pen, s: Site, ground: number): void {
 
 // ---------- putting a design into the world ----------
 /** The side the door is on: 0 north, 1 east, 2 south, 3 west. South when there is no door. */
-export function frontOf(d: Design): number {
+export function frontOf(d: Design, kind = 'door'): number {
   let best = 2, near = Infinity;
   for (let i = 0; i < d.cells.length; i++) {
-    if (defOf(d.cells[i]).kind !== 'door') continue;
+    if (defOf(d.cells[i]).kind !== kind) continue;
     const x = i % d.w, z = Math.floor(i / d.w) % d.l;
     [z, d.w - 1 - x, d.l - 1 - z, x].forEach((far, side) => { if (far < near) { near = far; best = side; } });
   }

@@ -6,10 +6,10 @@ import { inWorld, WorldMaker } from '../src/gen/generate.ts';
 import { MIN_Y, MAX_Y, SEA } from '../src/gen/land.ts';
 import { layers2, noise2, noise3, seedOf } from '../src/gen/noise.ts';
 import { RULES, type SiteKind } from '../src/gen/sites.ts';
-import { inVillages, TRADE_STALLS, VILLAGE_DESIGNS, villagersOf } from '../src/gen/village.ts';
+import { FARM_DESIGNS, inVillages, TRADE_STALLS, VILLAGE_DESIGNS, villagersOf } from '../src/gen/village.ts';
 import { inTomb, TOMB_DESIGNS, tombPlace } from '../src/gen/tombs.ts';
 import { SHIP_DESIGNS, TREASURE_DESIGNS, wreck } from '../src/gen/wreck.ts';
-import { BLOCKS, blockId, defOf, OPAQUE, textToCell } from '../src/world/blocks.ts';
+import { BLOCKS, blockId, defOf, OPAQUE, prop, textToCell } from '../src/world/blocks.ts';
 import { fileToDesign, rotateDesign, type Design } from '../src/world/design.ts';
 
 const sum = (cells: Uint16Array): number => { let h = 0; for (const c of cells) h = Math.imul(h ^ c, 16777619) + 1 | 0; return h >>> 0; };
@@ -115,6 +115,24 @@ test('villages are built from the chosen designs only, and those fit', () => {
   const m = new WorldMaker(seedOf('lorcraft')); m.setHouses(l); assert.deepEqual([m.buildings.house.length, m.buildings.church.length, m.buildings.well.length], [2, 1, 1], 'none is too big for its place');
   const s = m.sites.spawn(), n = new Map<string, number>(); for (let a = (s.x - 48) >> 4; a <= (s.x + 48) >> 4; a++) for (let b = (s.z - 48) >> 4; b <= (s.z + 48) >> 4; b++) for (const c of m.column(a, b).cells) { const q = defOf(c).name; n.set(q, (n.get(q) ?? 0) + 1); }
   assert.equal(n.get('bell'), 2, 'one in the church, one over the well'); assert.ok(n.get('bed')! >= 8); assert.ok(!n.has('thatch') && !n.has('roof_tiles'), 'nothing of the placeholders');
+});
+
+test('farms stand on the plots without a house, whole, the gate to the road, and move nothing else', () => {
+  const read = (n: string): Design => fileToDesign(JSON.parse(readFileSync(new URL(`../designs/${n}.json`, import.meta.url), 'utf8'))), base = [...VILLAGE_DESIGNS, ...TRADE_STALLS].map(read), farms = FARM_DESIGNS.map(read), n: number[] = [], crops = new Map<string, number>(); for (const f of farms) assert.ok(inWorld(f.name, f.site), f.name);
+  for (const name of ['lorcraft', 'second']) {
+    const m = new WorldMaker(seedOf(name)), plain = new WorldMaker(seedOf(name)); m.setHouses([...base, ...farms]); plain.setHouses(base); assert.equal(m.buildings.farm.length, 3); const v = m.sites.spawn();
+    for (const s of m.sites.near('village', v.x - 1500, v.z - 1500, v.x + 1500, v.z + 1500).slice(0, 6)) {
+      const made = new Map<string, Uint16Array>(), get = (g: WorldMaker, x: number, y: number, z: number): number => { const k = `${g === m} ${x >> 4},${z >> 4}`; let c = made.get(k); if (!c) made.set(k, c = g.column(x >> 4, z >> 4).cells); return c[(x & 15) | (z & 15) << 4 | (y - MIN_Y) << 8] ?? 0; };
+      const here = new Set<string>(); let gates = 0, ripe = 0, earth = 0, changed = 0; for (let x = s.x - 34; x <= s.x + 34; x++) for (let z = s.z - 41; z <= s.z + 34; z++) {
+        const c = get(m, x, s.y + 1, z), d = defOf(c); if (/_crop$/.test(d.name)) { ripe++; here.add(d.name); assert.equal(prop(c, 'age'), 7); assert.match(defOf(get(m, x, s.y, z)).name, /farmland$/); } if (/farmland$/.test(defOf(get(m, x, s.y, z)).name)) earth++;
+        if (d.kind === 'gate') { gates++; const [a, b] = Math.abs(z - s.z) < 13 ? [0, z < s.z ? 1 : -1] : [x < s.x ? 1 : -1, 0]; for (let k = 1; k <= 3; k++) { assert.equal(defOf(get(m, x + a * k, s.y, z + b * k)).name, 'path', `${x - s.x} ${z - s.z}`); for (const u of [1, 2]) assert.equal(defOf(get(m, x + a * k, s.y + u, z + b * k)).name, 'air', 'the way to the gate is free'); } assert.match(defOf(get(m, x - a, s.y + 1, z - b)).name, /_crop$|^air$/); }
+        if ((x - s.x) ** 2 + (z - s.z) ** 2 < 41 * 41 && m.ground(x, z) === s.y) for (let u = 0; u < 4; u++) assert.notEqual(get(m, x, s.y - u, z), 0, `no cave mouth in a village: ${name} ${x} ${z}`);
+        for (let y = s.y - 2; y < s.y + 12; y++) if (get(m, x, y, z) !== get(plain, x, y, z)) { changed++; assert.equal(defOf(get(plain, x, y, z)).kind === 'door' || /plaster|bed|lantern|bell/.test(defOf(get(plain, x, y, z)).name), false, 'nothing of a house is lost'); }
+      }
+      assert.equal(ripe, gates * 12); assert.equal(earth, gates * 30); assert.equal(here.size, Math.min(3, gates), 'one crop after the other'); assert.ok(changed <= gates * 160); n.push(gates); for (const h of here) crops.set(h, (crops.get(h) ?? 0) + 1);
+    }
+  }
+  console.log(`farms in each village: ${n.join(' ')}`); assert.ok(n.length > 8 && n.reduce((a, b) => a + b, 0) > n.length, n.join()); assert.equal(crops.size, 3);
 });
 
 test('a lost city: five pyramids on flat ground, gold and silver only in the big one, away from villages, and near enough', () => {

@@ -30,25 +30,28 @@ export const VILLAGE_DESIGNS = ['long-house', 'square-house', 'churchwithbell', 
 export const TRADE_STALLS: Trade[] = ['smith', 'farmer', 'hunter', 'builder'];
 /** 'stall' would do for every trade without its own ('stall-smith' works too). Without any the code builds simple ones. */
 export const STALL_DESIGNS = ['stall', ...TRADE_STALLS, ...TRADE_STALLS.map(t => `stall-${t}`)];
-export const inVillages = (name: string, site: string): boolean => site === 'stall' ? STALL_DESIGNS.includes(name) : VILLAGE_DESIGNS.includes(name) && VILLAGE_SITES.includes(site);
-export interface Buildings { house: Design[]; church: Design[]; well: Design[]; stall: Design[]; pyramid: Design[]; ship: Design[]; treasure: Design[]; tomb: Design[] }
-export const noBuildings = (): Buildings => ({ house: [], church: [], well: [], stall: [], pyramid: [], ship: [], treasure: [], tomb: [] });
+/** The owner's fields (2026-12-30), for the plots where no house stands. In the designer they are "something else". */
+export const FARM_DESIGNS = ['wheatfarm', 'carrotfarm', 'potatofarm'];
+export const inVillages = (name: string, site: string): boolean => FARM_DESIGNS.includes(name) ? site === 'other' : site === 'stall' ? STALL_DESIGNS.includes(name) : VILLAGE_DESIGNS.includes(name) && VILLAGE_SITES.includes(site);
+export interface Buildings { house: Design[]; church: Design[]; well: Design[]; stall: Design[]; farm: Design[]; pyramid: Design[]; ship: Design[]; treasure: Design[]; tomb: Design[] }
+export const noBuildings = (): Buildings => ({ house: [], church: [], well: [], stall: [], farm: [], pyramid: [], ship: [], treasure: [], tomb: [] });
 /** The design named after a trade is for that trade only; the one called 'stall' is for all the others. */
 function ownStall(l: Design[], of: Trade, q: { d: Design | null; pick: number }): { d: Design | null; pick: number } {
   const own = l.findIndex(d => d.name === of || d.name === `stall-${of}`), any = l.filter(d => d.name === 'stall'); if (own >= 0) return { d: l[own], pick: own };
   const d = any[q.pick % Math.max(1, any.length)] ?? null; return { d, pick: d ? l.indexOf(d) : 0 };
 }
 interface Lot { d: Design | null; pick: number; x: number; z: number; front: number }
-interface Plan { houses: Lot[]; stalls: Lot[]; well: Lot; church: Lot | null }
+interface Plan { houses: Lot[]; farms: Lot[]; stalls: Lot[]; well: Lot; church: Lot | null }
 function plan(s: Site, b: Buildings): Plan {
-  const r = new Rng(s.seed), houses: Lot[] = [], stalls: Lot[] = [];
+  const r = new Rng(s.seed), houses: Lot[] = [], farms: Lot[] = [], stalls: Lot[] = [];
   const choose = (l: Design[]): { d: Design | null; pick: number } => { const pick = r.int(Math.max(1, l.length)); return { d: l[pick] ?? null, pick }; };
-  for (const [x, z, front] of PLOTS) { const luck = r.next(), q = choose(b.house); if (luck <= 0.8) houses.push({ ...q, x, z, front }); }
+  for (const [x, z, front] of PLOTS) { const luck = r.next(), q = choose(b.house); if (luck <= 0.8) houses.push({ ...q, x, z, front }); else farms.push({ d: null, pick: 0, x, z, front }); }
+  const first = new Rng(hash(s.seed, 79)).int(Math.max(1, b.farm.length)); farms.forEach((l, i) => { l.pick = (first + i) % Math.max(1, b.farm.length); l.d = b.farm[l.pick] ?? null; });      // its own dice: farms move nothing else; one crop after the other
   for (const [x, z, front] of STALLS) { const luck = r.next(), q = choose(b.stall); if (luck <= 0.75 || stalls.length < 1) stalls.push({ ...q, ...ownStall(b.stall, tradeOf(s.seed, stalls.length), q), x, z, front }); }
   const well = { ...choose(b.well), x: 0, z: 0, front: 2 };
-  if (!b.church.length) return { houses, stalls, well, church: null };
+  if (!b.church.length) return { houses, farms, stalls, well, church: null };
   const pick = new Rng(hash(s.seed, 78)).int(b.church.length), d = b.church[pick], deep = (2 - frontOf(d)) & 1 ? d.w : d.l;     // its own dice: a church moves nothing else
-  return { houses, stalls, well, church: { d, pick, x: 0, z: CHURCH + 1 - deep + (deep >> 1), front: 2 } };
+  return { houses, farms, stalls, well, church: { d, pick, x: 0, z: CHURCH + 1 - deep + (deep >> 1), front: 2 } };
 }
 
 /** Where a new player begins: on the road south of the square. */
@@ -65,9 +68,10 @@ function openSide(d: Design): number {
 /** With nothing in the middle of its lowest layer a stall has no floor of its own: then it stands on the ground, not in it. */
 const lift = (d: Design): number => d.cells[(d.w >> 1) + (d.l >> 1) * d.w] === AIR ? 1 : 0;
 function build(p: Pen, s: Site, kind: string, l: Lot, away: number): void {
-  const turn = (l.front - (kind === 'stall' ? openSide(l.d!) : frontOf(l.d!))) & 3, key = `${kind}|${l.pick}|${turn}`;
+  const turn = (l.front - (kind === 'stall' ? openSide(l.d!) : frontOf(l.d!, kind === 'farm' ? 'gate' : 'door'))) & 3, key = `${kind}|${l.pick}|${turn}`;
   let d = turned.get(key); if (!d) turned.set(key, d = rotateDesign(l.d!, turn));
-  stamp(p, d, s.x + l.x - (d.w >> 1), s.y + away, s.z + l.z - (d.l >> 1));
+  const side = (f: number, n: number): number => kind !== 'farm' || !f ? -(n >> 1) : f > 0 ? 5 - n : -4;      // a farm is smaller than a house: it stands at the front of the plot
+  stamp(p, d, s.x + l.x + side(DX[l.front], d.w), s.y + away, s.z + l.z + side(DZ[l.front], d.l));
 }
 export function drawVillage(p: Pen, s: Site, b: Buildings): void {
   if (s.x + 33 < p.x0 || s.x - 33 > p.x0 + 15 || s.z + 33 < p.z0 || s.z - 40 > p.z0 + 15) return;
@@ -96,10 +100,10 @@ export function drawVillage(p: Pen, s: Site, b: Buildings): void {
     put(l.x - 1, 1, l.z, CRATE);
   }
   for (const [a, d, back] of BENCHES) for (const q of [-1, 0, 1]) put(a + (DX[back] ? 0 : q), 1, d + (DX[back] ? q : 0), c(`oak_stairs[facing=${['north', 'east', 'south', 'west'][back]}]`));
-  for (const l of v.houses) {
+  for (const l of [...v.houses, ...v.farms]) {
     if (!l.d) continue;
-    for (let k = 5; k <= 7; k++) for (const w of [0, 1]) put(l.x + DX[l.front] * k + (DX[l.front] ? 0 : w), 0, l.z + DZ[l.front] * k + (DZ[l.front] ? 0 : w), PATH);
-    build(p, s, 'house', l, 0);
+    for (let k = 5; k <= 7; k++) for (const w of [0, 1]) for (const [u, cell] of [[0, PATH], [1, AIR]]) put(l.x + DX[l.front] * k + (DX[l.front] ? 0 : w), u, l.z + DZ[l.front] * k + (DZ[l.front] ? 0 : w), cell);      // no grass or flower on it
+    build(p, s, v.farms.includes(l) ? 'farm' : 'house', l, 0);
   }
 }
 
