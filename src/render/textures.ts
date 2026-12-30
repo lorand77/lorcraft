@@ -93,7 +93,7 @@ function leaves(name: string, c: RGB): Img {
   for (let k = 0; k < 30; k++) { let x = r.int(16), y = r.int(16); for (let m = 1 + r.int(3); m > 0; m--) { put(img, x, y, shade(c, .7), 0); x += r.int(3) - 1; y += r.int(3) - 1; } }
   return img;
 }
-/** Which points of a picture are polished: all of a metal block, the metal in an ore. The renderer lets them mirror the sky and the sun. Coal stays dull. */
+/** Which points of a picture are polished: all of a metal block, the metal in an ore. The renderer lets them mirror the sky and the sun. Coal and sulphur stay dull. */
 const polish = new Map<string, Set<number>>();
 const whiter = (c: RGB, k: number): RGB => [c[0] + (255 - c[0]) * k, c[1] + (255 - c[1]) * k, c[2] + (255 - c[2]) * k];
 function polished(name: string, c: RGB): Img {
@@ -107,7 +107,7 @@ function polished(name: string, c: RGB): Img {
   });
 }
 function ore(name: string, c: RGB): Img {
-  const img = drawn(STONE_ART, STONE), r = new Rng(name), spots: [number, number][] = [], shiny = new Set<number>(); if (name !== 'coal_ore') polish.set(name, shiny);
+  const img = drawn(STONE_ART, STONE), r = new Rng(name), spots: [number, number][] = [], shiny = new Set<number>(), matt = name === 'coal_ore' || name === 'sulphur_ore'; if (!matt) polish.set(name, shiny);
   for (let tries = 0; spots.length < 4 && tries < 500; tries++) {
     const p: [number, number] = [r.int(16), r.int(16)];
     if (spots.every(q => { const a = Math.abs(p[0] - q[0]), b = Math.abs(p[1] - q[1]); return Math.hypot(Math.min(a, 16 - a), Math.min(b, 16 - b)) > 6; })) spots.push(p);
@@ -116,7 +116,7 @@ function ore(name: string, c: RGB): Img {
     const shape = [[0, 0], [1, 0], [0, 1], [1, 1], [-1, 1], [2, 0], [1, -1], [0, 2], [2, 1], [-1, 0]].filter((_, k) => k < 4 || r.next() < .55);
     for (const [a, b] of shape) put(img, x + a + 1, y + b + 1, shade(STONE[0], .85));
     for (const [a, b] of shape) {
-      const k = a + b <= 0 ? 1.22 : a + b >= 2 ? .74 : 1; if (name === 'coal_ore') { put(img, x + a, y + b, shade(c, k)); continue; }
+      const k = a + b <= 0 ? 1.22 : a + b >= 2 ? .74 : 1; if (matt) { put(img, x + a, y + b, shade(c, k)); if (name === 'sulphur_ore' && a + b > 1) put(img, x + a + 2, y + b + (a & 1), shade(c, .82)); continue; }           // sulphur crumbles
       put(img, x + a, y + b, a === 0 && b === 0 ? whiter(c, .75) : shade(c, k === 1 ? 1.1 : k)); shiny.add(((y + b) & 15) * 16 + ((x + a) & 15));
     }
   }
@@ -488,6 +488,7 @@ function makeAll(): Map<string, Img> {
     ['nickel', [186, 180, 142]], ['aluminium', [178, 192, 204]], ['emerald', [44, 182, 96]], ['diamond', [118, 220, 222]]];
   for (const [m, c] of [['steel', [132, 150, 178]], ['nickel_steel', [120, 184, 170]]] as [string, RGB][]) T.set(`${m}_block`, polished(`${m}_block`, c));
   for (const [m, c] of metals) { T.set(`${m}_ore`, ore(`${m}_ore`, c)); T.set(`${m}_block`, (m === 'coal' ? dull : polished)(`${m}_block`, m === 'iron' ? [204, 204, 206] : m === 'nickel' ? [198, 184, 158] : c)); }          // iron and nickel look different in the rock
+  T.set('sulphur_ore', ore('sulphur_ore', [218, 226, 112]));
   const cloth: [string, RGB][] = [['white', [232, 232, 230]], ['black', [38, 38, 42]], ['red', [172, 46, 42]], ['orange', [222, 126, 44]], ['yellow', [236, 198, 66]],
     ['green', [84, 134, 56]], ['blue', [54, 84, 158]], ['purple', [118, 62, 146]], ['brown', [112, 76, 48]], ['pink', [226, 142, 172]], ['grey', [128, 130, 136]], ['light_blue', [122, 178, 220]]];
   for (const [n, c] of cloth) {
@@ -614,6 +615,9 @@ function drawItems(T: Map<string, Img>): void {
     const tips = n === 'tipped', c = metal, m = (k: number): RGB => shade(c, [1.12, 1, .9][k % 3]);           // tips: the edge that cuts is diamond
     const pick = blank(); line(pick, 3, 13, 11, 5, wood, 2); for (const [x, y] of [[4, 2], [5, 2], [6, 2], [7, 2], [8, 2], [9, 3], [10, 3], [11, 4], [12, 5], [12, 6], [13, 7], [13, 8], [13, 9], [13, 10]]) { put(pick, x, y, m(x)); put(pick, x - (y > 5 ? 1 : 0), y + (y > 5 ? 0 : 1), shade(c, .8)); }
     if (tips) for (const [x, y] of [[4, 2], [5, 2], [4, 3], [5, 3], [6, 2], [13, 10], [13, 9], [12, 9], [12, 10], [13, 8]]) put(pick, x, y, shade(TIP, x + y > 14 ? .85 : 1));
+    const spear = blank(); line(spear, 1, 14, 10, 5, wood, 2); for (const [x, y] of [[9, 5], [10, 6], [9, 6], [10, 5]]) put(spear, x, y, [84, 56, 36]);
+    for (const [x, y, k] of [[14, 1, 1.2], [13, 1, 1.12], [13, 2, 1.12], [14, 2, .95], [12, 2, 1.12], [12, 3, 1.05], [13, 3, .86], [11, 3, 1.1], [11, 4, 1], [12, 4, .84], [10, 4, 1], [11, 5, .82], [13, 4, .74], [10, 3, 1.05], [12, 5, .72]]) put(spear, x, y, tips && x > 11 && y < 4 ? shade(TIP, k) : shade(c, k));
+    T.set(`item_${n}_spear`, edge(spear));
     T.set(`item_${n}_pickaxe`, edge(pick));
     const axe = blank(); line(axe, 3, 13, 11, 5, wood, 2); for (let y = 1; y < 8; y++) for (let x = 5; x < 13; x++) if (Math.hypot(x - 7, y - 3.5) < 3.6 && x + y < 14) put(axe, x, y, shade(c, x + y < 8 ? 1.12 : x + y > 11 ? .82 : 1)); if (tips) for (let y = 1; y < 8; y++) for (let x = 5; x < 13; x++) if (axe[px(x, y) + 3] && get(axe, x, y)[2] > 100 && Math.hypot(x - 8.4, y - 4.4) > 3.1 && x + y < 11) put(axe, x, y, TIP); T.set(`item_${n}_axe`, edge(axe));
     const dig = blank(); line(dig, 2, 13, 9, 6, wood, 2); for (let y = 1; y < 8; y++) for (let x = 8; x < 15; x++) if (Math.hypot(x - 11.2, y - 4) < 3.1) put(dig, x, y, shade(tips && x - y > 7 ? TIP : c, x - y < 6 ? 1.1 : tips && x - y > 7 ? 1 : .85)); T.set(`item_${n}_shovel`, edge(dig));
@@ -656,6 +660,21 @@ function drawItems(T: Map<string, Img>): void {
     const i = blank(), c: RGB = [226, 172, 66];
     for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) { const d = Math.hypot(x - 7.5, y - 7.5); if (d < 6.4) put(i, x, y, shade(c, d > 5 ? (x + y < 15 ? 1.22 : .8) : d > 4.1 ? .74 : 1)); }
     for (let y = 6; y < 10; y++) for (let x = 5; x < 11; x++) if (!((y === 6) && (x === 5 || x === 10))) put(i, x, y, shade(c, y === 6 ? 1.32 : y === 9 ? .6 : .82)); set('coin', i);
+  }
+  { // sulphur: a heap of pale yellow crystals
+    const i = blank(); for (const [x0, y0, w, h] of [[4, 8, 4, 5], [8, 5, 4, 8], [6, 3, 3, 6], [11, 9, 3, 4]]) for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (!(y === 0 && (x === 0 || x === w - 1) && w > 3)) put(i, x0 + x, y0 + y, shade([222, 218, 92], y === 0 ? 1.3 : x === 0 ? 1.12 : x === w - 1 ? .7 : .94)); set('sulphur', i);
+  }
+  { // shears, open: two broad blades on a pin, and round grips wound with leather
+    const i = blank(), l: Record<string, RGB> = { a: [240, 243, 248], b: [204, 209, 217], c: [150, 156, 168], p: [92, 96, 106], h: [176, 106, 58], k: [122, 70, 38] };
+    ['................', '........a.......', '........ab......', '........abc.....', '........abc.....', '........abc.....', '.......abbc.....', '...hh..abb..aaa.', '..h..h.bpbbbbbb.', '..h...hbbbcccc..', '..k..kk.hc......', '...kk...h.h.....', '.......h...h....', '.......k...k....', '........kkk.....', '................'].forEach((r, y) => [...r].forEach((q, x) => { if (q !== '.') put(i, x, y, l[q]); })); set('shears', i);
+  }
+  // the crossbow from above, its front at the top: the bow across, the string straight, half back, or caught at the back with an arrow before it
+  for (const [n, back] of [['crossbow', 0], ['crossbow_1', 2], ['loaded_crossbow', 4]] as const) {
+    const i = blank(); for (let y = 2; y < 16; y++) for (const x of [7, 8]) put(i, x, y, shade([132, 88, 50], (x === 7 ? 1.1 : .86) * (y & 3 ? 1 : .92))); for (const y of [10, 11]) for (const x of [6, 9]) put(i, x, y, [92, 60, 36]);
+    for (let x = 1; x < 15; x++) { const a = Math.abs(x - 7.5), y = Math.round(2.6 + a * a * (.075 + back * .006)); for (const t of [0, 1]) put(i, x, y + t, shade([188, 192, 200], t ? .72 : a < 2 ? 1.12 : 1)); }
+    const o = edge(i); for (let x = 1; x < 15; x++) { const a = Math.abs(x - 7.5), end = 2.6 + 42.25 * (.075 + back * .006) + 1; put(o, x, Math.round(end + back * 1.05 * (1 - a / 6.5)), [232, 226, 208]); }
+    if (back > 3) { for (let y = 1; y < 11; y++) put(o, 7, y, y < 3 ? [150, 150, 156] : shade([214, 176, 116], y & 1 ? .94 : 1.08)); put(o, 8, 2, [128, 128, 134]); for (const y of [8, 9, 10]) { put(o, 6, y, [240, 240, 244]); put(o, 8, y, [220, 220, 226]); } }
+    T.set(`item_${n}`, o);
   }
   const steak = (n: string, c: RGB, fat: RGB): void => { const i = blob(n, c, (x, y) => Math.hypot(x * .8 + y * .2, y * 1.15 - x * .1) / 4.9, 6); for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) if (i[px(x, y) + 3] && (!i[px(x - 1, y) + 3] || !i[px(x, y - 1) + 3])) put(i, x, y, fat); put(i, 9, 8, fat); put(i, 10, 8, fat); put(i, 9, 9, fat); set(n, i); };
   steak('beef', [190, 50, 48], [240, 206, 190]); steak('cooked_beef', [128, 74, 42], [172, 118, 72]); steak('mutton', [206, 92, 84], [244, 220, 200]); steak('cooked_mutton', [152, 96, 56], [196, 146, 92]);

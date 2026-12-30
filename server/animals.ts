@@ -1,7 +1,7 @@
 // Cows, sheep and chickens, and the ones that bite: wolves, bears and boars. Herds, bears and boars appear the first time
 // somebody comes near, and stay: every one is saved. Wolves come in the night and are gone in the morning.
 // Only animals near a player move.
-import { ANIMALS, BEAR, BOAR, CROWD, GROW, LOVE, PAUSE, SMALL, WOLF, type AnimalKind } from '../src/sim/animals.ts';
+import { ANIMALS, BEAR, BOAR, CROWD, GROW, LOVE, PAUSE, SHEEP, SMALL, WOLF, WOOL, type AnimalKind } from '../src/sim/animals.ts';
 import { solidAt } from '../src/sim/arrow.ts';
 import { current, DRIFT } from '../src/sim/current.ts';
 import { groundAt } from '../src/sim/ground.ts';
@@ -14,7 +14,7 @@ import type { Store } from './store.ts';
 import type { ServerWorld } from './world.ts';
 
 export interface Animal { id: number; kind: number; x: number; y: number; z: number; yaw: number; hp: number; flee: number; wait: number; walking: boolean; hurt: number; /** How far it has fallen, and seconds until lava burns it again. */ fell: number; hot: number; /** Goes up when it moves, turns or is hit. */ seen: number; saved: boolean;
-  /** When it is grown up, and when it can have young again (the world's clock); how many seconds it still looks for another one. */ young: number; rest: number; love: number;
+  /** When it is grown up, and when it can have young again (the world's clock); how many seconds it still looks for another one. */ young: number; rest: number; love: number; /** A sheep: when its wool is back, 0: it has it. */ bare: number;
   // only the fierce ones:
   does: 'calm' | 'circle' | 'dash' | 'back' | 'aim' | 'charge' | 'rest' | 'hunt' | 'flee'; /** Seconds until it does something else. */ left: number; /** The player it is after, 0: nobody. */ after: number; /** Seconds since it last got somebody. */ since: number; /** Seconds until it can bite again, until it growls again, and of growling now. */ next: number; quiet: number; voice: number; side: number; pack: Pack | null }
 /** Wolves that came together. They leave in the morning, and run when half of them are dead. */
@@ -34,12 +34,12 @@ export class Animals {
   private readonly world: ServerWorld; private readonly store: Store;
   constructor(world: ServerWorld, store: Store) {
     this.world = world; this.store = store;
-    for (const r of store.all<{ id: number; kind: number; x: number; y: number; z: number; hp: number; young: number; rest: number }>('SELECT * FROM animals')) if (ANIMALS[r.kind]) { const a = this.add(r.kind, r.x, r.y, r.z, r.hp, r.id); a.saved = true; a.young = r.young; a.rest = r.rest; }
+    for (const r of store.all<{ id: number; kind: number; x: number; y: number; z: number; hp: number; young: number; rest: number; bare: number }>('SELECT * FROM animals')) if (ANIMALS[r.kind]) { const a = this.add(r.kind, r.x, r.y, r.z, r.hp, r.id); a.saved = true; a.young = r.young; a.rest = r.rest; a.bare = r.bare; }
     for (const r of store.all<{ gx: number; gz: number; time: number }>('SELECT * FROM herds')) this.herds.set(`${r.gx},${r.gz}`, r.time);
   }
   add(kind: number, x: number, y: number, z: number, hp = ANIMALS[kind].hp, id = this.next): Animal {
     this.next = Math.max(this.next, id + 1);
-    const a: Animal = { id, kind, x, y, z, yaw: Math.random() * 6.28, hp, flee: 0, wait: Math.random() * 5, walking: false, hurt: 0, fell: 0, hot: 0, seen: 1, saved: false, young: 0, rest: 0, love: 0, does: 'calm', left: 0, after: 0, since: 0, next: 0, quiet: 0, voice: 0, side: Math.random() < .5 ? 1 : -1, pack: null };
+    const a: Animal = { id, kind, x, y, z, yaw: Math.random() * 6.28, hp, flee: 0, wait: Math.random() * 5, walking: false, hurt: 0, fell: 0, hot: 0, seen: 1, saved: false, young: 0, rest: 0, love: 0, bare: 0, does: 'calm', left: 0, after: 0, since: 0, next: 0, quiet: 0, voice: 0, side: Math.random() < .5 ? 1 : -1, pack: null };
     this.all.set(id, a); return a;
   }
   remove(a: Animal): void { this.all.delete(a.id); if (!a.pack) this.gone.push(a.id); else a.pack.all = a.pack.all.filter(q => q !== a); }
@@ -181,6 +181,7 @@ export class Animals {
     const near: Animal[] = [];
     for (const a of [...this.all.values()]) {
       if (a.young && a.young <= this.time) { a.young = 0; a.seen++; a.saved = false; }                                              // grown up
+      if (a.bare && a.bare <= this.time) { a.bare = 0; a.seen++; a.saved = false; }
       if (!players.some(p => Math.abs(p.x - a.x) < NEAR && Math.abs(p.z - a.z) < NEAR)) { if (a.pack) this.remove(a); continue; }
       near.push(a);
       const k = ANIMALS[a.kind], w = this.world, under = groundAt(w, a.x, a.y, a.z, 0);
@@ -211,6 +212,8 @@ export class Animals {
     let n = 0; for (const o of this.all.values()) if (o.kind === a.kind && Math.hypot(o.x - a.x, o.z - a.z) < 24) n++; if (n >= CROWD) return 'crowd';
     a.love = LOVE; a.seen++; return 'eaten';
   }
+  /** Cuts a sheep's wool. How much; 0: it has none, or it is too young. */
+  shear(a: Animal): number { if (a.kind !== SHEEP || a.bare || this.isYoung(a)) return 0; a.bare = this.time + WOOL; a.seen++; a.saved = false; return 1 + Math.floor(Math.random() * 3); }
   /** Goes towards a place, not nearer than `near`. */
   private follow(a: Animal, k: AnimalKind, x: number, z: number, near: number, v: number, dt: number): void {
     const yaw = Math.atan2(x - a.x, -(z - a.z)); if (Math.abs(Math.sin((yaw - a.yaw) / 2)) > .03) { a.yaw = yaw; a.seen++; } if (Math.hypot(x - a.x, z - a.z) > near) this.go(a, k, v, dt);
@@ -251,7 +254,7 @@ export class Animals {
   /** Called inside the server's save. */
   write(): void {
     for (const id of this.gone.splice(0)) this.store.run('DELETE FROM animals WHERE id = ?', id);
-    for (const a of this.all.values()) if (!a.saved && !a.pack) { a.saved = true; this.store.run('INSERT OR REPLACE INTO animals (id, kind, x, y, z, hp, young, rest) VALUES (?, ?, ?, ?, ?, ?, ?, ?)', a.id, a.kind, a.x, a.y, a.z, a.hp, a.young, a.rest); }
+    for (const a of this.all.values()) if (!a.saved && !a.pack) { a.saved = true; this.store.run('INSERT OR REPLACE INTO animals (id, kind, x, y, z, hp, young, rest, bare) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)', a.id, a.kind, a.x, a.y, a.z, a.hp, a.young, a.rest, a.bare); }
     for (const [gx, gz, t] of this.newHerds.splice(0)) this.store.run('INSERT OR REPLACE INTO herds VALUES (?, ?, ?)', gx, gz, t);
   }
 }

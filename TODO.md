@@ -1,6 +1,6 @@
 # TODO
 
-Fixes and wishes, numbered for good. Finishing one deletes it in the same commit; a new one takes the next free number (40).
+Fixes and wishes, numbered for good. Finishing one deletes it in the same commit; a new one takes the next free number (41).
 The milestones are in [docs/plan.md](docs/plan.md). **world** = changes the land, so it must be done before 4 January 2027 or never.
 
 ## Before 4 January
@@ -43,7 +43,7 @@ From the owner's testing on 27 December.
 35. Simplified in the wild plants (28 December): only reeds grow again; flowers, mushrooms, lilies and ivy don't spread, so what is picked is gone there
     (berries come back). Mushrooms don't become giant ones, there is no soup, and the fly agaric only gives red colour. Ivy doesn't grow longer by itself.
 36. Simplified in farming and mending (29 December): only wheat, carrots and potatoes; nobody tramples a field and farmland is a whole block high; no bone meal,
-    eggs, milk or shears; only cows, sheep and chickens can be fed; young animals are the same shape, only smaller; mending has no anvil and costs nothing but
+    eggs or milk; only cows, sheep and chickens can be fed; young animals are the same shape, only smaller; mending has no anvil and costs nothing but
     material. No fields in the villages: the owner could design one (**world**, so before 4 January).
 37. Simplified in the blocks of 29 December: coloured glass throws no coloured light; a carpet stays in the air when the sand below it
     falls; cactus and reeds don't fit into a pot; no bow zoom.
@@ -51,3 +51,7 @@ From the owner's testing on 27 December.
     beds, pots and graves stay in the air; villagers don't drift in running water; a sapling can grow around somebody.
 39. Simplified in the blocks for tombs and ruins (29 December): the lid of a chest doesn't move, and two chests don't become a big one; a sarcophagus can't be
     opened (with the tombs, milestone 10); cobwebs are made of cloth, for there is no thread, and don't slow down animals or arrows.
+40. Simplified in the new weapons and sulphur (30 December): sulphur is good for nothing yet but selling (gunpowder or an altar could use it); a thrown spear
+    only comes back when somebody walks to it; spear, crossbow and shears don't work from the second hand; no arrows with effects; shorn wool
+    is always white, and sheep needn't eat for it to grow. Not built from the list of weapons: fishing rod, war hammer, longbow and duelling sword
+    (with the vault ruins), flintlock gun, powder keg.

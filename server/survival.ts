@@ -9,7 +9,7 @@ import { DAY_PART, DAY_SECONDS, FULL, isNight, PVPS, type Does, type Health, typ
 import { ANIMALS, WOLF } from '../src/sim/animals.ts';
 import { shieldAt, stops, through, wearArmour, wornOf } from '../src/sim/armour.ts';
 import { Bag, CRATE_SIZE, OFF, validOp } from '../src/sim/bag.ts';
-import { cleanStack, digTime, dropsOf, FIRE, FUEL, hasRoom, itemOf, labelOf, melts, OVEN_SIZE, READY, SMELT_SECONDS, type Oven, type Slot, type Stack } from '../src/sim/items.ts';
+import { cleanStack, digTime, dropsOf, FIRE, FUEL, hasRoom, itemOf, labelOf, melts, OVEN_SIZE, READY, SMELT_SECONDS, type Oven, type Slot, type Stack, type ToolKind } from '../src/sim/items.ts';
 import { learn, trade } from '../src/sim/trade.ts';
 import { current, DRIFT } from '../src/sim/current.ts';
 import { Falling, isLoose } from '../src/sim/falling.ts';
@@ -61,6 +61,8 @@ const growTime = (): number => DAY_SECONDS * (0.5 + Math.random() * 0.5);
 /** How likely wolves come, every ten seconds of the night: about one or two packs each night for somebody who stays in the woods. */
 const WOLVES = 0.05;
 const seconds = (): number => performance.now() / 1000;
+/** What an arm can be busy with before a shot or a throw. */
+const DRAWN = new Set<ToolKind | undefined>(['bow', 'crossbow', 'spear']);
 
 export class Survival {
   readonly animals: Animals; readonly bodies = new Map<number, Body>();
@@ -134,6 +136,7 @@ export class Survival {
     else if (m.t === 'feed') this.feed(b, m.id, hand(m.slot));
     else if (m.t === 'hit') this.fight.hit(b, m, slot(m.slot));
     else if (m.t === 'shoot') return this.fight.shoot(b, m, slot(m.slot));
+    else if (m.t === 'load') this.fight.load(b, slot(m.slot));
     else if (m.t === 'fall') { const n = Math.floor((Number(m.h) - 3) * (this.onHay(b) ? SOFT : 1)); if (n > 0 && Number.isFinite(n)) this.hurt(b, Math.min(n, 60), 'fell from a high place'); }
     else if (m.t === 'up') this.wake(b);
     else return false;
@@ -302,10 +305,11 @@ export class Survival {
     if (to !== c) this.commit(0, 0, [x, y, z, c, to], false);
     if (to === DIRT) this.setThing(x, y, z, null); else { t.t = this.time + 40 + Math.random() * 40; this.changed.add(k); }
   }
-  /** Something to eat for an animal. */
+  /** Something to eat for an animal, or shears for a sheep: its wool falls on the ground and grows again. */
   private feed(b: Body, id: number, slot: number): void {
     const a = this.animals.all.get(id), p = this.host.place(b.id), s = b.bag.s[slot];
     if (a && p && s && Math.hypot(a.x - p[0], a.y - p[1], a.z - p[2]) < 6) {
+      if (s[0] === 'shears') { const n = slot < 9 ? this.animals.shear(a) : 0; if (n) { this.drop(a.x, a.y + .8, a.z, ['white_cloth', n], 0, .3); if (b.bag.wear(slot)) this.say(b, 'Your shears broke'); } this.bagTo(b); return; }
       const r = this.animals.feed(a, s[0]), name = ANIMALS[a.kind].name.toLowerCase();
       if (r === 'eaten') b.bag.take(slot); else if (r === 'full') this.say(b, `This ${name} isn't hungry now`); else if (r === 'crowd') this.say(b, `It is too crowded here for more of them`);
     }
@@ -442,7 +446,7 @@ export class Survival {
     for (const b of this.bodies.values()) {
       const p = this.host.place(b.id); if (!p) continue;
       const l: Extract<ToBrowser, { t: 'mobs' }>['l'] = [], gone: number[] = [], close = (x: number, z: number, far: number): boolean => Math.abs(x - p[0]) < far && Math.abs(z - p[2]) < far;
-      for (const a of this.animals.all.values()) if (b.mobs.get(a.id) !== a.seen && close(a.x, a.z, SEE)) { b.mobs.set(a.id, a.seen); l.push([a.id, a.kind, r(a.x), r(a.y), r(a.z), r(a.yaw), (a.hurt > 0 ? 1 : 0) | (a.voice > 0 ? 2 : 0) | (this.animals.isYoung(a) ? 4 : 0) | (a.love > 0 ? 8 : 0)]); }
+      for (const a of this.animals.all.values()) if (b.mobs.get(a.id) !== a.seen && close(a.x, a.z, SEE)) { b.mobs.set(a.id, a.seen); l.push([a.id, a.kind, r(a.x), r(a.y), r(a.z), r(a.yaw), (a.hurt > 0 ? 1 : 0) | (a.voice > 0 ? 2 : 0) | (this.animals.isYoung(a) ? 4 : 0) | (a.love > 0 ? 8 : 0) | (a.bare ? 16 : 0)]); }
       for (const id of b.mobs.keys()) { const a = this.animals.all.get(id); if (!a || !close(a.x, a.z, SEE + 12)) { b.mobs.delete(id); gone.push(id); } }
       if (l.length || gone.length) this.host.send(b.id, { t: 'mobs', l, gone });
       const tl: Extract<ToBrowser, { t: 'things' }>['l'] = [], tg: number[] = [];
@@ -457,7 +461,7 @@ export class Survival {
   private showLooks(): void {
     const l: Looks[] = [];
     for (const b of this.bodies.values()) {
-      const busy = b.me.dead !== null || b.me.asleep, held = busy ? null : b.bag.s[b.slot], q: Looks = [b.id, held?.[0] ?? '', (b.does === 2 && held?.[0] !== 'bow') || (b.does === 3 && (busy || b.down > seconds() || shieldAt(b.bag, b.slot) < 0)) ? 0 : b.does, wornOf(b.bag).map(s => s?.[0] ?? ''), busy ? '' : b.bag.s[OFF]?.[0] ?? ''], k = JSON.stringify(q);
+      const busy = b.me.dead !== null || b.me.asleep, held = busy ? null : b.bag.s[b.slot], q: Looks = [b.id, held?.[0] ?? '', (b.does === 2 && !DRAWN.has(held ? itemOf(held[0])?.tool?.kind : undefined)) || (b.does === 3 && (busy || b.down > seconds() || shieldAt(b.bag, b.slot) < 0)) ? 0 : b.does, wornOf(b.bag).map(s => s?.[0] ?? ''), busy ? '' : b.bag.s[OFF]?.[0] ?? ''], k = JSON.stringify(q);
       if (k !== b.looks) { b.looks = k; l.push(q); }
     }
     if (l.length && this.bodies.size > 1) this.host.tell({ t: 'looks', l });
@@ -535,6 +539,6 @@ export class Survival {
     this.changed.clear();
     for (const b of this.bodies.values()) if (b.dirty) { b.dirty = false; this.store.run('UPDATE players SET life = ? WHERE id = ?', JSON.stringify({ me: b.me, bag: b.bag.s, bed: b.bed, anger: [...b.anger], known: [...b.known], sold: [...b.sold], soldOn: b.soldOn }), b.id); }
     if (all || this.flew || this.saves % 15 === 0) { this.flew = false; this.store.setMeta('falling', JSON.stringify(this.falling.list())); }                  // together with the blocks: a crash neither loses nor doubles sand
-    if (all || this.saves % 15 === 0) { this.animals.write(); this.store.setMeta('time', String(this.time)); this.store.setMeta('folk', JSON.stringify(this.fight.list())); this.store.setMeta('flow', JSON.stringify(this.flow.list())); this.store.setMeta('ground', JSON.stringify([...this.ground.values()].map(t => [t.x, t.y, t.z, t.s]))); }
+    if (all || this.saves % 15 === 0) { this.animals.write(); this.store.setMeta('time', String(this.time)); this.store.setMeta('folk', JSON.stringify(this.fight.list())); this.store.setMeta('flow', JSON.stringify(this.flow.list())); this.store.setMeta('ground', JSON.stringify([...[...this.ground.values()].map(t => [t.x, t.y, t.z, t.s]), ...this.fight.spears()])); }
   }
 }

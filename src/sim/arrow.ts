@@ -1,10 +1,14 @@
-// Arrows, and what a hit does to people. The server decides what an arrow hits; the browser only draws the same path.
-import { itemOf, type Slot } from './items.ts';
+// Arrows and thrown spears, and what a hit does to people. The server decides what an arrow hits; the browser only draws the same path.
+import { damageOf, itemOf, type Slot } from './items.ts';
 import type { Cells } from '../world/placement.ts';
 import { solidBoxesOf } from '../world/shapes.ts';
 
 /** Seconds until a bow is fully drawn; less than LEAST of that does not shoot. */
 export const DRAW = 0.9, LEAST = 0.2;
+/** Seconds to load a crossbow, and how hard it shoots (a bow at most 1). */
+export const LOAD = 1.25, BOLT = 1.35;
+/** Seconds until a spear is raised to be thrown as far as it goes; less than TOSS of that does not throw it. It flies slower than an arrow. */
+export const RAISED = 0.7, TOSS = 0.4, HEAVY = 0.5;
 const FALL = 14;
 /** Where it started and how fast, in blocks a second. */
 export type Flight = [x: number, y: number, z: number, vx: number, vy: number, vz: number];
@@ -26,6 +30,12 @@ export function solidAt(w: Pick<Cells, 'get'>, x: number, y: number, z: number):
 export const arrowHurt = (pull: number): number => Math.round(1 + 7 * pull);
 
 /** Only these hurt people: so that nobody hits a friend by accident with a block or a bare hand. */
-export const isWeapon = (s: Slot): boolean => { const k = s && itemOf(s[0])?.tool?.kind; return k === 'sword' || k === 'axe'; };
+export const isWeapon = (s: Slot): boolean => { const k = s && itemOf(s[0])?.tool?.kind; return k === 'sword' || k === 'axe' || k === 'spear'; };
+/** From how far away a blow with this reaches somebody, in the browser. */
+export const reachOf = (s: Slot): number => s && itemOf(s[0])?.tool?.kind === 'spear' ? 5.6 : 4.2;
+/** Seconds between two blows: a spear is slower. */
+export const restOf = (s: Slot): number => s && itemOf(s[0])?.tool?.kind === 'spear' ? .6 : .42;
+/** What a thrown spear does: a little more than a stab with it. */
+export const throwHurt = (s: Slot, pull: number): number => Math.round((damageOf(s) + 2) * Math.min(1, pull + .1));
 /** People hurt each other less than they hurt animals, also without armour (sim/armour.ts takes away more). */
 export const toPeople = (hurt: number): number => Math.max(1, Math.round(hurt * 0.6));

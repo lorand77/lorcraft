@@ -3,15 +3,16 @@ import { villagersOf, type Villager } from '../src/gen/village.ts';
 import type { Site } from '../src/gen/sites.ts';
 import { DAY_SECONDS, type Place, type ToServer } from '../src/net/protocol.ts';
 import { animalDrops, ANIMALS } from '../src/sim/animals.ts';
-import { arrowAt, arrowHurt, DRAW, isWeapon, LEAST, shootFrom, solidAt, toPeople, type Flight } from '../src/sim/arrow.ts';
+import { arrowAt, arrowHurt, BOLT, DRAW, HEAVY, isWeapon, LEAST, LOAD, RAISED, reachOf, restOf, shootFrom, solidAt, throwHurt, toPeople, TOSS, type Flight } from '../src/sim/arrow.ts';
 import { standsAt } from '../src/sim/ground.ts';
 import { covers, DOWN, RAISE, shieldAt, SMALL } from '../src/sim/armour.ts';
-import { damageOf, itemOf, labelOf } from '../src/sim/items.ts';
+import { damageOf, itemOf, labelOf, LOADED, usesOf, type Slot, type Stack } from '../src/sim/items.ts';
 import { ANGER, FORGET, moodOf, type Mood } from '../src/sim/trade.ts';
 import type { Animal } from './animals.ts';
 import type { Body, Survival } from './survival.ts';
 
-const HIT = 6, seconds = (): number => performance.now() / 1000;
+/** Room for a slow connection when somebody hits: blocks. */
+const ROOM = 1.8, seconds = (): number => performance.now() / 1000;
 /** With the rule 'villages' nobody hurts players or is hurt by them this near to the middle of a village. */
 export const PEACE = 50;
 /** Seconds without danger after coming back from the dead, and after joining (a phone is still loading then). */
@@ -20,11 +21,12 @@ export const SAFE_BACK = 12, SAFE_JOIN = 8;
 const AGAIN = DAY_SECONDS * 2, FOLK_HP = 20;
 /** How long an arrow stays in a wall or in the ground, and from how far away somebody pulls it out. */
 const STAYS = 60, PULL = 2;
-interface Arrow { id: number; by: number; f: Flight; t: number; pull: number }
+/** hurt: what it does to an animal. s: what comes back of it; a spear that broke when it was thrown leaves nothing. */
+interface Arrow { id: number; by: number; f: Flight; t: number; hurt: number; s: Slot; spear: boolean }
 
 export class Fight {
   private readonly l: Survival;
-  private readonly arrows = new Map<number, Arrow>(); private nextArrow = 1; private readonly stuck = new Map<number, { at: [number, number, number]; since: number }>();
+  private readonly arrows = new Map<number, Arrow>(); private nextArrow = 1; private readonly stuck = new Map<number, { at: [number, number, number]; since: number; s: Stack; spear: boolean }>();
   /** Dead villagers, and when somebody new comes; how much the others were hurt, and when. */
   private readonly dead = new Map<string, number>(); private readonly wounds = new Map<string, { hurt: number; at: number }>();
   private readonly folk = new Map<number, Villager[]>();
@@ -76,13 +78,13 @@ export class Fight {
 
   // ---------- by hand ----------
   hit(b: Body, m: Extract<ToServer, { t: 'hit' }>, slot: number): void {
-    const p = this.l.host.place(b.id), now = seconds(), held = b.bag.s[slot], eye = p && [p[0], p[1] + 1.5, p[2]]; if (!p || !eye || now - b.hits < 0.3) return;
+    const p = this.l.host.place(b.id), now = seconds(), held = b.bag.s[slot], eye = p && [p[0], p[1] + 1.5, p[2]]; if (!p || !eye || now - b.hits < restOf(held) - .12) return; const far = reachOf(held) + ROOM;
     if (b.does === 3) b.does = 1;                                             // nobody hits from behind a raised shield: it goes down
     let done = false;
-    if (m.what === 'animal') { const a = this.l.animals.all.get(m.id); if (a && Math.hypot(a.x - p[0], a.y - p[1], a.z - p[2]) <= HIT) { done = true; this.hurtAnimal(a, p[0], p[2], damageOf(held), b.id); } }
-    else if (m.what === 'folk') { const v = this.near(p).find(q => q.home === m.home && q.n === m.id); if (v && Math.hypot(v.x - p[0], v.y - p[1], v.z - p[2]) <= HIT && this.clear(eye, [v.x, v.y + 1, v.z])) { done = true; this.hurtFolk(b, v, damageOf(held)); } }
+    if (m.what === 'animal') { const a = this.l.animals.all.get(m.id); if (a && Math.hypot(a.x - p[0], a.y - p[1], a.z - p[2]) <= far) { done = true; this.hurtAnimal(a, p[0], p[2], damageOf(held), b.id); } }
+    else if (m.what === 'folk') { const v = this.near(p).find(q => q.home === m.home && q.n === m.id); if (v && Math.hypot(v.x - p[0], v.y - p[1], v.z - p[2]) <= far && this.clear(eye, [v.x, v.y + 1, v.z])) { done = true; this.hurtFolk(b, v, damageOf(held)); } }
     else {
-      const o = this.l.bodies.get(m.id), q = o && this.l.host.place(o.id); if (!o || !q || o === b || o.me.dead || !isWeapon(held) || Math.hypot(q[0] - p[0], q[1] - p[1], q[2] - p[2]) > HIT) return;
+      const o = this.l.bodies.get(m.id), q = o && this.l.host.place(o.id); if (!o || !q || o === b || o.me.dead || !isWeapon(held) || Math.hypot(q[0] - p[0], q[1] - p[1], q[2] - p[2]) > far) return;
       if (!this.clear(eye, [q[0], q[1] + 1, q[2]]) && !this.clear(eye, [q[0], q[1] + 1.6, q[2]])) return;
       const no = this.banned(b, o, p, q); if (no) { b.hits = now + 1; this.l.say(b, no); return; }
       done = true; this.harm(o, toPeople(damageOf(held)), `was killed by ${b.name}`, p[0], p[2], 7, itemOf(held![0])?.tool?.kind === 'axe');
@@ -94,7 +96,7 @@ export class Fight {
   private hurtAnimal(a: Animal, x: number, z: number, n: number, by: number): void { if (this.l.animals.hit(a, x, z, n, by)) this.left(a); }
   /** What a dead animal leaves behind. */
   left(a: Animal): void {
-    if (!this.l.animals.isYoung(a)) for (const s of animalDrops(a.kind, Math.random)) this.l.drop(a.x + (Math.random() - .5) * .6, a.y + 0.3, a.z + (Math.random() - .5) * .6, s, 0, 0.4);
+    if (!this.l.animals.isYoung(a)) for (const s of animalDrops(a.kind, Math.random)) if (!(a.bare && s[0] === 'white_cloth')) this.l.drop(a.x + (Math.random() - .5) * .6, a.y + 0.3, a.z + (Math.random() - .5) * .6, s, 0, 0.4);
   }
   private hurtFolk(b: Body, v: Villager, n: number): void {
     const k = `${v.home}/${v.n}`, was = this.wounds.get(k), hurt = (was ? Math.max(0, was.hurt - (this.l.time - was.at) / 5) : 0) + n, died = hurt >= FOLK_HP;
@@ -104,48 +106,69 @@ export class Fight {
     this.l.host.tell({ t: 'folk', gone: this.gone, hit: k });
   }
 
-  // ---------- arrows ----------
+  // ---------- arrows and spears ----------
+  /** Puts an arrow into the crossbow. It stays loaded until it is shot. */
+  load(b: Body, slot: number): void {
+    const held = b.bag.s[slot], now = seconds(), i = b.bag.find('arrow'); if (held?.[0] === 'crossbow' && i >= 0 && now - b.shot > LOAD * .8) { b.shot = now; b.bag.take(i); b.bag.s[slot] = [LOADED, 1, ...held.slice(2)] as Stack; }
+    this.l.bagTo(b);
+  }
   shoot(b: Body, m: Extract<ToServer, { t: 'shoot' }>, slot: number): boolean {
     if (!Array.isArray(m.d) || m.d.length !== 3 || !m.d.every(Number.isFinite) || !Number.isFinite(m.pull)) return false;
-    const p = this.l.host.place(b.id), held = b.bag.s[slot], long = Math.hypot(...m.d), pull = Math.min(1, m.pull), now = seconds(), i = b.bag.find('arrow');
-    if (p && held?.[0] === 'bow' && i >= 0 && pull >= LEAST && Math.abs(long - 1) < .01 && now - b.shot > pull * DRAW * .8) {
-      b.shot = now; b.bag.take(i); if (b.bag.wear(slot)) this.l.say(b, 'Your bow broke');
-      const f = shootFrom(p[0], p[1] + (p[5] & 2 ? 1.42 : 1.62), p[2], m.d, pull), id = this.nextArrow++;
-      this.arrows.set(id, { id, by: b.id, f, t: 0, pull }); this.around(f, { t: 'shot', id, f });
+    const p = this.l.host.place(b.id), held = b.bag.s[slot], pull = Math.min(1, m.pull), now = seconds(), i = b.bag.find('arrow'), kind = held && itemOf(held[0])?.tool?.kind;
+    const go = (hard: number, hurt: number, s: Slot, item?: string): void => {
+      const f = shootFrom(p![0], p![1] + (p![5] & 2 ? 1.42 : 1.62), p![2], m.d, hard), id = this.nextArrow++; b.shot = now;
+      this.arrows.set(id, { id, by: b.id, f, t: 0, hurt, s, spear: item !== undefined }); this.around(f, { t: 'shot', id, f, item });
+    };
+    if (p && held && Math.abs(Math.hypot(...m.d) - 1) < .01) {
+      if (held[0] === 'bow' && i >= 0 && pull >= LEAST && now - b.shot > pull * DRAW * .8) { b.bag.take(i); if (b.bag.wear(slot)) this.l.say(b, 'Your bow broke'); go(pull, arrowHurt(pull), ['arrow', 1]); }
+      else if (held[0] === LOADED) { b.bag.s[slot] = ['crossbow', 1, ...held.slice(2)] as Stack; if (b.bag.wear(slot)) this.l.say(b, 'Your crossbow broke'); go(BOLT, arrowHurt(BOLT), ['arrow', 1]); }
+      else if (kind === 'spear' && pull >= TOSS && now - b.shot > pull * RAISED * .8) {                  // it leaves the hand, and lies or sticks where it comes down
+        const worn = (held[2] ?? 0) + 1, broke = worn >= usesOf(held[0]); b.bag.take(slot); if (broke) this.l.say(b, `Your ${labelOf(held).toLowerCase()} broke`); go(HEAVY * pull, throwHurt(held, pull), broke ? null : [held[0], 1, worn], held[0]);
+      }
     }
     this.l.bagTo(b); return true;
   }
   private around(at: readonly number[], m: Parameters<Survival['host']['tell']>[0]): void { for (const b of this.l.bodies.values()) { const p = this.l.host.place(b.id); if (p && Math.hypot(p[0] - at[0], p[2] - at[2]) < 90) this.l.host.send(b.id, m); } }
   private fly(a: Arrow, dt: number): void {
-    const by = this.l.bodies.get(a.by), stop = (at: [number, number, number], block: boolean): void => { this.arrows.delete(a.id); if (block) this.stuck.set(a.id, { at, since: seconds() }); this.around(at, { t: 'stuck', id: a.id, at, block }); }, n = Math.ceil(dt / .004);
+    const by = this.l.bodies.get(a.by), stop = (at: [number, number, number], block: boolean): void => {
+      const stays = block && a.s !== null; this.arrows.delete(a.id); if (stays) this.stuck.set(a.id, { at, since: seconds(), s: a.s!, spear: a.spear }); else if (a.spear && a.s) this.l.drop(at[0], at[1], at[2], a.s, 0, .3);           // a spear is never lost: it lies at the feet of whoever it hit
+      this.around(at, { t: 'stuck', id: a.id, at, block: stays });
+    }, n = Math.ceil(dt / .004);
     const inside = (q: readonly number[], x: number, y: number, z: number, half: number, tall: number): boolean => Math.abs(q[0] - x) < half + .15 && Math.abs(q[2] - z) < half + .15 && q[1] > y - .1 && q[1] < y + tall + .1;
     const folk = this.near(arrowAt(a.f, a.t)), beasts = [...this.l.animals.all.values()].filter(q => Math.hypot(q.x - a.f[0], q.z - a.f[2]) < 150);
     for (let k = 1; k <= n; k++) {                                            // steps of about 15 cm
       const q = arrowAt(a.f, a.t + dt * k / n), from = [a.f[0], a.f[2]] as const;
       if (!this.l.world.inside(Math.floor(q[0]), Math.floor(q[1]), Math.floor(q[2])) && q[1] < 200) { stop(q, false); return; }
       if (solidAt(this.l.world, ...q)) { stop(q, true); return; }
-      const e = beasts.find(o => inside(q, o.x, o.y, o.z, ...this.l.animals.body(o))); if (e) { stop(q, false); this.hurtAnimal(e, ...from, arrowHurt(a.pull), a.by); return; }
-      const v = by && folk.find(o => inside(q, o.x, o.y, o.z, .3, o.sitting ? 1.5 : 1.8)); if (by && v) { stop(q, false); this.hurtFolk(by, v, arrowHurt(a.pull)); return; }
+      const e = beasts.find(o => inside(q, o.x, o.y, o.z, ...this.l.animals.body(o))); if (e) { stop(q, false); this.hurtAnimal(e, ...from, a.hurt, a.by); return; }
+      const v = by && folk.find(o => inside(q, o.x, o.y, o.z, .3, o.sitting ? 1.5 : 1.8)); if (by && v) { stop(q, false); this.hurtFolk(by, v, a.hurt); return; }
       for (const o of this.l.bodies.values()) {
         const p = this.l.host.place(o.id); if (!p || o.id === a.by || o.me.dead || !inside(q, p[0], p[1], p[2], .3, 1.8)) continue;
         stop(q, false); const no = by ? this.banned(by, o, this.l.host.place(by.id) ?? p, p) : 'gone'; if (no) { if (by) this.l.say(by, no); return; }
-        by!.safe = 0; this.harm(o, toPeople(arrowHurt(a.pull)), `was shot by ${by!.name}`, ...from, 4); return;
+        by!.safe = 0; this.harm(o, toPeople(a.hurt), `was ${a.spear ? 'speared' : 'shot'} by ${by!.name}`, ...from, 4); return;
       }
     }
     a.t += dt; if (a.t > 8) stop(arrowAt(a.f, a.t), false);
   }
 
-  /** Stuck arrows: whoever comes near gets them back. When the block they were in is gone, they fall. */
+  /** Stuck arrows and spears: whoever comes near gets them back. When the block they were in is gone, they fall; a spear nobody fetched falls too. */
   private pullOut(now: number): void {
     for (const [id, a] of this.stuck) {
       const over = now - a.since > STAYS, [x, y, z] = a.at, loose = !over && !solidAt(this.l.world, x, y, z);
-      const b = over || loose || now - a.since < .5 ? undefined : [...this.l.bodies.values()].find(q => { const p = this.l.host.place(q.id); return p && !q.me.dead && Math.hypot(p[0] - x, p[2] - z) < PULL && y > p[1] - 1.2 && y < p[1] + 3 && !q.bag.add(['arrow', 1]); });
+      const b = over || loose || now - a.since < .5 ? undefined : [...this.l.bodies.values()].find(q => { const p = this.l.host.place(q.id); return p && !q.me.dead && Math.hypot(p[0] - x, p[2] - z) < PULL && y > p[1] - 1.2 && y < p[1] + 3 && !q.bag.add(a.s); });
       if (!over && !loose && !b) continue;
-      this.stuck.delete(id); this.around(a.at, { t: 'taken', id }); if (loose) this.l.drop(x, y + .1, z, ['arrow', 1], 0, 0); if (b) this.l.bagTo(b);
+      this.stuck.delete(id); this.around(a.at, { t: 'taken', id }); if (loose || (over && a.spear)) this.l.drop(x, y + (loose ? .1 : .5), z, a.s, 0, 0); if (b) this.l.bagTo(b);
     }
   }
+  /** Spears that are stuck or in the air, and where: they are saved with what lies on the ground. */
+  spears(): [x: number, y: number, z: number, s: Stack][] {
+    return [...[...this.stuck.values()].filter(a => a.spear).map((a): [number, number, number, Stack] => [a.at[0], a.at[1] + .5, a.at[2], a.s]), ...[...this.arrows.values()].flatMap((a): [number, number, number, Stack][] => a.spear && a.s ? [[...arrowAt(a.f, a.t), a.s]] : [])];
+  }
   /** The server stops: what is stuck lies on the ground then, and is kept. */
-  fallAll(): void { for (const a of this.stuck.values()) this.l.drop(a.at[0], a.at[1] + .5, a.at[2], ['arrow', 1], 0, 0); this.stuck.clear(); }
+  fallAll(): void {
+    for (const [x, y, z, s] of this.spears()) this.l.drop(x, y, z, s, 0, 0); for (const a of this.stuck.values()) if (!a.spear) this.l.drop(a.at[0], a.at[1] + .5, a.at[2], a.s, 0, 0);
+    this.stuck.clear(); this.arrows.clear();
+  }
 
   /** Ten times a second. */
   tick(dt: number, n: number): void {

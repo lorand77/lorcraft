@@ -375,8 +375,8 @@ export class Game {
   readonly eyeAt = [0, 0, 0];
   /** The field of view from top to bottom, wider when a phone is held upright. */
   private tall = FOV;
-  cast([dx, dy, dz]: readonly number[], liquids: boolean | ((cell: number) => boolean) = !this.life && (defOf(this.hotbar[this.slot]).kind === 'liquid' || (placeSees(this.hotbar[this.slot]) ?? false))): Hit | null {
-    const reach = this.life ? REACH_LIFE : this.held ? REACH_DESIGN : this.player.flying ? REACH_FLYING : REACH;
+  cast([dx, dy, dz]: readonly number[], liquids: boolean | ((cell: number) => boolean) = !this.life && (defOf(this.hotbar[this.slot]).kind === 'liquid' || (placeSees(this.hotbar[this.slot]) ?? false)), far = 0): Hit | null {
+    const reach = far ? far : this.life ? REACH_LIFE : this.held ? REACH_DESIGN : this.player.flying ? REACH_FLYING : REACH;
     return raycast(this.world, this.eyeAt[0], this.eyeAt[1], this.eyeAt[2], dx, dy, dz, reach, liquids);
   }
   frame(t: number): void {

@@ -24,7 +24,8 @@ const LAVA_TOP = -54;
 const ORES: [cell: number, veins: number, min: number, max: number, lo: number, hi: number, high?: boolean][] = [
   [c('coal_ore'), 26, 7, 14, -25, 130], [c('coal_ore'), 4, 5, 10, -64, 0], [c('iron_ore'), 21, 4, 9, -64, 95], [c('iron_ore'), 9, 5, 10, -64, -10],
   [c('copper_ore'), 23, 5, 11, -40, 100], [c('aluminium_ore'), 9, 5, 10, 5, 110], [c('silver_ore'), 6.5, 4, 8, -64, 40], [c('gold_ore'), 5.5, 3, 7, -64, 25],
-  [c('nickel_ore'), 2, 3, 6, -64, 5], [c('diamond_ore'), 2.6, 2, 6, -72, -14], [c('emerald_ore'), 4, 1, 4, -20, 190, true]];
+  [c('nickel_ore'), 2, 3, 6, -64, 5], [c('diamond_ore'), 2.6, 2, 6, -72, -14], [c('emerald_ore'), 4, 1, 4, -20, 190, true],
+  [c('sulphur_ore'), 3, 3, 7, -64, 20]];                                      // the last one: whatever is added after the others leaves them where they are
 const IS_ROCK = new Uint8Array(1024);
 for (const r of [STONE, GRANITE, LIMESTONE, BASALT, SANDSTONE]) IS_ROCK[r] = 1;
 

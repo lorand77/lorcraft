@@ -15,7 +15,7 @@ export const PRICES: Record<string, { gives: number; asks: number; day?: number 
   iron_pickaxe: { gives: 0, asks: 24 }, iron_axe: { gives: 0, asks: 24 }, steel_pickaxe: { gives: 0, asks: 36 },
   wheat_seeds: { gives: 0, asks: 1 }, wheat: { gives: 1, asks: 2, day: 8 }, carrot: { gives: 1, asks: 2, day: 8 }, potato: { gives: 1, asks: 2, day: 8 }, apple: { gives: 1, asks: 2, day: 8 },
   bread: { gives: 2, asks: 5, day: 4 }, cooked_beef: { gives: 2, asks: 6, day: 4 }, oak_sapling: { gives: 0, asks: 3 },
-  fur: { gives: 4, asks: 9 }, tusk: { gives: 5, asks: 11 }, leather: { gives: 2, asks: 5, day: 8 }, feather: { gives: 1, asks: 3, day: 8 }, arrow: { gives: 0, asks: 2 }, bow: { gives: 0, asks: 14 },
+  fur: { gives: 4, asks: 9 }, tusk: { gives: 5, asks: 11 }, leather: { gives: 2, asks: 5, day: 8 }, feather: { gives: 1, asks: 3, day: 8 }, arrow: { gives: 0, asks: 2 }, bow: { gives: 0, asks: 14 }, crossbow: { gives: 0, asks: 30 }, sulphur: { gives: 2, asks: 5 },
   glass: { gives: 0, asks: 2 }, white_cloth: { gives: 1, asks: 4, day: 8 }, bricks: { gives: 0, asks: 3 }, roof_tiles: { gives: 0, asks: 3 }, marble: { gives: 0, asks: 4 }, obsidian: { gives: 0, asks: 12 },
   lantern: { gives: 0, asks: 8 }, bell: { gives: 0, asks: 32 }, fossil: { gives: 1, asks: 2 },
 };
@@ -23,7 +23,7 @@ export const PRICES: Record<string, { gives: number; asks: number; day?: number 
 export const STOCK: Record<Trade, readonly string[]> = {
   smith: ['copper_ingot', 'iron_ingot', 'nickel_ingot', 'steel_ingot', 'nickel_steel_ingot', 'silver_ingot', 'gold_ingot', 'diamond', 'emerald', 'iron_pickaxe', 'iron_axe', 'steel_pickaxe'],
   farmer: ['wheat', 'bread', 'carrot', 'potato', 'apple', 'cooked_beef', 'wheat_seeds', 'oak_sapling'],
-  hunter: ['fur', 'tusk', 'leather', 'feather', 'arrow', 'bow'],
+  hunter: ['fur', 'tusk', 'leather', 'feather', 'arrow', 'bow', 'crossbow', 'sulphur'],
   builder: ['fossil', 'white_cloth', 'glass', 'bricks', 'roof_tiles', 'marble', 'obsidian', 'lantern', 'bell'],
 };
 /** The trade of a village's stall number k. */

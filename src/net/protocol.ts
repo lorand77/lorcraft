@@ -6,7 +6,7 @@ import type { Mood } from '../sim/trade.ts';
 import type { DesignFile, Packed } from '../world/design.ts';
 
 /** Goes up when old browsers would no longer understand the server: they reload. */
-export const VERSION = 16;
+export const VERSION = 17;
 /** Most blocks one action may change (placing a big design). */
 export const MAX_EDIT = 20000;
 export const MAX_MESSAGE = 1 << 20;
@@ -29,13 +29,15 @@ export type ToServer =
   /** Sell something to a trader beside you, or buy it. of: how many. who: their number in the village. */
   | { t: 'trade'; n: number; what: string; sell: boolean; of: number; who: number }
   | { t: 'eat'; n: number; slot: number }
-  /** Give an animal what it eats. Like building and eating, also from the second hand (slot 50). */
+  /** Give an animal what it eats, or shear a sheep. Like building and eating, also from the second hand (slot 50), but shears not. */
   | { t: 'feed'; n: number; id: number; slot: number }
   /** Hit an animal, another player, or a villager (home: their village, id: their number in it). */
   | { t: 'hit'; what: 'animal' | 'player' | 'folk'; id: number; home: number; slot: number }
-  /** Shoot an arrow. d: the way it goes; pull: how far the bow is drawn, 0 to 1. */
+  /** Load the crossbow in that place of the hotbar. */
+  | { t: 'load'; n: number; slot: number }
+  /** Shoot an arrow, or throw a spear. d: the way it goes; pull: how far the bow is drawn or the spear raised, 0 to 1 (a loaded crossbow: whatever). */
   | { t: 'shoot'; n: number; slot: number; pull: number; d: [number, number, number] }
-  /** The place in the hotbar that is in your hand, and what your arm does, so that the others see it (1: hits or digs, 2: draws a bow, 3: holds a shield up, in either hand). */
+  /** The place in the hotbar that is in your hand, and what your arm does, so that the others see it (1: hits or digs, 2: draws a bow, loads a crossbow or raises a spear, 3: holds a shield up, in either hand). */
   | { t: 'hold'; slot: number; does: Does }
   /** Only for whoever runs the server: where players may hurt each other. */
   | { t: 'rule'; pvp: Pvp }
@@ -77,7 +79,7 @@ export type ToBrowser =
   | { t: 'me'; me: Health; hurt?: string }
   | { t: 'clock'; at: number }
   | { t: 'sleep'; n: number; of: number }
-  /** Animals near you that moved, and the ones that are gone. hurt: 1 just hit, 2 growls, 4 young, 8 looks for another one; added up. */
+  /** Animals near you that moved, and the ones that are gone. hurt: 1 just hit, 2 growls, 4 young, 8 looks for another one, 16 a sheep without its wool; added up. */
   | { t: 'mobs'; l: [id: number, kind: number, x: number, y: number, z: number, yaw: number, hurt: number][]; gone: number[] }
   /** Sand and gravel in the air (sim/falling.ts): where they began to fall, and the ones that are down. */
   | { t: 'sand'; l: [id: number, x: number, y: number, z: number, cell: number][]; gone: number[] }
@@ -85,8 +87,8 @@ export type ToBrowser =
   | { t: 'things'; l: [id: number, x: number, y: number, z: number, item: string, n: number, from: number][]; gone: number[] }
   /** A furnace near you: its places (sim/items.ts), how many things the fire is still good for, and seconds until the next one is ready (0: no fire). */
   | { t: 'fire'; x: number; y: number; z: number; s: Slot[]; fuel: number; left: number }
-  /** An arrow flies (sim/arrow.ts); it stops at a place, in a block or in somebody. */
-  | { t: 'shot'; id: number; f: Flight } | { t: 'stuck'; id: number; at: [number, number, number]; block: boolean }
+  /** An arrow flies, or the spear that `item` names (sim/arrow.ts); it stops at a place, in a block or in somebody. */
+  | { t: 'shot'; id: number; f: Flight; item?: string } | { t: 'stuck'; id: number; at: [number, number, number]; block: boolean }
   /** Somebody pulled a stuck arrow out. */
   | { t: 'taken'; id: number }
   /** You are thrown back: blocks a second. */

@@ -76,6 +76,6 @@ Measured so far: milestones 1 to 4 were planned for 24 to 31 December and were b
 
 ## Every milestone ends with
 
-- `npm test`, `npm run typecheck` and all eight play tests pass, and the pictures in `shots/` were looked at.
+- `npm test`, `npm run typecheck` and all nine play tests pass, and the pictures in `shots/` were looked at.
 - It works by touch, not only with a mouse, and from milestone 5 on a real phone has tried it.
 - The docs are up to date, and the owner has played it.

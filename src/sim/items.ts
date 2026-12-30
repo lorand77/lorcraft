@@ -5,7 +5,7 @@ import { BLOCKS, blockId, defOf, idOf, isCrop, isFarmland, POTTED, prop, RIPE, W
 /** Name, how many, and for tools how worn it is. */
 export type Stack = [id: string, n: number, wear?: number];
 export type Slot = Stack | null;
-export type ToolKind = 'pickaxe' | 'axe' | 'shovel' | 'sword' | 'hoe' | 'bow' | 'shield';
+export type ToolKind = 'pickaxe' | 'axe' | 'shovel' | 'sword' | 'hoe' | 'bow' | 'shield' | 'spear' | 'crossbow' | 'shears';
 export interface Item {
   id: string; label: string; max: number;
   /** Its picture. Blocks have none: they are drawn as a block. */
@@ -18,12 +18,13 @@ export interface Item {
   /** How filling it is, of 20. */
   food?: number;
 }
+export const LOADED = 'loaded_crossbow';
 const ITEMS = new Map<string, Item>();
 const NOT_CARRIED = new Set(['air', 'water', 'lava', 'deep_rock', 'bare_bush', 'grave', 'farmland', 'wet_farmland', 'wheat_crop', 'carrot_crop', 'potato_crop']);
 for (const b of BLOCKS) if (!NOT_CARRIED.has(b.name)) ITEMS.set(b.name, { id: b.name, label: b.label, max: b.kind === 'bed' ? 1 : 64, block: b.id });
 const add = (id: string, label: string, more: Partial<Item> = {}): void => { ITEMS.set(id, { id, label, max: 64, tex: `item_${id}`, ...more }); };
 
-add('stick', 'Stick'); add('coal', 'Coal'); add('emerald', 'Emerald'); add('diamond', 'Diamond'); add('leather', 'Leather'); add('feather', 'Feather');
+add('stick', 'Stick'); add('coal', 'Coal'); add('emerald', 'Emerald'); add('diamond', 'Diamond'); add('leather', 'Leather'); add('feather', 'Feather'); add('sulphur', 'Sulphur');
 export const METALS = ['copper', 'iron', 'gold', 'silver', 'nickel', 'steel', 'nickel_steel'];
 for (const m of METALS) add(`${m}_ingot`, `${m[0].toUpperCase()}${m.slice(1).replace('_', ' ')} ingot`);
 /** Nobody can make coins: they only come from selling to traders (sim/trade.ts). */
@@ -31,6 +32,9 @@ add('coin', 'Coin', { max: 100 });
 add('bucket', 'Bucket', { max: 16 }); add('water_bucket', 'Bucket of water', { max: 1 }); add('lava_bucket', 'Bucket of lava', { max: 1 });
 add('fur', 'Fur'); add('tusk', 'Boar tusk'); add('arrow', 'Arrow');
 add('bow', 'Bow', { max: 1, tool: { kind: 'bow', tier: 0, speed: 1, uses: 220, damage: 1 } });
+/** Loading one makes it the other, with the arrow in it; the shot turns it back. So a loaded one stays loaded, whatever happens to it. */
+for (const [id, label] of [['crossbow', 'Crossbow'], [LOADED, 'Loaded crossbow']]) add(id, label, { max: 1, tool: { kind: 'crossbow', tier: 0, speed: 1, uses: 300, damage: 1 } });
+add('shears', 'Shears', { max: 1, tool: { kind: 'shears', tier: 0, speed: 8, uses: 240, damage: 1 } });
 add('apple', 'Apple', { food: 4 }); add('berries', 'Berries', { food: 2 }); add('cooked_mushroom', 'Fried mushrooms', { food: 4 });
 // farming: seeds, carrots and potatoes are planted on farmland
 add('wheat_seeds', 'Wheat seeds', { block: blockId('wheat_crop') }); add('wheat', 'Wheat'); add('bread', 'Bread', { food: 5 });
@@ -48,8 +52,8 @@ export const TIERS: { id: string; label: string; from: string; tier: number; spe
   { id: 'nickel_steel', label: 'Nickel steel', from: 'nickel_steel_ingot', tier: 5, speed: 9.5, uses: 950, damage: 9 },
   { id: 'diamond', label: 'Diamond', from: 'diamond', tier: 5, speed: 9, uses: 800, damage: 9 },
   { id: 'tipped', label: 'Diamond-tipped', from: 'diamond', tier: 6, speed: 11, uses: 1700, damage: 10 }];
-export const TOOLS: ToolKind[] = ['pickaxe', 'axe', 'shovel', 'sword', 'hoe'];
-for (const t of TIERS) for (const k of TOOLS) add(`${t.id}_${k}`, `${t.label} ${k}`, { max: 1, tool: { kind: k, tier: t.tier, speed: t.speed, uses: t.uses, damage: k === 'sword' ? t.damage : k === 'axe' ? t.damage - 1 : k === 'hoe' ? 1 : 2 } });
+export const TOOLS: ToolKind[] = ['pickaxe', 'axe', 'shovel', 'sword', 'hoe', 'spear'];
+for (const t of TIERS) for (const k of TOOLS) add(`${t.id}_${k}`, `${t.label} ${k}`, { max: 1, tool: { kind: k, tier: t.tier, speed: t.speed, uses: t.uses, damage: k === 'sword' ? t.damage : k === 'axe' || k === 'spear' ? t.damage - 1 : k === 'hoe' ? 1 : 2 } });
 
 /** Shields: held in the hand, hold to block (sim/armour.ts). uses: how much hurt they stop until they break. */
 export const SHIELDS: { id: string; label: string; from: string; uses: number }[] = [
@@ -94,18 +98,21 @@ const HARD: Hard[] = BLOCKS.map(b => {
   if (b.group === 'Wood' || n === 'sign' || n === 'crate' || n === 'barrel' || n === 'chest' || n === 'bookshelf' || n === 'workbench') return h(1.4, 'axe');
   if (n === 'obsidian') return h(25, 'pickaxe', 3);
   if (/^(gold|emerald|diamond|aluminium)_ore$/.test(n)) return h(2.6, 'pickaxe', 3);
-  if (/^(iron|copper|silver|nickel)_ore$/.test(n)) return h(2.4, 'pickaxe', 1);
+  if (/^(iron|copper|silver|nickel|sulphur)_ore$/.test(n)) return h(2.4, 'pickaxe', 1);
   if (/_block$/.test(n)) return h(3.5, 'pickaxe', n === 'coal_block' ? 0 : 1);
   if (n === 'iron_bars') return h(3, 'pickaxe', 0);
   if (n === 'meteorite' || /basalt/.test(n)) return h(2.4, 'pickaxe', 0);
   if (n.startsWith('plaster')) return h(0.8, 'pickaxe');
   return h(1.5, 'pickaxe', 0);                                              // stone and everything made of it
 });
+/** What shears cut fast. */
+const CUT: boolean[] = BLOCKS.map(b => b.name.endsWith('_leaves') || b.name.endsWith('_cloth') || b.name === 'ivy' || b.kind === 'web' || b.kind === 'carpet');
+const helps = (cell: number, k: ToolKind): boolean => k === HARD[idOf(cell)].tool || (k === 'shears' && CUT[idOf(cell)]);
 /** Does digging this with that give anything? */
 export function gives(cell: number, held: Slot): boolean { const h = HARD[idOf(cell)], t = held && ITEMS.get(held[0])?.tool; return h.need < 0 || (!!t && t.kind === h.tool && t.tier >= h.need); }
 /** Seconds of digging. */
 export function digTime(cell: number, held: Slot): number {
-  const h = HARD[idOf(cell)], t = held && ITEMS.get(held[0])?.tool, right = !!t && t.kind === h.tool;
+  const h = HARD[idOf(cell)], t = held && ITEMS.get(held[0])?.tool, right = !!t && helps(cell, t.kind);
   return gives(cell, held) ? h.hard * 1.5 / (right ? t.speed : 1) : h.hard * 5 / (right ? t.speed : 1);
 }
 /** How often tall grass hides a seed. */
@@ -116,6 +123,7 @@ export function dropsOf(cell: number, held: Slot, chance: () => number): Stack[]
   if (!gives(cell, held)) return [];
   if (d.kind === 'door' && prop(cell, 'part')) return [];                    // the lower half gives the door
   if ((d.kind === 'bed' || d.kind === 'sarcophagus') && prop(cell, 'part')) return [];
+  if (n.endsWith('_leaves') && held && ITEMS.get(held[0])?.tool?.kind === 'shears') return [[n, 1]];
   if (n.endsWith('_leaves')) { const q = chance(); return q < (n === 'oak_leaves' ? 0.07 : 0) ? [['apple', 1]] : q < 0.15 ? [['stick', 1]] : q < 0.23 ? [[n.replace('leaves', 'sapling'), 1]] : q < 0.4 ? [[n, 1]] : []; }
   if (n === 'stone') return [['cobblestone', 1]];
   if (n === 'grass' || isFarmland(cell)) return [['dirt', 1]];
@@ -126,7 +134,7 @@ export function dropsOf(cell: number, held: Slot, chance: () => number): Stack[]
     return [[n.slice(0, -5), ripe ? many(2, 5) : 1]];
   }
   if (n === 'coal_ore') return [['coal', 1 + Math.floor(chance() * 2)]];
-  if (n === 'emerald_ore' || n === 'diamond_ore') return [[n.slice(0, -4), 1]];
+  if (n === 'emerald_ore' || n === 'diamond_ore' || n === 'sulphur_ore') return [[n.slice(0, -4), 1]];
   if (d.kind === 'pot') { const i = prop(cell, 'holds'); return i ? [[n, 1], [POTTED[i], 1]] : [[n, 1]]; }
   if (n === 'berry_bush') return [['berries', 2], [n, 1]];
   if (n === 'bare_bush') return [['berry_bush', 1]];

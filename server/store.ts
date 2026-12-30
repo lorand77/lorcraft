@@ -41,7 +41,7 @@ export class Store {
       CREATE TABLE IF NOT EXISTS herds (gx INTEGER, gz INTEGER, time REAL NOT NULL, PRIMARY KEY (gx, gz)) STRICT;
       CREATE TABLE IF NOT EXISTS chat (time INTEGER NOT NULL, name TEXT NOT NULL, text TEXT NOT NULL) STRICT;`);
     if (!this.all<{ name: string }>('PRAGMA table_info(players)').some(c => c.name === 'life')) this.db.exec('ALTER TABLE players ADD COLUMN life TEXT');
-    for (const c of ['young', 'rest']) if (!this.all<{ name: string }>('PRAGMA table_info(animals)').some(q => q.name === c)) this.db.exec(`ALTER TABLE animals ADD COLUMN ${c} REAL NOT NULL DEFAULT 0`);      // since 29 December 2026: breeding
+    for (const c of ['young', 'rest', 'bare']) if (!this.all<{ name: string }>('PRAGMA table_info(animals)').some(q => q.name === c)) this.db.exec(`ALTER TABLE animals ADD COLUMN ${c} REAL NOT NULL DEFAULT 0`);      // since 29 December 2026: breeding, and since the 30th shearing
   }
   private sql(text: string): StatementSync { let s = this.cache.get(text); if (!s) this.cache.set(text, s = this.db.prepare(text)); return s; }
   all<T>(text: string, ...v: (string | number | null)[]): T[] { return this.sql(text).all(...v) as T[]; }

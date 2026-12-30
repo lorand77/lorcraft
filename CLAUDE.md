@@ -59,6 +59,7 @@ A browser block-building game for three friends: TypeScript + Vite and our own W
 - Fields, crops, saplings and reeds are `things` in `server/survival.ts` with the time of their next step: they grow without anybody near. A crop that a design or the
   world put there is ripe and has none.
 - What is dug lies on the ground (`pop`); a test must walk there before it is in the bag.
+- A thrown spear leaves the bag: `server/fight.ts` must always give it back (stuck, on the ground, saved). A loaded crossbow is another item, `LOADED` in `src/sim/items.ts`; both kinds wear alike.
 - What others see in somebody's hand and on their body (`looks`) comes from the server's own bag. Places in the bag: `src/sim/bag.ts` (46-49 is what you wear, 50 the second hand,
   which takes anything). Which hand does what: `hand` in `src/survival.ts`; the server takes place 50 only for putting, eating and feeding.
 - Items are stored by name (`src/sim/items.ts`): never rename one once a real world is stored. After changing recipes: `npm run recipes`.
@@ -83,6 +84,7 @@ npm run playtest:survival # survival: a PC and a phone, about a minute; pictures
 npm run playtest:water  # water, lava, buckets, recipe book, things on the ground, glow moss and glow-worms, a shipwreck, a treasure, lilies, reeds and ivy; about two and a half minutes; pictures shots/f-*.png
 npm run playtest:metals # the furnace window, steel, traders, saplings, falling leaves and sand; about 50 s; pictures shots/m-*.png
 npm run playtest:fight  # bow, shield, armour, wolves, a bear, a boar, player against player, angry villagers, on a PC and a phone; about a minute and a half; pictures shots/k-*.png
+npm run playtest:weapons # spear, crossbow, shears, a bare sheep, sulphur, on a PC and a phone; about a minute; pictures shots/x-*.png
 npm run playtest:farm   # dragging in the bag, second hand, arrows, a field, mending, breeding, on a PC and a phone; about a minute; pictures shots/g-*.png; only parts: python3 tools/playtest_farm.py field phone
 npm run load -- 3 20    # processor, memory and data for 3 simulated players, 20 s, temporary data
 npm run map -- NAME 4000  # a world from above and a cut through it, in shots/ (for judging the generator; never in the game)
@@ -95,7 +97,7 @@ npm run password -- NAME NEW  # for a player who forgot theirs
 scripts/backup.sh     # only on the live server: the nightly copy to B2 (tools/backup.ts makes it)
 ```
 
-`npm test`, `npm run typecheck` and all eight play tests pass before anything is called done. Look at the pictures.
+`npm test`, `npm run typecheck` and all nine play tests pass before anything is called done. Look at the pictures.
 At most two play tests at once: with three, clicks time out and tests fail for no reason (tried 2026-12-26). Start them a few seconds
 apart: Vite refuses two builds at the same moment.
 Run the play test in its own scope: `systemd-run --user --scope -q -p MemoryMax=2500M -p MemorySwapMax=0 nice -n 10 npm run playtest`. The VM has

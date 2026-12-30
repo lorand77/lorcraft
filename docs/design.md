@@ -67,7 +67,7 @@ feel like a phone game to them, and finding recipes by trying shapes is part of 
   Outside the bag the middle button fetches the block you look at from the bag into the hotbar.
 - Phones: tap an item, then tap grid cells. Or drag a pile where it should go; with something in the hand, drag over places to spread it; hold a pile for half.
 - **Mending** (2026-12-29), in any crafting grid: two worn things of one kind become one, with 5 % on top; or a worn one together with what it is made of,
-  each piece brings back a quarter. Tools, armour, shields; a bow only with another bow. Different from Minecraft: no anvil and no experience to pay with.
+  each piece brings back a quarter. Tools, armour, shields; a bow or a crossbow only with another one. Different from Minecraft: no anvil and no experience to pay with.
 - **Blocks of nine:** nine ingots, coal, emeralds or diamonds make a block, and the block gives nine back.
 - A recipe book (in the bag and at the workbench) shows every recipe and fills the grid with one tap, for new players and phones.
 
@@ -110,7 +110,7 @@ feel like a phone game to them, and finding recipes by trying shapes is part of 
 
 ## Fighting (milestone 8, built 2026-12-28; numbers chosen by Claude, the owner may change any of them)
 
-- **By hand:** everything hurts animals and villagers, but only a sword or an axe hurts another player. With anything else you reach past them, building
+- **By hand:** everything hurts animals and villagers, but only a sword, an axe or a spear hurts another player. With anything else you reach past them, building
   and digging. Not through walls. Who is hit is thrown back and turns red for a moment.
 - **Bow:** three sticks and one leather; six arrows from a cobblestone, a stick and a feather. Hold (the right button, or a finger on the screen), let
   go to shoot. A ring shows how far it is drawn, 0.9 seconds for all of it; a weak pull flies less far and hurts less (1 to 8). Arrows fall in a
@@ -118,6 +118,15 @@ feel like a phone game to them, and finding recipes by trying shapes is part of 
   within two blocks has it back; when its block goes it falls down. One that hit somebody is gone.
   Drawing it is shown in three steps with the arrow on the string: the bow comes towards the middle, the string towards you, and at the shot it snaps back with a small
   kick. Others see the string and the arrow too. The picture doesn't zoom in, as it does a little in Minecraft.
+- **Spear** (2026-12-30): of each of the eight materials, a piece of it and two sticks laid slantwise. It hurts one less than a sword (3 to 9) and is slower (0.6 seconds
+  between blows, a sword 0.42), but reaches 5.6 blocks instead of 4.2. Hold (the right button, or a finger on the screen) to raise it, 0.7 seconds for a full
+  throw, and let go to throw; a tap or left click stabs. It flies slower than an arrow, about 12 blocks far straight ahead, and hurts a little more than a
+  stab. It is never lost: it sticks in a block, where whoever comes within two blocks takes it, or lies at the feet of whoever it hit; after a minute it falls to the ground.
+  Different from Minecraft: there the spear isn't thrown but charges, and the trident is the one that is thrown. Nobody takes back a thrown one by
+  magic, and anybody can pick it up.
+- **Crossbow** (2026-12-30): three sticks, an iron ingot and two pieces of cloth. Hold for 1.25 seconds and it loads itself with an arrow; then a click or one tap shoots
+  at once. It stays loaded, in the bag too. Faster arrows than the bow's and 10 hurt (a full bow 8); 300 shots. A loaded one is an item of its own
+  (`loaded_crossbow`), so everybody sees it and the server keeps it. As in Minecraft, without fireworks and enchantments.
 - **Player against player** is on everywhere, also in villages (the owner, 2026-12-28; first it was not near them). Whoever runs the server chooses in
   Settings: everywhere, not within 50 blocks of the middle of a village, or nowhere. It is remembered, everybody reads it in the chat, and the others see the rule
   in their settings. `LORCRAFT_PVP` only says how a server starts until somebody has chosen.
@@ -156,9 +165,12 @@ feel like a phone game to them, and finding recipes by trying shapes is part of 
 - **Breeding:** cows and sheep eat wheat, chickens eat wheat seeds. They run after whoever holds that. Two that were fed go to each other (a heart shows above them)
   and have a young one, which is grown up after 20 minutes; feeding it takes a tenth off that. The parents rest five minutes. With 30 of a kind around, no more.
   The young drop nothing when killed.
+- **Shears** (2026-12-30): two iron ingots. A right click or a tap on a sheep gives one to three white cloth and hurts nobody; the sheep stands there bare, and its wool
+  is back after ten minutes. A bare one leaves no cloth when it dies. They also cut leaves (always the leaves themselves, no sticks or saplings), cobwebs, ivy, cloth and
+  carpets quickly. 240 uses. Different from Minecraft: the wool grows back by time, not by eating grass, and it is always white.
 - The browser asks, the server decides (`server/survival.ts`, `server/animals.ts`); fields, crops and young animals are saved.
 - **As in Minecraft:** hoe, seeds from grass, water four blocks away, eight steps, wheat to bread, breeding with a rest of five minutes and young for 20.
-  **Different:** nobody tramples a field; farmland is a whole block high; no bone meal, melons, pumpkins or beetroot; no eggs, milk or shears; boars and
+  **Different:** nobody tramples a field; farmland is a whole block high; no bone meal, melons, pumpkins or beetroot; no eggs or milk; boars and
   wolves can't be fed or tamed; carrots and potatoes aren't needed for any animal.
 - **In designs** farmland and crops are ordinary blocks, and crops are put down ripe.
 
@@ -531,7 +543,9 @@ until after the break. Realistic animals, no monsters, so the overworld stays re
 
 ## Metals and economy
 
-- **Ores (final, 2026-12-23):** coal, copper, iron, gold, emerald, diamond, silver, aluminium, nickel. No platinum.
+- **Ores (final, 2026-12-30):** coal, copper, iron, gold, emerald, diamond, silver, aluminium, nickel, and since 2026-12-30 sulphur. No platinum.
+  **Sulphur** (the owner: the middle amount) is there so that gunpowder or a summoning altar can come later: explored land never gets a new ore. About 13 in a chunk, in
+  lumps of three to seven, only below height 20; a stone pickaxe or better gets one sulphur out of each. Until then it can only be sold to a hunter.
   Amounts raised 2026-12-25 after the owner's test (too few): about four times as much, in lumps instead of thin strings;
   in a cave you now see ore about 91% of the time, before 47% (`npm run ores` measures it).
   Compared with the friends' Minecraft save (2,488 chunks each, 2026-12-25), per chunk: coal 160 (Minecraft 90), iron 162 (83),
@@ -558,7 +572,7 @@ until after the break. Realistic animals, no monsters, so the overworld stays re
   |---|---|---|---|
   | Smith | red | the metals, diamonds, emeralds | iron pickaxe and axe (24), steel pickaxe (36) |
   | Farmer | yellow | wheat, carrots, potatoes, apples (1 / 2), bread (2 / 5), cooked beef (2 / 6) | wheat seeds (1), oak saplings (3) |
-  | Hunter | green | fur (4 / 9), tusks (5 / 11), leather (2 / 5), feathers (1 / 3) | arrows (2), bows (14) |
+  | Hunter | green | fur (4 / 9), tusks (5 / 11), leather (2 / 5), feathers (1 / 3), sulphur (2 / 5) | arrows (2), bows (14), crossbows (30) |
   | Builder | blue | fossil bones (1 / 2), white cloth (1 / 4) | glass (2), bricks and roof tiles (3), marble (4), lanterns (8), obsidian (12), bells (32) |
 
   **What grows again they buy only a little of:** 8 a day of each kind from each player, 4 of bread and beef; leather, feathers and cloth count too. The next
@@ -574,7 +588,7 @@ until after the break. Realistic animals, no monsters, so the overworld stays re
 
 ## Electricity (replaces redstone; decided 2026-12-23: copper wire, added later)
 
-No new ore: copper wire carries power from water wheels, windmills and coal generators to machines (aluminium
+No ore of its own: copper wire carries power from water wheels, windmills and coal generators to machines (aluminium
 smelting first). Added after the break in milestone 11, about 10–20 hours. Nothing about it is needed in the world
 generator, so it doesn't conflict with keeping the Jan 4 world.
 

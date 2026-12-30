@@ -153,7 +153,7 @@ export class BagWindow {
     for (const a of ALLOYS) { const l = el('div', {}); pictures(l, a.of, a.out); fire.append(l); }
     for (const [a, z] of Object.entries(SMELT)) { const l = el('div', {}); pictures(l, [a], z); fire.append(l); }
     this.fires.append(el('h3', { textContent: 'In a furnace' }), el('p', { textContent: `Two things side by side make steel. Fuel: ${Object.entries(FUEL).filter(([id]) => ['coal', 'oak_log', 'oak_planks', 'stick'].includes(id)).map(([id, n]) => `${labelOf([id, 1]).toLowerCase().replace('oak ', '')} (for ${n})`).join(', ')}.` }), fire,
-      el('h3', { textContent: 'Mending' }), el('p', { textContent: 'Lay two worn ones of the same kind together: they become one. Or a worn one with what it is made of (iron for iron, diamond for diamond tips): each piece brings back a quarter. A bow only with another bow.' }));
+      el('h3', { textContent: 'Mending' }), el('p', { textContent: 'Lay two worn ones of the same kind together: they become one. Or a worn one with what it is made of (iron for iron, diamond for diamond tips): each piece brings back a quarter. A bow or crossbow only with another one.' }));
     this.explain(null);
   }
   private readonly fires = el('div');

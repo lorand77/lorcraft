@@ -38,7 +38,7 @@ test('this exact world must never change once it is real', () => {
   const m = new WorldMaker(seedOf('lorcraft')), got = [[0, 0], [-9, -43], [100, 7], [-300, 250]].map(([x, z]) => sum(m.column(x, z).cells));
   assert.deepEqual(got, FINGERPRINTS, got.join(', '));
 });
-const FINGERPRINTS = [2638552876, 1212083732, 1508870254, 1130010819];
+const FINGERPRINTS = [1846062471, 3158140693, 1710662260, 875372623];
 
 test('reeds on banks, lilies on rivers, ivy on something solid, and maple groves', () => {
   const m = new WorldMaker(seedOf('lorcraft')), v = m.sites.spawn(), n: Record<string, number> = {}, LILY = blockId('water_lily'), REEDS = blockId('reeds'), WATER = blockId('water');
@@ -176,11 +176,11 @@ test('buried treasure: a crate two blocks under the sand, below a pile of stones
   console.log(`${seen} treasures, the nearest from the first village: ${far.join(', ')}`); assert.ok(seen >= 16);
 });
 
-test('ores: all nine, the common ones common, the rare ones deep', () => {
+test('ores: all ten, the common ones common, the rare ones deep', () => {
   const n = new Map<string, number>(), deep = new Map<string, number>(); const m = new WorldMaker(seedOf('lorcraft')), v = m.sites.spawn(); const K = 220;
   for (let i = 0; i < K; i++) { const { cells } = m.column((v.x >> 4) + i * 37 % 211 - 105, (v.z >> 4) + i * 53 % 199 - 99); for (let k = 0; k < cells.length; k++) { const q = defOf(cells[k]).name; if (q.endsWith('_ore')) { n.set(q, (n.get(q) ?? 0) + 1); deep.set(q, (deep.get(q) ?? 0) + (k >> 8) + MIN_Y); } } }
   console.log([...n].sort((a, b) => b[1] - a[1]).map(([q, c]) => `${q} ${(c / K).toFixed(1)} per column, about y ${Math.round(deep.get(q)! / c)}`).join('\n'));
-  assert.equal(n.size, 9); const c = (q: string): number => n.get(`${q}_ore`)!; assert.ok(c('coal') > c('iron') && c('iron') > c('silver') && c('gold') > c('diamond') && deep.get('diamond_ore')! / c('diamond') < -30);
+  assert.equal(n.size, 10); const c = (q: string): number => n.get(`${q}_ore`)!; assert.ok(c('coal') > c('iron') && c('iron') > c('silver') && c('gold') > c('sulphur') && c('sulphur') > c('diamond') && deep.get('diamond_ore')! / c('diamond') < -30);
 });
 
 test('no pieces of land hang in the air where caves open', () => {

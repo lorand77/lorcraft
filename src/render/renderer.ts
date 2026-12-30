@@ -6,7 +6,7 @@ import type { Pool } from '../stream.ts';
 import { copyPadded, meshSection, PADDED, type SectionMesh } from './mesher.ts';
 import { drawAnimal, drawArrow, drawPerson, handOf, PEOPLE_FS, PEOPLE_VS, type Beast, type Dart, type Person } from './people.ts';
 import { skyAt } from './sky.ts';
-import { bowDrawn, flatPicture, itemFaces } from './itemMesh.ts';
+import { bowDrawn, bowLoaded, flatPicture, itemFaces } from './itemMesh.ts';
 import { itemOf } from '../sim/items.ts';
 import { LAYERS, layerOf, pileOf, shinyLayers, texturePixels, THING_LAYERS, TS } from './textures.ts';
 
@@ -192,7 +192,7 @@ export class WorldView {
 /** A thing lying on the ground, or in somebody's hand. */
 export interface Lying { item: string; x: number; y: number; z: number; yaw: number; size: number; light: number }
 /** Everything in the picture besides blocks. */
-export interface Extras { beasts: readonly Beast[]; arrows: readonly Dart[]; things: readonly Lying[]; crack: { lo: readonly number[]; hi: readonly number[]; done: number } | null; hand: { item: string; swing: number; /** A bow: how far it is up to aim, how far its string is drawn (0: no arrow on it), and the kick of a shot, 0 to 1. */ aim?: number; nock?: number; kick?: number; /** A shield: how far it is up. */ guard?: number; light: number; /** The shield in the second hand, and how far that one is up. */ off?: string; offGuard?: number } | null }
+export interface Extras { beasts: readonly Beast[]; arrows: readonly Dart[]; things: readonly Lying[]; crack: { lo: readonly number[]; hi: readonly number[]; done: number } | null; hand: { item: string; swing: number; /** A bow: how far it is up to aim, how far its string is drawn (0: no arrow on it), and the kick of a shot, 0 to 1. A crossbow or a spear: how far it is being loaded or raised. */ aim?: number; nock?: number; kick?: number; /** A shield: how far it is up. */ guard?: number; light: number; /** The shield in the second hand, and how far that one is up. */ off?: string; offGuard?: number } | null }
 
 export class Renderer {
   /** Seconds since sunrise, or null: always a bright morning (while designing). */
@@ -348,18 +348,32 @@ export class Renderer {
       const side = Math.min(.74, .52 * wide), shield = (q: 1 | -1, g: number, s: number): Mat4 => placed(q * (side + (.08 - side) * g - s * .25), (q > 0 ? -.42 : -.5) * (1 - g) - .4 * g, -1, (q > 0 ? .5 : .4) * (1 - g) + .72 * g, -.75 * q * (1 - g), 0, .1 * q * (1 - g)), view = perspective(1.15, wide, .05, 10);
       // the bow: its string is on your side; to aim it comes up in front of you, a shot kicks it forward and up
       const bow = (a: number, k: number, s: number): Mat4 => placed(side - .06 + (.36 - side) * a - s * .25, -.42 + .2 * a + s * .1 + k * .05, -1 + .04 * a - k * .14, .5 + .1 * a, 2.05 - .17 * a, -s * .9 + k * .12, .2 * (1 - a) + .04);
-      const off = extras.hand.off; if (off) this.drawItem(off, multiply(view, itemOf(off)?.tool?.kind === 'shield' ? shield(-1, extras.hand.offGuard ?? 0, 0) : itemFaces(off).flat ? placed(-side, -.5, -1, .4, 1.25, 0, -.25) : placed(-Math.min(.7, .5 * wide), -.54, -1, .32, -.75)), light);
-      if (item) { const flat = itemFaces(item).flat, kind = itemOf(item)?.tool?.kind, m = kind === 'shield' ? shield(1, extras.hand.guard ?? 0, s) : kind === 'bow' ? bow(extras.hand.aim ?? 0, extras.hand.kick ?? 0, s) : flat ? placed(Math.min(.74, .52 * wide) - s * .25, -.46 + s * .1, -1, .44, -1.25 + s * .3, -s * .9, .25) : placed(Math.min(.7, .5 * wide) - s * .22, -.52 + s * .12, -1, .36, .75, -s * .7);
-      this.drawItem(kind === 'bow' && extras.hand.nock ? bowDrawn(extras.hand.nock) : item, multiply(view, m), light); }
+      // the crossbow is drawn from above and lies flat, pointing forward; to load it, it goes down
+      const crossbow = (a: number, k: number, s: number): Mat4 => placed(side - .12 - .12 * a - s * .2, -.4 - .02 * a + s * .1 + k * .05, -.95 + k * .16, .74, .14 + .2 * a, -1.32 - .22 * a + k * .2 - s * .5, 0);
+      // the spear slants up at your side; a stab pushes it straight ahead, to throw it is lifted over the shoulder and goes back
+      const spear = (id: string, q: number, a: number, n: number, s: number): void => { const f = Math.max(a, s); this.drawSpear(id, view, [q * (side - .02 - .08 * f), -.5 + .14 * s + .27 * a, -.72 - .55 * s + .2 * n * a], q * (-.1 - .06 * f), .62 * (1 - f) + .04 * a, light); };
+      const off = extras.hand.off; if (off && itemOf(off)?.tool?.kind === 'spear') spear(off, -1, 0, 0, 0); else if (off) this.drawItem(off, multiply(view, itemOf(off)?.tool?.kind === 'shield' ? shield(-1, extras.hand.offGuard ?? 0, 0) : itemFaces(off).flat ? placed(-side, -.5, -1, .4, 1.25, 0, -.25) : placed(-Math.min(.7, .5 * wide), -.54, -1, .32, -.75)), light);
+      if (item && itemOf(item)?.tool?.kind === 'spear') spear(item, 1, extras.hand.aim ?? 0, extras.hand.nock ?? 0, s);
+      else if (item) { const flat = itemFaces(item).flat, kind = itemOf(item)?.tool?.kind, m = kind === 'shield' ? shield(1, extras.hand.guard ?? 0, s) : kind === 'bow' ? bow(extras.hand.aim ?? 0, extras.hand.kick ?? 0, s) : kind === 'crossbow' ? crossbow(extras.hand.aim ?? 0, extras.hand.kick ?? 0, s) : flat ? placed(Math.min(.74, .52 * wide) - s * .25, -.46 + s * .1, -1, .44, -1.25 + s * .3, -s * .9, .25) : placed(Math.min(.7, .5 * wide) - s * .22, -.52 + s * .12, -1, .36, .75, -s * .7);
+      this.drawItem(kind === 'bow' && extras.hand.nock ? bowDrawn(extras.hand.nock) : kind === 'crossbow' && extras.hand.nock ? bowLoaded(extras.hand.nock) : item, multiply(view, m), light); }
     }
     gl.bindVertexArray(null);
+  }
+  /** How a spear leans in somebody's hand: carried upright, level for a stab or a throw. */
+  private leans(p: Person): number { const w = p.swing ?? 1, f = Math.max(p.draw ?? 0, w < 1 ? Math.sin(w * Math.PI) : 0); return 1.3 * (1 - f) + (p.pitch + .05) * f; }
+  /** A spear held around its middle, slim as it flies. yaw, pitch: where it points. */
+  private drawSpear(id: string, mvp: Mat4, at: readonly number[], yaw: number, pitch: number, light: number): void {
+    const gl = this.gl, P = this.people, k = .72, c = Math.cos(pitch); gl.useProgram(P.p); gl.bindVertexArray(this.cube); gl.disable(gl.CULL_FACE);
+    drawArrow(gl, P.u, mvp, this.light.sun, { x: at[0] + Math.sin(yaw) * c * k, y: at[1] + Math.sin(pitch) * k, z: at[2] - Math.cos(yaw) * c * k, yaw, pitch, light, spear: id.replace('_spear', '') }, () => gl.drawArrays(gl.TRIANGLES, 24, 36)); gl.enable(gl.CULL_FACE);
   }
   /** What somebody else has in their right (1) or left hand (-1). */
   private drawHeld(p: Person, id: string, mvp: Mat4, cam: Camera, q: 1 | -1): void {
     const tool = itemOf(id)?.tool?.kind; if (tool === 'shield') { this.drawShield(p, id, mvp, cam, q); return; }
     const { at: [x, y, z], bend } = handOf(p, q), at = [x - cam.x, y - cam.y, z - cam.z];
+    if (tool === 'spear') { this.drawSpear(id, mvp, at, p.yaw, q > 0 ? this.leans(p) : 1.3, p.light); return; }
     const m = !itemFaces(id).flat ? placed(at[0] + Math.sin(p.yaw) * .1, at[1] + .02, at[2] - Math.cos(p.yaw) * .1, .27, -p.yaw)
-      : id === 'torch' ? inHand(at, p.yaw, bend * .3, .85, .5, .12) : tool === 'bow' ? inHand(at, p.yaw, bend - Math.PI / 2, .85, .74, .53) : tool || id === 'stick' || id === 'arrow' ? inHand(at, p.yaw, bend - Math.PI / 4 + .25, .8, .24, .22) : inHand(at, p.yaw, bend * .5, .42, .3, .3);
+      : id === 'torch' ? inHand(at, p.yaw, bend * .3, .85, .5, .12) : tool === 'bow' ? inHand(at, p.yaw, bend - Math.PI / 2, .85, .74, .53)
+      : tool === 'crossbow' ? placed(at[0] + Math.sin(p.yaw) * .22, at[1] + .04 + .22 * Math.sin(Math.max(-.7, bend - Math.PI / 2)), at[2] - Math.cos(p.yaw) * .22, .85, -p.yaw, -Math.PI / 2 + Math.max(-.7, bend - Math.PI / 2)) : tool || id === 'stick' || id === 'arrow' ? inHand(at, p.yaw, bend - Math.PI / 4 + .25, .8, .24, .22) : inHand(at, p.yaw, bend * .5, .42, .3, .3);
     this.drawItem(tool === 'bow' && q > 0 && p.nock ? bowDrawn(p.nock) : id, multiply(mvp, m), p.light);
   }
   /** A shield in the right (1) or the left hand (-1): at the side it hangs flat along the leg; raised it stands in front of the chest. */

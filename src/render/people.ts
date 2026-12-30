@@ -3,11 +3,11 @@ import type { Mat4 } from './math.ts';
 
 // Until players can choose their look, everybody has the same skin; hair and clothes come from the name.
 export interface Person { x: number; y: number; z: number; yaw: number; pitch: number; stride: number; sneaking: boolean; light: number; name: string; /** On a bench, on the ground asleep. */ sitting?: boolean; lying?: boolean; /** Villagers: a straw hat, and where they look (compared with their body). */ hat?: boolean; look?: number; /** Just hit: red for a moment. */ hurt?: boolean;
-  /** What is in the right hand; swing: a blow, from 0 to 1; draw: how far the arms are up with a bow; nock: how far its string is drawn, if there is an arrow on it; guard: how far a shield is up. worn: the armour on head, body, legs and feet ('' for none). */ held?: string; swing?: number; draw?: number; nock?: number; guard?: number; worn?: readonly string[]; /** A shield in the left hand, and how far that one is up. */ off?: string; offGuard?: number }
+  /** What is in the right hand; swing: a blow, from 0 to 1; draw: how far the arms are up with a bow or a crossbow, or a spear is raised; nock: how far its string is drawn, if there is an arrow on it; guard: how far a shield is up. worn: the armour on head, body, legs and feet ('' for none). */ held?: string; swing?: number; draw?: number; nock?: number; guard?: number; worn?: readonly string[]; /** A shield in the left hand, and how far that one is up. */ off?: string; offGuard?: number }
 /** An arrow, flying or stuck. */
-export interface Dart { x: number; y: number; z: number; yaw: number; pitch: number; light: number }
+export interface Dart { x: number; y: number; z: number; yaw: number; pitch: number; light: number; /** Not an arrow but a spear, and of what. */ spear?: string }
 /** An animal (src/sim/animals.ts). */
-export interface Beast { kind: number; x: number; y: number; z: number; yaw: number; stride: number; light: number; hurt: boolean; seed: number; /** 1, or less for the young. */ size?: number }
+export interface Beast { kind: number; x: number; y: number; z: number; yaw: number; stride: number; light: number; hurt: boolean; seed: number; /** 1, or less for the young. */ size?: number; /** A sheep without its wool. */ bare?: boolean }
 export const PEOPLE_VS = `#version 300 es
 layout(location = 0) in vec3 aP; uniform mat4 uMVP; uniform vec3 uAt, uLo, uSize; uniform vec2 uTurn, uBend; out vec3 vP; out vec3 vL;
 void main() {
@@ -46,6 +46,7 @@ const dim = (c: RGB, k: number): RGB => [c[0] * k, c[1] * k, c[2] * k];
 /** How far the right and the left arm are lifted: 0 hanging, a quarter turn straight ahead. */
 export function arms(p: Person): [right: number, left: number] {
   const s = p.stride * .8, up = Math.PI / 2 + p.pitch, d = p.draw ?? 0, g = p.guard ?? 0, w = p.swing ?? 1, blow = w < 1 ? Math.sin(w * Math.PI) : 0, rest = p.held ? .32 - s * .5 : -s, left = p.off ? .32 + s * .5 : s;
+  if (p.held?.endsWith('_spear')) return [rest + (2.7 + p.pitch * .5 - rest) * d + (1.15 - rest) * g + blow * (1.55 + p.pitch * .6), left + (.9 - left) * d * .6 + (1.15 - left) * (p.offGuard ?? 0)];         // over the shoulder
   return [rest + (up - rest) * d + (1.15 - rest) * g + blow * (1.55 + p.pitch * .6), left + (up - .12 - left) * d + (1.15 - left) * (p.offGuard ?? 0)];
 }
 /** Where the right (1) or the left hand (-1) is, for the thing in it. */
@@ -102,9 +103,14 @@ function boxes(gl: WebGL2RenderingContext, u: (n: string) => WebGLUniformLocatio
   };
 }
 const redder = red;
-/** A shaft with a stone point and feathers. */
+const POINTS: Record<string, RGB> = { ...METAL, wooden: [.62, .5, .32], stone: [.56, .56, .58], tipped: [.56, .94, .96] };
+/** A shaft with a stone point and feathers; or a spear: longer, with its own point and a dark binding. */
 export function drawArrow(gl: WebGL2RenderingContext, u: (n: string) => WebGLUniformLocation | null, mvp: Mat4, sun: readonly number[], a: Dart, box: () => void): void {
   const part = boxes(gl, u, mvp, sun, a.x, a.y, a.z, a.yaw, a.light, box), b = a.pitch;
+  if (a.spear) {
+    const c = POINTS[a.spear] ?? POINTS.iron; part(0, 0, b, [-.028, -.028, .1], [.056, .056, 1.3], [.5, .35, .2]); part(0, 0, b, [-.04, -.04, .06], [.08, .08, .14], [.26, .18, .12]);
+    part(0, 0, b, [-.075, -.02, -.16], [.15, .04, .24], c); part(0, 0, b, [-.045, -.018, -.28], [.09, .036, .13], dim(c, 1.1)); part(0, 0, b, [-.018, -.016, -.36], [.036, .032, .09], dim(c, 1.2)); return;
+  }
   part(0, 0, b, [-.018, -.018, -.1], [.036, .036, .72], [.6, .44, .26]); part(0, 0, b, [-.035, -.035, -.2], [.07, .07, .12], [.42, .42, .45]);
   part(0, 0, b, [-.07, -.01, .46], [.14, .02, .16], [.93, .93, .95]); part(0, 0, b, [-.01, -.07, .46], [.02, .14, .16], [.93, .93, .95]);
 }
@@ -120,8 +126,9 @@ export function drawAnimal(gl: WebGL2RenderingContext, u: (n: string) => WebGLUn
     eyes(1.05, .62, .15, .14, -.355); part(1.12, -.62, 0, [-.03, -.5, 0], [.06, .55, .05], red(c));
   } else if (a.kind === 1) {
     const wool: RGB = a.seed % 9 === 0 ? [.36, .33, .31] : [.9, .88, .83], skin: RGB = [.3, .26, .24];
-    legs(.5, .15, .17, .32, skin); part(.42, 0, 0, [-.33, 0, -.5], [.66, .6, 1], red(wool));
-    part(.9, .5, 0, [-.15, -.12, -.32], [.3, .32, .34], red(skin)); part(.9, .5, 0, [-.18, .12, -.24], [.36, .16, .32], red(wool)); for (const q of [-1, 1]) part(.9, .5, 0, [q * .2 - .05, .02, -.12], [.1, .06, .08], red(skin)); eyes(.9, .5, .1, .04, -.335);
+    if (a.bare) { const c: RGB = [.86, .72, .64]; legs(.5, .13, .15, .3, skin); part(.46, 0, 0, [-.22, 0, -.43], [.44, .42, .86], red(c)); part(.46, 0, 0, [-.225, .3, -.44], [.45, .13, .88], red(dim(c, 1.06))); }
+    else { legs(.5, .15, .17, .32, skin); part(.42, 0, 0, [-.33, 0, -.5], [.66, .6, 1], red(wool)); }
+    part(.9, .5, 0, [-.15, -.12, -.32], [.3, .32, .34], red(skin)); if (!a.bare) part(.9, .5, 0, [-.18, .12, -.24], [.36, .16, .32], red(wool)); for (const q of [-1, 1]) part(.9, .5, 0, [q * .2 - .05, .02, -.12], [.1, .06, .08], red(skin)); eyes(.9, .5, .1, .04, -.335);
   } else if (a.kind === 3) {                                                  // wolf: lean, pointed ears, a bushy tail
     const c: RGB = [[.47, .46, .46], [.36, .34, .34], [.58, .54, .49]][a.seed % 3] as unknown as RGB, pale: RGB = [c[0] * 1.35, c[1] * 1.35, c[2] * 1.33];
     legs(.46, .11, .12, .32, pale); part(.42, 0, 0, [-.17, 0, -.46], [.34, .34, .92], red(c)); part(.42, 0, 0, [-.21, .02, -.5], [.42, .38, .36], red([c[0] * .88, c[1] * .88, c[2] * .88])); part(.42, 0, 0, [-.12, -.03, -.3], [.24, .06, .6], red(pale));

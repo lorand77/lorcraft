@@ -33,6 +33,13 @@ I
 I
 ```
 
+**Shears**: I = iron ingot
+
+```
+. I
+I .
+```
+
 **Stone bricks** (4): M = stone
 
 ```
@@ -533,6 +540,14 @@ M M
 . /
 ```
 
+**Wooden spear**: M = any planks, / = stick
+
+```
+. . M
+. / .
+/ . .
+```
+
 **Stone pickaxe**: M = cobblestone, / = stick
 
 ```
@@ -571,6 +586,14 @@ M
 M M
 . /
 . /
+```
+
+**Stone spear**: M = cobblestone, / = stick
+
+```
+. . M
+. / .
+/ . .
 ```
 
 **Copper pickaxe**: M = copper ingot, / = stick
@@ -613,6 +636,14 @@ M M
 . /
 ```
 
+**Copper spear**: M = copper ingot, / = stick
+
+```
+. . M
+. / .
+/ . .
+```
+
 **Iron pickaxe**: M = iron ingot, / = stick
 
 ```
@@ -651,6 +682,14 @@ M
 M M
 . /
 . /
+```
+
+**Iron spear**: M = iron ingot, / = stick
+
+```
+. . M
+. / .
+/ . .
 ```
 
 **Steel pickaxe**: M = steel ingot, / = stick
@@ -693,6 +732,14 @@ M M
 . /
 ```
 
+**Steel spear**: M = steel ingot, / = stick
+
+```
+. . M
+. / .
+/ . .
+```
+
 **Nickel steel pickaxe**: M = nickel steel ingot, / = stick
 
 ```
@@ -733,6 +780,14 @@ M M
 . /
 ```
 
+**Nickel steel spear**: M = nickel steel ingot, / = stick
+
+```
+. . M
+. / .
+/ . .
+```
+
 **Diamond pickaxe**: M = diamond, / = stick
 
 ```
@@ -771,6 +826,14 @@ M
 M M
 . /
 . /
+```
+
+**Diamond spear**: M = diamond, / = stick
+
+```
+. . M
+. / .
+/ . .
 ```
 
 **Wooden shield**: M = any planks, P = any planks, L = leather
@@ -1071,6 +1134,14 @@ L /
 S
 /
 F
+```
+
+**Crossbow**: / = stick, I = iron ingot, C = any cloth
+
+```
+/ I /
+C / C
+. / .
 ```
 
 **Bread**: W = wheat
@@ -1561,6 +1632,7 @@ Up to 4 things also in the bag.
 - **Diamond-tipped shovel**: nickel steel shovel + diamond + diamond
 - **Diamond-tipped sword**: nickel steel sword + diamond + diamond
 - **Diamond-tipped hoe**: nickel steel hoe + diamond + diamond
+- **Diamond-tipped spear**: nickel steel spear + diamond + diamond
 - **Copper ingot** (9): copper block
 - **Iron ingot** (9): iron block
 - **Gold ingot** (9): gold block

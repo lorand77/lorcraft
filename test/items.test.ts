@@ -95,7 +95,7 @@ test('mending: two worn ones become one, or a piece of its material brings back 
   assert.deepEqual(g(['iron_pickaxe', 1, 200], ['iron_ingot', 5]), ['iron_pickaxe', 1, 200 - all / 4]); assert.deepEqual(g(['iron_pickaxe', 1, 100], ['iron_ingot', 1], ['iron_ingot', 1]), ['iron_pickaxe', 1]);
   assert.equal(g(['iron_pickaxe', 1, 60], ['iron_ingot', 1], ['iron_ingot', 1]), null, 'nothing is wasted'); assert.equal(g(['iron_pickaxe', 1], ['iron_ingot', 1]), null); assert.equal(g(['iron_pickaxe', 1, 9], ['copper_ingot', 1]), null);
   assert.ok(g(['wooden_shield', 1, 80], ['maple_planks', 1])); assert.ok(g(['steel_boots', 1, 80], ['steel_ingot', 1])); assert.ok(g(['bow', 1, 80], ['bow', 1, 80])); assert.equal(mendedWith('bow'), null);
-  for (const i of allItems()) if ((i.tool || i.armour) && i.id !== 'bow') assert.ok(mendedWith(i.id), i.id);
+  for (const i of allItems()) if ((i.tool || i.armour) && !/bow$/.test(i.id)) assert.ok(mendedWith(i.id), i.id);
   const b = new Bag(); b.s[GRID] = ['iron_pickaxe', 1, 200]; b.s[GRID + 1] = ['iron_ingot', 5]; b.do(['make', false]); assert.deepEqual([b.s[HAND], b.s[GRID], b.s[GRID + 1]], [['iron_pickaxe', 1, 130], null, ['iron_ingot', 4]]);
 });
 test('diamonds: plain tools, and tips that keep how worn the tool was; the recipe book makes nothing new either', () => {

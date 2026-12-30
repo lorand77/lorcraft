@@ -8,9 +8,11 @@ import { layerOf, textureImage, TS } from './textures.ts';
 
 const FLAT = new Set<Kind>(['door', 'torch', 'ladder', 'pane', 'plant', 'rail', 'moss', 'sign', 'lily', 'web']);
 /** The picture of an item that is not drawn as a block. */
-export function flatPicture(id: string): string | null { if (/^bow_[123]$/.test(id)) return `item_${id}`; const i = itemOf(id); if (!i) return null; if (i.tex) return i.tex; const d = defOf(i.block!); return FLAT.has(d.kind) ? d.kind === 'door' || d.kind === 'moss' || d.name === 'reeds' ? d.top : d.side : null; }
+export function flatPicture(id: string): string | null { if (/^(bow_[123]|crossbow_1)$/.test(id)) return `item_${id}`; const i = itemOf(id); if (!i) return null; if (i.tex) return i.tex; const d = defOf(i.block!); return FLAT.has(d.kind) ? d.kind === 'door' || d.kind === 'moss' || d.name === 'reeds' ? d.top : d.side : null; }
 /** The picture of a bow that is drawn this far, 0 to 1. */
 export const bowDrawn = (pull: number): string => `bow_${pull < .4 ? 1 : pull < .95 ? 2 : 3}`;
+/** The picture of a crossbow while it is loaded. */
+export const bowLoaded = (nock: number): string => nock > .5 ? 'crossbow_1' : 'crossbow';
 /** Front and back of the board. */
 const NEAR = 9, FAR = 7;
 /** The faces of a picture as a solid thing: front, back, and an edge wherever a pixel has nothing beside it (one long face for a whole row).

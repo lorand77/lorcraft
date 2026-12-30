@@ -6,15 +6,15 @@ import { villagersOf, type Villager } from './gen/village.ts';
 import { type Does, type Pvp, DAY_PART, DAY_SECONDS, FULL, isNight, type Health, type Survival as Start, type ToBrowser, type ToServer } from './net/protocol.ts';
 import { shirtOf, type Beast, type Dart, type Person } from './render/people.ts';
 import type { Extras, Lying } from './render/renderer.ts';
-import { ANIMALS, BEAR, BOAR, SMALL, WOLF } from './sim/animals.ts';
-import { arrowAt, arrowWay, DRAW, isWeapon, LEAST, solidAt, type Flight } from './sim/arrow.ts';
+import { ANIMALS, BEAR, BOAR, SHEEP, SMALL, WOLF } from './sim/animals.ts';
+import { arrowAt, arrowWay, DRAW, isWeapon, LEAST, LOAD, RAISED, reachOf, restOf, solidAt, TOSS, type Flight } from './sim/arrow.ts';
 import { standsAt } from './sim/ground.ts';
 import { isShield, RAISE, shieldAt, stops, wornOf } from './sim/armour.ts';
 import { Bag, CRATE, HAND, OFF, PLACES, type Op } from './sim/bag.ts';
 import { talk } from './sim/talk.ts';
 import { trade, type Mood } from './sim/trade.ts';
 import { fallen, isLoose, stopsAt, type Grain } from './sim/falling.ts';
-import { digTime, FIRE, gives, itemOf, labelOf, MELT, MIX, READY, type Slot } from './sim/items.ts';
+import { digTime, FIRE, gives, itemOf, labelOf, LOADED, MELT, MIX, READY, type Slot, type Stack } from './sim/items.ts';
 import type { Intent } from './sim/player.ts';
 import { TUNE } from './sim/player.ts';
 import { BagWindow, showSlot } from './ui/bagWindow.ts';
@@ -30,13 +30,13 @@ import type { Edit } from './world/world.ts';
 
 type Ray = readonly number[];
 type Act = Extract<ToServer, { t: 'act' }>;
-interface Mob { kind: number; from: number[]; to: number[]; when: number; step: number; hurt: number; growl: number; x: number; z: number; walked: number; swing: number; /** Not grown up yet; looks for another one to have young with. */ young: boolean; love: boolean }
+interface Mob { kind: number; from: number[]; to: number[]; when: number; step: number; hurt: number; growl: number; x: number; z: number; walked: number; swing: number; /** Not grown up yet; looks for another one to have young with. */ young: boolean; love: boolean; /** A sheep without its wool. */ bare: boolean }
 /** What you aim at: a block, an animal, another player, or a villager. */
 interface Aim { hit: Hit | null; mob: number; man: number; who: Villager | null }
-/** An arrow in the air, or stuck: then `at` is where, `t` how long it had flown, and `gone` when it disappears. */
-interface Shot { f: Flight; since: number; at: number[] | null; t: number; gone: number }
+/** An arrow in the air, or the spear `item`, or one that is stuck: then `at` is where, `t` how long it had flown, and `gone` when it disappears. */
+interface Shot { f: Flight; item?: string; since: number; at: number[] | null; t: number; gone: number }
 export const REACH = 5;
-const ARM = 4.2, EAT = 1.1, SWING = 0.28;
+const EAT = 1.1, SWING = 0.28;
 /** Blocks that do something when you use them; the server knows what. */
 const ease = (x: number): number => x * x * (3 - 2 * x);
 const USABLE = new Set(['crate', 'barrel', 'chest', 'workbench', 'furnace', 'bed', 'berry_bush', 'grave']);
@@ -53,6 +53,10 @@ function reachBox(e: Ray, d: Ray, x: number, y: number, z: number, half: number,
   return a <= b ? a : Infinity;
 }
 
+type Shooter = 'bow' | 'crossbow' | 'spear';
+const PULLS: Record<Shooter, number> = { bow: DRAW, crossbow: LOAD, spear: RAISED };
+const shotBy = (s: Slot): Shooter | null => { const k = s && itemOf(s[0])?.tool?.kind; return k === 'bow' || k === 'crossbow' || k === 'spear' ? k : null; };
+
 export class Life {
   readonly bag = new Bag(); me: Health; readonly hud: Hud; readonly window: BagWindow; readonly stall: TradeWindow;
   private readonly g: Game; private readonly grave: boolean;
@@ -65,7 +69,7 @@ export class Life {
   private at = ''; private done = 0; private knock = 0; private rest = 0; private swing = 1; private eating = 0; private wait = 0; private told = 0;
   private peak = -Infinity; private aim: Aim = { hit: null, mob: 0, man: 0, who: null };
   // fighting
-  private readonly arrows = new Map<number, Shot>(); private readonly hurtAt = new Map<number, number>(); /** Drawing the bow: seconds, and the way it pointed last. */ private pull = 0; /** The bow is up to aim, and the kick of the last shot, both 0 to 1. */ private raisedBow = 0; private kick = 0; private way: Ray = [0, 0, -1];
+  private readonly arrows = new Map<number, Shot>(); private readonly hurtAt = new Map<number, number>(); /** Drawing the bow, loading the crossbow or raising the spear: seconds, with what, and the way it pointed last. */ private pull = 0; private pulls = ''; /** The finger that loaded the crossbow is still there. */ private stays = false; /** The bow is up to aim, and the kick of the last shot, both 0 to 1. */ private raisedBow = 0; private kick = 0; private way: Ray = [0, 0, -1];
   private gone = new Set<string>(); private readonly moods = new Map<number, Mood>(); private goods: ReadonlySet<string> = new Set(); private soldNow = new Map<string, number>(); private soldOn = 0;
   /** What you sold today; a new day begins with nothing, as on the server. */
   private get sold(): Map<string, number> { const day = Math.floor(this.clock / DAY_SECONDS); if (day !== this.soldOn) this.sold = new Map(); return this.soldNow; }
@@ -99,7 +103,7 @@ export class Life {
   pose(id: number, dt: number): { held?: string; swing: number; draw: number; nock?: number; guard: number; worn?: string[]; off?: string; offGuard?: number } {
     const o = this.looks.get(id); if (!o) return { swing: 1, draw: 0, guard: 0 };
     if (o.swing >= 1 && o.does === 1) o.swing = 0; else o.swing = Math.min(1, o.swing + dt / SWING);
-    o.draw = o.does === 2 ? Math.min(1, o.draw + dt / .25) : Math.max(0, o.draw - dt / .15);
+    o.draw = o.does === 2 || o.held === LOADED ? Math.min(1, o.draw + dt / .25) : Math.max(0, o.draw - dt / .15);
     o.nock = o.does === 2 ? Math.min(1, o.nock + dt / DRAW) : 0;
     o.guard = Math.max(0, Math.min(1, o.guard + (o.does === 3 ? dt : -dt) / .12)); const right = isShield([o.held, 1]);
     return { held: o.held || undefined, swing: o.swing, draw: o.draw, nock: o.nock, guard: right ? o.guard : 0, worn: o.worn, off: o.off || undefined, offGuard: right ? 0 : o.guard };
@@ -130,7 +134,7 @@ export class Life {
     else if (m.t === 'mobs') {
       const now = performance.now();
       for (const [id, kind, x, y, z, yaw, hurt] of m.l) {
-        let o = this.mobs.get(id); if (!o) this.mobs.set(id, o = { kind, from: [x, y, z, yaw], to: [x, y, z, yaw], when: now, step: 200, hurt: 0, growl: -1e9, x, z, walked: 0, swing: 0, young: false, love: false }); o.young = (hurt & 4) > 0; o.love = (hurt & 8) > 0;
+        let o = this.mobs.get(id); if (!o) this.mobs.set(id, o = { kind, from: [x, y, z, yaw], to: [x, y, z, yaw], when: now, step: 200, hurt: 0, growl: -1e9, x, z, walked: 0, swing: 0, young: false, love: false, bare: false }); o.young = (hurt & 4) > 0; o.love = (hurt & 8) > 0; o.bare = (hurt & 16) > 0;
         o.from = this.where(o, now); o.to = [x, y, z, yaw]; o.step = Math.max(150, Math.min(400, now - o.when)); o.when = now; if (hurt & 1) o.hurt = now;
         if (hurt & 2 && now - o.growl > 1500) { o.growl = now; this.sound(kind === BEAR ? 'roar' : kind === BOAR ? 'grunt' : 'growl', x, y, z); }
       }
@@ -144,11 +148,11 @@ export class Life {
       const tops = new Map<string, number>();                                                                       // this comes before the block that then lies there: what is under it now is what it lies on
       for (const q of m.gone.map(id => this.grains.get(id)).filter(q => !!q).sort((a, b) => a.now - b.now)) { const k = `${q.x},${q.z}`; q.down = now; q.end = Math.ceil(Math.max(this.under(q, q.now - 60), tops.get(k) ?? -Infinity) - .01); tops.set(k, q.end + 1); }
     } else if (m.t === 'fire') { const k = `${m.x},${m.y},${m.z}`; if (m.fuel || m.s.some(s => s)) this.fires.set(k, { ...m, since: performance.now() }); else this.fires.delete(k); }
-    else if (m.t === 'shot') { this.arrows.set(m.id, { f: m.f, since: performance.now(), at: null, t: 0, gone: performance.now() + 9000 }); this.sound('bow', ...(m.f.slice(0, 3) as [number, number, number])); }
+    else if (m.t === 'shot') { this.arrows.set(m.id, { f: m.f, item: m.item, since: performance.now(), at: null, t: 0, gone: performance.now() + 9000 }); this.sound(m.item ? 'throw' : 'bow', ...(m.f.slice(0, 3) as [number, number, number])); }
     else if (m.t === 'stuck') { const a = this.arrows.get(m.id); if (!a) return; this.sound(m.block ? 'arrow' : 'hit', ...m.at); if (!m.block) { this.arrows.delete(m.id); return; } a.t = (performance.now() - a.since) / 1000; a.at = m.at; a.gone = performance.now() + 65000; }
     else if (m.t === 'taken') {
       const a = this.arrows.get(m.id), p = this.g.player; this.arrows.delete(m.id); if (!a?.at) return; const [x, y, z] = a.at;
-      if (Math.hypot(x - p.x, z - p.z) < 2.6 && Math.abs(y - p.y) < 4) { this.sound('pick'); this.caught.push({ item: 'arrow', x, y, z, yaw: 0, size: .42, light: 1, when: performance.now() }); }
+      if (Math.hypot(x - p.x, z - p.z) < 2.6 && Math.abs(y - p.y) < 4) { this.sound('pick'); this.caught.push({ item: a.item ?? 'arrow', x, y, z, yaw: 0, size: .42, light: 1, when: performance.now() }); }
     }
     else if (m.t === 'push') { const p = this.g.player; p.vx += m.v[0]; p.vz += m.v[2]; if (!p.inWater) p.vy = Math.max(p.vy, m.v[1]); p.onGround = false; }
     else if (m.t === 'struck') { this.hurtAt.set(m.id, performance.now()); const o = this.g.net!.others.get(m.id)?.to; if (o) this.sound('hit', o[0], o[1], o[2]); }
@@ -230,10 +234,10 @@ export class Life {
   /** Would the right button do something with this? */
   private works(s: Slot, a: Aim): boolean {
     const i = s && itemOf(s[0]); if (!i) return false; if (a.mob) return this.feeds(s, a) || (!!i.food && this.hungry);
-    return i.block !== undefined || s[0] in BUCKETS || !!i.armour || i.tool?.kind === 'bow' || i.tool?.kind === 'shield' || (i.tool?.kind === 'hoe' && !!a.hit && hoeEdits(this.g.world, a.hit).length > 0) || (!!i.food && this.hungry);
+    return i.block !== undefined || s[0] in BUCKETS || !!i.armour || !!shotBy(s) || i.tool?.kind === 'shield' || (i.tool?.kind === 'hoe' && !!a.hit && hoeEdits(this.g.world, a.hit).length > 0) || (!!i.food && this.hungry);
   }
-  /** Is this what the animal eats that you look at? */
-  private feeds(s: Slot, a: Aim): boolean { const m = this.mobs.get(a.mob); return !!m && !!s && ANIMALS[m.kind].eats === s[0]; }
+  /** Is this what the animal eats that you look at, or shears and a sheep with wool? */
+  private feeds(s: Slot, a: Aim): boolean { const m = this.mobs.get(a.mob); return !!m && !!s && (ANIMALS[m.kind].eats === s[0] || (s[0] === 'shears' && m.kind === SHEEP && !m.young && !m.bare)); }
   /** Which hand the right button uses: the right one, or the second one (its place in the bag) when the first has nothing to do. */
   private hand(a: Aim): number { const off = this.bag.s[OFF], i = off && itemOf(off[0]); return !i || i.tool || i.armour || this.works(this.held, a) || !this.works(off, a) ? this.g.slot : OFF; }
   private act(what: Act['what'], h: Hit, edits: Edit[], slot = this.g.slot): void {
@@ -243,14 +247,14 @@ export class Life {
   private note(t: string): void { const now = performance.now(); if (now - this.told > 2500) { this.told = now; this.g.ui.note(t); } }
   /** What is in the way of a look: an animal, somebody from the village, a block, or with a weapon in the hand another player. Otherwise you build and dig past your friends. */
   private seen(d: Ray): Aim {
-    const e = this.g.eyeAt, hit = this.g.cast(d), now = performance.now(); let best = Math.min(ARM, hit?.dist ?? Infinity), mob = 0, man = 0, who: Villager | null = null;
+    const e = this.g.eyeAt, hit = this.g.cast(d), arm = reachOf(this.held), now = performance.now(); let best = Math.min(arm, (arm > REACH ? this.g.cast(d, false, arm) : hit)?.dist ?? Infinity), mob = 0, man = 0, who: Villager | null = null;
     for (const [id, m] of this.mobs) { const [x, y, z] = this.where(m, now), k = ANIMALS[m.kind], f = m.young ? SMALL : 1, t = reachBox(e, d, x, y, z, k.half * f + 0.12, k.tall * f); if (t < best) { best = t; mob = id; } }
     if (isWeapon(this.held)) for (const o of this.g.net!.others.values()) { if (!o.to || o.to[5] & 4) continue; const [x, y, z, , , f] = o.from ? this.g.net!.where(o, now) : o.to, t = reachBox(e, d, x, y, z, 0.4, f & 8 ? .7 : 1.85); if (t < best && t > 0) { best = t; mob = 0; man = o.id; } }
     for (const v of this.villagers) { const t = reachBox(e, d, v.x, v.y, v.z, 0.35, v.sitting ? 1.5 : 1.85); if (t < best) { best = t; mob = man = 0; who = v; } }
     return { hit: mob || man || who ? null : hit, mob, man, who };
   }
   private wave(): void { if (this.swing >= 1) this.swing = 0; }
-  private blow(what: 'animal' | 'player' | 'folk', id: number, home = 0): void { this.at = ''; this.rest = 0.42; this.swing = 0; if (what === 'animal') this.sound('hit'); this.g.net!.say({ t: 'hit', what, id, home, slot: this.g.slot }); }
+  private blow(what: 'animal' | 'player' | 'folk', id: number, home = 0): void { this.at = ''; this.rest = restOf(this.held); this.swing = 0; if (what === 'animal') this.sound('hit'); this.g.net!.say({ t: 'hit', what, id, home, slot: this.g.slot }); }
   /** Left button or finger held down: dig, or hit whoever is there. */
   private strike(a: Aim, dt: number, first: boolean): number | null {
     if (a.mob) { if (this.rest <= 0) this.blow('animal', a.mob); return null; }
@@ -273,9 +277,11 @@ export class Life {
   private use(a: Aim, first: boolean, finger: boolean, d: Ray): void {
     const g = this.g, slot = this.hand(a), held = this.bag.s[slot], item = held && itemOf(held[0]);
     if (a.who) { if (first) this.speak(a.who); return; }
-    if (this.feeds(held, a)) { if (first) { this.wave(); this.n++; g.net!.say({ t: 'feed', n: this.n, id: a.mob, slot }); this.sound('eat'); } return; }
+    if (this.feeds(held, a)) { if (first) { this.wave(); this.n++; g.net!.say({ t: 'feed', n: this.n, id: a.mob, slot }); this.sound(held![0] === 'shears' ? 'snip' : 'eat'); } return; }
+    if (held?.[0] === 'shears' && this.mobs.get(a.mob)?.kind === SHEEP) { if (first) this.note(this.mobs.get(a.mob)!.young ? 'It is too young: wait until it is grown up' : 'Its wool has to grow again first'); return; }
+    if (this.shoots === 'crossbow' && finger && !this.answers(a)) { if (!first) return; if (held![0] === LOADED) this.loose(d); else this.note('Hold your finger still to load the crossbow, then tap to shoot'); return; }
     if ((a.mob || a.man) && finger) { this.strike(a, 0, true); return; }
-    if (this.bow) { if (finger && first) this.note('Hold your finger still to draw the bow, lift it to shoot'); if (!this.answers(a)) return; }
+    if (this.shoots) { if (finger && first && !this.answers(a)) this.note(this.shoots === 'spear' ? 'Tap somebody to stab, hold your finger still to raise the spear, lift it to throw' : 'Hold your finger still to draw the bow, lift it to shoot'); if (!this.answers(a)) return; }
     if (isShield(held) && !this.answers(a)) { if (finger && first) { this.swap(g.slot); this.note('The shield is in your other hand. Hold its button to block.'); } return; }
     const sees = item?.block ? placeSees(item.block) : null, h = sees ? g.cast(d, sees) : a.man ? g.cast(d) : a.hit;
     if (h && !g.player.sneaking) {
@@ -311,15 +317,26 @@ export class Life {
     if (!this.hungry) { this.note('You are not hungry'); return; }
     this.n++; this.bag.take(slot); this.g.net!.say({ t: 'eat', n: this.n, slot }); this.sound('eat'); this.redraw();
   }
-  private get bow(): boolean { return this.held?.[0] === 'bow'; }
-  /** The bow: hold to draw, let go to shoot. on: held down now; d: where it points. Returns how far it is drawn. */
+  /** What you hold shoots or is thrown: a bow, a crossbow, a spear. */
+  private get shoots(): Shooter | null { return shotBy(this.held); }
+  /** Lets the arrow of a loaded crossbow go. */
+  private loose(d: Ray): void {
+    const [, , ...worn] = this.held!; this.n++; this.bag.s[this.g.slot] = ['crossbow', 1, ...worn] as Stack; this.g.net!.say({ t: 'shoot', n: this.n, slot: this.g.slot, pull: 1, d: [d[0], d[1], d[2]] }); this.kick = 1; this.redraw();
+  }
+  /** How far the bow is drawn, the crossbow loaded or the spear raised, 0 to 1. */
+  private get drawn(): number { return Math.min(1, this.pull / PULLS[this.shoots ?? 'bow']); }
+  /** The bow and the spear: hold to draw or raise, let go to shoot. The crossbow: hold until it is loaded, then it stays so. on: held down now; d: where it points. Returns how far it is. */
   private draw(on: boolean, d: Ray, dt: number): number | null {
+    const how = this.shoots!, id = this.held![0]; if (this.pull && this.pulls !== id) this.pull = 0; this.pulls = id;
     if (on) {
-      if (this.bag.find('arrow') < 0) { this.note('You have no arrows'); this.pull = 0; return null; }
-      this.pull += dt; this.way = d; return Math.min(1, this.pull / DRAW);
+      if (id === LOADED) return null;
+      if (how !== 'spear' && this.bag.find('arrow') < 0) { this.note('You have no arrows'); this.pull = 0; return null; }
+      this.pull += dt; this.way = d; if (how !== 'crossbow' || this.pull < LOAD) return this.drawn;
+      this.pull = 0; this.stays = true; this.n++; this.bag.take(this.bag.find('arrow')); this.bag.s[this.g.slot] = [LOADED, 1, ...this.held!.slice(2)] as Stack;
+      this.g.net!.say({ t: 'load', n: this.n, slot: this.g.slot }); this.sound('load'); this.redraw(); return null;
     }
-    const p = Math.min(1, this.pull / DRAW); this.pull = 0; if (p < LEAST) return null;
-    this.n++; this.bag.take(this.bag.find('arrow')); this.g.net!.say({ t: 'shoot', n: this.n, slot: this.g.slot, pull: p, d: [this.way[0], this.way[1], this.way[2]] }); this.kick = 1; this.redraw(); return null;
+    const p = this.drawn; this.pull = 0; if (how === 'crossbow' || p < (how === 'spear' ? TOSS : LEAST)) return null;
+    this.n++; this.bag.take(how === 'spear' ? this.g.slot : this.bag.find('arrow')); this.g.net!.say({ t: 'shoot', n: this.n, slot: this.g.slot, pull: p, d: [this.way[0], this.way[1], this.way[2]] }); this.kick = 1; this.redraw(); return null;
   }
   tap(d: Ray, long: boolean): void { if (!long && this.free && !this.guard) this.use(this.seen(d), true, true, d); }
   /** The right button is still held since the shield went up: then it stays up, whatever you look at. */
@@ -330,7 +347,7 @@ export class Life {
     if (i < 0 || performance.now() < this.downUntil || !c.held.right) this.kept = false; if (i < 0 || performance.now() < this.downUntil) return false;
     if (this.g.touch.guard || (finger && i !== OFF)) return true;
     if (!c.held.right || this.kept) return this.kept; if (this.pull || this.answers(this.aim)) return false;
-    const busy = i === OFF && !!item && held !== null && (this.bow || !!item.armour || held[0] in BUCKETS || (!!item.food && this.hungry) || this.feeds(held, this.aim) || (item.tool?.kind === 'hoe' && !!this.aim.hit && hoeEdits(this.g.world, this.aim.hit).length > 0) || (!!item.block && !(right && !this.aim.hit)));
+    const busy = i === OFF && !!item && held !== null && (!!this.shoots || !!item.armour || held[0] in BUCKETS || (!!item.food && this.hungry) || this.feeds(held, this.aim) || (item.tool?.kind === 'hoe' && !!this.aim.hit && hoeEdits(this.g.world, this.aim.hit).length > 0) || (!!item.block && !(right && !this.aim.hit)));
     return this.kept = !busy;
   }
   private hands(dt: number, playing: boolean): number | null {
@@ -340,8 +357,10 @@ export class Life {
     if (!playing || !this.free) { this.at = ''; this.eating = 0; this.pull = 0; this.hud.progress(null); if ((left || right) && playing && !this.online) this.note('No connection'); return null; }
     this.aim = this.seen(finger ? this.g.ray(...finger) : this.g.ray(0, 0));
     this.guard = this.hides(!!finger, right); if (this.guard) { this.at = ''; this.eating = this.pull = 0; this.hud.progress(null); return null; }          // hitting and hiding at once is not possible
-    if (this.bow) {                                                           // right button, or a finger that stays; people, crates and doors still answer to a click
+    if (!finger && !c.held.right) this.stays = false;
+    if (this.shoots) {                                                        // right button, or a finger that stays; people, crates and doors still answer to a click
       const busy = this.answers(this.aim); if (right && busy && !this.pull) { this.use(this.aim, true, false, this.g.ray(0, 0)); return null; }
+      if (this.held![0] === LOADED && !this.stays) { if (right) { this.loose(this.g.ray(0, 0)); this.hud.progress(null); return null; } if (finger) this.note('It is loaded: tap to shoot'); }
       if (c.held.left || left) this.strike(this.aim, dt, left); else this.at = '';
       const q = this.draw(!!finger || (c.held.right && !(busy && !this.pull)), finger ? this.g.ray(...finger) : this.g.ray(0, 0), dt), spot = finger; this.eating = 0;
       if (spot && q !== null) this.hud.progress(q, (spot[0] + 1) / 2 * innerWidth, (1 - spot[1]) / 2 * innerHeight, true); else this.hud.progress(q); return null;
@@ -440,7 +459,7 @@ export class Life {
     for (const [id, m] of this.mobs) {
       const [x, y, z, yaw] = this.where(m, now), d = Math.hypot(x - m.x, z - m.z); m.x = x; m.z = z; if (d < 2) m.walked += d;
       m.swing += ((dt > 0 && d / dt > 0.2 ? 1 : 0) - m.swing) * Math.min(1, dt * 8);
-      beasts.push({ kind: m.kind, x, y, z, yaw, stride: Math.sin(m.walked * (m.kind === 2 ? 9 : 4)) * m.swing, light: g.lightAt(x, y + 0.6, z), hurt: now - m.hurt < 300, seed: id, size: m.young ? SMALL : 1 });
+      beasts.push({ kind: m.kind, x, y, z, yaw, stride: Math.sin(m.walked * (m.kind === 2 ? 9 : 4)) * m.swing, light: g.lightAt(x, y + 0.6, z), hurt: now - m.hurt < 300, seed: id, size: m.young ? SMALL : 1, bare: m.bare });
       if (m.love && Math.hypot(x - p.x, z - p.z) < 16) labels.push({ key: `m${id}`, x, y: y + ANIMALS[m.kind].tall + .3 + Math.sin(t / 250) * .06, z, text: '♥', color: '#c8405a' });
     }
     this.shoved(now); this.sand(now, things);
@@ -461,13 +480,13 @@ export class Life {
     for (const [id, q] of this.arrows) {
       if (now > q.gone) { this.arrows.delete(id); continue; }
       const s = q.at ? q.t : (now - q.since) / 1000; let at = q.at ?? arrowAt(q.f, s); if (!q.at && solidAt(g.world, at[0], at[1], at[2])) at = arrowAt(q.f, Math.max(0, s - dt));          // the server is about to say that it is stuck
-      const [yaw, pitch] = arrowWay(q.f, s); arrows.push({ x: at[0], y: at[1], z: at[2], yaw, pitch, light: g.lightAt(at[0], at[1] + .2, at[2]) });
+      const [yaw, pitch] = arrowWay(q.f, s); arrows.push({ x: at[0], y: at[1], z: at[2], yaw, pitch, spear: q.item?.replace('_spear', ''), light: g.lightAt(at[0], at[1] + .2, at[2]) });
     }
     p.guarding = this.guard; this.raised = Math.max(0, Math.min(1, this.raised + (this.guard ? dt / RAISE : -dt / .12))); this.show(now); const T = g.touch, low = now < this.downUntil; T.shield.classList.toggle('low', low); g.ui.off.classList.toggle('low', low); let crack: Extras['crack'] = null;
     if (a && done !== null) { const b = boxesOf(a.cell, (x, y, z) => g.world.get(a.x + x, a.y + y, a.z + z)), o = [a.x, a.y, a.z]; if (b.length) crack = { lo: o.map((v, i) => v + Math.min(...b.map(q => q[i])) / 16), hi: o.map((v, i) => v + Math.max(...b.map(q => q[i + 3])) / 16), done }; }
     this.raisedBow = Math.max(0, Math.min(1, this.raisedBow + (this.pull ? dt / .22 : -dt / .3))); this.kick = Math.max(0, this.kick - dt / .22);
     const h = this.held, off = this.bag.s[OFF], mine = isShield(h);
-    return { extras: { beasts, arrows, things, crack, hand: (h || off) && !this.me.dead && !this.me.asleep ? { item: h?.[0] ?? '', off: off?.[0], offGuard: mine ? 0 : this.raised, swing: this.swing, aim: ease(this.raisedBow), nock: Math.min(1, this.pull / DRAW), kick: this.kick, guard: mine ? this.raised : 0, light: g.lightAt(p.x, p.y + 1.5, p.z) } : null }, people, labels };
+    return { extras: { beasts, arrows, things, crack, hand: (h || off) && !this.me.dead && !this.me.asleep ? { item: h?.[0] ?? '', off: off?.[0], offGuard: mine ? 0 : this.raised, swing: this.swing, aim: ease(this.raisedBow), nock: this.drawn, kick: this.kick, guard: mine ? this.raised : 0, light: g.lightAt(p.x, p.y + 1.5, p.z) } : null }, people, labels };
   }
   /** For the line on top: which day it is, and the time. */
   get time(): string { const c = this.clock, f = c / DAY_SECONDS % 1, h = f < DAY_PART ? 6 + 14 * f / DAY_PART : (20 + 10 * (f - DAY_PART) / (1 - DAY_PART)) % 24; return `Day ${Math.floor(c / DAY_SECONDS) + 1}  ${String(Math.floor(h)).padStart(2, '0')}:${String(Math.floor(h * 6 % 6) * 10).padStart(2, '0')}${isNight(c) ? ' (night)' : ''}`; }

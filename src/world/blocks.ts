@@ -207,6 +207,7 @@ add('cobweb', 'Cobweb', 'Building', 'web', 'cobweb');                           
 export const PAINTED = ['sun', 'eye', 'bird', 'boat', 'border'] as const;
 for (const p of PAINTED) add(`painted_wall_${p}`, `Painted wall, ${p}`, 'Building', 'cube', ['polished_limestone', `painted_wall_${p}`, 'polished_limestone']);
 add('sarcophagus', 'Sarcophagus', 'Building', 'sarcophagus', ['sarcophagus_head', 'sarcophagus_side', 'polished_limestone']);      // two long, like a bed
+add('sulphur_ore', 'Sulphur ore', 'Ores and metals', 'cube', 'sulphur_ore', { turn: 'mirror' });
 
 /** Every kind of wood. */
 export const WOOD_IDS = ['oak', 'birch', 'spruce', 'maple'] as const;
