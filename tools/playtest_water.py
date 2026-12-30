@@ -95,7 +95,7 @@ def play(browser, start_server, invite, watch):
 
 def wrecks(pc, ph, f, shot, say, hold):
     """A shipwreck and a buried treasure: the phone dives and opens a crate, the PC digs."""
-    crate = int(subprocess.run(["node", "-e", "import('./src/world/blocks.ts').then(b => console.log(b.blockId('crate')))"], cwd=ROOT, capture_output=True, text=True, check=True).stdout)
+    crate, chest = map(int, subprocess.run(["node", "-e", "import('./src/world/blocks.ts').then(b => console.log(b.blockId('crate'), b.blockId('chest')))"], cwd=ROOT, capture_output=True, text=True, check=True).stdout.split())
     pg, prun, puntil = tools(pc); hg, hrun, huntil = tools(ph); water = 9
     say("/time day"); say("/ship"); pc.wait_for_timeout(1500); puntil(SETTLED, 20); huntil(SETTLED, 20)
     site = lambda k, far: hg(f"(() => {{ const s = game.maker.sites.closest('{k}', game.player.x, game.player.z, {far}); return s && [s.x, s.y, s.z]; }})()")
@@ -111,7 +111,7 @@ def wrecks(pc, ph, f, shot, say, hold):
     say("/heal"); say("/give iron_shovel"); say("/give iron_pickaxe"); say("/treasure"); pc.wait_for_timeout(1500); puntil(SETTLED, 20); huntil(SETTLED, 20)
     s = site("treasure", 20); top = pg(f"game.maker.ground({s[0]}, {s[2]})") if s else 0; check("and to a treasure", s and pg(f"Math.hypot(game.player.x - {s[0]}, game.player.z - {s[2]}) < 12"), s)
     prun(f"const p = game.player; p.teleport({s[0]} + 3.6, {top} + 2.2, {s[2]} + 4.2); game.controls.yaw = Math.atan2(-3.1, 3.7); game.controls.pitch = -.4"); pc.wait_for_timeout(500); shot(pc, "15-cairn")
-    c = pg(f"(() => {{ for (let y = {top}; y > {top} - 6; y--) if ((game.world.get({s[0]}, y, {s[2]}) & 1023) === {crate}) return y; return null; }})()"); check("the crate lies under the cairn", c is not None and c < top, [c, top])
+    c = pg(f"(() => {{ for (let y = {top}; y > {top} - 6; y--) if ((game.world.get({s[0]}, y, {s[2]}) & 1023) === {chest}) return y; return null; }})()"); check("the chest lies under the cairn", c is not None and c < top, [c, top])
     def aim(y):                                                        # from a side where one can stand and sees the block
         for a, b in ((1.32, .5), (-.32, .5), (.5, 1.32), (.5, -.32)):
             prun(f"const p = game.player, x = {s[0]} + {a}, z = {s[2]} + {b}, g = game.world; let y = {top} + 4; while (y > {top} - 1 && g.get(Math.floor(x), y - 1, Math.floor(z)) === 0) y--; p.teleport(x, y, z)"); pc.wait_for_timeout(250)
@@ -121,13 +121,13 @@ def wrecks(pc, ph, f, shot, say, hold):
                     return True
         return False
     pc.mouse.move(640, 360); pc.wait_for_timeout(80)
-    for y in range(top + 4, c, -1):                                    # from the top of the cairn down to the crate, by really digging
+    for y in range(top + 4, c, -1):                                    # from the top of the cairn down to the chest, by really digging
         if pg(f"game.world.get({s[0]}, {y}, {s[2]})") == 0:
             continue
         hold("iron_pickaxe" if y > top else "iron_shovel", 1 if y > top else 2); seen = aim(y)
         pc.mouse.down(); ok = puntil(f"game.world.get({s[0]}, {y}, {s[2]}) === 0", 6); pc.mouse.up(); pc.wait_for_timeout(150); check(f"dug {top + 1 - y} below the sand's top" if y <= top else "a stone of the cairn is gone", seen and ok, pg("game.hit && [game.hit.x, game.hit.y, game.hit.z]"))
     prun(f"game.player.teleport({s[0]} + .5, {c + 1}.02, {s[2]} + .5); game.controls.pitch = -1.5"); pc.wait_for_timeout(300)      # into the hole, like anybody would
-    check("the crate is at the bottom of the hole", pg(f"game.hit && game.hit.x === {s[0]} && game.hit.y === {c} && game.hit.z === {s[2]}")); shot(pc, "16-dug"); pc.mouse.click(640, 360, button="right"); check("the treasure opens, with coins in it", puntil("game.life.bag.crate && game.life.bag.crate.some(s => s && s[0] === 'coin' && s[1] >= 12)", 3), pg("[game.life.bag.crate, game.hit && [game.hit.x, game.hit.y, game.hit.z]]")); pc.wait_for_timeout(200); shot(pc, "17-treasure"); pc.keyboard.press("e") if pg("!!game.life.bag.crate") else None; pc.wait_for_timeout(200)
+    check("the chest is at the bottom of the hole", pg(f"game.hit && game.hit.x === {s[0]} && game.hit.y === {c} && game.hit.z === {s[2]}")); shot(pc, "16-dug"); pc.mouse.click(640, 360, button="right"); check("the treasure opens, with coins in it", puntil("game.life.bag.crate && game.life.bag.crate.some(s => s && s[0] === 'coin' && s[1] >= 12)", 3), pg("[game.life.bag.crate, game.hit && [game.hit.x, game.hit.y, game.hit.z]]")); pc.wait_for_timeout(200); shot(pc, "17-treasure"); pc.keyboard.press("e") if pg("!!game.life.bag.crate") else None; pc.wait_for_timeout(200)
 
 
 def tomb(pc, ph, f, shot, say):

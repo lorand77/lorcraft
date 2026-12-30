@@ -141,6 +141,8 @@ export class Fight {
     }
     this.l.bagTo(b); return true;
   }
+  /** An arrow out of a slit in the wall. Nobody shot it: it hurts whoever is in its way, also where players may not fight. */
+  trap(x: number, y: number, z: number, d: readonly number[]): void { const f = shootFrom(x, y, z, d, 1), id = this.nextArrow++; this.arrows.set(id, { id, by: 0, f, t: 0, hurt: arrowHurt(1), s: ['arrow', 1], spear: false }); this.around(f, { t: 'shot', id, f }); }
   private around(at: readonly number[], m: Parameters<Survival['host']['tell']>[0]): void { for (const b of this.l.bodies.values()) { const p = this.l.host.place(b.id); if (p && Math.hypot(p[0] - at[0], p[2] - at[2]) < 90) this.l.host.send(b.id, m); } }
   private fly(a: Arrow, dt: number): void {
     const by = this.l.bodies.get(a.by), stop = (at: [number, number, number], block: boolean): void => {
@@ -157,6 +159,7 @@ export class Fight {
       const v = by && folk.find(o => inside(q, o.x, o.y, o.z, .3, o.sitting ? 1.5 : 1.8)); if (by && v) { stop(q, false); this.hurtFolk(by, v, a.hurt); return; }
       for (const o of this.l.bodies.values()) {
         const p = this.l.host.place(o.id); if (!p || o.id === a.by || o.me.dead || !inside(q, p[0], p[1], p[2], .3, 1.8)) continue;
+        if (!a.by) { stop(q, false); if (o.safe < seconds()) this.harm(o, toPeople(a.hurt), 'was shot by a trap', ...from, 4); return; }
         stop(q, false); const no = by ? this.banned(by, o, this.l.host.place(by.id) ?? p, p) : 'gone'; if (no) { if (by) this.l.say(by, no); return; }
         by!.safe = 0; this.harm(o, toPeople(a.hurt), `was ${a.spear ? 'speared' : 'shot'} by ${by!.name}`, ...from, 4); return;
       }

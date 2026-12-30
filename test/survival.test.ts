@@ -12,6 +12,7 @@ import { RECIPES } from '../src/sim/craft.ts';
 import { FIRE, MELT, MIX, OVEN_SIZE, READY, type Slot } from '../src/sim/items.ts';
 import { tombPlace } from '../src/gen/tombs.ts';
 import { villagersOf } from '../src/gen/village.ts';
+import { buyable, sum } from '../src/sim/trade.ts';
 import { AIR, defOf, idOf, prop, textToCell } from '../src/world/blocks.ts';
 import { bucketEdits, placeEdits, useEdits, breakEdits } from '../src/world/placement.ts';
 import type { Hit } from '../src/world/raycast.ts';
@@ -160,8 +161,8 @@ test('what falls out of a high tree comes down to the ground, also when the leav
 test('a trader buys and sells beside the stall, and nowhere else', async () => {
   await A.give('copper_ingot', 10); await A.move({ t: 'trade', what: 'copper_ingot', sell: true, of: 10, who: 0 }); assert.equal(A.count('coin'), 0, 'no trader up here');
   const m = s.world.maker, v = m.sites.near('village', X - 60, Z - 120, X + 60, Z + 60).flatMap(q => villagersOf(q, m.buildings)).find(q => q.trade === 'smith')!, was = life()['host'].place(1)!; life()['host'].move(1, [v.x + 2, v.y, v.z, 0, 0, 0], '');
-  await A.move({ t: 'trade', what: 'copper_ingot', sell: true, of: 10, who: v.n + 9 }); assert.equal(A.count('coin'), 0, 'nobody of that number'); await A.move({ t: 'trade', what: 'copper_ingot', sell: true, of: 10, who: 0 }); assert.deepEqual([A.count('coin'), A.count('copper_ingot')], [20, 0]); life().bodies.get(1)!.known.delete('steel_ingot'); life().bodies.get(1)!.bag.s.forEach((q, i, l) => { if (q && /steel/.test(q[0])) l[i] = null; }); await A.move({ t: 'trade', what: 'steel_ingot', sell: false, of: 9, who: 0 }); assert.equal(A.count('coin'), 20, 'never had steel'); life().bodies.get(1)!.known.add('steel_ingot'); await A.move({ t: 'trade', what: 'steel_ingot', sell: false, of: 9, who: 0 }); assert.deepEqual([A.count('coin'), A.count('steel_ingot')], [2, 2]);
-  for (const bad of [{ what: 'coin', sell: true, of: 1, who: 0 }, { what: 'steel_ingot', sell: true, of: -3 }, { what: 'steel_ingot', sell: true, of: 1.5 }, { what: 7, sell: true, of: 1 }]) await A.move({ t: 'trade', who: 0, ...bad }); assert.deepEqual([A.count('coin'), A.count('steel_ingot')], [2, 2]);
+  await A.move({ t: 'trade', what: 'copper_ingot', sell: true, of: 10, who: v.n + 9 }); assert.equal(A.count('coin'), 0, 'nobody of that number'); await A.move({ t: 'trade', what: 'copper_ingot', sell: true, of: 10, who: 0 }); assert.deepEqual([A.count('coin'), A.count('copper_ingot')], [20, 0]); life().bodies.get(1)!.known.delete('steel_ingot'); life().bodies.get(1)!.bag.s.forEach((q, i, l) => { if (q && /steel/.test(q[0])) l[i] = null; }); await A.move({ t: 'trade', what: 'steel_ingot', sell: false, of: 9, who: 0 }); assert.equal(A.count('coin'), 20, 'never had steel'); life().bodies.get(1)!.known.add('steel_ingot'); const market = life().market(v.home), can = buyable(20, 'steel_ingot', 9, 0, market), left = 20 - sum('steel_ingot', false, can, 0, market).coins; assert.ok(can > 0); await A.move({ t: 'trade', what: 'steel_ingot', sell: false, of: 9, who: 0 }); assert.deepEqual([A.count('coin'), A.count('steel_ingot')], [left, can]);
+  for (const bad of [{ what: 'coin', sell: true, of: 1, who: 0 }, { what: 'steel_ingot', sell: true, of: -3 }, { what: 'steel_ingot', sell: true, of: 1.5 }, { what: 7, sell: true, of: 1 }]) await A.move({ t: 'trade', who: 0, ...bad }); assert.deepEqual([A.count('coin'), A.count('steel_ingot')], [left, can]);
   life()['host'].move(1, was, ''); await new Promise(r => setTimeout(r, 50));
 });
 test('the recipe book lays things out; buckets fill and pour, water runs and lava turns to stone', async () => {

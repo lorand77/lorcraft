@@ -34,9 +34,9 @@ A browser block-building game for three friends: TypeScript + Vite and our own W
 - Only erasable TypeScript (no enum, no constructor parameter properties); imports name the real `.ts` file.
 - Block ids follow the list in `src/world/blocks.ts`. Once a real world is stored, only add at the end.
 - `boxesOf` in `src/world/shapes.ts` is for walking and aiming, `drawnBoxes` is what is seen (finer for chain and pot). Coloured glass is drawn in the see-through pass, with water.
-- Marble is one picture of 4 x 4 blocks; the mesher takes the piece for each place (`MARBLE`). For another such stone do the same, but count the pictures: 32 are left.
+- Marble is one picture of 4 x 4 blocks; the mesher takes the piece for each place (`MARBLE`). For another such stone do the same, but count the pictures: 22 are left.
 - Shiny blocks are made with `polished` or `ore` in `src/render/textures.ts`; in a shader never ask for `dFdx`/`fwidth` inside an `if`.
-- What stores like a crate goes into `holds` in `server/survival.ts` (crate, barrel, chest).
+- What stores like a crate goes into `holds` in `server/survival.ts` (crate, barrel, chest, arrow slit).
 - Textures are drawn by `src/render/textures.ts` (style E). No image from Minecraft, ever. Two piles, one for blocks and one for
   things in the hand and bag, of at most 256 each: phones promise no more (a test counts).
 - A new kind of wood goes into `WOOD_IDS` in `src/world/blocks.ts`: recipes, fuel, saplings and falling leaves follow it.
@@ -56,6 +56,9 @@ A browser block-building game for three friends: TypeScript + Vite and our own W
 - Sand, gravel and leaves (`src/sim/falling.ts`) go the same way: `commit` wakes them. Sand in the air is no block but a `Grain`; the browser is told where it began and draws the same
   fall (`fallen`). It is saved together with the blocks, or a crash would lose or double it. Leaves put down by hand have state `placed`; a design's or the
   world's own have not.
+- Traps (`server/traps.ts`) have no wires: a plate or lever works on what is near (`DOOR_FAR` in `src/world/placement.ts`, `SLIT_FAR`). What stands on a pedestal is a `Lying` with `on`:
+  everything that moves, picks up or saves things on the ground must skip it.
+- Prices: only `sum` in `src/sim/trade.ts` says what something costs, with the `Market` of that village (what was sold there, and `few`: who has found what); both sides must get the same whole number, so no float functions there.
 - Fields, crops, saplings and reeds are `things` in `server/survival.ts` with the time of their next step: they grow without anybody near. A crop that a design or the
   world put there is ripe and has none.
 - What is dug lies on the ground (`pop`); a test must walk there before it is in the bag.
@@ -85,6 +88,7 @@ npm run playtest:water  # water, lava, buckets, recipe book, things on the groun
 npm run playtest:metals # the furnace window, steel, traders, saplings, falling leaves and sand; about 50 s; pictures shots/m-*.png
 npm run playtest:fight  # bow, shield, armour, wolves, a bear, a boar, player against player, angry villagers, on a PC and a phone; about a minute and a half; pictures shots/k-*.png
 npm run playtest:weapons # spear (also thrown and running), crossbow, shears, a bare sheep, sulphur, on a PC and a phone; about a minute; pictures shots/x-*.png
+npm run playtest:vault  # plates, lever, arrow slit, vault door and key, pedestal, spikes, a floor that breaks, the telescope, on a PC and a phone; a bit more than a minute; pictures shots/v-*.png
 npm run playtest:farm   # dragging in the bag, second hand, arrows, a field, mending, breeding, on a PC and a phone; about a minute; pictures shots/g-*.png; only parts: python3 tools/playtest_farm.py field phone
 npm run load -- 3 20    # processor, memory and data for 3 simulated players, 20 s, temporary data
 npm run map -- NAME 4000  # a world from above and a cut through it, in shots/ (for judging the generator; never in the game)
@@ -97,7 +101,7 @@ npm run password -- NAME NEW  # for a player who forgot theirs
 scripts/backup.sh     # only on the live server: the nightly copy to B2 (tools/backup.ts makes it)
 ```
 
-`npm test`, `npm run typecheck` and all nine play tests pass before anything is called done. Look at the pictures.
+`npm test`, `npm run typecheck` and all ten play tests pass before anything is called done. Look at the pictures.
 At most two play tests at once: with three, clicks time out and tests fail for no reason (tried 2026-12-26). Start them a few seconds
 apart: Vite refuses two builds at the same moment.
 Run the play test in its own scope: `systemd-run --user --scope -q -p MemoryMax=2500M -p MemorySwapMax=0 nice -n 10 npm run playtest`. The VM has
@@ -114,7 +118,7 @@ src/world/    blocks.ts (list, states), shapes.ts (boxes of stairs, fences...), 
 src/gen/      noise.ts, land.ts (heights, climate, biomes), sites.ts (where structures go, also later ones, the first village),
               trees.ts (their shapes, also from saplings), structures.ts (mines, geodes, craters, fossils), village.ts (villages, stalls and who lives there), city.ts (the lost city: pyramids and ruins), wreck.ts (shipwrecks, buried treasure), tombs.ts (Egyptian tombs in desert cliffs), generate.ts (makes one 16x16 column; `start`: where players begin)
 src/sim/      player.ts (walk, jump, swim, climb, fly; 60 steps a second), items.ts (items, tools, digging, furnace, alloys), craft.ts (recipes),
-              trade.ts (what each stall buys and sells), talk.ts (what villagers say), ground.ts (what ground is below something),
+              trade.ts (what each stall buys and sells, and how prices move), talk.ts (what villagers say), ground.ts (what ground is below something),
               bag.ts (every move in the bag), animals.ts (kinds, what they eat, and what makes some of them dangerous),
               arrow.ts (how arrows fly, what weapons do to people), armour.ts (what armour and shields stop, how armour wears),
               flow.ts (running water and lava), current.ts (what running water takes along), falling.ts (sand, gravel, leaves without a tree)
@@ -123,8 +127,8 @@ src/render/   textures.ts, mesher.ts (visible faces per 16x16x16 section), rende
 src/input/    controls.ts (keyboard, mouse), touch.ts (phones)
 src/ui/       ui.ts, bagWindow.ts (bag, workbench, crate, furnace, recipe book), tradeWindow.ts, hud.ts (health, chat, dying), sound.ts, login.ts, labels.ts (names over heads), icons.ts, style.css       src/settings.ts  presets
 src/net/      protocol.ts (every message, both sides), net.ts (the browser's side: own changes at once, reconnecting)
-server/       main.ts, server.ts (pages, accounts, designs), live.ts (who is where, who changes what), survival.ts (bags, health, crates, night...), fight.ts (who may hurt whom, arrows, angry villages), animals.ts (herds, breeding, wolves, bears, boars), world.ts, store.ts (SQLite, backups), accounts.ts
-src/worker.ts makes columns and faces beside the game   src/stream.ts  loads and forgets columns around the player
+server/       main.ts, server.ts (pages, accounts, designs), live.ts (who is where, who changes what), survival.ts (bags, health, crates, night...), fight.ts (who may hurt whom, arrows, angry villages), traps.ts (plates, slits, floors that break, pedestals), animals.ts (herds, breeding, wolves, bears, boars), world.ts, store.ts (SQLite, backups), accounts.ts
+src/worker.ts makes columns and faces beside the game   src/stream.ts  loads and forgets columns around the player, and the strip the telescope sees
 src/survival.ts  survival in the browser: digging, building, bag, animals, villagers (only online)
 src/game.ts   the frame loop, the designer, autosave   src/store.ts  talks to the design store or the server
 tools/        designStore.ts (saving, inside Vite's servers), playtest*.py, makePlaceholders.ts, backup.ts, and the measuring tools above

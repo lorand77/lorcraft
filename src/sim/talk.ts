@@ -10,6 +10,7 @@ export interface Around {
   /** Who died lately and how ("drowned"); you: it was yourself. */ died?: { name: string; how: string; you: boolean } | null;
   /** What you last sold in this village, how many, and to whom. */ sold?: { what: string; n: number; to: string; mine: boolean } | null;
   /** The way to a mine or a crater. */ tip?: string | null;
+  /** Where something is dearer or cheaper than here. */ pays?: string | null;
 }
 const CHAT = ['Mind the wells, they are deep.', 'Lock your door? We only have the one road.', 'Iron needs a stone pickaxe, at least.', 'Put ore in a furnace, then coal. Not the other way round. Well, that works too.',
   'You can sleep the night away, if half of you do.', 'Good apples in those oaks.', 'Take torches if you go down there.', 'Cows, sheep, chickens. That is the whole news.', 'Traders only sell what you have found yourself. Old custom.'];
@@ -39,7 +40,7 @@ export function talk(n: number, a: Around): string {
   if (a.food !== undefined && a.food <= 6) now.push('I can hear your stomach from here. Eat something.');
   if (a.night) now.push(pick(a.trade ? LATE : NIGHT, turn));
   if (now.length && Math.abs(n) % 3 < 2) return pick(now, k);
-  if (a.trade) return pick(TRADES[a.trade]);
+  if (a.trade) return a.pays && Math.abs(n) % 2 ? a.pays : pick(TRADES[a.trade]);
   if (a.tip && Math.abs(n) % 2) return a.tip;
   return pick([...CHAT, ...(a.night ? [] : DAY), ...(a.sitting ? SITS : STANDS)]);
 }

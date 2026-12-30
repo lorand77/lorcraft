@@ -98,14 +98,31 @@ export const LIQUID_HIGH = [14, 12, 11, 9, 8, 6, 4, 3, 14];
 const LIQUIDS: readonly (readonly Box[])[] = LIQUID_HIGH.map(h => [[0, 0, 0, 16, h, 16]]);
 const MOSS: readonly (readonly Box[])[] = [[[0, 0, 0, 16, 1, 16]], [[0, 15, 0, 16, 16, 16]], ...LADDER];
 
+const PLATES: readonly (readonly Box[])[] = [[[1, 0, 1, 15, 2, 15]], [[1, 0, 1, 15, 1, 15]]];
+/** Levers: the foot, and the stick in two steps. On the floor or on a wall; on: the stick points the other way (on a wall: down). */
+const LEVERS = [false, true].map((on): (readonly Box[])[] => {
+  const floor: Box[] = [[5, 0, 4, 11, 3, 12], [7, 3, 8, 9, 7, 10], [7, 6, 10, 9, 11, 12]], wall: Box[] = [[5, 4, 0, 11, 12, 3], [7, 8, 3, 9, 10, 7], [7, 10, 5, 9, 14, 7]];
+  return [on ? floor.map(b => turn(b, 2)) : floor, ...turns(on ? wall.map(flipY) : wall)];
+});
+const SPIKES: readonly Box[] = [[0, 0, 0, 16, 11, 16]], SPIKES_DRAWN: readonly Box[] = [[0, 0, 0, 16, 1, 16], ...[[2, 2], [12, 2], [7, 7], [2, 12], [12, 12]].flatMap(([x, z]): Box[] => [[x, 1, z, x + 2, 7, z + 2], [x, 7, z, x + 1, 11, z + 1]])];
+/** Flames, embers, bowl, stem and foot. */
+const BOWL: readonly Box[] = [[5, 11, 5, 11, 15, 11], [3, 10, 3, 13, 11, 13], [2, 6, 2, 14, 10, 14], [6, 2, 6, 10, 6, 10], [4, 0, 4, 12, 2, 12]];
+const PEDESTAL: readonly Box[] = [[1, 0, 1, 15, 3, 15], [4, 3, 4, 12, 11, 12], [2, 11, 2, 14, 14, 14]], JAR: readonly Box[] = [[5, 0, 5, 11, 1, 11], [3, 1, 3, 13, 9, 13], [4, 9, 4, 12, 11, 12], [6, 11, 6, 10, 13, 10], [5, 13, 5, 11, 15, 11]];
+
 /** What is drawn, where that is finer than what you aim at. */
-export function drawnBoxes(cell: number, near: Near): readonly Box[] { const k = defOf(cell).kind; return k === 'chain' ? LINKS[prop(cell, 'axis')] : k === 'pot' ? POT_DRAWN : boxesOf(cell, near); }
+export function drawnBoxes(cell: number, near: Near): readonly Box[] { const k = defOf(cell).kind; return k === 'chain' ? LINKS[prop(cell, 'axis')] : k === 'pot' ? POT_DRAWN : k === 'spikes' ? SPIKES_DRAWN : boxesOf(cell, near); }
 /** What you can aim at, and for nearly everything also what is drawn. */
 export function boxesOf(cell: number, near: Near): readonly Box[] {
   if (cell === 0) return NONE;
   const d = defOf(cell);
   switch (d.kind) {
-    case 'cube': case 'log': case 'furnace': case 'web': return FULL;
+    case 'cube': case 'log': case 'furnace': case 'web': case 'slit': return FULL;
+    case 'plate': return PLATES[prop(cell, 'pressed')];
+    case 'lever': return LEVERS[prop(cell, 'on')][Math.min(4, prop(cell, 'wall'))];
+    case 'spikes': return SPIKES;
+    case 'bowl': return BOWL;
+    case 'pedestal': return PEDESTAL;
+    case 'jar': return JAR;
     case 'chest': return CHEST[prop(cell, 'facing')];
     case 'sarcophagus': return SARCOPHAGUS[prop(cell, 'part')][prop(cell, 'facing')];
     case 'slab': return SLABS[prop(cell, 'part')];
@@ -140,7 +157,7 @@ export function boxesOf(cell: number, near: Near): readonly Box[] {
 export function solidBoxesOf(cell: number, near: Near): readonly Box[] {
   if (cell === 0) return NONE;
   switch (defOf(cell).kind) {
-    case 'liquid': case 'torch': case 'ladder': case 'plant': case 'rail': case 'moss': case 'sign': case 'carpet': case 'web': return NONE;
+    case 'liquid': case 'torch': case 'ladder': case 'plant': case 'rail': case 'moss': case 'sign': case 'carpet': case 'web': case 'plate': case 'lever': case 'spikes': return NONE;
     case 'fence': return FENCE_WALL[mask('fence', near)];
     case 'wall': return WALL_SOLID[mask('wall', near)];
     case 'gate': return prop(cell, 'open') ? NONE : [turn([0, 0, 6, 16, 24, 10], prop(cell, 'facing'))];

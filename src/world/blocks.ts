@@ -2,7 +2,7 @@
 // stairs face, whether a door is open, ...). Ids follow the order of the list below: only ever ADD AT THE END
 // once a real world is stored (milestone 3). Design files store names, not numbers, so they are always safe.
 
-export type Kind = 'cube' | 'log' | 'slab' | 'stairs' | 'fence' | 'gate' | 'door' | 'pane' | 'torch' | 'ladder' | 'liquid' | 'plant' | 'cactus' | 'bed' | 'furnace' | 'rail' | 'grave' | 'moss' | 'bell' | 'lantern' | 'sign' | 'trapdoor' | 'table' | 'chair' | 'wall' | 'lily' | 'carpet' | 'chain' | 'pot' | 'chest' | 'web' | 'sarcophagus';
+export type Kind = 'cube' | 'log' | 'slab' | 'stairs' | 'fence' | 'gate' | 'door' | 'pane' | 'torch' | 'ladder' | 'liquid' | 'plant' | 'cactus' | 'bed' | 'furnace' | 'rail' | 'grave' | 'moss' | 'bell' | 'lantern' | 'sign' | 'trapdoor' | 'table' | 'chair' | 'wall' | 'lily' | 'carpet' | 'chain' | 'pot' | 'chest' | 'web' | 'sarcophagus' | 'plate' | 'lever' | 'slit' | 'spikes' | 'bowl' | 'pedestal' | 'jar';
 /** How a face's picture may be turned at random, so big surfaces show no grid. */
 export type Turn = 'all' | 'mirror' | 'none';
 export type Group = 'Nature' | 'Stone' | 'Wood' | 'Building' | 'Ores and metals' | 'Colours';
@@ -209,6 +209,19 @@ for (const p of PAINTED) add(`painted_wall_${p}`, `Painted wall, ${p}`, 'Buildin
 add('sarcophagus', 'Sarcophagus', 'Building', 'sarcophagus', ['sarcophagus_head', 'sarcophagus_side', 'polished_limestone']);      // two long, like a bed
 add('sulphur_ore', 'Sulphur ore', 'Ores and metals', 'cube', 'sulphur_ore', { turn: 'mirror' });
 
+// ---------- 30 December: traps and locks for the vault ruins ----------
+add('pressure_plate', 'Pressure plate', 'Building', 'plate', 'polished_granite');  // works on doors and arrow slits near it (placement.ts), while somebody stands on it
+add('lever', 'Lever', 'Building', 'lever', 'oak_planks', { parts: ['cobblestone'] });
+add('arrow_slit', 'Arrow slit', 'Building', 'slit', 'stone_bricks', { opaque: true });      // holds arrows; its front is drawn by the mesher
+add('crumbling_stone', 'Crumbling stone', 'Building', 'cube', 'crumbling_stone');           // breaks under whoever stands on it, and is whole again later
+add('crumbling_planks', 'Rotten planks', 'Building', 'cube', 'crumbling_planks');
+add('copper_vault_door', 'Vault door, copper lock', 'Building', 'door', ['copper_vault_door_upper', 'vault_door_lower', 'vault_door_lower']);
+add('gold_vault_door', 'Vault door, gold lock', 'Building', 'door', ['gold_vault_door_upper', 'vault_door_lower', 'vault_door_lower']);
+add('spikes', 'Spikes', 'Building', 'spikes', 'steel_block', { parts: ['cobblestone'] });
+add('fire_bowl', 'Fire bowl', 'Building', 'bowl', 'fire_bowl', { parts: ['', '', DARK, DARK, DARK] });
+add('pedestal', 'Pedestal', 'Building', 'pedestal', 'polished_limestone');                  // shows one thing
+add('clay_jar', 'Clay jar', 'Building', 'jar', ['clay_jar_top', 'clay_jar', 'clay_jar_top']);
+
 /** Every kind of wood. */
 export const WOOD_IDS = ['oak', 'birch', 'spruce', 'maple'] as const;
 
@@ -220,6 +233,11 @@ export function blockId(name: string): number {
 }
 export const hasBlock = (name: string): boolean => byName.has(name);
 const FIRST_CROP = blockId(CROPS[0]), FARMLAND = blockId('farmland'), WET_FARMLAND = blockId('wet_farmland');
+/** The key that opens this door, or null: it has no lock. */
+export const lockOf = (cell: number): 'copper_key' | 'gold_key' | null => { const n = defOf(cell).name; return n === 'copper_vault_door' ? 'copper_key' : n === 'gold_vault_door' ? 'gold_key' : null; };
+/** Floors that break under your feet. */
+const CRUMBLES = new Set(['crumbling_stone', 'crumbling_planks'].map(blockId));
+export const crumbles = (cell: number): boolean => CRUMBLES.has(cell & ID_MASK);
 export const isCrop = (cell: number): boolean => { const i = cell & ID_MASK; return i >= FIRST_CROP && i < FIRST_CROP + CROPS.length; };
 export const isFarmland = (cell: number): boolean => { const i = cell & ID_MASK; return i === FARMLAND || i === WET_FARMLAND; };
 
@@ -244,7 +262,10 @@ export const PROPS: Record<Kind, [string, readonly string[]][]> = {
   sarcophagus: [FACE, ['part', ['foot', 'head']]],    // as a bed
   furnace: [FACE, ['lit', ['no', 'yes']]],            // facing: where its mouth points
   chest: [FACE],                                      // facing: where its lock points
-  web: [],
+  web: [], spikes: [], bowl: [], pedestal: [], jar: [],
+  plate: [['pressed', ['no', 'yes']]],
+  lever: [['wall', ['none', ...FACINGS]], ['on', ['no', 'yes']]],               // the side with the wall it is on
+  slit: [FACE],                                       // facing: where it shoots
   bell: [FACE, ['hang', ['floor', 'ceiling']], ['swung', ['no', 'yes']]],      // swung changes with every ring, so everybody hears of it
   lantern: [['hang', ['floor', 'ceiling']]],
   sign: [FACE, ['stand', ['no', 'yes']], ['shows', SIGNS]],     // facing: where its picture looks
@@ -311,10 +332,10 @@ export function rotateCell(cell: number, q: number): number {
   q &= 3;
   const kind = defOf(cell).kind;
   if (kind === 'log' || kind === 'chain') { const a = prop(cell, 'axis'); return q & 1 && a > 0 ? withProp(cell, 'axis', 3 - a) : cell; }
-  if (kind === 'torch') { const w = prop(cell, 'wall'); return w > 0 ? withProp(cell, 'wall', ((w - 1 + q) & 3) + 1) : cell; }
+  if (kind === 'torch' || kind === 'lever') { const w = prop(cell, 'wall'); return w > 0 ? withProp(cell, 'wall', ((w - 1 + q) & 3) + 1) : cell; }
   if (kind === 'moss') { const o = prop(cell, 'on'); return o > 1 ? withProp(cell, 'on', 2 + ((o - 2 + q) & 3)) : cell; }
   if (kind === 'ladder') return withProp(cell, 'wall', (prop(cell, 'wall') + q) & 3);
-  if (kind === 'stairs' || kind === 'gate' || kind === 'door' || kind === 'bed' || kind === 'sarcophagus' || kind === 'chest' || kind === 'furnace' || kind === 'bell' || kind === 'sign' || kind === 'trapdoor' || kind === 'chair') return withProp(cell, 'facing', (prop(cell, 'facing') + q) & 3);
+  if (kind === 'stairs' || kind === 'gate' || kind === 'door' || kind === 'bed' || kind === 'sarcophagus' || kind === 'chest' || kind === 'furnace' || kind === 'slit' || kind === 'bell' || kind === 'sign' || kind === 'trapdoor' || kind === 'chair') return withProp(cell, 'facing', (prop(cell, 'facing') + q) & 3);
   if (kind === 'rail') { const s = prop(cell, 'shape'); return withProp(cell, 'shape', s < 2 ? s ^ (q & 1) : 2 + ((s - 2 + q) & 3)); }
   return cell;
 }

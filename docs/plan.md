@@ -53,8 +53,8 @@ Milestone numbers are fixed names; the table is in the order of the dates.
 
 | # | Milestone | Hours |
 |---|---|---|
-| 7 | Market and claims: live prices, mining claims, prospecting; gold, silver and cupronickel coins and minting (farming is built) | 4–7 |
-| 9 | Vault ruins (the trial-chamber replacement, see "Vault ruins in detail"); legendary weapons; fuller combat | 5–8 |
+| 7 | Market and claims: mining claims, prospecting; gold, silver and cupronickel coins and minting (farming and live prices are built) | 4–7 |
+| 9 | Vault ruins (the trial-chamber replacement, see "Vault ruins in detail"; their traps, doors and keys are built); legendary weapons; fuller combat | 5–8 |
 | 10 | Ghost towns (tombs, shipwrecks and buried treasure are built) | 1–2 |
 | 11 | Late extras: abandoned castles, walking villagers (if wanted), hang glider, electricity (copper wire), polish, phone tuning (speed, battery, small screens) | 7–12 |
 | 12 | **Hell, last:** the way in, hell generation, layers, demon market towns, citadels, hell metal | 8–14 |
@@ -77,6 +77,6 @@ Measured so far: milestones 1 to 4 were planned for 24 to 31 December and were b
 
 ## Every milestone ends with
 
-- `npm test`, `npm run typecheck` and all nine play tests pass, and the pictures in `shots/` were looked at.
+- `npm test`, `npm run typecheck` and all ten play tests pass, and the pictures in `shots/` were looked at.
 - It works by touch, not only with a mouse, and from milestone 5 on a real phone has tried it.
 - The docs are up to date, and the owner has played it.

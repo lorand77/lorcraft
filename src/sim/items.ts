@@ -29,6 +29,9 @@ export const METALS = ['copper', 'iron', 'gold', 'silver', 'nickel', 'steel', 'n
 for (const m of METALS) add(`${m}_ingot`, `${m[0].toUpperCase()}${m.slice(1).replace('_', ' ')} ingot`);
 /** Nobody can make coins: they only come from selling to traders (sim/trade.ts). */
 add('coin', 'Coin', { max: 100 });
+add('telescope', 'Telescope', { max: 1 });
+/** Nobody can make keys: they only lie in ruins. One opens one door once. */
+add('copper_key', 'Copper key', { max: 16 }); add('gold_key', 'Gold key', { max: 16 });
 add('bucket', 'Bucket', { max: 16 }); add('water_bucket', 'Bucket of water', { max: 1 }); add('lava_bucket', 'Bucket of lava', { max: 1 });
 add('fur', 'Fur'); add('tusk', 'Boar tusk'); add('arrow', 'Arrow');
 add('bow', 'Bow', { max: 1, tool: { kind: 'bow', tier: 0, speed: 1, uses: 220, damage: 1 } });
@@ -81,6 +84,10 @@ export const labelOf = (s: Stack): string => ITEMS.get(s[0])?.label ?? s[0];
 interface Hard { hard: number; tool: ToolKind | null; need: number }
 const HARD: Hard[] = BLOCKS.map(b => {
   const n = b.name, h = (hard: number, tool: ToolKind | null = null, need = -1): Hard => ({ hard, tool, need });
+  if (n.endsWith('_vault_door')) return h(25, 'pickaxe', 5);
+  if (n === 'crumbling_planks') return h(0.5, 'axe'); if (n === 'crumbling_stone') return h(0.5, 'pickaxe', 0);
+  if (b.kind === 'plate' || b.kind === 'lever') return h(0.4, 'pickaxe'); if (b.kind === 'spikes' || b.kind === 'bowl') return h(2, 'pickaxe', 0);
+  if (b.kind === 'jar') return h(0);
   if (b.kind === 'plant' || b.kind === 'torch' || b.kind === 'moss' || b.kind === 'lily' || b.kind === 'pot') return h(0);
   if (/^(dirt|sand|gravel|clay|snow|grass|path|scorched_earth|farmland|wet_farmland)$/.test(n)) return h(0.5, 'shovel');
   if (n.endsWith('_leaves') || n === 'thatch' || n === 'ivy') return h(0.25, 'axe');
@@ -125,6 +132,7 @@ export function dropsOf(cell: number, held: Slot, chance: () => number): Stack[]
   if ((d.kind === 'bed' || d.kind === 'sarcophagus') && prop(cell, 'part')) return [];
   if (n.endsWith('_leaves') && held && ITEMS.get(held[0])?.tool?.kind === 'shears') return [[n, 1]];
   if (n.endsWith('_leaves')) { const q = chance(); return q < (n === 'oak_leaves' ? 0.07 : 0) ? [['apple', 1]] : q < 0.15 ? [['stick', 1]] : q < 0.23 ? [[n.replace('leaves', 'sapling'), 1]] : q < 0.4 ? [[n, 1]] : []; }
+  if (d.kind === 'jar' && held && ITEMS.get(held[0])?.tool) return [];       // smashed; an empty hand picks it up whole
   if (n === 'stone') return [['cobblestone', 1]];
   if (n === 'grass' || isFarmland(cell)) return [['dirt', 1]];
   if (n === 'tall_grass') return chance() < SEEDS ? [[n, 1], ['wheat_seeds', 1]] : [[n, 1]];

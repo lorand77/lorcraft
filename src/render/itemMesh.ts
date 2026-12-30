@@ -42,7 +42,7 @@ export function itemFaces(id: string): { faces: Uint32Array; flat: boolean } {
     const out = solidPicture(textureImage(pic), layerOf(pic), id === 'torch' ? [7, 6, 9, 16] : undefined);          // a torch is only the middle of its picture
     m = { faces: new Uint32Array(out), flat: true };
   } else {
-    const w = new World(16, 0, 16), b = itemOf(id)?.block ?? 1, d = defOf(b), cell = d.kind === 'stairs' || d.kind === 'furnace' || d.kind === 'chest' || d.kind === 'chair' ? withProp(makeCell(b), 'facing', d.kind === 'stairs' ? 0 : 2) : makeCell(b);
+    const w = new World(16, 0, 16), b = itemOf(id)?.block ?? 1, d = defOf(b), cell = d.kind === 'stairs' || d.kind === 'furnace' || d.kind === 'slit' || d.kind === 'chest' || d.kind === 'chair' ? withProp(makeCell(b), 'facing', d.kind === 'stairs' ? 0 : 2) : makeCell(b);
     w.set(0, 0, 0, cell); const faces = meshSection(w, 0, 0, 0); m = { faces: faces.solid.length ? faces.solid : faces.blend, flat: false };
   }
   cache.set(id, m); return m;

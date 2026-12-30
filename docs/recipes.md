@@ -124,6 +124,26 @@ M
 M
 ```
 
+**Telescope**: G = glass, C = copper ingot
+
+```
+G C
+C G
+```
+
+**Pressure plate**: S = stone
+
+```
+S S
+```
+
+**Lever**: / = stick, C = cobblestone
+
+```
+/
+C
+```
+
 **White carpet** (3): C = white cloth
 
 ```
@@ -1439,6 +1459,46 @@ S G S
 L L L
 ```
 
+**Arrow slit**: S = stone bricks, B = bow, C = copper ingot
+
+```
+S S S
+S B S
+S C S
+```
+
+**Spikes** (2): I = iron ingot, C = cobblestone
+
+```
+I . I
+I I I
+C C C
+```
+
+**Fire bowl**: O = coal, C = copper ingot
+
+```
+O O O
+C C C
+. C .
+```
+
+**Pedestal**: L = polished limestone
+
+```
+L L L
+. L .
+L L L
+```
+
+**Clay jar**: C = clay
+
+```
+C . C
+C . C
+. C .
+```
+
 **White glass** (8): G = glass, C = white cloth
 
 ```
@@ -1654,6 +1714,8 @@ Up to 4 things also in the bag.
 - **Painted wall, bird**: polished limestone + poppy
 - **Painted wall, boat**: polished limestone + poppy + buttercup
 - **Painted wall, border**: polished limestone + poppy + cornflower
+- **Crumbling stone** (2): cracked stone bricks + gravel
+- **Rotten planks** (2): any planks + any planks + gravel
 - **Red cloth**: white cloth + poppy
 - **Yellow cloth**: white cloth + buttercup
 - **Blue cloth**: white cloth + cornflower

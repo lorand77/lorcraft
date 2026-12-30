@@ -12,7 +12,7 @@ export interface Actions {
 export class Controls {
   yaw = 0; pitch = 0;
   /** 1 = normal. */
-  mouse = 1; finger = 1;
+  mouse = 1; finger = 1; /** Less than 1: the picture turns slower, while you look through the telescope. */ calm = 1;
   /** Mouse buttons held down now, and presses since the last look. */
   readonly held = { left: false, right: false }; readonly pressed = { left: 0, right: 0 };
   /** Hold this key to run. */
@@ -38,7 +38,7 @@ export class Controls {
     this.lockChange = a.lockChange;
     document.addEventListener('mousemove', e => {
       if (!this.locked || this.touching || Math.abs(e.movementX) > 400 || Math.abs(e.movementY) > 400) return;     // some browsers send one wild jump
-      this.turn(e.movementX * this.mouse * 0.0022, e.movementY * this.mouse * 0.0022);
+      const k = this.mouse * this.calm * 0.0022; this.turn(e.movementX * k, e.movementY * k);
     });
     document.addEventListener('mousedown', e => {
       if (!this.locked || this.touching) return;

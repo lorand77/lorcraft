@@ -41,13 +41,14 @@ const STEP = [1, -1, P * P, -P * P, P, -P];
 
 const LAYER = BLOCKS.map(b => b.name === 'air' ? [0, 0, 0] : [layerOf(b.top), layerOf(b.side), layerOf(b.bottom)]);
 const FIRE = layerOf('furnace_front'), FIRE_LIT = layerOf('furnace_lit'), CURVE = layerOf('rail_curve');
+const SLIT = layerOf('arrow_slit');
 const COFFIN_FOOT = layerOf('sarcophagus_foot');
 /** The 4 x 4 pieces of marble. */
 const MARBLE = Array.from({ length: WIDE * WIDE }, (_, k) => layerOf(k ? `marble_${k}` : 'marble'));
 const WEB = [[0, 0, 16, 16], [16, 16, 0, 0], [0, 16, 16, 0], [16, 0, 0, 16]];
 const BED_FOOT = layerOf('bed_foot'), BED_END = layerOf('bed_end');
 const PARTS = BLOCKS.map(b => b.parts?.map(t => t ? layerOf(t) : -1)), SIGN_LAYERS = SIGNS.map(s => layerOf(`sign_${s}`)), SIGN_WOOD = layerOf('oak_planks');
-const GLOWS = BLOCKS.map(b => b.name === 'lava' || b.name === 'torch' || b.name === 'lantern' || b.name === 'amethyst_crystal' || b.kind === 'moss' ? 1 : 0);
+const GLOWS = BLOCKS.map(b => b.name === 'lava' || b.name === 'torch' || b.name === 'lantern' || b.name === 'fire_bowl' || b.name === 'amethyst_crystal' || b.kind === 'moss' ? 1 : 0);
 /** The crossing pictures of a plant: x and z where they begin and end, both ways round. */
 const CROSS = [[2, 2, 14, 14], [14, 14, 2, 2], [2, 14, 14, 2], [14, 2, 2, 14]];
 /** Crops stand in rows: two and two pictures that cross like a #. */
@@ -176,6 +177,7 @@ export function meshPadded(cells: Uint16Array, light: Uint8Array, sx: number, sy
       if (def.kind === 'sarcophagus' && d === 2) { layer = cell >> 12 & 1 ? layers[0] : COFFIN_FOOT; spin = cell >> 10 & 3; }
       if (def.kind === 'chest' && part < 0) { const f = cell >> 10 & 1; if (d === 2) spin = f; else if (axis === (f ? 2 : 0)) layer = layers[2]; }      // the bands run over it from front to back
       if (def.kind === 'furnace' && d === [5, 0, 4, 1][cell >> 10 & 3]) { layer = cell >> 12 & 1 ? FIRE_LIT : FIRE; shine = cell >> 12 & 1; }
+      if (def.kind === 'slit' && d === [5, 0, 4, 1][cell >> 10 & 3]) layer = SLIT;
       if (def.kind === 'rail') { const s = cell >> 10 & 7; if (s > 1) { layer = CURVE; spin = s - 2; } else spin = s; }
       if (logAxis) {                                                    // lying logs: rings at the ends, bark along the trunk
         const la = logAxis === 1 ? 0 : 2;

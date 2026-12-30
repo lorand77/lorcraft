@@ -226,12 +226,30 @@ Made before 4 January, because a kept world remembers the houses it began with, 
 
 - **Polished granite, basalt and limestone**, each with stairs and slabs: four of the rough stone give four.
 - **Marble** (2026-12-30) is one picture of 4 x 4 blocks: its grey veins run on from block to block, over stairs and slabs too. A single 16 x 16 picture always
-  looked like a pattern. It takes 16 of the 256 pictures (224 are used); pillars keep the calm marble without veins.
+  looked like a pattern. It takes 16 of the 256 pictures (234 are used); pillars keep the calm marble without veins.
 - **Pillars** of stone, limestone and marble, which stand or lie like a log: two stones, one above the other, give two.
 - **Mossy stone bricks** with stairs, slabs and a wall: stone bricks and tall grass.
 - **Chest:** 27 places like a crate, looks at whoever puts it down. Seven planks, an iron ingot and a copper ingot. The crate stays the cheap one; no locks.
 - **Cobweb:** you walk through it at about a sixth of your speed and sink slowly, so it also breaks a fall. A sword cuts it fast. Five cloth give four.
 - **Painted walls:** sun, eye, bird, boat and a border; the stripes above and below run on from one to the next. Polished limestone and flowers. Our own pictures.
+- **Traps and locks** (the owner, 2026-12-30; built before milestone 9, so that vaults can be designed; the server decides all of it in `server/traps.ts`). **No wires:**
+  a pressure plate or a lever works on what is near it.
+
+  | Block | What it does |
+  |---|---|
+  | Pressure plate | While a person or animal stands on it, doors, gates and trapdoors within 2 blocks are open. Fires arrow slits within 6 blocks |
+  | Lever | The same with a click, and it stays so |
+  | Arrow slit | One arrow each time, straight ahead. Holds arrows like a crate; in a ruin it has 8 to 20. Hurts also where players may not fight |
+  | Crumbling stone, rotten planks | Break half a second after somebody steps on them, whole again after 30 seconds. Animals are safe |
+  | Vault doors, copper and gold | Open from outside only with their own key, which is used up; from inside always, so nobody is locked in. Levers and plates don't move them |
+  | Copper key, gold key | Can't be made, neither can the doors: they are for the ruins (now only with `/give`) |
+  | Spikes | 3 health each time, and a fall on them hurts twice as much |
+  | Fire bowl | As bright as a lantern |
+  | Pedestal | Shows one thing. Click to put it there or to take it |
+  | Clay jar | A tool smashes it, an empty hand takes it. In a ruin there may be coins, arrows, torches, seeds or copper in it |
+
+  Different from Minecraft: there a dispenser needs redstone; here the slit is loaded the same way but needs only the plate. Crumbling floors, locks and spikes are ours.
+  While designing, doors, levers and all doors with a lock simply open; the traps work only in survival.
 - **Sarcophagus:** two long, laid down like a bed. Three blocks and two slabs of polished limestone, and a gold ingot. Only to look at; one stands in every Egyptian tomb.
 
 ## Shiny metal (the owner, 2026-12-29)
@@ -251,6 +269,15 @@ the rock, where it would look like iron ore.
 - While digging, small pieces in the block's own colours drop off the side being dug; when it breaks, 28 fly off (10 for small things like torches). They
   fall, stop on blocks and shrink away. Never more than 260 at once, none beyond 28 blocks, so phones keep up.
 - Others see the pieces of a broken block, not the cracks before (that would need messages all the time). Pieces are only for show: nothing is sent or saved.
+
+## Telescope (the owner, 2026-12-30)
+
+- Two copper ingots and two glass. Hold the right button, or on the phone a finger, and look through it: six times closer, in a round picture, and it turns six times slower.
+  The others see it at your eye.
+- **It also loads land:** only a narrow strip where you look, 512 blocks far on a PC, 384 on a phone (`look` in `src/stream.ts`), nearest first; the haze moves back as the land
+  arrives. On the VM it takes about 5 seconds. The strip stays for 20 seconds after you put it down, at most 420 columns.
+- Like Minecraft's spyglass in the hand; that one needs an amethyst and shows nothing beyond the usual view distance.
+- Simplified: people and animals further than about 70 blocks are not drawn, so it shows land and buildings only. It is there only in survival.
 
 ## Where players start (the owner, 2026-12-27)
 
@@ -292,7 +319,7 @@ Decided 2026-12-22 after scoring each structure on the players' wishes, how ofte
 | Trial chamber | **Vault ruins:** traps and puzzles give keys; each player can open each vault once; reward: a legendary weapon or rare metal | 9 |
 | Mineshaft | **Abandoned mines:** leftover ore, old tools, collapsing supports; **railways in the tunnels** (see below) | 2 |
 | Desert pyramid | **Egyptian-style tombs**, built 2026-12-30: a "valley of the kings" in deserts, tomb doors cut into the cliffs; inside, painted corridors and a burial chamber with a sarcophagus and gold. No pit trap. See "Egyptian tombs" | built |
-| Buried treasure | **Built 2026-12-28:** a crate two blocks under a beach, marked by a small stone cairn. No maps. See "Shipwrecks and buried treasure" | built |
+| Buried treasure | **Built 2026-12-28:** a chest two blocks under a beach, marked by a small stone cairn. No maps. See "Shipwrecks and buried treasure" | built |
 | Shipwreck | **Merchant shipwrecks** with coins (no treasure maps), built 2026-12-28 | built |
 | Woodland mansion | **Abandoned castle** (blueprint, the builder can make it) | 11 |
 | — | **Ghost towns:** the village generator without villagers, with damaged houses | 10 |
@@ -417,7 +444,8 @@ They keep away from every other site and from each other's ground. Like all site
   silver, emeralds or a diamond.
 - **Seeing under water:** it was almost black a few blocks down. Now it never gets darker than about half as bright, at night less, and everything fades
   into blue about 46 blocks away.
-- Simplified: a crate instead of a chest (TODO 26); one ship and one treasure design (enough, says the owner); no water inside stairs and slabs; nothing guards them.
+- The treasure is a chest since 30 December (the owner); the ship still has crates.
+- Simplified: one ship and one treasure design (enough, says the owner); no water inside stairs and slabs; nothing guards them.
 
 ### Egyptian tombs (built 2026-12-30)
 
@@ -590,10 +618,23 @@ until after the break. Realistic animals, no monsters, so the overworld stays re
   furnace and no nickel. **Diamond-tipped** (a nickel steel tool and two diamonds laid together, 1700 uses) is the best there is, and keeps the wear the tool
   had. No block needs either of them yet. **Diamond armour** is the best suit and takes 24 diamonds ("Fighting").
 - **Coin and prices** (2026-12-28): one coin, called "coin", 100 in a pile. It can't be crafted: it comes from selling to traders, and some lies in shipwrecks and
-  buried treasure. All
-  smiths have the same fixed prices for one ingot, sell / buy: copper 2 / 4, iron 3 / 6, nickel 5 / 9, steel 5 / 9, nickel steel 12 / 20, silver 8 / 14,
+  buried treasure. The usual prices of a smith for one ingot, sell / buy: copper 2 / 4, iron 3 / 6, nickel 5 / 9, steel 5 / 9, nickel steel 12 / 20, silver 8 / 14,
   gold 15 / 25, diamond 25 / 45, emerald 30 / 55 (`src/sim/trade.ts`; numbers chosen by Claude, free to change). They always ask more than they give, and an alloy never sells for what its
   metals cost to buy, so nobody gets rich without digging (a test watches this).
+- **Prices live** (the owner, 2026-12-30; moved forward from milestone 7; numbers chosen by Claude). Three things change the usual price, all in `src/sim/trade.ts`:
+  - **Every village differs, always in the same way:** one pays up to a fifth more for iron, another for fur, or up to an eighth less. Traders and neighbours sometimes say
+    where something is cheaper or worth more. The highest price is so little above the lowest that carrying things from one village to the next earns nothing (a test watches
+    this). Only an alloy made of metal from a cheap village can bring a coin or so in a dear one (up to four for nickel steel that only one player knows), until the prices move.
+  - **Selling a lot makes it cheap, buying a lot makes it dear:** down to half and up to half as much again. **Every stall has a real
+    stock**, shown in the window ("32 here"): usually 800 coins' worth of each thing, so 32 gold, 133 iron, 18 diamonds, at most 400 pieces. When the last one is sold the price is
+    at its highest, and there is nothing left to buy; with twice the usual stock it is at its lowest (they still take more). Half of the way back to normal passes in a day of the
+    game (20 minutes), also while you sleep. It counts for all players together and is saved.
+  - **What few players have found is worth more** (the owner, 2026-12-30): 20 % more in every village while only one has ever had it, 10 % with two of three, nothing more when all
+    have. Buying it is dearer by as much. It counts whoever was here in the last seven days, also while they are away. A thing given by a friend counts as found.
+    Decided against: a price that depends on how much somebody has. One could hide it in a chest first, and it would punish collecting or betray hidden piles.
+  - Every single piece has a whole price of its own, so ten at once bring the same as ten times one. ▲ and ▼ in the window show what is dearer or cheaper than usual.
+  - What traders take only a few of in a day (wheat, bread, leather...) doesn't bring less when you sell it, but goes into the stock.
+  - In Minecraft prices also rise with demand, and a villager runs out of trades until they have worked again; here the stock comes back by itself.
 - **Every stall has its own trade** (the owner, 2026-12-29), and its own colour of roof. The first stall of a village is always a smith; a second, third and
   fourth are a farmer, a hunter and a builder, in an order that differs from village to village.
 
@@ -610,7 +651,7 @@ until after the break. Realistic animals, no monsters, so the overworld stays re
   treasure full of coins doesn't buy nickel steel on the first day. Each player for themselves, for good, also after dying. The rest isn't shown; one line
   says how many there are ("5 more things you haven't found yet"). A smith's tools open up with their metal. A friend can open something up for you by handing you one. In Minecraft it depends on the villager's level.
 - Tool tiers: copper → iron → steel → nickel steel or diamond → diamond-tipped. There's no bronze (that needs tin, which isn't in the list).
-- Systems, in order of value for the owner: live market prices; geology (ores depend on rock type and biome; gold to pan in
+- Systems, in order of value for the owner: ~~live market prices~~ (built); geology (ores depend on rock type and biome; gold to pan in
   rivers); mining claims; processing chains (ore → crushed → smelted → ingot → alloy); minting coins at the
   players' bank; prospecting tools (replacing seed maps and x-ray); ore quality grades; deposits that run out;
   hell-only metal.

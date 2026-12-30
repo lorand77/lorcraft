@@ -46,6 +46,7 @@ const dim = (c: RGB, k: number): RGB => [c[0] * k, c[1] * k, c[2] * k];
 /** How far the right and the left arm are lifted: 0 hanging, a quarter turn straight ahead. */
 export function arms(p: Person): [right: number, left: number] {
   const s = p.stride * .8, up = Math.PI / 2 + p.pitch, d = p.draw ?? 0, g = p.guard ?? 0, w = p.swing ?? 1, blow = w < 1 ? Math.sin(w * Math.PI) : 0, rest = p.held ? .32 - s * .5 : -s, left = p.off ? .32 + s * .5 : s;
+  if (p.held === 'telescope') return [rest + (up + .42 - rest) * d + blow * (1.55 + p.pitch * .6), left + (1.15 - left) * (p.offGuard ?? 0)];                    // at the eye
   if (p.held?.endsWith('_spear')) return [rest + (2.7 + p.pitch * .5 - rest) * d + (1.15 - rest) * g + blow * (1.55 + p.pitch * .6), left + (.9 - left) * d * .6 + (1.15 - left) * (p.offGuard ?? 0)];         // over the shoulder
   return [rest + (up - rest) * d + (1.15 - rest) * g + blow * (1.55 + p.pitch * .6), left + (up - .12 - left) * d + (1.15 - left) * (p.offGuard ?? 0)];
 }

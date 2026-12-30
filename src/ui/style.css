@@ -7,6 +7,9 @@ canvas#view { position: fixed; inset: 0; width: 100%; height: 100%; display: blo
 #water.sand { background: rgba(46, 39, 27, .985); }
 #cross { position: fixed; left: 50%; top: 50%; width: 18px; height: 18px; transform: translate(-50%, -50%); pointer-events: none; mix-blend-mode: difference;
   background: linear-gradient(#ddd, #ddd) center / 2px 100% no-repeat, linear-gradient(#ddd, #ddd) center / 100% 2px no-repeat; }
+/* the telescope: a round picture in a dark tube with a brass rim; health, bar and buttons lie above it */
+#scope { position: fixed; inset: 0; pointer-events: none; --r: 43vmin; background: radial-gradient(circle at center, transparent calc(var(--r) - 3vmin), rgba(10, 8, 6, .55) var(--r), #b9763f var(--r), #7a4826 calc(var(--r) + 1.1vmin), #0b0908 calc(var(--r) + 1.4vmin)); }
+body.looking #cross { display: none; }
 body:not(.playing) #cross, body:not(.playing) #hint { display: none; }
 #info { position: fixed; left: 12px; top: 10px; font: 13px ui-monospace, monospace; background: rgba(0, 0, 0, .42); padding: 4px 9px; border-radius: 5px; white-space: pre; pointer-events: none; }
 #hint { position: fixed; left: 50%; top: 46px; max-width: 92vw; transform: translateX(-50%); background: rgba(0, 0, 0, .55); padding: 6px 14px; border-radius: 6px; pointer-events: none; }
@@ -144,6 +147,7 @@ body.touch .book { width: 358px; } body.touch .recipes { height: min(230px, calc
 body.touch .oven { width: 218px; } body.touch .oven p { font-size: 12.5px; } body.touch .fireplace { grid-template-columns: 44px 44px 46px 50px; grid-template-rows: 44px 34px 44px; } body.touch .flames { width: 32px; height: 28px; } body.touch .fireplace .place { width: 44px; height: 44px; } body.touch .fireplace .place.result { width: 50px; height: 50px; }
 
 /* a trader's stall */
+.what i { font-style: normal; font-size: 12px; } .what i:empty { display: none; } #trade .dear { color: #e2b04a; font-style: normal; } #trade .cheap { color: #6fb1d8; font-style: normal; } #trade .legend { margin: 8px 0 0; color: var(--dim); font-size: 13px; } body.touch #trade .legend { font-size: 11px; margin: 3px 0 0; }
 #trade .panel { width: min(590px, 100%); padding: 16px 20px; } #trade p { margin: 4px 0 10px; } #trade .head { gap: 14px; } #trade h2 { flex: 1; }
 .purse { display: flex; align-items: center; gap: 5px; font-size: 18px; } .amounts { display: flex; gap: 4px; } .amounts button { padding: 5px 10px; font-size: 14px; } .amounts .on { background: var(--gold); color: #221a08; }
 .goods { display: grid; grid-template-columns: 34px 1fr auto auto; gap: 6px 8px; align-items: center; } .what { display: flex; gap: 0 10px; align-items: baseline; flex-wrap: wrap; } .what small { color: var(--dim); } .goods .none { visibility: hidden; } #trade .more { margin: 10px 0 0; color: var(--dim); } #trade .more:empty { display: none; }

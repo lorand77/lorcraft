@@ -544,6 +544,30 @@ function drawRuins(T: Map<string, Img>): void {
     T.set('chest_front', each(blank(), (x, y) => band(x) ? iron2(x, y) : y === 7 ? shade(c, .5) : shade(c, (y === 15 || y === 11 ? .7 : y < 7 ? 1.1 : 1) * r.between(.95, 1.05))));
     T.set('chest_side', each(blank(), (x, y) => y === 7 ? shade(c, .5) : x === 1 || x === 14 ? shade(iron, .95) : shade(c, (y === 15 || y === 11 ? .7 : y < 7 ? 1.1 : 1) * r.between(.95, 1.05))));
   }
+  { // for the vault ruins. The arrow slit: a dark cross in a frame of stone
+    const s = T.get('stone_bricks')!, r = new Rng('slit'); T.set('arrow_slit', each(blank(), (x, y) => {
+      const up = (x === 7 || x === 8) && y > 1 && y < 14, over = y > 5 && y < 9 && x > 3 && x < 12, near = x > 1 && x < 14 && y > 0 && y < 15; if (up || over) return shade([26, 26, 30], up && over ? .7 : r.between(.9, 1.2));
+      return near ? shade([150, 150, 152], (x === 2 || y === 1 ? 1.12 : x === 13 || y === 14 ? .66 : 1) * r.between(.95, 1.04)) : get(s, x, y);
+    }));
+    // floors that break: long cracks, and pieces that are missing already
+    const worn = (n: string, from: string, dark: RGB): void => {
+      const i = T.get(from)!.slice() as Img, q = new Rng(n); for (const [x0, y0, dx] of [[2, 0, 1], [13, 3, -1], [5, 9, 1], [0, 12, 1]]) { let x = x0, y = y0; for (let k = 0; k < 11; k++) { put(i, x, y, shade(dark, q.between(.8, 1.15))); if (q.next() < .35) put(i, x + 1, y, shade(dark, 1.3)); if (q.next() < .72) x += dx; if (q.next() < .62) y++; } }
+      for (const [x, y] of [[4, 4], [11, 7], [8, 13]]) for (const [a, b] of [[0, 0], [1, 0], [0, 1], [1, 1], [2, 1]]) put(i, x + a, y + b, shade(dark, a + b > 1 ? 1.2 : .7)); T.set(n, i);
+    };
+    worn('crumbling_stone', 'stone_bricks', [58, 57, 56]); worn('crumbling_planks', 'oak_planks', [70, 50, 32]);
+    // vault doors: grey plates with bolts, and a big round lock of copper or gold
+    const plate: RGB = [96, 100, 108], steel = (n: string, upper: boolean, lock: RGB | null): void => { const q = new Rng(n); T.set(n, each(blank(), (x, y) => {
+      const d = lock ? Math.hypot(x - 7.5, y - 9.5) : 99; if (d < 5.2) return (x === 7 || x === 8) && y > 7 && y < 13 && !(y > 10 && x === 8) ? [22, 20, 20] : shade(lock!, (d > 4.1 ? (x + y < 17 ? 1.2 : .62) : d > 3.2 ? .78 : 1) * q.between(.96, 1.04));
+      if (x === 0 || x === 15 || (upper ? y === 0 : y === 15)) return shade(plate, (x === 0 || y === 0 ? 1.3 : .56) * q.between(.96, 1.04));
+      if ((x === 2 || x === 13) && y % 4 === 2) return shade(plate, 1.6); if ((x === 2 || x === 13) && y % 4 === 3) return shade(plate, .5);
+      if (y % 8 === (upper ? 2 : 5)) return shade(plate, .6); return shade(plate, (y % 8 === (upper ? 3 : 6) ? 1.18 : 1 - y * .008) * q.between(.95, 1.04)); })); };
+    steel('vault_door_lower', false, null); steel('copper_vault_door_upper', true, [206, 116, 74]); steel('gold_vault_door_upper', true, [240, 196, 66]);
+    { const q = new Rng('fire bowl'), n = soft(q, 5); T.set('fire_bowl', each(blank(), (x, y) => { const k = n(x, y) + (15 - y) * .012; return k > .62 ? [255, 236, 150] : k > .46 ? [252, 188, 66] : k > .3 ? [240, 126, 36] : [196, 66, 26]; })); }
+    { // the jar: burnt clay with a painted band, dark inside
+      const c: RGB = [186, 108, 72], q = new Rng('jar'); T.set('clay_jar', each(blank(), (x, y) => y === 9 || y === 12 ? shade([84, 48, 38], q.between(.9, 1.1)) : y === 10 || y === 11 ? ((x + (y === 10 ? 0 : 2)) & 3) < 2 ? shade([232, 206, 160], q.between(.94, 1.04)) : shade(c, .8) : shade(c, (x < 5 ? 1.14 : x > 10 ? .8 : 1) * q.between(.94, 1.05))));
+      T.set('clay_jar_top', each(blank(), (x, y) => x > 5 && x < 10 && y > 5 && y < 10 ? [44, 26, 22] : shade(c, q.between(.98, 1.14))));
+    }
+  }
   { // cobweb: threads from the middle, and rings that sag between them
     const i = blank(), r = new Rng('web'), dot = (x: number, y: number): void => { if (x >= 0 && y >= 0 && x < 16 && y < 16) put(i, x, y, shade([222, 225, 230], r.between(.86, 1.04))); };
     const ends = [[0, 0], [9, 0], [15, 0], [15, 6], [15, 15], [6, 15], [0, 15], [0, 9]], at = (k: number, t: number): [number, number] => [7.5 + (ends[k & 7][0] - 7.5) * t, 7.5 + (ends[k & 7][1] - 7.5) * t];
@@ -660,6 +684,14 @@ function drawItems(T: Map<string, Img>): void {
     const i = blank(), c: RGB = [226, 172, 66];
     for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) { const d = Math.hypot(x - 7.5, y - 7.5); if (d < 6.4) put(i, x, y, shade(c, d > 5 ? (x + y < 15 ? 1.22 : .8) : d > 4.1 ? .74 : 1)); }
     for (let y = 6; y < 10; y++) for (let x = 5; x < 11; x++) if (!((y === 6) && (x === 5 || x === 10))) put(i, x, y, shade(c, y === 6 ? 1.32 : y === 9 ? .6 : .82)); set('coin', i);
+  }
+  for (const [n, c] of [['copper_key', [212, 122, 78]], ['gold_key', [248, 206, 70]]] as [string, RGB][]) {      // a ring, a shaft across, and its teeth
+    const i = blank(); for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) { const d = Math.hypot(x - 4.5, y - 4.5); if (d < 4 && d > 1.6) put(i, x, y, shade(c, x + y < 9 ? 1.2 : .82)); }
+    line(i, 7, 7, 13, 13, k => shade(c, k & 1 ? .95 : 1.08), 2); for (const [x, y] of [[13, 10], [14, 10], [14, 11], [10, 13], [11, 13], [10, 12]]) put(i, x, y, shade(c, .84)); set(n, i);
+  }
+  { // the telescope: three brass tubes, each wider than the one before, and glass at the end
+    const i = blank(); for (let k = 0; k <= 44; k++) { const q = k / 44, x = 2.5 + 10 * q, y = 13 - 10 * q, w = q < .3 ? 1.1 : q < .62 ? 1.8 : 2.5, ring = [.0, .3, .62, .94].some(r => Math.abs(q - r) < .035); for (let a = -w; a <= w; a += .5) put(i, Math.round(x + a * .72), Math.round(y + a * .72), shade(ring ? [236, 178, 96] : [196, 112, 66], a < -w * .3 ? 1.25 : a > w * .4 ? .7 : 1)); }
+    for (const a of [-2, -1, 0, 1, 2]) put(i, Math.round(13.2 + a * .72), Math.round(2.4 + a * .72), [176, 216, 232]); set('telescope', i);
   }
   { // sulphur: a heap of pale yellow crystals
     const i = blank(); for (const [x0, y0, w, h] of [[4, 8, 4, 5], [8, 5, 4, 8], [6, 3, 3, 6], [11, 9, 3, 4]]) for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (!(y === 0 && (x === 0 || x === w - 1) && w > 3)) put(i, x0 + x, y0 + y, shade([222, 218, 92], y === 0 ? 1.3 : x === 0 ? 1.12 : x === w - 1 ? .7 : .94)); set('sulphur', i);

@@ -424,9 +424,10 @@ export class Renderer {
     const tool = itemOf(id)?.tool?.kind; if (tool === 'shield') { this.drawShield(p, id, mvp, cam, q); return; }
     const { at: [x, y, z], bend } = handOf(p, q), at = [x - cam.x, y - cam.y, z - cam.z];
     if (tool === 'spear') { this.drawSpear(id, mvp, at, p.yaw, q > 0 ? this.leans(p) : 1.3, p.light); return; }
+    const scoped = (o: number[], yaw: number, b: number, d: number): Mat4 => inHand(o, yaw, b - Math.PI / 4 + .25 - d * (Math.PI / 2 + .67), .8, .24 + .3 * d, .22 + .3 * d);           // the telescope: at the eye it points where they look
     const m = !itemFaces(id).flat ? placed(at[0] + Math.sin(p.yaw) * .1, at[1] + .02, at[2] - Math.cos(p.yaw) * .1, .27, -p.yaw)
       : id === 'torch' ? inHand(at, p.yaw, bend * .3, .85, .5, .12) : tool === 'bow' ? inHand(at, p.yaw, bend - Math.PI / 2, .85, .74, .53)
-      : tool === 'crossbow' ? placed(at[0] + Math.sin(p.yaw) * .22, at[1] + .04 + .22 * Math.sin(Math.max(-.7, bend - Math.PI / 2)), at[2] - Math.cos(p.yaw) * .22, .85, -p.yaw, -Math.PI / 2 + Math.max(-.7, bend - Math.PI / 2)) : tool || id === 'stick' || id === 'arrow' ? inHand(at, p.yaw, bend - Math.PI / 4 + .25, .8, .24, .22) : inHand(at, p.yaw, bend * .5, .42, .3, .3);
+      : tool === 'crossbow' ? placed(at[0] + Math.sin(p.yaw) * .22, at[1] + .04 + .22 * Math.sin(Math.max(-.7, bend - Math.PI / 2)), at[2] - Math.cos(p.yaw) * .22, .85, -p.yaw, -Math.PI / 2 + Math.max(-.7, bend - Math.PI / 2)) : id === 'telescope' ? scoped(at, p.yaw, bend, q > 0 ? p.draw ?? 0 : 0) : tool || id === 'stick' || id === 'arrow' ? inHand(at, p.yaw, bend - Math.PI / 4 + .25, .8, .24, .22) : inHand(at, p.yaw, bend * .5, .42, .3, .3);
     this.drawItem(tool === 'bow' && q > 0 && p.nock ? bowDrawn(p.nock) : id, multiply(mvp, m), p.light);
   }
   /** A shield in the right (1) or the left hand (-1): at the side it hangs flat along the leg; raised it stands in front of the chest. */

@@ -11,7 +11,7 @@ import { stops, through, wornOf } from '../src/sim/armour.ts';
 import { Bag, CRATE, HAND, OFF, SIZE, validOp, WORN } from '../src/sim/bag.ts';
 import { crafted } from '../src/sim/craft.ts';
 import { PIECES, SUITS, usesOf, type Slot } from '../src/sim/items.ts';
-import { ANGER, has, moodOf, priceOf, PRICES, trade } from '../src/sim/trade.ts';
+import { ANGER, has, moodOf, PRICES, sum, trade } from '../src/sim/trade.ts';
 import { AIR, textToCell } from '../src/world/blocks.ts';
 import { arena, hold } from './arena.ts';
 
@@ -159,7 +159,7 @@ test('villagers can be hurt and killed; their village asks more, then refuses, a
 });
 
 test('prices when a village is angry, and the recipes for bow and arrows', () => {
-  for (const id of Object.keys(PRICES)) for (const q of [0, 1] as const) { const p = priceOf(id, q); assert.ok(p.asks > p.gives && p.gives >= (PRICES[id].gives ? 1 : 0) && Number.isInteger(p.asks), id); if (q) assert.ok(p.asks > PRICES[id].asks && p.gives <= PRICES[id].gives); }
+  for (const id of Object.keys(PRICES)) for (const q of [0, 1] as const) { const p = { asks: sum(id, false, 1, q).coins, gives: sum(id, true, 1, q).coins }; assert.ok(p.asks > p.gives && p.gives >= (PRICES[id].gives ? 1 : 0) && Number.isInteger(p.asks), id); if (q) assert.ok(p.asks > PRICES[id].asks && p.gives <= PRICES[id].gives); }
   assert.deepEqual([moodOf(0), moodOf(ANGER.hit), moodOf(ANGER.hit + ANGER.kill)], [0, 1, 2]); const b = new Bag(); b.add(['coin', 100]); assert.equal(trade(b, 'iron_ingot', false, 1, 2, new Set(['iron_ingot'])), 0);
   const s: Slot = ['stick', 1], _ = null; assert.deepEqual(crafted([s, _, _, ['leather', 1], s, _, s, _, _]), ['bow', 1]); assert.deepEqual(crafted([['cobblestone', 1], _, _, s, _, _, ['feather', 1], _, _]), ['arrow', 6]);
 });

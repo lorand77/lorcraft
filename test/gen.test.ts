@@ -165,13 +165,13 @@ test('shipwrecks: broken but with all their crates, full of water, on the sea fl
   console.log(`wood left ${left[0].toFixed(2)} to ${left[39].toFixed(2)}; ${seen} ships, mast above the water: ${masts}; the nearest from the first village: ${far.join(', ')}`); assert.ok(seen >= 16 && masts > 0);
 });
 
-test('buried treasure: a crate two blocks under the sand, below a pile of stones', () => {
+test('buried treasure: a chest two blocks under the sand, below a pile of stones', () => {
   const read = (n: string): Design => fileToDesign(JSON.parse(readFileSync(new URL(`../designs/${n}.json`, import.meta.url), 'utf8'))), l = TREASURE_DESIGNS.map(read), far: number[] = []; assert.ok(inWorld('treasure', l[0].site)); let seen = 0;
   for (const name of ['lorcraft', 'second', 'w4', 'w7']) {
     const m = new WorldMaker(seedOf(name)); m.setHouses(l); const v = m.sites.spawn(), all = m.sites.near('treasure', v.x - 1500, v.z - 1500, v.x + 1500, v.z + 1500); far.push(Math.round(Math.min(...all.map(s => Math.hypot(s.x - v.x, s.z - v.z)))));
     for (const s of all.slice(0, 8)) {
       const g = m.ground(s.x, s.z), get = (y: number): string => defOf(m.column(s.x >> 4, s.z >> 4).cells[(s.x & 15) | (s.z & 15) << 4 | (y - MIN_Y) << 8] ?? 0).name; seen++;
-      assert.deepEqual([get(g - 2), get(g - 1), get(g + 2), get(g + 3)], ['crate', 'sand', 'cobblestone', 'cobblestone_slab'], `${name} ${s.x} ${s.z}`); assert.match(get(g + 1), /cobblestone$/); assert.ok(g >= SEA);
+      assert.deepEqual([get(g - 2), get(g - 1), get(g + 2), get(g + 3)], ['chest', 'sand', 'cobblestone', 'cobblestone_slab'], `${name} ${s.x} ${s.z}`); assert.match(get(g + 1), /cobblestone$/); assert.ok(g >= SEA);
     }
   }
   console.log(`${seen} treasures, the nearest from the first village: ${far.join(', ')}`); assert.ok(seen >= 16);

@@ -32,6 +32,8 @@ import { GROUND, History, lightFlatWorld, makeFlatWorld, World, type Edit } from
 const HOTBAR = ['oak_planks', 'oak_log', 'plaster', 'cobblestone', 'glass_pane', 'oak_door', 'roof_tiles_stairs', 'roof_tiles_slab', 'torch'];
 const REACH = 6, REACH_FLYING = 12, REACH_DESIGN = 60;
 const FOV = 72 * Math.PI / 180;
+/** The telescope: so many times closer, and how many columns of 16 blocks it shows, on a PC and on a phone. */
+const CLOSER = 6, SCOPE = 32, SCOPE_PHONE = 24;
 const VISIT: SiteKind[] = ['tombs', 'village', 'mine', 'crater', 'geode', 'fossil', 'city', 'ship', 'treasure'];           // what G shows
 interface Held { design: Design; view: WorldView; clear: boolean; up: number }
 
@@ -101,13 +103,13 @@ export class Game {
       load: async (name, clear) => { this.hold({ ...fileToDesign(await store.loadDesign(name)), name }, clear); await this.play(); },
     });
     this.touch = new Touch(canvas, {
-      look: (dx, dy) => { const k = 0.0052 * this.settings.touch; this.controls.turn(dx * k, dy * k); },
+      look: (dx, dy) => { const k = 0.0052 * this.settings.touch * this.calm; this.controls.turn(dx * k, dy * k); },
       tap: (x, y, long, again) => { if (this.life) this.life.tap(this.ray(x, y), long); else this.tap(x, y, long, again); },
       press: w => this.press(w),
     });
     addEventListener('popstate', () => { if (this.controls.touching) this.controls.unlock(); });         // the phone's back button opens the menu
     if (net?.world.life) this.life = new Life(this, net.world.life);
-    this.apply();
+    this.scope.id = 'scope'; this.scope.hidden = true; canvas.after(this.scope); this.apply();
     canvas.addEventListener('click', () => { if (!this.controls.locked) void this.play(); });
     addEventListener('beforeunload', e => { this.remember(); if (this.unsaved && this.canSave) { void this.save(); e.preventDefault(); } });
   }
@@ -391,6 +393,9 @@ export class Game {
   readonly eyeAt = [0, 0, 0];
   /** The field of view from top to bottom, wider when a phone is held upright. */
   private tall = FOV;
+  /** Looking through the telescope the picture turns slower, as much as everything is closer. */
+  private get calm(): number { return Math.min(1, this.fov / FOV); }
+  private readonly scope = document.createElement('div');
   cast([dx, dy, dz]: readonly number[], liquids: boolean | ((cell: number) => boolean) = !this.life && (defOf(this.hotbar[this.slot]).kind === 'liquid' || (placeSees(this.hotbar[this.slot]) ?? false)), far = 0): Hit | null {
     const reach = far ? far : this.life ? REACH_LIFE : this.held ? REACH_DESIGN : this.player.flying ? REACH_FLYING : REACH;
     return raycast(this.world, this.eyeAt[0], this.eyeAt[1], this.eyeAt[2], dx, dy, dz, reach, liquids);
@@ -406,7 +411,7 @@ export class Game {
     while (this.rest >= DT) { p.step(i); this.life?.stepped(); this.rest -= DT; }
     const f = this.rest / DT, soft = 1 - Math.exp(-14 * dt);
     this.eye += (p.eyeHeight - this.eye) * soft;
-    this.fov += (FOV * (i.sprint && i.forward > 0 ? 1.08 : 1) - this.fov) * soft;
+    const looking = this.life?.looking ?? false; this.fov += (FOV * (looking ? 1 / CLOSER : i.sprint && i.forward > 0 ? 1.08 : 1) - this.fov) * soft; this.controls.calm = this.calm; if (this.scope.hidden === looking) { this.scope.hidden = !looking; document.body.classList.toggle('looking', looking); }
     const x = p.px + (p.x - p.px) * f, y = p.py + (p.y - p.py) * f - p.lift + this.eye, z = p.pz + (p.z - p.pz) * f;
     this.eyeAt[0] = x; this.eyeAt[1] = y; this.eyeAt[2] = z; this.tall = innerWidth >= innerHeight ? this.fov : Math.min(1.75, 2 * Math.atan(Math.tan(this.fov / 2) * Math.min(1.7, innerHeight / innerWidth)));
     this.hit = this.cast(forward(this.controls.yaw, this.controls.pitch));
@@ -414,12 +419,16 @@ export class Game {
     if (playing && !this.life) this.act(dt);
     if (this.controls.touching) T.state(this.settings.tapPlaces, p.flying, !!this.held, !this.held && this.corners.length === 2);
     if (this.dig) this.digFree();
-    if (this.stream) this.stream.update(x, y, z, 5); else this.view.update(6, x, y, z);
+    if (this.stream) {                                                       // the telescope shows land further away, as far as it is there already
+      const S = this.stream, near = this.settings.far * 16 - 8; S.look(looking ? { yaw: this.controls.yaw, far: Math.max(this.settings.far, isPhone() ? SCOPE_PHONE : SCOPE), wide: this.fov * .5 * Math.min(1, innerWidth / innerHeight) } : null, t); S.update(x, y, z, 5);
+      const want = looking ? Math.max(near, S.seen * 16 - 24) : near; this.renderer.fogEnd = looking && this.fov < FOV * .5 ? this.renderer.fogEnd + (want - this.renderer.fogEnd) * soft * .4 : near;
+    }
+    else this.view.update(6, x, y, z);
     this.renderer.hideCaves = this.world.light(Math.floor(x), Math.floor(y), Math.floor(z)) >> 4 > 6 ? 40 : Infinity;
 
     const boxes: WireBox[] = [], at = this.heldAt();
     // Fingers: show the block under the finger; the middle of the picture only matters for marking.
-    const h = this.held ? null : !this.controls.touching ? this.hit : T.finger ? this.hitAt(...T.finger) : null;
+    const h = this.held || looking ? null : !this.controls.touching ? this.hit : T.finger ? this.hitAt(...T.finger) : null;
     if (h) {
       const bs = boxesOf(h.cell, (a, b, c) => this.world.get(h.x + a, h.y + b, h.z + c));
       if (bs.length) boxes.push({ lo: [0, 1, 2].map(k => [h.x, h.y, h.z][k] + Math.min(...bs.map(b => b[k])) / 16), hi: [0, 1, 2].map(k => [h.x, h.y, h.z][k] + Math.max(...bs.map(b => b[k + 3])) / 16), color: [0, 0, 0, .6] });

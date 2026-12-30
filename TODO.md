@@ -1,6 +1,6 @@
 # TODO
 
-Fixes and wishes, numbered for good. Finishing one deletes it in the same commit; a new one takes the next free number (42).
+Fixes and wishes, numbered for good. Finishing one deletes it in the same commit; a new one takes the next free number (45).
 The milestones are in [docs/plan.md](docs/plan.md). **world** = changes the land, so it must be done before 4 January 2027 or never.
 
 ## Before 4 January
@@ -24,9 +24,8 @@ From the owner's testing on 27 December.
     sounds are a few made by the code, nearly the same for every block; villagers never move from their place.
 23. Sitting on chairs and benches. Now only villagers sit.
 24. Signs with your own words. Now they show one of eight pictures. Needs storing on the server and in designs.
-25. Blocks still missing: chimney smoke, double crate, campfire, anvil, a pumpkin and a lamp made of it, paintings. Levers, pressure plates and the vault
-    door come with milestone 9.
-28. Simplified in milestone 5: traders never run out of goods or coins and all of one trade ask the same fixed prices (living prices: milestone 7); everything in a furnace takes four seconds; no smoke. A sapling becomes a whole tree at once, without steps in between, needs no
+25. Blocks still missing: chimney smoke, double crate, campfire, anvil, a pumpkin and a lamp made of it, paintings. 
+28. Simplified in milestone 5: traders never run out of coins; everything in a furnace takes four seconds; no smoke. A sapling becomes a whole tree at once, without steps in between, needs no
     light, and its leaves may grow into a room with an open side.
 29. Simplified in falling things (28 December): only sand and gravel fall, and only they smother; sand the
     world was made with hangs until somebody changes the block below it. A trunk cut at the bottom stays in the air, and so do the leaves its logs hold.
@@ -36,8 +35,8 @@ From the owner's testing on 27 December.
     hit somebody are gone; the bow doesn't work from the second hand; villagers neither run away nor fight back; bears have no caves; wolves, bears and boars only go after players, never after other
     animals, and never climb or swim after you.
 33. A pattern of your own on a shield.
-34. Simplified in shipwrecks and treasure (28 December): one ship design and one treasure design (the owner: enough); crates
-    instead of chests, until the owner puts a chest into those designs (**world**); stairs and slabs under water hold no water; nothing guards them.
+34. Simplified in shipwrecks and treasure (28 December): one ship design and one treasure design (the owner: enough); the ship has crates, not chests
+    (**world**); stairs and slabs under water hold no water; nothing guards them.
 35. Simplified in the wild plants (28 December): only reeds grow again; flowers, mushrooms, lilies and ivy don't spread, so what is picked is gone there
     (berries come back). Mushrooms don't become giant ones, there is no soup, and the fly agaric only gives red colour. Ivy doesn't grow longer by itself.
 36. Simplified in farming and mending (29 December): only wheat, carrots and potatoes; nobody tramples a field and farmland is a whole block high; no bone meal,
@@ -55,3 +54,7 @@ From the owner's testing on 27 December.
     (with the vault ruins), flintlock gun, powder keg.
 41. Simplified in the Egyptian tombs (30 December): one design, so all are the same inside (a second design would help; **world**); no pit trap; nothing guards them. The way
     in is always open.
+42. Simplified in the traps (30 December): plates and levers work only by nearness, no wires; the traps do nothing while designing; vault doors and keys only come with `/give` until
+    there are vault ruins (milestone 9); nothing stops anybody from digging around a vault door; spikes hurt people only; one key works in every door of its colour, and it is used up.
+43. Simplified in the living prices (30 December): no news about prices, no list of all villages; wheat, bread, leather and the like don't get cheaper.
+44. Simplified in the telescope (30 December): no people or animals further than about 70 blocks; only in survival, not in the designer.
