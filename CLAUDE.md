@@ -84,7 +84,7 @@ npm run playtest:survival # survival: a PC and a phone, about a minute; pictures
 npm run playtest:water  # water, lava, buckets, recipe book, things on the ground, glow moss and glow-worms, a shipwreck, a treasure, lilies, reeds and ivy; about two and a half minutes; pictures shots/f-*.png
 npm run playtest:metals # the furnace window, steel, traders, saplings, falling leaves and sand; about 50 s; pictures shots/m-*.png
 npm run playtest:fight  # bow, shield, armour, wolves, a bear, a boar, player against player, angry villagers, on a PC and a phone; about a minute and a half; pictures shots/k-*.png
-npm run playtest:weapons # spear, crossbow, shears, a bare sheep, sulphur, on a PC and a phone; about a minute; pictures shots/x-*.png
+npm run playtest:weapons # spear (also thrown and running), crossbow, shears, a bare sheep, sulphur, on a PC and a phone; about a minute; pictures shots/x-*.png
 npm run playtest:farm   # dragging in the bag, second hand, arrows, a field, mending, breeding, on a PC and a phone; about a minute; pictures shots/g-*.png; only parts: python3 tools/playtest_farm.py field phone
 npm run load -- 3 20    # processor, memory and data for 3 simulated players, 20 s, temporary data
 npm run map -- NAME 4000  # a world from above and a cut through it, in shots/ (for judging the generator; never in the game)

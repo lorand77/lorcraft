@@ -35,6 +35,8 @@ export const isWeapon = (s: Slot): boolean => { const k = s && itemOf(s[0])?.too
 export const reachOf = (s: Slot): number => s && itemOf(s[0])?.tool?.kind === 'spear' ? 5.6 : 4.2;
 /** Seconds between two blows: a spear is slower. */
 export const restOf = (s: Slot): number => s && itemOf(s[0])?.tool?.kind === 'spear' ? .6 : .42;
+/** The running stab: so many seconds of running towards somebody (blocks a second: more than walking, less than running), then a stab with a spear hurts `more` and throws them back harder. */
+export const CHARGE = { run: .8, speed: 5, more: 1.5 };
 /** What a thrown spear does: a little more than a stab with it. */
 export const throwHurt = (s: Slot, pull: number): number => Math.round((damageOf(s) + 2) * Math.min(1, pull + .1));
 /** People hurt each other less than they hurt animals, also without armour (sim/armour.ts takes away more). */

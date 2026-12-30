@@ -66,3 +66,15 @@ test('shears: wool without killing the sheep, and it grows again; leaves come do
 test('sulphur: one from each ore, with a stone pickaxe or better', () => {
   const o = textToCell('sulphur_ore'); assert.deepEqual(dropsOf(o, ['stone_pickaxe', 1], () => .5), [['sulphur', 1]]); assert.deepEqual(dropsOf(o, ['wooden_pickaxe', 1], () => .5), []); assert.deepEqual(dropsOf(o, null, () => .5), []);
 });
+
+test('a running stab: a run straight at somebody makes a spear hurt more, once; walking does not, nor a sword', () => {
+  const a = arena(), hit = (): number => { a.bob.me.hp = 20; a.bob.rest = 0; a.got.length = 0; a.say(a.ann, { t: 'hit', what: 'player', id: 2, home: 0, slot: 0 }); return 20 - a.bob.me.hp; };
+  /** Ann goes at Bob, from the west (or away from him, backwards), and is 4 blocks from him at the end. */
+  const go = (speed: number, way = 1): void => { a.at.set(2, [a.X + 10.5, a.Y, a.Z + .5, 0, 0, 0]); let k = 12; a.run(1.2, () => { k--; a.at.set(1, [a.X + 6.5 - way * k * speed / 10, a.Y, a.Z + .5, Math.PI / 2, 0, 0]); }); a.run(.1); };
+  hold(a.ann, SPEAR); a.at.set(2, [a.X + 4.5, a.Y, a.Z + .5, 0, 0, 0]); assert.equal(hit(), toPeople(6), 'standing');
+  go(4.3); assert.equal(hit(), toPeople(6), 'walking'); go(5.8); assert.equal(hit(), toPeople(9), 'running'); const push = a.got.find(q => q.m.t === 'push')!.m as Extract<ToBrowser, { t: 'push' }>; assert.ok(Math.hypot(push.v[0], push.v[2]) > 10); assert.equal(hit(), toPeople(6), 'a new run for the next one');
+  go(5.8, -1); assert.equal(hit(), toPeople(6), 'running away from them'); hold(a.ann, ['iron_sword', 1]); go(5.8); assert.equal(hit(), toPeople(7), 'a sword');
+  hold(a.ann, SPEAR); a.at.set(1, [a.X - 25, a.Y, a.Z + .5, 0, 0, 0]); a.run(1); a.at.set(1, [a.X + 6.5, a.Y, a.Z + .5, 0, 0, 0]); a.run(.2); assert.equal(hit(), toPeople(6), 'a jump is no run');
+  a.at.set(2, [a.X + 25, a.Y, a.Z + 25, 0, 0, 0]); const cow = (): [number, number] => { a.life.animals.all.clear(); a.run(.1); const c = a.life.animals.add(0, a.X + 10.5, a.Y, a.Z + .5); a.say(a.ann, { t: 'hit', what: 'animal', id: c.id, home: 0, slot: 0 }); return [ANIMALS[0].hp - c.hp, c.x - a.X - 10.5]; };
+  a.at.set(1, [a.X + 6.5, a.Y, a.Z + .5, 0, 0, 0]); a.run(1); const [n, far] = cow(); let k = 12; a.run(1.2, () => { k--; a.at.set(1, [a.X + 6.5 - k * .58, a.Y, a.Z + .5, 0, 0, 0]); }); const [m, further] = cow(); assert.deepEqual([n, m], [6, 9]); assert.ok(further > far * 2, `${far} ${further}`);
+});

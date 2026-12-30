@@ -3,7 +3,7 @@ import { villagersOf, type Villager } from '../src/gen/village.ts';
 import type { Site } from '../src/gen/sites.ts';
 import { DAY_SECONDS, type Place, type ToServer } from '../src/net/protocol.ts';
 import { animalDrops, ANIMALS } from '../src/sim/animals.ts';
-import { arrowAt, arrowHurt, BOLT, DRAW, HEAVY, isWeapon, LEAST, LOAD, RAISED, reachOf, restOf, shootFrom, solidAt, throwHurt, toPeople, TOSS, type Flight } from '../src/sim/arrow.ts';
+import { arrowAt, arrowHurt, BOLT, CHARGE, DRAW, HEAVY, isWeapon, LEAST, LOAD, RAISED, reachOf, restOf, shootFrom, solidAt, throwHurt, toPeople, TOSS, type Flight } from '../src/sim/arrow.ts';
 import { standsAt } from '../src/sim/ground.ts';
 import { covers, DOWN, RAISE, shieldAt, SMALL } from '../src/sim/armour.ts';
 import { damageOf, itemOf, labelOf, LOADED, usesOf, type Slot, type Stack } from '../src/sim/items.ts';
@@ -27,6 +27,7 @@ interface Arrow { id: number; by: number; f: Flight; t: number; hurt: number; s:
 export class Fight {
   private readonly l: Survival;
   private readonly arrows = new Map<number, Arrow>(); private nextArrow = 1; private readonly stuck = new Map<number, { at: [number, number, number]; since: number; s: Stack; spear: boolean }>();
+  /** Where everybody was in the last moments, one place each tenth of a second: for the running stab. */ private readonly trails = new Map<number, [x: number, z: number][]>();
   /** Dead villagers, and when somebody new comes; how much the others were hurt, and when. */
   private readonly dead = new Map<string, number>(); private readonly wounds = new Map<string, { hurt: number; at: number }>();
   private readonly folk = new Map<number, Villager[]>();
@@ -77,23 +78,35 @@ export class Fight {
   bitten(who: number, a: Animal): void { const b = this.l.bodies.get(who), f = ANIMALS[a.kind].fierce; if (b && f && b.safe < seconds()) this.harm(b, f.bite, f.did, a.x, a.z, f.push); }
 
   // ---------- by hand ----------
+  private follow(): void {
+    for (const id of this.trails.keys()) if (!this.l.bodies.has(id)) this.trails.delete(id);
+    for (const b of this.l.bodies.values()) {
+      const p = this.l.host.place(b.id), l = this.trails.get(b.id) ?? [], last = l.at(-1); this.trails.set(b.id, l); if (!p || b.me.dead || (last && Math.hypot(p[0] - last[0], p[2] - last[1]) > 3)) { l.length = 0; continue; }      // a jump of the test commands is no run
+      l.push([p[0], p[2]]); if (l.length > CHARGE.run * 10 + 1) l.shift();
+    }
+  }
+  /** Did they run at (x, z) with a spear just now? Then they need a new run for the next one. */
+  private charged(b: Body, slot: number, p: Place, x: number, z: number): boolean {
+    const l = this.trails.get(b.id), s = b.bag.s[slot], dx = x - p[0], dz = z - p[2], d = Math.hypot(dx, dz); if (!l || l.length < CHARGE.run * 10 + 1 || d < .01 || !s || itemOf(s[0])?.tool?.kind !== 'spear') return false;
+    if (((p[0] - l[0][0]) * dx + (p[2] - l[0][1]) * dz) / d < CHARGE.speed * CHARGE.run) return false; l.length = 0; return true;
+  }
   hit(b: Body, m: Extract<ToServer, { t: 'hit' }>, slot: number): void {
     const p = this.l.host.place(b.id), now = seconds(), held = b.bag.s[slot], eye = p && [p[0], p[1] + 1.5, p[2]]; if (!p || !eye || now - b.hits < restOf(held) - .12) return; const far = reachOf(held) + ROOM;
     if (b.does === 3) b.does = 1;                                             // nobody hits from behind a raised shield: it goes down
-    let done = false;
-    if (m.what === 'animal') { const a = this.l.animals.all.get(m.id); if (a && Math.hypot(a.x - p[0], a.y - p[1], a.z - p[2]) <= far) { done = true; this.hurtAnimal(a, p[0], p[2], damageOf(held), b.id); } }
-    else if (m.what === 'folk') { const v = this.near(p).find(q => q.home === m.home && q.n === m.id); if (v && Math.hypot(v.x - p[0], v.y - p[1], v.z - p[2]) <= far && this.clear(eye, [v.x, v.y + 1, v.z])) { done = true; this.hurtFolk(b, v, damageOf(held)); } }
+    let done = false, hurt = damageOf(held), hard = false; const run = (x: number, z: number): void => { hard = this.charged(b, slot, p, x, z); if (hard) hurt *= CHARGE.more; };
+    if (m.what === 'animal') { const a = this.l.animals.all.get(m.id); if (a && Math.hypot(a.x - p[0], a.y - p[1], a.z - p[2]) <= far) { done = true; run(a.x, a.z); this.hurtAnimal(a, p[0], p[2], Math.round(hurt), b.id, hard); } }
+    else if (m.what === 'folk') { const v = this.near(p).find(q => q.home === m.home && q.n === m.id); if (v && Math.hypot(v.x - p[0], v.y - p[1], v.z - p[2]) <= far && this.clear(eye, [v.x, v.y + 1, v.z])) { done = true; run(v.x, v.z); this.hurtFolk(b, v, Math.round(hurt)); } }
     else {
       const o = this.l.bodies.get(m.id), q = o && this.l.host.place(o.id); if (!o || !q || o === b || o.me.dead || !isWeapon(held) || Math.hypot(q[0] - p[0], q[1] - p[1], q[2] - p[2]) > far) return;
       if (!this.clear(eye, [q[0], q[1] + 1, q[2]]) && !this.clear(eye, [q[0], q[1] + 1.6, q[2]])) return;
       const no = this.banned(b, o, p, q); if (no) { b.hits = now + 1; this.l.say(b, no); return; }
-      done = true; this.harm(o, toPeople(damageOf(held)), `was killed by ${b.name}`, p[0], p[2], 7, itemOf(held![0])?.tool?.kind === 'axe');
+      done = true; run(q[0], q[2]); this.harm(o, toPeople(hurt), `was killed by ${b.name}`, p[0], p[2], hard ? 11 : 7, itemOf(held![0])?.tool?.kind === 'axe');
     }
     if (!done) return;
     b.hits = now; b.safe = 0;                                                 // whoever fights is not under protection any more
     if (held && itemOf(held[0])?.tool) { if (b.bag.wear(slot)) this.l.say(b, `Your ${labelOf(held).toLowerCase()} broke`); this.l.bagTo(b); }
   }
-  private hurtAnimal(a: Animal, x: number, z: number, n: number, by: number): void { if (this.l.animals.hit(a, x, z, n, by)) this.left(a); }
+  private hurtAnimal(a: Animal, x: number, z: number, n: number, by: number, hard = false): void { if (this.l.animals.hit(a, x, z, n, by, hard)) this.left(a); }
   /** What a dead animal leaves behind. */
   left(a: Animal): void {
     if (!this.l.animals.isYoung(a)) for (const s of animalDrops(a.kind, Math.random)) if (!(a.bare && s[0] === 'white_cloth')) this.l.drop(a.x + (Math.random() - .5) * .6, a.y + 0.3, a.z + (Math.random() - .5) * .6, s, 0, 0.4);
@@ -172,6 +185,7 @@ export class Fight {
 
   /** Ten times a second. */
   tick(dt: number, n: number): void {
+    this.follow();
     for (const a of [...this.arrows.values()]) this.fly(a, dt);
     if (n % 2 && this.stuck.size) this.pullOut(seconds());
     if (n % 50) return;                                                       // every five seconds

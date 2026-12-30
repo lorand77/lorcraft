@@ -122,7 +122,9 @@ feel like a phone game to them, and finding recipes by trying shapes is part of 
   between blows, a sword 0.42), but reaches 5.6 blocks instead of 4.2. Hold (the right button, or a finger on the screen) to raise it, 0.7 seconds for a full
   throw, and let go to throw; a tap or left click stabs. It flies slower than an arrow, about 12 blocks far straight ahead, and hurts a little more than a
   stab. It is never lost: it sticks in a block, where whoever comes within two blocks takes it, or lies at the feet of whoever it hit; after a minute it falls to the ground.
-  Different from Minecraft: there the spear isn't thrown but charges, and the trident is the one that is thrown. Nobody takes back a thrown one by
+  **Running stab** (the owner, 2026-12-30): after 0.8 seconds of running straight at somebody the spear goes down level, and a stab then hurts half as much again and
+  throws them further back. The server looks where you were in that time, so nobody can pretend; the next one needs a new run. Walking is not enough, and there are no horses.
+  Different from Minecraft: there you hold the button to charge and it hurts more the faster you are; here holding throws, as with the trident there. Nobody takes back a thrown one by
   magic, and anybody can pick it up.
 - **Crossbow** (2026-12-30): three sticks, an iron ingot and two pieces of cloth. Hold for 1.25 seconds and it loads itself with an arrow; then a click or one tap shoots
   at once. It stays loaded, in the bag too. Faster arrows than the bow's and 10 hurt (a full bow 8); 300 shots. A loaded one is an item of its own

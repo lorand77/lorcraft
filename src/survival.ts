@@ -7,7 +7,7 @@ import { type Does, type Pvp, DAY_PART, DAY_SECONDS, FULL, isNight, type Health,
 import { shirtOf, type Beast, type Dart, type Person } from './render/people.ts';
 import type { Extras, Lying } from './render/renderer.ts';
 import { ANIMALS, BEAR, BOAR, SHEEP, SMALL, WOLF } from './sim/animals.ts';
-import { arrowAt, arrowWay, DRAW, isWeapon, LEAST, LOAD, RAISED, reachOf, restOf, solidAt, TOSS, type Flight } from './sim/arrow.ts';
+import { arrowAt, arrowWay, CHARGE, DRAW, isWeapon, LEAST, LOAD, RAISED, reachOf, restOf, solidAt, TOSS, type Flight } from './sim/arrow.ts';
 import { standsAt } from './sim/ground.ts';
 import { isShield, RAISE, shieldAt, stops, wornOf } from './sim/armour.ts';
 import { Bag, CRATE, HAND, OFF, PLACES, type Op } from './sim/bag.ts';
@@ -69,7 +69,7 @@ export class Life {
   private at = ''; private done = 0; private knock = 0; private rest = 0; private swing = 1; private eating = 0; private wait = 0; private told = 0;
   private peak = -Infinity; private aim: Aim = { hit: null, mob: 0, man: 0, who: null };
   // fighting
-  private readonly arrows = new Map<number, Shot>(); private readonly hurtAt = new Map<number, number>(); /** Drawing the bow, loading the crossbow or raising the spear: seconds, with what, and the way it pointed last. */ private pull = 0; private pulls = ''; /** The finger that loaded the crossbow is still there. */ private stays = false; /** The bow is up to aim, and the kick of the last shot, both 0 to 1. */ private raisedBow = 0; private kick = 0; private way: Ray = [0, 0, -1];
+  private readonly arrows = new Map<number, Shot>(); private readonly hurtAt = new Map<number, number>(); /** Drawing the bow, loading the crossbow or raising the spear: seconds, with what, and the way it pointed last. */ private pull = 0; private pulls = ''; /** Seconds of running with a spear, and how far it is lowered for the running stab. */ private ran = 0; private lowered = 0; /** The finger that loaded the crossbow is still there. */ private stays = false; /** The bow is up to aim, and the kick of the last shot, both 0 to 1. */ private raisedBow = 0; private kick = 0; private way: Ray = [0, 0, -1];
   private gone = new Set<string>(); private readonly moods = new Map<number, Mood>(); private goods: ReadonlySet<string> = new Set(); private soldNow = new Map<string, number>(); private soldOn = 0;
   /** What you sold today; a new day begins with nothing, as on the server. */
   private get sold(): Map<string, number> { const day = Math.floor(this.clock / DAY_SECONDS); if (day !== this.soldOn) this.sold = new Map(); return this.soldNow; }
@@ -254,7 +254,7 @@ export class Life {
     return { hit: mob || man || who ? null : hit, mob, man, who };
   }
   private wave(): void { if (this.swing >= 1) this.swing = 0; }
-  private blow(what: 'animal' | 'player' | 'folk', id: number, home = 0): void { this.at = ''; this.rest = restOf(this.held); this.swing = 0; if (what === 'animal') this.sound('hit'); this.g.net!.say({ t: 'hit', what, id, home, slot: this.g.slot }); }
+  private blow(what: 'animal' | 'player' | 'folk', id: number, home = 0): void { this.at = ''; this.rest = restOf(this.held); this.swing = 0; if (this.ran >= CHARGE.run) this.sound('throw'); this.ran = 0; if (what === 'animal') this.sound('hit'); this.g.net!.say({ t: 'hit', what, id, home, slot: this.g.slot }); }
   /** Left button or finger held down: dig, or hit whoever is there. */
   private strike(a: Aim, dt: number, first: boolean): number | null {
     if (a.mob) { if (this.rest <= 0) this.blow('animal', a.mob); return null; }
@@ -484,9 +484,10 @@ export class Life {
     }
     p.guarding = this.guard; this.raised = Math.max(0, Math.min(1, this.raised + (this.guard ? dt / RAISE : -dt / .12))); this.show(now); const T = g.touch, low = now < this.downUntil; T.shield.classList.toggle('low', low); g.ui.off.classList.toggle('low', low); let crack: Extras['crack'] = null;
     if (a && done !== null) { const b = boxesOf(a.cell, (x, y, z) => g.world.get(a.x + x, a.y + y, a.z + z)), o = [a.x, a.y, a.z]; if (b.length) crack = { lo: o.map((v, i) => v + Math.min(...b.map(q => q[i])) / 16), hi: o.map((v, i) => v + Math.max(...b.map(q => q[i + 3])) / 16), done }; }
+    this.ran = this.shoots === 'spear' && Math.hypot(p.vx, p.vz) > CHARGE.speed ? this.ran + dt : 0; this.lowered = Math.max(0, Math.min(1, this.lowered + (this.ran >= CHARGE.run ? dt : -dt) / .18));
     this.raisedBow = Math.max(0, Math.min(1, this.raisedBow + (this.pull ? dt / .22 : -dt / .3))); this.kick = Math.max(0, this.kick - dt / .22);
     const h = this.held, off = this.bag.s[OFF], mine = isShield(h);
-    return { extras: { beasts, arrows, things, crack, hand: (h || off) && !this.me.dead && !this.me.asleep ? { item: h?.[0] ?? '', off: off?.[0], offGuard: mine ? 0 : this.raised, swing: this.swing, aim: ease(this.raisedBow), nock: this.drawn, kick: this.kick, guard: mine ? this.raised : 0, light: g.lightAt(p.x, p.y + 1.5, p.z) } : null }, people, labels };
+    return { extras: { beasts, arrows, things, crack, hand: (h || off) && !this.me.dead && !this.me.asleep ? { item: h?.[0] ?? '', off: off?.[0], offGuard: mine ? 0 : this.raised, swing: this.swing, aim: ease(this.raisedBow), nock: this.drawn, run: ease(this.lowered), kick: this.kick, guard: mine ? this.raised : 0, light: g.lightAt(p.x, p.y + 1.5, p.z) } : null }, people, labels };
   }
   /** For the line on top: which day it is, and the time. */
   get time(): string { const c = this.clock, f = c / DAY_SECONDS % 1, h = f < DAY_PART ? 6 + 14 * f / DAY_PART : (20 + 10 * (f - DAY_PART) / (1 - DAY_PART)) % 24; return `Day ${Math.floor(c / DAY_SECONDS) + 1}  ${String(Math.floor(h)).padStart(2, '0')}:${String(Math.floor(h * 6 % 6) * 10).padStart(2, '0')}${isNight(c) ? ' (night)' : ''}`; }

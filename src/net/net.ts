@@ -4,7 +4,7 @@ import { VERSION, type ColumnData, type Edited, type Place, type ToBrowser, type
 import type { Edit } from '../world/world.ts';
 
 type Welcome = Extract<ToBrowser, { t: 'welcome' }>;
-export interface Other { id: number; name: string; from: Place | null; to: Place | null; when: number; step: number; /** For the drawing: where they were in the last picture, how far they walked, how much their legs swing. */ x: number; z: number; walked: number; swing: number }
+export interface Other { id: number; name: string; from: Place | null; to: Place | null; when: number; step: number; /** For the drawing: where they were in the last picture, how far they walked, how much their legs swing. */ x: number; z: number; walked: number; /** Blocks a second, smoothed. */ pace: number; swing: number }
 export interface NetEvents {
   /** Blocks changed by somebody (or put right by the server): x, y, z, cell, ... */
   blocks(e: number[]): void;
@@ -91,7 +91,7 @@ export class Net {
   }
   /** To the server, if it is there. */
   say(m: ToServer): void { if (this.connected && this.ws?.readyState === WebSocket.OPEN) this.ws.send(JSON.stringify(m)); }
-  private arrive(id: number, name: string): void { if (id !== this.world.you && !this.others.has(id)) this.others.set(id, { id, name, from: null, to: null, when: 0, step: 100, x: 0, z: 0, walked: 0, swing: 0 }); }
+  private arrive(id: number, name: string): void { if (id !== this.world.you && !this.others.has(id)) this.others.set(id, { id, name, from: null, to: null, when: 0, step: 100, x: 0, z: 0, walked: 0, pace: 0, swing: 0 }); }
 
   private hear(m: ToBrowser): void {
     if (m.t === 'edit') this.edited(m);

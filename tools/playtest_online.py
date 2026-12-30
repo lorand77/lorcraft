@@ -46,7 +46,7 @@ class Fingers:
             self.down[i] = (a + (x - a) * n / steps, b + (y - b) * n / steps); self.send("touchMove"); self.page.wait_for_timeout(16)
 
     def lift(self, i):
-        del self.down[i]; self.send("touchEnd")
+        x, y = self.down.pop(i); self.cdp.send("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": [{"x": x, "y": y, "id": i}]})          # Chromium lifts the ones that are named, not the others
 
     def tap(self, x, y, ms=60):
         self.put(9, x, y); self.page.wait_for_timeout(ms); self.lift(9); self.page.wait_for_timeout(120)
