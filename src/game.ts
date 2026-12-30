@@ -9,6 +9,8 @@ import { Controls } from './input/controls.ts';
 import { Touch } from './input/touch.ts';
 import type { Net } from './net/net.ts';
 import { MAX_EDIT } from './net/protocol.ts';
+import { Chips } from './render/chips.ts';
+import { glowOf, HandLights } from './render/handLight.ts';
 import { forward, through } from './render/math.ts';
 import { shirtOf, type Person } from './render/people.ts';
 import { Renderer, WorldView, type WireBox } from './render/renderer.ts';
@@ -30,7 +32,7 @@ import { GROUND, History, lightFlatWorld, makeFlatWorld, World, type Edit } from
 const HOTBAR = ['oak_planks', 'oak_log', 'plaster', 'cobblestone', 'glass_pane', 'oak_door', 'roof_tiles_stairs', 'roof_tiles_slab', 'torch'];
 const REACH = 6, REACH_FLYING = 12, REACH_DESIGN = 60;
 const FOV = 72 * Math.PI / 180;
-const VISIT: SiteKind[] = ['village', 'mine', 'crater', 'geode', 'fossil', 'city', 'ship', 'treasure', 'tombs'];           // what G shows
+const VISIT: SiteKind[] = ['tombs', 'village', 'mine', 'crater', 'geode', 'fossil', 'city', 'ship', 'treasure'];           // what G shows
 interface Held { design: Design; view: WorldView; clear: boolean; up: number }
 
 export class Game {
@@ -43,6 +45,7 @@ export class Game {
   readonly net: Net | null; private readonly labels = new Labels(); readonly touch: Touch; private pointer = isPhone() ? 'touch' : 'mouse';
   private readonly spot = spot(); private visits = 0; private biome = ''; private biomeAt = 0;
   readonly renderer: Renderer; readonly view: WorldView; readonly controls: Controls; readonly ui: Ui;
+  readonly chips: Chips; readonly hands: HandLights;
   hotbar = HOTBAR.map(blockId); slot = 0;
   corners: Corner[] = [];
   held: Held | null = null;
@@ -61,7 +64,7 @@ export class Game {
     if (net) {
       this.world.keeps = false; this.canSave = false;                       // the server remembers everything
       this.history.sent = e => { for (let i = 0; i < e.length; i += MAX_EDIT) net.send(e.slice(i, i + MAX_EDIT)); };
-      net.on = { blocks: e => { this.bells(e); this.life?.others(e); this.stream?.apply(e); }, note: (t, bad) => this.ui.note(t, bad), life: m => this.life?.hear(m), state: on => this.ui.setOnline(on),
+      net.on = { blocks: e => { this.bells(e); if (this.life) this.life.others(e); else this.puffs(e); this.stream?.apply(e); }, note: (t, bad) => this.ui.note(t, bad), life: m => this.life?.hear(m), state: on => this.ui.setOnline(on),
         go: (p, why) => { this.player.teleport(p[0], p[1] + 0.001, p[2]); this.life?.landed(); if (why) this.ui.note(why, true); } };
     }
     addEventListener('pointerdown', e => { this.pointer = e.pointerType; wakeSound(); }, true); addEventListener('keydown', () => wakeSound(), true);
@@ -71,7 +74,7 @@ export class Game {
       let last = 0; try { last = +(sessionStorage.getItem('lorcraft-lost') ?? 0); sessionStorage.setItem('lorcraft-lost', String(Date.now())); } catch { last = Date.now(); }
       if (net && Date.now() - last > 60000) { location.reload(); return; }
       void this.save().finally(() => fail(new Error('the graphics card stopped answering. Your blocks are saved; reload the page.'))); });
-    this.renderer = new Renderer(canvas); this.view = new WorldView(this.renderer, this.world);
+    this.renderer = new Renderer(canvas); this.view = new WorldView(this.renderer, this.world); this.hands = this.renderer.hands = new HandLights(); this.chips = this.renderer.chips = new Chips(this.world, (x, y, z) => this.lightAt(x, y, z));
     this.controls = new Controls(canvas, {
       key: (c, l) => this.key(c, l),
       menuKey: (c, e) => this.menuKey(c, e),
@@ -325,7 +328,9 @@ export class Game {
     const first = c.pressed.right > 0;
     if (once('left')) this.breakAt(); else if (once('right')) this.placeAt(first);
   }
-  breakAt(h = this.hit): void { if (h && this.history.do(breakEdits(this.world, h))) this.changed(); }
+  breakAt(h = this.hit): void { if (!h) return; const e = breakEdits(this.world, h); this.shatter(e); if (this.history.do(e)) this.changed(); }
+  /** Pieces of what is about to go: call it while the blocks are still there. */
+  shatter(e: readonly Edit[]): void { for (const q of e.slice(0, 5)) if (idOf(q.from) !== idOf(q.to) && defOf(q.from).breakable) this.chips.burst(q.x, q.y, q.z, q.from, this.eyeAt); }
   placeAt(use = true, h = this.hit): void {
     if (!h) return;
     const p = this.player, used = p.sneaking || defOf(h.cell).kind === 'plant' ? [] : useEdits(this.world, h);
@@ -340,6 +345,8 @@ export class Game {
       const was = this.world.get(e[i], e[i + 1], e[i + 2]); if (idOf(was) === idOf(e[i + 3]) && was !== e[i + 3]) play('bell', this.settings.volume, Math.hypot(e[i] - p.x, e[i + 1] - p.y, e[i + 2] - p.z));
     }
   }
+  /** Building freely with others: what they break bursts too. */
+  private puffs(e: readonly number[]): void { if (e.length <= 12) for (let i = 0; i < e.length; i += 4) if (!e[i + 3] && this.world.ready(e[i], e[i + 2])) this.chips.burst(e[i], e[i + 1], e[i + 2], this.world.get(e[i], e[i + 1], e[i + 2]), this.eyeAt); }
   private changed(): void {
     if (this.net) return;
     this.unsaved = true;
@@ -368,7 +375,13 @@ export class Game {
     return out;
   }
   /** How bright something at a place looks. */
-  lightAt(x: number, y: number, z: number): number { const l = this.world.light(Math.floor(x), Math.floor(y), Math.floor(z)), q = Math.max((l >> 4) * this.renderer.dim, l & 15) / 15; return Math.max(this.renderer.under ? .4 * this.renderer.dim : 0, .1 + .95 * q * q); }
+  lightAt(x: number, y: number, z: number): number { const l = this.world.light(Math.floor(x), Math.floor(y), Math.floor(z)), q = Math.max((l >> 4) * this.renderer.dim, l & 15, this.hands.at(x, y, z)) / 15; return Math.max(this.renderer.under ? .4 * this.renderer.dim : 0, .1 + .95 * q * q); }
+  /** Whoever holds something that glows lights up what is around them: you, then the nearest others. */
+  private shine(x: number, y: number, z: number, people: readonly Person[]): void {
+    const own = this.life ? this.life.shines : glowOf(defOf(this.hotbar[this.slot]).name), who = own ? [{ who: ' ', x, y: y - .25, z, level: own }] : [];
+    const near = people.map(p => ({ who: p.name, x: p.x, y: p.y + 1.3, z: p.z, level: p.lying ? 0 : Math.max(glowOf(p.held), glowOf(p.off)) })).filter(p => p.level && Math.hypot(p.x - x, p.z - z) < 64).sort((a, b) => Math.hypot(a.x - x, a.z - z) - Math.hypot(b.x - x, b.z - z));
+    this.hands.put(this.world, who.concat(near), this.view.version);
+  }
   /** The biome, looked up twice a second. */
   private where(x: number, z: number, t: number): string {
     if (this.maker && t - this.biomeAt > 500) { this.biomeAt = t; const a = Math.floor(x), b = Math.floor(z), l = this.maker.land; this.biome = `${BIOMES[l.biome(l.at(a, b, this.spot), a, b, 0)]}   `; }
@@ -397,7 +410,7 @@ export class Game {
     const x = p.px + (p.x - p.px) * f, y = p.py + (p.y - p.py) * f - p.lift + this.eye, z = p.pz + (p.z - p.pz) * f;
     this.eyeAt[0] = x; this.eyeAt[1] = y; this.eyeAt[2] = z; this.tall = innerWidth >= innerHeight ? this.fov : Math.min(1.75, 2 * Math.atan(Math.tan(this.fov / 2) * Math.min(1.7, innerHeight / innerWidth)));
     this.hit = this.cast(forward(this.controls.yaw, this.controls.pitch));
-    const L = this.life?.frame(t, dt, playing);
+    const L = this.life?.frame(t, dt, playing); this.chips.step(dt);
     if (playing && !this.life) this.act(dt);
     if (this.controls.touching) T.state(this.settings.tapPlaces, p.flying, !!this.held, !this.held && this.corners.length === 2);
     if (this.dig) this.digFree();
@@ -422,7 +435,7 @@ export class Game {
     }
     const bad = !!at && !this.heldFits(at);
     if (at) { const d = this.held!.design; boxes.push({ lo: at, hi: [at[0] + d.w, at[1] + d.h, at[2] + d.l], color: bad ? [1, .2, .15, 1] : [.4, .8, 1, 1] }); }
-    const cam = { x, y, z, yaw: this.controls.yaw, pitch: this.controls.pitch, fov: this.tall }, people = this.people(t, dt);
+    const cam = { x, y, z, yaw: this.controls.yaw, pitch: this.controls.pitch, fov: this.tall }, people = this.people(t, dt); this.shine(x, y, z, people);
     const names = people.map(q => ({ key: q.name, x: q.x, y: q.y + (q.lying ? .9 : 2.25) - (q.sneaking ? .25 : 0), z: q.z, text: q.name, color: shirtOf(q.name) }));
     this.renderer.under = p.eyesInWater; this.renderer.draw(cam, this.view, at ? { view: this.held!.view, at, bad } : null, boxes, L ? people.concat(L.people) : people, L?.extras ?? null);
     this.labels.show(L ? names.concat(L.labels) : names, cam);

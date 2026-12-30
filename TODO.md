@@ -20,9 +20,7 @@ From the owner's testing on 27 December.
 15. Weather.
 17. If iron and copper turn out worth too little: about a quarter less coal, iron and copper. **world**, so decide before 4 January.
 18. Smaller things that were left out on purpose, in case somebody misses them: double crates, more kinds of animals, footsteps and music.
-21. The animation of breaking a block is simplified: only thin black lines that grow, the same on every block. Wanted: proper cracks, and small
-    pieces that fly off in the block's own colours, also when it breaks.
-22. Other things that were simplified: nothing flies or splashes anywhere (no smoke, sparks or drops of water); eating shows only a progress bar;
+22. Other things that were simplified: no smoke, sparks or drops of water anywhere (only broken blocks throw pieces); others see those pieces, but not the cracks before; eating shows only a progress bar;
     sounds are a few made by the code, nearly the same for every block; villagers never move from their place.
 23. Sitting on chairs and benches. Now only villagers sit.
 24. Signs with your own words. Now they show one of eight pictures. Needs storing on the server and in designs.

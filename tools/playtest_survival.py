@@ -40,8 +40,9 @@ def play(browser, start_server, invite, watch):
         if pg("(game.world.get(game.hit.x, game.hit.y, game.hit.z) & 1023) !== 13"):
             break
     look = pg("[game.hit.x, game.hit.y, game.hit.z]"); cell = f"game.world.get({look[0]}, {look[1]}, {look[2]})"; t = time.time()
-    pc.mouse.move(640, 360); pc.mouse.down(); pc.wait_for_timeout(350); mid = pg(cell); shot(pc, "05-digging"); puntil(cell + " === 0", 6); took = time.time() - t; pc.mouse.up(); pc.wait_for_timeout(150); prun(f"game.player.teleport({gx}.5, {gy}, {gz - 1}.3)"); puntil("game.life.bag.s.some(s => s)", 3); prun(f"game.player.teleport({gx}.5, {gy}, {gz}.5)"); pc.wait_for_timeout(300)
+    pc.mouse.move(640, 360); pc.mouse.down(); pc.wait_for_timeout(350); mid = pg(cell); bits = pg("game.chips.all.length"); shot(pc, "05-digging"); puntil(cell + " === 0", 6); burst = pg("game.chips.all.length"); shot(pc, "05-broken"); took = time.time() - t; pc.mouse.up(); pc.wait_for_timeout(150); prun(f"game.player.teleport({gx}.5, {gy}, {gz - 1}.3)"); puntil("game.life.bag.s.some(s => s)", 3); prun(f"game.player.teleport({gx}.5, {gy}, {gz}.5)"); pc.wait_for_timeout(300)
     check("digging takes time, and the block is in the bag", mid != 0 and took > .4 and pg("game.life.bag.s.some(s => s)"), [round(took, 2), pg("game.life.bag.s.filter(s => s)")])
+    check("pieces fly while digging and when it breaks", bits > 0 and burst >= 20, [bits, burst])
     pc.mouse.click(640, 360, button="right"); pc.wait_for_timeout(300); check("and can be put back", pg("game.life.bag.s.every(s => !s)") and huntil(cell + " !== 0", 2), pg("game.life.bag.s.filter(s => s)"))
 
     # crafting by hand: log -> planks -> workbench
@@ -91,8 +92,9 @@ def play(browser, start_server, invite, watch):
     ph.tap("#bag .close"); ph.wait_for_timeout(250)
     hrun(f"game.select(8); game.player.teleport({gx - 3}.5, {gy}, {gz + 4}.5); game.controls.yaw = 0; game.controls.pitch = -.6"); ph.wait_for_timeout(400)
     x, y = w * .56, h * .5; q = hg(f"(() => {{ const q = game.hitAt({x} / innerWidth * 2 - 1, 1 - {y} / innerHeight * 2); return [q.x, q.y, q.z]; }})()"); n0 = hg("game.life.bag.s.reduce((n, s) => n + (s ? s[1] : 0), 0)")
-    f.put(4, x, y); ph.wait_for_timeout(750); shot(ph, "14-phone-digging"); ok = huntil(f"game.world.get({q[0]}, {q[1]}, {q[2]}) === 0", 4); f.lift(4); ph.wait_for_timeout(300)
+    f.put(4, x, y); ph.wait_for_timeout(750); bits = hg("game.chips.all.length"); shot(ph, "14-phone-digging"); ok = huntil(f"game.world.get({q[0]}, {q[1]}, {q[2]}) === 0", 4); f.lift(4); ph.wait_for_timeout(300)
     hrun(f"window.was = [game.player.x, game.player.y, game.player.z]; game.player.teleport({q[0]}.5, {gy}, {q[2] + 1}.5)"); huntil(f"game.life.bag.s.reduce((n, s) => n + (s ? s[1] : 0), 0) > {n0}", 3); hrun("game.player.teleport(...window.was)"); ph.wait_for_timeout(250)
+    check("pieces fly on the phone too", bits > 0, bits)
     check("holding a finger digs", ok and hg("game.life.bag.s.reduce((n, s) => n + (s ? s[1] : 0), 0)") > n0, q)
     hrun("game.select(game.life.bag.s.findIndex(s => s && s[0] !== null && game.life.bag.s.indexOf(s) !== 2))"); f.tap(x, y); ph.wait_for_timeout(300); check("a tap builds", hg("game.life.bag.s.reduce((n, s) => n + (s ? s[1] : 0), 0)") == n0, hg("game.life.bag.s.filter(s => s)"))
 
@@ -123,6 +125,11 @@ def play(browser, start_server, invite, watch):
 
     # night, torch, bed
     prun(f"game.player.teleport({gx}.5, {gy}, {gz + 6}.5); game.controls.yaw = 0; game.controls.pitch = -.05"); say("/time night"); pc.wait_for_timeout(900); shot(pc, "20-night"); shot(ph, "21-phone-night"); check("night is dark", pg("game.renderer.dim") < .45, pg("game.renderer.dim"))
+    # a torch in the hand lights up what is around you, for the others too
+    hrun(f"game.player.teleport({gx}.5, {gy}, {gz + 10}.5); game.controls.yaw = 0; game.controls.pitch = -.25"); near, dark = f"game.lightAt({gx}.5, {gy}.5, {gz + 5}.5)", pg(f"game.lightAt({gx}.5, {gy}.5, {gz + 5}.5)"); prun("game.controls.pitch = -.4")
+    say("/give torch"); s = find("torch"); ops(f"['click', {s}, false]", "['click', 50, false]", "['close']"); ok = puntil(f"{near} > {dark} + .3", 3); pc.wait_for_timeout(200); shot(pc, "20-torch"); check("a torch in the second hand lights up the night", ok, [dark, pg(near)])
+    ok = huntil(f"{near} > {dark} + .3", 3); ph.wait_for_timeout(200); shot(ph, "21-phone-sees-torch"); check("the other one sees that light", ok, [dark, hg(near)])
+    ops("['click', 50, false]", f"['click', {s}, false]", "['close']"); check("put away: dark again", puntil(f"{near} < {dark} + .1", 3) and huntil(f"{near} < {dark} + .1", 3), [dark, pg(near), hg(near)])
     b = place("bed", -3, 3); prun(f"game.net.say({{t:'say', text:'night'}})"); free(); pc.mouse.click(640, 360, button="right"); check("lying down", puntil("game.life.me.asleep", 3), pg("game.hit && [game.hit.x, game.hit.y, game.hit.z]")); pc.wait_for_timeout(400); hrun(f"game.player.teleport({b[0]}.5, {gy}, {b[2] + 4}.5); game.controls.yaw = 0; game.controls.pitch = -.3"); ph.wait_for_timeout(500); shot(ph, "22-phone-sees-sleeper"); shot(pc, "23-asleep")
     check("one of two is enough: morning", puntil("!game.life.me.asleep && game.renderer.dim > .3", 8), pg("game.life.time"))
 

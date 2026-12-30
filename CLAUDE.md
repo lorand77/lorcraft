@@ -119,7 +119,7 @@ src/sim/      player.ts (walk, jump, swim, climb, fly; 60 steps a second), items
               arrow.ts (how arrows fly, what weapons do to people), armour.ts (what armour and shields stop, how armour wears),
               flow.ts (running water and lava), current.ts (what running water takes along), falling.ts (sand, gravel, leaves without a tree)
 src/render/   textures.ts, mesher.ts (visible faces per 16x16x16 section), renderer.ts (WebGL2), math.ts
-              people.ts (players, villagers, animals), itemMesh.ts (things in the hand and on the ground), sky.ts (day and night)
+              people.ts (players, villagers, animals), itemMesh.ts (things in the hand and on the ground), sky.ts (day and night), chips.ts (cracks and flying pieces), handLight.ts (the light of a torch in the hand)
 src/input/    controls.ts (keyboard, mouse), touch.ts (phones)
 src/ui/       ui.ts, bagWindow.ts (bag, workbench, crate, furnace, recipe book), tradeWindow.ts, hud.ts (health, chat, dying), sound.ts, login.ts, labels.ts (names over heads), icons.ts, style.css       src/settings.ts  presets
 src/net/      protocol.ts (every message, both sides), net.ts (the browser's side: own changes at once, reconnecting)

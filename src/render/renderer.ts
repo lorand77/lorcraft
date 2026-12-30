@@ -4,6 +4,8 @@ import type { World } from '../world/world.ts';
 import { boxVisible, eyeOf, frustum, inHand, multiply, perspective, placed, viewRotation, type Mat4 } from './math.ts';
 import type { Pool } from '../stream.ts';
 import { copyPadded, meshSection, PADDED, type SectionMesh } from './mesher.ts';
+import { crackPixels, MOST, type Chips } from './chips.ts';
+import { HANDS, WIDE, type HandLights } from './handLight.ts';
 import { drawAnimal, drawArrow, drawPerson, handOf, PEOPLE_FS, PEOPLE_VS, type Beast, type Dart, type Person } from './people.ts';
 import { skyAt } from './sky.ts';
 import { bowDrawn, bowLoaded, flatPicture, itemFaces } from './itemMesh.ts';
@@ -28,6 +30,8 @@ void main() {
   vPos = p; gl_Position = uMVP * vec4(p, 1.0);
 }`;
 const BLOCK_FS = `#version 300 es
+#define HANDS ${HANDS}
+#define WIDE ${WIDE}
 precision highp float; precision mediump sampler2DArray;
 in highp vec3 vTex; in vec4 vLight; in vec3 vPos; in highp vec3 vSh; flat in vec3 vN;
 uniform highp sampler2D uSunMap; uniform float uShadowOn;
@@ -46,6 +50,18 @@ float sunny() {
   vec2 at = vSh.xy * 2048.0 - 0.5, f = fract(at); ivec2 i = ivec2(floor(at));
   vec4 s = step(vec4(vSh.z - 0.00025 - 0.0003 * (1.0 - vLight.w)), vec4(sunFar(i), sunFar(i + ivec2(1, 0)), sunFar(i + ivec2(0, 1)), sunFar(i + ivec2(1, 1))));
   return mix(mix(mix(s.x, s.y, f.x), mix(s.z, s.w, f.x), f.y), 1.0, edge);
+}
+// Light from torches in people's hands (handLight.ts): the nearer the brighter, less what the map says the walls take away.
+uniform highp sampler3D uHandMap; uniform highp vec4 uHand[HANDS]; uniform highp vec3 uHandAt[HANDS]; uniform int uHands, uHandSlot[HANDS];
+float inHands() {
+  float l = 0.0;
+  for (int i = 0; i < HANDS; i++) {
+    if (i >= uHands) break;
+    float r = uHand[i].w - distance(vPos, uHand[i].xyz); if (r <= l) continue;
+    ivec3 c = ivec3(floor(vPos + vN * 0.05 + uHandAt[i]));
+    l = max(l, r - 255.0 * texelFetch(uHandMap, ivec3(c.xy, c.z + uHandSlot[i] * WIDE), 0).r);
+  }
+  return l / 15.0;
 }
 // Polished metal mirrors a simple sky, the ground, the sun and lamps. Every block is a little rounded, and the shine comes in whole pixels.
 // Sky and ground run softly into each other and the sun's spot is wide: with sharp edges, one pixel after another jumped while you walked.
@@ -72,7 +88,7 @@ void main() {
   float shade = 0.50 + 0.10 * (vN.y * 0.5 + 0.5) + (abs(vN.x) > 0.5 ? 0.05 : 0.0);
   float sun = vLight.w > 0.0 && vLight.x > 0.3 ? sunny() * smoothstep(0.3, 0.8, vLight.x) : 0.0, direct = 0.45 * vLight.w * sun;
   vec3 day = curve(vLight.x) * shade * uDay + direct * uSunColor;
-  vec3 lamp = curve(vLight.y) * vec3(1.0, 0.84, 0.62) * (0.7 + 0.3 * shade);
+  vec3 lamp = curve(uHands > 0 ? max(vLight.y, inHands()) : vLight.y) * vec3(1.0, 0.84, 0.62) * (0.7 + 0.3 * shade);
   vec3 light = vLight.x < 0.0 ? vec3(1.08) : max(max(day, lamp), uLeast) * vLight.z;
   vec3 c = t.rgb * light, X = dFdx(vPos), Y = dFdy(vPos); vec2 a = dFdx(vTex.xy), b = dFdy(vTex.xy); int layer = int(vTex.z + 0.5);
   if (uShine > 0.5 && t.a < 0.98 && ((uShiny[layer >> 7][(layer >> 5) & 3] >> uint(layer & 31)) & 1u) == 1u)
@@ -119,6 +135,31 @@ layout(location = 0) in vec3 aP; uniform mat4 uMVP; uniform vec3 uLo, uHi;
 void main() { gl_Position = uMVP * vec4(mix(uLo, uHi, aP), 1.0); gl_Position.z -= 0.0004 * gl_Position.w; }`;
 const LINE_FS = `#version 300 es
 precision mediump float; uniform vec4 uColor; out vec4 o; void main() { o = uColor; }`;
+
+// Cracks: whole points of a 16 x 16 picture on every side, dark, with a lighter edge on one side as if the light fell into them.
+const CRACK_VS = `#version 300 es
+layout(location = 0) in vec4 aP; uniform mat4 uMVP; uniform vec3 uAt, uLo, uHi; out highp vec2 vAt; flat out int vSide;
+void main() {
+  vec3 q = mix(uLo, uHi, aP.xyz); int s = int(aP.w + 0.5); vSide = s; vAt = s < 2 ? q.zy : s < 4 ? q.xz : q.xy;
+  gl_Position = uMVP * vec4(uAt + q, 1.0); gl_Position.z -= 0.0003 * gl_Position.w;
+}`;
+const CRACK_FS = `#version 300 es
+precision highp float; precision highp int; uniform mediump sampler2D uCrack; uniform float uDone, uLight; in highp vec2 vAt; flat in int vSide; out vec4 o;
+float when(ivec2 p) { return p.x < 0 || p.y < 0 || p.x > 15 || p.y > 15 ? 1.0 : texelFetch(uCrack, ivec2(p.x + vSide * 16, p.y), 0).r; }
+void main() {
+  ivec2 p = clamp(ivec2(floor(vAt * 16.0)), ivec2(0), ivec2(15)); float own = when(p);
+  if (own < uDone) o = vec4(0.0, 0.0, 0.0, 0.5 + 0.28 * smoothstep(0.0, 0.3, uDone - own));
+  else if (when(p + ivec2(0, 1)) < uDone) o = vec4(vec3(uLight), 0.2);
+  else discard;
+}`;
+const CHIP_VS = `#version 300 es
+layout(location = 0) in vec4 aP; layout(location = 1) in vec4 aAt; layout(location = 2) in vec4 aColor; uniform mat4 uMVP; out vec3 vN; flat out vec3 vColor;
+const vec3 N[6] = vec3[6](vec3(1,0,0), vec3(-1,0,0), vec3(0,1,0), vec3(0,-1,0), vec3(0,0,1), vec3(0,0,-1));
+vec3 turned(vec3 v, float a) { float c = cos(a), s = sin(a), d = cos(a * 0.7), e = sin(a * 0.7); v = vec3(v.x, v.y * d - v.z * e, v.y * e + v.z * d); return vec3(v.x * c + v.z * s, v.y, v.z * c - v.x * s); }
+void main() { vN = turned(N[int(aP.w + 0.5)], aColor.w); vColor = aColor.rgb; gl_Position = uMVP * vec4(aAt.xyz + turned(aP.xyz - 0.5, aColor.w) * aAt.w, 1.0); }`;
+const CHIP_FS = `#version 300 es
+precision mediump float; in vec3 vN; flat in vec3 vColor; uniform vec3 uSun; out vec4 o;
+void main() { o = vec4(vColor * (0.78 + 0.12 * vN.y + 0.22 * max(dot(vN, uSun), 0.0)), 1.0); }`;
 
 interface GpuMesh { vao: WebGLVertexArrayObject; buf: WebGLBuffer; quads: number }
 interface GpuSection { x: number; y: number; z: number; solid: GpuMesh | null; blend: GpuMesh | null; dark: boolean }
@@ -192,7 +233,7 @@ export class WorldView {
 /** A thing lying on the ground, or in somebody's hand. */
 export interface Lying { item: string; x: number; y: number; z: number; yaw: number; size: number; light: number }
 /** Everything in the picture besides blocks. */
-export interface Extras { beasts: readonly Beast[]; arrows: readonly Dart[]; things: readonly Lying[]; crack: { lo: readonly number[]; hi: readonly number[]; done: number } | null; hand: { item: string; swing: number; /** A bow: how far it is up to aim, how far its string is drawn (0: no arrow on it), and the kick of a shot, 0 to 1. A crossbow or a spear: how far it is being loaded or raised. */ aim?: number; nock?: number; kick?: number; /** A spear: how far it is lowered for a running stab. */ run?: number; /** A shield: how far it is up. */ guard?: number; light: number; /** The shield in the second hand, and how far that one is up. */ off?: string; offGuard?: number } | null }
+export interface Extras { beasts: readonly Beast[]; arrows: readonly Dart[]; things: readonly Lying[]; /** The block one is digging at, its boxes in sixteenths, and how much is done, 0 to 1. */ crack: { at: readonly number[]; boxes: readonly (readonly number[])[]; done: number; light: number } | null; hand: { item: string; swing: number; /** A bow: how far it is up to aim, how far its string is drawn (0: no arrow on it), and the kick of a shot, 0 to 1. A crossbow or a spear: how far it is being loaded or raised. */ aim?: number; nock?: number; kick?: number; /** A spear: how far it is lowered for a running stab. */ run?: number; /** A shield: how far it is up. */ guard?: number; light: number; /** The shield in the second hand, and how far that one is up. */ off?: string; offGuard?: number } | null }
 
 export class Renderer {
   /** Seconds since sunrise, or null: always a bright morning (while designing). */
@@ -202,7 +243,7 @@ export class Renderer {
   readonly gl: WebGL2RenderingContext;
   private readonly canvas: HTMLCanvasElement;
   private readonly shiny = shinyLayers();
-  private readonly block; private readonly sky; private readonly line; private readonly people;
+  private readonly block; private readonly sky; private readonly line; private readonly people; private readonly crackDraw; private readonly chip;
   private readonly index: WebGLBuffer; private indexQuads = 0;
   private readonly cube: WebGLVertexArrayObject; private readonly empty: WebGLVertexArrayObject;
   faces = 0;
@@ -214,14 +255,17 @@ export class Renderer {
   sharp = 2;
   private readonly sunCast; private readonly sunMap: WebGLTexture; private readonly sunFrame: WebGLFramebuffer; private sunDrawn = ''; private sunWhen = 0; private sunAt = [0, 0, 0]; private sunMatrix: Mat4 = new Float32Array(16);
   private readonly piles: [blocks: WebGLTexture, things: WebGLTexture];
-  private readonly cracks: WebGLVertexArrayObject; private readonly items = new Map<string, GpuMesh | null>(); private light = skyAt(null);
+  /** Pieces of broken blocks in the air. */
+  hands: HandLights | null = null; private readonly handMap: WebGLTexture; private shining = 0;
+  chips: Chips | null = null;
+  private readonly sided: WebGLVertexArrayObject; private readonly pieces: WebGLVertexArrayObject; private readonly pieceBuffer: WebGLBuffer; private readonly pieceData = new Float32Array(MOST * 8); private readonly crackPicture: WebGLTexture; private readonly items = new Map<string, GpuMesh | null>(); private light = skyAt(null);
 
   constructor(canvas: HTMLCanvasElement) {
     this.canvas = canvas;
     const gl = canvas.getContext('webgl2', { antialias: true, alpha: false, powerPreference: 'high-performance' });
     if (!gl) throw new Error('This browser has no WebGL2 graphics (or hardware graphics are switched off).');
     this.gl = gl;
-    this.block = this.program(BLOCK_VS, BLOCK_FS); this.sky = this.program(SKY_VS, SKY_FS); this.line = this.program(LINE_VS, LINE_FS); this.sunCast = this.program(SUN_VS, SUN_FS); this.people = this.program(PEOPLE_VS, PEOPLE_FS);
+    this.block = this.program(BLOCK_VS, BLOCK_FS); this.sky = this.program(SKY_VS, SKY_FS); this.line = this.program(LINE_VS, LINE_FS); this.sunCast = this.program(SUN_VS, SUN_FS); this.people = this.program(PEOPLE_VS, PEOPLE_FS); this.crackDraw = this.program(CRACK_VS, CRACK_FS); this.chip = this.program(CHIP_VS, CHIP_FS);
     const an = gl.getExtension('EXT_texture_filter_anisotropic'), pile = (k: 0 | 1): WebGLTexture => {
       const tex = gl.createTexture(), set = (q: number, v: number): void => gl.texParameteri(gl.TEXTURE_2D_ARRAY, q, v);
       gl.bindTexture(gl.TEXTURE_2D_ARRAY, tex);
@@ -249,15 +293,19 @@ export class Renderer {
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([...lines, ...quads].flatMap(c)), gl.STATIC_DRAW);
     gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0);
     gl.bindVertexArray(null);
-    // Cracks on all six sides of a unit box, the first ones of each side first: 12 lines for every step.
-    let seed = 7; const rnd = (): number => { seed = Math.imul(seed ^ seed >>> 15, 2246822519) + 1013 | 0; return (seed >>> 0) / 4294967296; };
-    const cracks: number[] = [], ends = Array.from({ length: 6 }, () => [[.5, .5]]);
-    for (let n = 0; n < 24; n++) for (let f = 0; f < 6; f++) for (let k = 0; k < 2; k++) {
-      const l = ends[f], a = l[Math.floor(rnd() * Math.min(l.length, 9))], q = rnd() * 6.28, r = .08 + rnd() * .14, b = [Math.max(0, Math.min(1, a[0] + Math.cos(q) * r)), Math.max(0, Math.min(1, a[1] + Math.sin(q) * r))]; l.unshift(b);
-      for (const [u, v] of [a, b]) { const p = [u, v]; p.splice(f >> 1, 0, f & 1 ? 1.002 : -.002); cracks.push(...p); }
-    }
-    this.cracks = gl.createVertexArray(); gl.bindVertexArray(this.cracks); gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(cracks), gl.STATIC_DRAW);
-    gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0); gl.bindVertexArray(null);
+    // The cracks: a box whose corners know their side, and one small picture for all sides. The flying pieces: the same box, many times.
+    const sided = [[1, 5, 7, 3], [0, 2, 6, 4], [2, 3, 7, 6], [0, 4, 5, 1], [4, 6, 7, 5], [0, 1, 3, 2]].flatMap((q, f) => [q[0], q[2], q[1], q[0], q[3], q[2]].flatMap(i => [...c(i), f])), box = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, box); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(sided), gl.STATIC_DRAW);
+    const corners = (vao: WebGLVertexArrayObject): void => { gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, box); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 4, gl.FLOAT, false, 0, 0); };
+    this.sided = gl.createVertexArray(); corners(this.sided); this.pieces = gl.createVertexArray(); corners(this.pieces);
+    this.pieceBuffer = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, this.pieceBuffer); gl.bufferData(gl.ARRAY_BUFFER, this.pieceData.byteLength, gl.DYNAMIC_DRAW);
+    for (const k of [1, 2]) { gl.enableVertexAttribArray(k); gl.vertexAttribPointer(k, 4, gl.FLOAT, false, 32, (k - 1) * 16); gl.vertexAttribDivisor(k, 1); }
+    gl.bindVertexArray(null);
+    this.crackPicture = gl.createTexture(); gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, this.crackPicture); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, TS * 6, TS, 0, gl.RED, gl.UNSIGNED_BYTE, crackPixels()); for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.NEAREST], [gl.TEXTURE_MAG_FILTER, gl.NEAREST], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
+    this.handMap = gl.createTexture(); gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_3D, this.handMap); gl.texStorage3D(gl.TEXTURE_3D, 1, gl.R8, WIDE, WIDE, WIDE * HANDS);
+    for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.NEAREST], [gl.TEXTURE_MAG_FILTER, gl.NEAREST], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_R, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_3D, k, v);
+    gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4); gl.activeTexture(gl.TEXTURE0);
   }
 
   private program(vs: string, fs: string): { p: WebGLProgram; u: (name: string) => WebGLUniformLocation | null } {
@@ -317,7 +365,7 @@ export class Renderer {
     gl.uniform4uiv(B.u('uShiny'), this.shiny); gl.uniform1f(B.u('uShine'), 1); gl.uniform3f(B.u('uEye'), 0, 0, 0);
     gl.uniform1i(B.u('uSunMap'), 1); gl.uniform1f(B.u('uShadowOn'), shadows ? 1 : 0); gl.uniformMatrix4fv(B.u('uShadow'), false, this.sunMatrix);
     gl.uniform3f(B.u('uShadowAt'), cam.x - this.sunAt[0], cam.y - this.sunAt[1], cam.z - this.sunAt[2]);
-    this.faces = 0;
+    this.shineHands(cam); this.faces = 0;
     this.drawView(world, cam, planes, 'solid', 0, 0, 0);
     if (held) {                                                        // a design in the hand: lighter blue, or red where it doesn't fit
       gl.uniform4f(B.u('uTint'), held.bad ? 1 : .55, held.bad ? .25 : .8, held.bad ? .2 : 1, .35);
@@ -334,10 +382,15 @@ export class Renderer {
     for (const p of people) if ((p.held || p.off) && !p.lying && Math.hypot(p.x - cam.x, p.z - cam.z) < Math.min(this.fogEnd, 60)) { if (p.held) this.drawHeld(p, p.held, mvp, cam, 1); if (p.off) this.drawHeld(p, p.off, mvp, cam, -1); }
     if (extras?.things.length) for (const t of extras.things) this.drawItem(t.item, multiply(mvp, placed(t.x - cam.x, t.y - cam.y, t.z - cam.z, t.size, t.yaw)), t.light);
     this.drawBoxes(mvp, cam, boxes);
+    if (this.chips?.all.length) {
+      const C = this.chip, n = this.chips.pack(this.pieceData, cam); gl.useProgram(C.p); gl.uniformMatrix4fv(C.u('uMVP'), false, mvp); gl.uniform3fv(C.u('uSun'), SUN);
+      gl.bindVertexArray(this.pieces); gl.bindBuffer(gl.ARRAY_BUFFER, this.pieceBuffer); gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.pieceData, 0, n * 8); gl.drawArraysInstanced(gl.TRIANGLES, 0, 36, n);
+    }
     if (extras?.crack) {
-      const { lo, hi, done } = extras.crack, C = this.line; gl.useProgram(C.p); gl.uniformMatrix4fv(C.u('uMVP'), false, mvp); gl.bindVertexArray(this.cracks); gl.enable(gl.BLEND);
-      gl.uniform3f(C.u('uLo'), lo[0] - cam.x, lo[1] - cam.y, lo[2] - cam.z); gl.uniform3f(C.u('uHi'), hi[0] - cam.x, hi[1] - cam.y, hi[2] - cam.z); gl.uniform4f(C.u('uColor'), 0, 0, 0, .75);
-      gl.drawArrays(gl.LINES, 0, Math.ceil(done * 24) * 24); gl.disable(gl.BLEND);
+      const { at, boxes, done, light } = extras.crack, C = this.crackDraw; gl.useProgram(C.p); gl.uniformMatrix4fv(C.u('uMVP'), false, mvp); gl.uniform1i(C.u('uCrack'), 2); gl.uniform1f(C.u('uDone'), done); gl.uniform1f(C.u('uLight'), Math.min(1, light));
+      gl.uniform3f(C.u('uAt'), at[0] - cam.x, at[1] - cam.y, at[2] - cam.z); gl.bindVertexArray(this.sided); gl.enable(gl.BLEND); gl.depthMask(false);
+      for (const b of boxes) { gl.uniform3f(C.u('uLo'), b[0] / 16, b[1] / 16, b[2] / 16); gl.uniform3f(C.u('uHi'), b[3] / 16, b[4] / 16, b[5] / 16); gl.drawArrays(gl.TRIANGLES, 0, 36); }
+      gl.depthMask(true); gl.disable(gl.BLEND);
     }
     gl.useProgram(B.p); gl.uniformMatrix4fv(B.u('uMVP'), false, mvp); gl.uniform3fv(B.u('uDay'), L.day); gl.uniform3fv(B.u('uSunColor'), L.sunColor); gl.uniform1f(B.u('uAlpha'), 0.68); gl.uniform1f(B.u('uWater'), layerOf('water')); gl.uniform1f(B.u('uRun'), 1 + performance.now() / 700 % 64); gl.enable(gl.BLEND); gl.depthMask(false); gl.disable(gl.CULL_FACE);
     this.drawView(world, cam, planes, 'blend', 0, 0, 0);
@@ -381,6 +434,16 @@ export class Renderer {
     const { at: [x, y, z], bend } = handOf(p, q), at = [x - cam.x, y - cam.y, z - cam.z], s = Math.sin(p.yaw), c = Math.cos(p.yaw), k = .1 * q, up = [p.x - cam.x + s * .56 + c * k, p.y - cam.y + (p.sneaking ? .92 : 1.06), p.z - cam.z - c * .56 + s * k];
     this.drawItem(id, multiply(mvp, ((q > 0 ? p.guard : p.offGuard) ?? 0) > .5 ? placed(up[0], up[1], up[2], .92, -p.yaw) : inHand([at[0] + c * k, at[1] + .08, at[2] + s * k], p.yaw, bend * .4, .8, .5, .5)), p.light);
   }
+  /** Tells the blocks who holds a light, and brings maps that changed to the graphics card. */
+  private shineHands(cam: Camera): void {
+    const gl = this.gl, B = this.block; let n = 0; gl.uniform1i(B.u('uHandMap'), 3);
+    this.hands?.all.forEach((h, i) => {
+      if (!h.level) return;
+      if (h.fresh) { h.fresh = false; gl.activeTexture(gl.TEXTURE3); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1); gl.texSubImage3D(gl.TEXTURE_3D, 0, 0, 0, i * WIDE, WIDE, WIDE, WIDE, gl.RED, gl.UNSIGNED_BYTE, h.map); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4); gl.activeTexture(gl.TEXTURE0); }
+      gl.uniform4f(B.u(`uHand[${n}]`), h.x - cam.x, h.y - cam.y, h.z - cam.z, h.level); gl.uniform3f(B.u(`uHandAt[${n}]`), cam.x - h.corner[0], cam.y - h.corner[1], cam.z - h.corner[2]); gl.uniform1i(B.u(`uHandSlot[${n++}]`), i);
+    });
+    gl.uniform1i(B.u('uHands'), this.shining = n);
+  }
   /** One block or thing, small. */
   private drawItem(item: string, m: Mat4, light: number): void {
     const gl = this.gl, B = this.block; let g = this.items.get(item);
@@ -388,9 +451,9 @@ export class Renderer {
     gl.useProgram(B.p); gl.disable(gl.CULL_FACE); gl.uniformMatrix4fv(B.u('uMVP'), false, m); gl.uniform1f(B.u('uShadowOn'), 0); gl.uniform1f(B.u('uAlpha'), 1); gl.uniform4f(B.u('uTint'), 0, 0, 0, 0);
     gl.uniform3f(B.u('uOffset'), 0, 0, 0); gl.uniform3f(B.u('uSunColor'), 0, 0, 0); gl.uniform3f(B.u('uDay'), light * 1.65, light * 1.65, light * 1.65);
     const pic = flatPicture(item), thing = pic !== null && pileOf(pic) === 1; if (thing) gl.bindTexture(gl.TEXTURE_2D_ARRAY, this.piles[1]);
-    gl.uniform1f(B.u('uShine'), thing ? 0 : 1); gl.uniform3fv(B.u('uEye'), eyeOf(m));
+    gl.uniform1f(B.u('uShine'), thing ? 0 : 1); gl.uniform1i(B.u('uHands'), 0); gl.uniform3fv(B.u('uEye'), eyeOf(m));
     gl.bindVertexArray(g.vao); gl.drawElements(gl.TRIANGLES, g.quads * 6, gl.UNSIGNED_INT, 0); if (thing) gl.bindTexture(gl.TEXTURE_2D_ARRAY, this.piles[0]);
-    gl.enable(gl.CULL_FACE); gl.uniform1f(B.u('uShine'), 1); gl.uniform3f(B.u('uEye'), 0, 0, 0); gl.uniform1f(B.u('uShadowOn'), this.shadows && this.light.direct > 0.02 ? 1 : 0);
+    gl.enable(gl.CULL_FACE); gl.uniform1i(B.u('uHands'), this.shining); gl.uniform1f(B.u('uShine'), 1); gl.uniform3f(B.u('uEye'), 0, 0, 0); gl.uniform1f(B.u('uShadowOn'), this.shadows && this.light.direct > 0.02 ? 1 : 0);
   }
 
   /** The sun's picture is only taken again when you walked on, something changed, or the sun moved a little (every two seconds or so). */

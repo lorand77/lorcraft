@@ -189,6 +189,10 @@ feel like a phone game to them, and finding recipes by trying shapes is part of 
 - **Light in mines and caves:** a torch about every 12 blocks in mines (before: 35), and since Dec 26 (the owner's choice D) two things from real caves:
   **glow moss**, soft green on floors and walls, with golden glowing tips on stalks on floors (the owner liked the worms, not the flat yellow blobs of the first version), and **glow-worms**, blue-green with hanging threads, on ceilings (like Waitomo in New Zealand), in
   patches in caves and mines. It can be dug by hand and put on any wall as a lamp.
+- **Light in the hand** (the owner, 2026-12-30; Minecraft has nothing like it without mods): a torch, lantern, glow moss, glow-worms, amethyst crystal or a bucket of
+  lava lights up what is around you, from either hand, as strongly as when it stands there. It stops at walls, and others see it (the four nearest at once). Only for
+  show, drawn by the graphics card (`src/render/handLight.ts`): the server and the rules don't know it, and things lying on the ground don't shine. In the
+  designer the thing chosen in the bar shines.
 - **Dug things pop out** and lie on the ground until you come within 2 blocks. What falls into lava is gone.
 - **Things you hold or drop** (2026-12-26): their picture cut out of a thin board, every pixel with edges (`src/render/itemMesh.ts`). Before, three flat
   copies one behind the other. Finer 32 × 32 pictures were an option for later; real 3D models were not chosen.
@@ -239,6 +243,14 @@ while you walk. Which points shine is in the alpha of the picture on the graphic
 ingots and armour don't have it.
 **Colours** (the owner, 2026-12-29): silver is the brightest and whitest, so that nobody takes it for iron; nickel is a warm silver as a block and an ingot, and olive only in
 the rock, where it would look like iron ore.
+
+## Breaking blocks (the owner, 2026-12-30)
+
+- Cracks begin in the middle of each side and grow to its edges, point by point (16 x 16, like the textures). Our own drawing: `crackPixels` in
+  `src/render/chips.ts`, the same on every block. They lie on the shape that is seen (stairs, fences), not on a full cube.
+- While digging, small pieces in the block's own colours drop off the side being dug; when it breaks, 28 fly off (10 for small things like torches). They
+  fall, stop on blocks and shrink away. Never more than 260 at once, none beyond 28 blocks, so phones keep up.
+- Others see the pieces of a broken block, not the cracks before (that would need messages all the time). Pieces are only for show: nothing is sent or saved.
 
 ## Where players start (the owner, 2026-12-27)
 

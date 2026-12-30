@@ -22,10 +22,11 @@ import { TradeWindow } from './ui/tradeWindow.ts';
 import { Hud } from './ui/hud.ts';
 import type { Label } from './ui/labels.ts';
 import { play, type Sound } from './ui/sound.ts';
+import { glowOf } from './render/handLight.ts';
 import { defOf, idOf, isCrop } from './world/blocks.ts';
 import { breakEdits, bucketEdits, BUCKETS, bucketSees, hoeEdits, placeEdits, placeSees, useEdits } from './world/placement.ts';
 import type { Hit } from './world/raycast.ts';
-import { boxesOf } from './world/shapes.ts';
+import { boxesOf, drawnBoxes } from './world/shapes.ts';
 import type { Edit } from './world/world.ts';
 
 type Ray = readonly number[];
@@ -66,7 +67,7 @@ export class Life {
   private readonly mobs = new Map<number, Mob>(); private readonly things = new Map<number, Lying & { n: number; from: number; born: number; /** Water moves it: where from, and since when. */ was?: number[]; when: number }>(); /** Sand in the air; down: it lies there already, and is drawn until the new faces are ready. */ private readonly grains = new Map<number, Grain & { since: number; /** Where it is drawn now. */ now: number; down: number; /** Where it lies. */ end: number }>(); private caught: (Lying & { when: number })[] = []; private readonly fires = new Map<string, Fired>(); /** The open furnace. */ private openAt = '';
   private wasOpen = false; private askedUp = 0; private askedLife = 0; private named = false;
   // digging, building, eating
-  private at = ''; private done = 0; private knock = 0; private rest = 0; private swing = 1; private eating = 0; private wait = 0; private told = 0;
+  private at = ''; private done = 0; private knock = 0; /** Until the next piece flies off. */ private scratched = 0; private rest = 0; private swing = 1; private eating = 0; private wait = 0; private told = 0;
   private peak = -Infinity; private aim: Aim = { hit: null, mob: 0, man: 0, who: null };
   // fighting
   private readonly arrows = new Map<number, Shot>(); private readonly hurtAt = new Map<number, number>(); /** Drawing the bow, loading the crossbow or raising the spear: seconds, with what, and the way it pointed last. */ private pull = 0; private pulls = ''; /** Seconds of running with a spear, and how far it is lowered for the running stab. */ private ran = 0; private lowered = 0; /** The finger that loaded the crossbow is still there. */ private stays = false; /** The bow is up to aim, and the kick of the last shot, both 0 to 1. */ private raisedBow = 0; private kick = 0; private way: Ray = [0, 0, -1];
@@ -90,6 +91,8 @@ export class Life {
     for (const [name, text] of start.said) this.hud.say(name, text, name ? shirtOf(name) : '');
     this.hud.health(this.me, g.net!.world.name, this.grave); g.touch.mining = true; g.controls.runKey = 'KeyR';
   }
+  /** How strongly the things in your two hands shine. */
+  get shines(): number { return this.me.dead || this.me.asleep ? 0 : Math.max(glowOf(this.held?.[0]), glowOf(this.bag.s[OFF]?.[0])); }
   get held(): Slot { return this.bag.s[this.g.slot]; }
   get clock(): number { return this.clockAt + (performance.now() - this.clockWhen) / 1000; }
   private get online(): boolean { return this.g.net!.connected; }
@@ -175,7 +178,7 @@ export class Life {
   others(e: number[]): void {
     if (e.length > 12) return; const w = this.g.world;
     for (let i = 0; i < e.length; i += 4) if (e[i + 3] === 0) for (const q of this.grains.values()) if (q.x === e[i] && q.y === e[i + 1] && q.z === e[i + 2] && !q.down) return;              // begins to fall: it is heard when it lands
-    for (let i = 0; i < e.length; i += 4) if (w.ready(e[i], e[i + 2])) { const was = w.get(e[i], e[i + 1], e[i + 2]); if (defOf(was).kind === 'liquid' || defOf(e[i + 3]).kind === 'liquid') continue; if (idOf(was) !== idOf(e[i + 3])) { this.sound(e[i + 3] ? 'put' : 'dig', e[i], e[i + 1], e[i + 2]); return; } } }
+    for (let i = 0; i < e.length; i += 4) if (w.ready(e[i], e[i + 2])) { const was = w.get(e[i], e[i + 1], e[i + 2]); if (defOf(was).kind === 'liquid' || defOf(e[i + 3]).kind === 'liquid') continue; if (idOf(was) !== idOf(e[i + 3])) { if (!e[i + 3]) this.g.chips.burst(e[i], e[i + 1], e[i + 2], was, this.g.eyeAt); this.sound(e[i + 3] ? 'put' : 'dig', e[i], e[i + 1], e[i + 2]); return; } } }
 
   // ---------- the bag ----------
   redraw(): void { this.window.show(this.g.ui.screen === 'bag'); if (this.g.ui.screen === 'trade') this.stall.show(); this.g.ui.slots(this.bag.s.slice(0, 9), this.g.slot, this.named, this.bag.s[OFF]); this.named = false;
@@ -266,11 +269,16 @@ export class Life {
     }
     const h = a.hit; if (!h) { if (first) this.wave(); this.at = ''; return null; }
     if (this.rest > 0) return null;
-    const held = this.held, k = `${h.x},${h.y},${h.z},${idOf(h.cell)},${held?.[0]}`; if (k !== this.at) { this.at = k; this.done = 0; this.knock = 0; }
+    const held = this.held, k = `${h.x},${h.y},${h.z},${idOf(h.cell)},${held?.[0]}`; if (k !== this.at) { this.at = k; this.done = 0; this.knock = 0; this.scratched = .05; }
     const e = breakEdits(this.g.world, h); if (!e.length) { this.at = ''; if (first) this.wave(); return null; }
     if (!gives(h.cell, held) && this.done === 0 && defOf(h.cell).kind !== 'liquid') this.note(`${defOf(h.cell).label}: you need a better tool to get something out of it`);
     const time = digTime(h.cell, held); this.wave(); this.done += time ? dt / time : 1; this.knock -= dt;
-    if (this.done < 1) { if (this.knock <= 0) { this.knock = 0.26; this.sound('tap'); } return this.done; }
+    if (this.done < 1) {
+      if (this.knock <= 0) { this.knock = 0.26; this.sound('tap'); }
+      for (this.scratched -= dt; this.scratched <= 0; this.scratched += .075) this.g.chips.scratch(h.x, h.y, h.z, h.cell, [h.nx, h.ny, h.nz]);
+      return this.done;
+    }
+    this.g.shatter(e);
     this.act('dig', h, e); this.sound(defOf(h.cell).name.includes('glass') ? 'break' : 'dig'); this.at = ''; this.done = 0; this.rest = time ? 0.08 : 0.2; return null;
   }
   /** Right button or a tap. first: just pressed, not held on. finger: a tap, which also eats at once. */
@@ -483,7 +491,7 @@ export class Life {
       const [yaw, pitch] = arrowWay(q.f, s); arrows.push({ x: at[0], y: at[1], z: at[2], yaw, pitch, spear: q.item?.replace('_spear', ''), light: g.lightAt(at[0], at[1] + .2, at[2]) });
     }
     p.guarding = this.guard; this.raised = Math.max(0, Math.min(1, this.raised + (this.guard ? dt / RAISE : -dt / .12))); this.show(now); const T = g.touch, low = now < this.downUntil; T.shield.classList.toggle('low', low); g.ui.off.classList.toggle('low', low); let crack: Extras['crack'] = null;
-    if (a && done !== null) { const b = boxesOf(a.cell, (x, y, z) => g.world.get(a.x + x, a.y + y, a.z + z)), o = [a.x, a.y, a.z]; if (b.length) crack = { lo: o.map((v, i) => v + Math.min(...b.map(q => q[i])) / 16), hi: o.map((v, i) => v + Math.max(...b.map(q => q[i + 3])) / 16), done }; }
+    if (a && done !== null) { const boxes = drawnBoxes(a.cell, (x, y, z) => g.world.get(a.x + x, a.y + y, a.z + z)); if (boxes.length) crack = { at: [a.x, a.y, a.z], boxes, done, light: defOf(a.cell).side.endsWith('glass') ? 0 : Math.max(...[[0, 1, 0], [1, 0, 0], [-1, 0, 0], [0, 0, 1], [0, 0, -1], [0, -1, 0]].map(([x, y, z]) => g.lightAt(a.x + x, a.y + y, a.z + z))) }; }
     this.ran = this.shoots === 'spear' && Math.hypot(p.vx, p.vz) > CHARGE.speed ? this.ran + dt : 0; this.lowered = Math.max(0, Math.min(1, this.lowered + (this.ran >= CHARGE.run ? dt : -dt) / .18));
     this.raisedBow = Math.max(0, Math.min(1, this.raisedBow + (this.pull ? dt / .22 : -dt / .3))); this.kick = Math.max(0, this.kick - dt / .22);
     const h = this.held, off = this.bag.s[OFF], mine = isShield(h);
