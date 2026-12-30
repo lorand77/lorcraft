@@ -496,8 +496,61 @@ function makeAll(): Map<string, Img> {
     T.set('flower_pot', each(blank(), (x, y) => shade(clay, (y === 10 ? 1.22 : y === 12 ? .7 : 1) * (x < 6 ? 1.08 : x > 9 ? .84 : 1) * p.between(.96, 1.04))));
     T.set('flower_pot_top', each(blank(), (x, y) => { const d = Math.max(Math.abs(x - 7.5), Math.abs(y - 7.5)); return d > 2.6 ? shade(clay, (d > 3.4 ? 1.18 : .8) * p.between(.96, 1.04)) : shade([92, 66, 46], p.between(.8, 1.15)); }));
   }
-  drawFields(T); drawItems(T);
+  drawRuins(T); drawFields(T); drawItems(T);
   return T;
+}
+
+// ---------- vaults, tombs and ruins ----------
+/** Pictures for tomb walls. r red, b blue, g green, k black, y gold, w white. */
+const PAINTINGS: Record<string, string[]> = {
+  sun: ['................', '.......yy.......', '...y..yyyy..y...', '.....yyrryy.....', '....yyrrrryy....', 'bb..yrrrrrry..bb', 'bbb.yrrrrrry.bbb', 'gbbbyyrrrryybbbg', '.ggbb.yrry.bbgg.', '...ggb.yy.bgg...', '.....g....g.....', '................'],
+  eye: ['................', '....kkkkkkk.....', '..kk.......kk...', '.k..kkkkkk...k..', '...kwwbbwwk.....', '..kwwbkkbwwkk...', '..kwwbkkbwwk.kk.', '...kwwbbwwk.....', '....kkkkkk......', '......k..k......', '.....kk...kkk...', '....k...........'],
+  bird: ['................', '......kk........', '....kkkrk.......', '...y..kkk.......', '......kk........', '......kwkkkk....', '......wwwwwbkk..', '......wwwwbbbkk.', '.......wwwbb....', '.......r..r.....', '.......r..r.....', '......rr.rr.....'],
+  boat: ['................', '.......r........', '.......kww......', '.......kwww.....', '.......kwwww....', '.......kwwww....', 'y......kwww....y', '.y.....k......y.', '.yyrrrrrrrrrryy.', '..yyyyyyyyyyyy..', '...yyyyyyyyyy...', 'bb.bb.bb.bb.bb.b'],
+};
+function drawRuins(T: Map<string, Img>): void {
+  /** The same stone, ground smooth: less grain, a lit edge and a dark one. */
+  const smooth = (name: string, from: Img, c: RGB): Img => { const r = new Rng(name); return each(blank(), (x, y) => shade(mix(get(from, x, y), c, .62), (x === 0 || y === 0 ? 1.12 : x === 15 || y === 15 ? .78 : 1) * r.between(.985, 1.015))); };
+  T.set('polished_granite', smooth('polished_granite', T.get('granite')!, [152, 118, 106])); T.set('polished_basalt', smooth('polished_basalt', T.get('basalt')!, [70, 70, 80])); T.set('polished_limestone', smooth('polished_limestone', T.get('limestone')!, [198, 190, 166]));
+  for (const [m, c] of [['stone', [134, 134, 136]], ['limestone', [194, 186, 162]], ['marble', [228, 226, 222]]] as [string, RGB][]) {
+    const from = T.get(m)!, r = new Rng(`${m} pillar`);
+    T.set(`${m}_pillar`, each(blank(), (x, y) => shade(mix(get(from, x, y), c, .5), (x === 0 || x === 15 ? .7 : [1.1, 1.02, .9, .68][(x + 3) & 3]) * r.between(.98, 1.02))));      // grooves from top to bottom
+    T.set(`${m}_pillar_top`, each(blank(), (x, y) => { const d = Math.max(Math.abs(x - 7.5), Math.abs(y - 7.5)); return shade(mix(get(from, x, y), c, .6), (d > 7 ? .8 : d > 6 ? 1.08 : d > 5 ? .74 : 1) * r.between(.98, 1.02)); }));
+  }
+  { const i = T.get('stone_bricks')!.slice(), r = new Rng('mossy bricks'); for (let k = 0; k < 8; k++) { let x = r.int(16), y = r.int(2) * 8 + 4 + r.int(5); for (let m = 0; m < 9; m++) { put(i, x, y, shade([92, 126, 58], r.between(.78, 1.08))); x += r.int(3) - 1; y += r.int(3) - 1; } } T.set('mossy_stone_bricks', i); }
+  { // chest: dark boards with two iron bands, which run over the lid from front to back
+    const c: RGB = [134, 86, 48], iron: RGB = [86, 90, 100], r = new Rng('chest'), band = (x: number): boolean => x === 3 || x === 4 || x === 11 || x === 12;
+    const iron2 = (x: number, y: number): RGB => (x === 3 || x === 11) && y % 5 === 2 ? [168, 172, 182] : shade(iron, x === 3 || x === 11 ? 1.18 : .82);
+    T.set('chest_top', each(blank(), (x, y) => band(x) ? iron2(x, y) : shade(c, (y % 4 === 3 ? .72 : 1.08) * r.between(.95, 1.05))));
+    T.set('chest_front', each(blank(), (x, y) => band(x) ? iron2(x, y) : y === 7 ? shade(c, .5) : shade(c, (y === 15 || y === 11 ? .7 : y < 7 ? 1.1 : 1) * r.between(.95, 1.05))));
+    T.set('chest_side', each(blank(), (x, y) => y === 7 ? shade(c, .5) : x === 1 || x === 14 ? shade(iron, .95) : shade(c, (y === 15 || y === 11 ? .7 : y < 7 ? 1.1 : 1) * r.between(.95, 1.05))));
+  }
+  { // cobweb: threads from the middle, and rings that sag between them
+    const i = blank(), r = new Rng('web'), dot = (x: number, y: number): void => { if (x >= 0 && y >= 0 && x < 16 && y < 16) put(i, x, y, shade([222, 225, 230], r.between(.86, 1.04))); };
+    const ends = [[0, 0], [9, 0], [15, 0], [15, 6], [15, 15], [6, 15], [0, 15], [0, 9]], at = (k: number, t: number): [number, number] => [7.5 + (ends[k & 7][0] - 7.5) * t, 7.5 + (ends[k & 7][1] - 7.5) * t];
+    for (let k = 0; k < 8; k++) for (let t = 0; t <= 1; t += .05) { const [x, y] = at(k, t); dot(Math.round(x), Math.round(y)); }
+    for (const t of [.42, .8]) for (let k = 0; k < 8; k++) { const [ax, ay] = at(k, t), [bx, by] = at(k + 1, t); for (let q = 0; q <= 1; q += .08) { const sag = 1 - 1.1 * q * (1 - q); dot(Math.round(7.5 + (ax + (bx - ax) * q - 7.5) * sag), Math.round(7.5 + (ay + (by - ay) * q - 7.5) * sag)); } }
+    T.set('cobweb', i);
+  }
+  const ink: Record<string, RGB> = { r: [168, 60, 46], b: [44, 104, 146], g: [72, 128, 90], k: [52, 42, 38], y: [222, 164, 50], w: [244, 238, 220] }, wall: RGB = [218, 200, 158];
+  for (const n of [...Object.keys(PAINTINGS), 'border']) {                      // stripes above and below run on into the next wall
+    const r = new Rng(`painted ${n}`), rows = PAINTINGS[n];
+    T.set(`painted_wall_${n}`, each(blank(), (x, y) => {
+      const k = y < 2 || y > 13 ? (y === 0 || y === 15 ? 'r' : 'b') : rows ? rows[y - 2][x] : y === 2 || y === 13 ? 'y' : Math.abs((x & 7) - 3.5) < (y - 2) / 2.6 ? ((x >> 3) & 1 ? 'b' : 'r') : y < 6 && Math.abs(((x + 4) & 7) - 3.5) < 1 ? 'g' : '.';
+      return shade(ink[k] ?? wall, r.between(.93, 1.05) * (r.next() < .05 ? .86 : 1));                  // a little worn
+    }));
+  }
+  { // sarcophagus: a painted figure on a slab of stone (head at the top of the picture, as for a bed)
+    const stone = T.get('polished_limestone')!, r = new Rng('sarcophagus'), gold = ink.y, blue = ink.b, rim = (x: number, y: number, end: number): RGB => x === 1 || x === 14 || y === end ? shade(gold, .9) : get(stone, 3 + x % 9, 3 + y % 9);
+    T.set('sarcophagus_head', each(blank(), (x, y) => {
+      if (x < 4 || x > 11 || y < 2) return rim(x, y, 1);
+      if (y < 9 && x > 5 && x < 10 && y > 3) return y === 6 && (x === 6 || x === 9) ? ink.k : y === 8 && (x === 7 || x === 8) ? shade(ink.r, .9) : shade([206, 150, 96], y === 4 ? .85 : r.between(.97, 1.04));
+      if (y < 10) return shade(y & 1 ? blue : gold, r.between(.94, 1.06)); if (y < 12) return shade(y === 10 ? ink.r : ink.g, r.between(.94, 1.06));
+      return Math.abs(Math.abs(x - 7.5) - (y - 11)) < .9 ? shade([206, 150, 96], .95) : shade(gold, r.between(.92, 1.06));      // crossed arms
+    }));
+    T.set('sarcophagus_foot', each(blank(), (x, y) => x < 4 || x > 11 || y > 12 ? rim(x, y, 14) : x === 4 || x === 11 ? shade(blue, .9) : y > 10 ? shade([206, 150, 96], x === 7 ? .7 : 1) : x > 6 && x < 9 ? (y % 3 === 2 ? ink.r : y % 3 ? blue : ink.w) : shade(gold, (y & 3) === 3 ? .74 : r.between(.94, 1.06))));
+    T.set('sarcophagus_side', each(blank(), (x, y) => y < 2 ? shade(gold, 1) : y < 5 ? shade(get(stone, x, y + 3), y === 2 ? 1.08 : .92) : y === 5 || y === 14 ? shade(gold, .85) : y > 14 ? get(stone, x, 9) : shade(ink[['b', 'w', 'r', 'w', 'g', 'w', 'r', 'w'][x >> 1 & 7]], (x & 1 ? .8 : 1) * r.between(.93, 1.05))));
+  }
 }
 
 // ---------- farming ----------

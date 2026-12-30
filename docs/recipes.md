@@ -75,6 +75,48 @@ M M
 M M
 ```
 
+**Polished granite** (4): M = granite
+
+```
+M M
+M M
+```
+
+**Polished basalt** (4): M = basalt
+
+```
+M M
+M M
+```
+
+**Polished limestone** (4): M = limestone
+
+```
+M M
+M M
+```
+
+**Stone pillar** (2): M = stone
+
+```
+M
+M
+```
+
+**Limestone pillar** (2): M = limestone
+
+```
+M
+M
+```
+
+**Marble pillar** (2): M = marble
+
+```
+M
+M
+```
+
 **White carpet** (3): C = white cloth
 
 ```
@@ -345,6 +387,14 @@ P . P
 P P P
 ```
 
+**Chest**: P = any planks, I = iron ingot, C = copper ingot
+
+```
+P I P
+P C P
+P P P
+```
+
 **Barrel**: P = any planks, S = any wooden slab
 
 ```
@@ -430,6 +480,13 @@ M M M
 ```
 
 **Stone brick wall** (6): M = stone bricks
+
+```
+M M M
+M M M
+```
+
+**Mossy stone brick wall** (6): M = mossy stone bricks
 
 ```
 M M M
@@ -1240,6 +1297,77 @@ M M M
 M M M
 ```
 
+**Polished granite stairs** (4): M = polished granite
+
+```
+M . .
+M M .
+M M M
+```
+
+**Polished granite slab** (6): M = polished granite
+
+```
+M M M
+```
+
+**Polished basalt stairs** (4): M = polished basalt
+
+```
+M . .
+M M .
+M M M
+```
+
+**Polished basalt slab** (6): M = polished basalt
+
+```
+M M M
+```
+
+**Polished limestone stairs** (4): M = polished limestone
+
+```
+M . .
+M M .
+M M M
+```
+
+**Polished limestone slab** (6): M = polished limestone
+
+```
+M M M
+```
+
+**Mossy stone bricks stairs** (4): M = mossy stone bricks
+
+```
+M . .
+M M .
+M M M
+```
+
+**Mossy stone bricks slab** (6): M = mossy stone bricks
+
+```
+M M M
+```
+
+**Cobweb** (4): W = white cloth
+
+```
+W . W
+. W .
+W . W
+```
+
+**Sarcophagus**: S = polished limestone slab, G = gold ingot, L = polished limestone
+
+```
+S G S
+L L L
+```
+
 **White glass** (8): G = glass, C = white cloth
 
 ```
@@ -1445,9 +1573,15 @@ Up to 4 things also in the bag.
 - **Diamond** (9): diamond block
 - **Wheat** (9): hay bale
 - **Mossy cobblestone**: cobblestone + tall grass
+- **Mossy stone bricks**: stone bricks + tall grass
 - **White plaster** (2): limestone + sand
 - **Ochre plaster**: white plaster + buttercup
 - **Path** (2): dirt + gravel
+- **Painted wall, sun**: polished limestone + buttercup
+- **Painted wall, eye**: polished limestone + cornflower
+- **Painted wall, bird**: polished limestone + poppy
+- **Painted wall, boat**: polished limestone + poppy + buttercup
+- **Painted wall, border**: polished limestone + poppy + cornflower
 - **Red cloth**: white cloth + poppy
 - **Yellow cloth**: white cloth + buttercup
 - **Blue cloth**: white cloth + cornflower

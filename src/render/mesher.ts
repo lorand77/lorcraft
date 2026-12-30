@@ -41,6 +41,8 @@ const STEP = [1, -1, P * P, -P * P, P, -P];
 
 const LAYER = BLOCKS.map(b => b.name === 'air' ? [0, 0, 0] : [layerOf(b.top), layerOf(b.side), layerOf(b.bottom)]);
 const FIRE = layerOf('furnace_front'), FIRE_LIT = layerOf('furnace_lit'), CURVE = layerOf('rail_curve');
+const COFFIN_FOOT = layerOf('sarcophagus_foot');
+const WEB = [[0, 0, 16, 16], [16, 16, 0, 0], [0, 16, 16, 0], [16, 0, 0, 16]];
 const BED_FOOT = layerOf('bed_foot'), BED_END = layerOf('bed_end');
 const PARTS = BLOCKS.map(b => b.parts?.map(t => t ? layerOf(t) : -1)), SIGN_LAYERS = SIGNS.map(s => layerOf(`sign_${s}`)), SIGN_WOOD = layerOf('oak_planks');
 const GLOWS = BLOCKS.map(b => b.name === 'lava' || b.name === 'torch' || b.name === 'lantern' || b.name === 'amethyst_crystal' || b.kind === 'moss' ? 1 : 0);
@@ -114,12 +116,12 @@ export function meshPadded(cells: Uint16Array, light: Uint8Array, sx: number, sy
     const cell = pad[here];
     if (cell === 0) continue;
     if (OPAQUE[cell] && OPAQUE[pad[here + 1]] && OPAQUE[pad[here - 1]] && OPAQUE[pad[here + P]] && OPAQUE[pad[here - P]] && OPAQUE[pad[here + P * P]] && OPAQUE[pad[here - P * P]]) continue;
-    if (defOf(cell).kind === 'plant' || idOf(cell) === WORMS || (idOf(cell) === MOSS && !(cell >> 10 & 7))) {         // two crossing pictures, seen from both sides
+    if (defOf(cell).kind === 'plant' || defOf(cell).kind === 'web' || idOf(cell) === WORMS || (idOf(cell) === MOSS && !(cell >> 10 & 7))) {         // two crossing pictures, seen from both sides
       const l = lit[here], crop = isCrop(cell), b = (crop ? AGES.get(idOf(cell))![cell >> 10 & 7] : LAYER[idOf(cell)][idOf(cell) === REEDS && idOf(pad[here + P * P]) !== REEDS ? 0 : 1]) | GLOWS[idOf(cell)] << 20 | (l >> 4) << 22 | (l & 15) << 27;
       if (l >> 4) dark = false;
-      for (const [x0, z0, x1, z1] of crop ? ROWS : CROSS) for (const [q, r, u, v] of [[x0, z0, 0, 16], [x1, z1, 16, 16], [x1, z1, 16, 0], [x0, z0, 0, 0]])
+      for (const [x0, z0, x1, z1] of crop ? ROWS : defOf(cell).kind === 'web' ? WEB : CROSS) for (const [q, r, u, v] of [[x0, z0, 0, 16], [x1, z1, 16, 16], [x1, z1, 16, 0], [x0, z0, 0, 0]])
         solid.push((x * 16 + q | (y * 16 + 16 - v) << 9 | (z * 16 + r) << 18 | 2 << 27 | 3 << 30) >>> 0, (b | u << 10 | v << 15) >>> 0);
-      if (defOf(cell).kind === 'plant') continue;                       // worms and moss also lie flat: only threads and stalks stand out like this
+      if (defOf(cell).kind === 'plant' || defOf(cell).kind === 'web') continue;                       // worms and moss also lie flat: only threads and stalks stand out like this
     }
     const id = idOf(cell), def = defOf(cell), out = IS_BLEND[id] ? blend : solid, layers = LAYER[id];
     if (def.kind === 'pot' && cell >> 10) {
@@ -169,6 +171,8 @@ export function meshPadded(cells: Uint16Array, light: Uint8Array, sx: number, sy
         if (d === 2) { layer = head ? layers[0] : BED_FOOT; spin = f; }
         else if (d !== 3 && d === [4, 1, 5, 0][f] && !head) layer = BED_END;
       }
+      if (def.kind === 'sarcophagus' && d === 2) { layer = cell >> 12 & 1 ? layers[0] : COFFIN_FOOT; spin = cell >> 10 & 3; }
+      if (def.kind === 'chest' && part < 0) { const f = cell >> 10 & 1; if (d === 2) spin = f; else if (axis === (f ? 2 : 0)) layer = layers[2]; }      // the bands run over it from front to back
       if (def.kind === 'furnace' && d === [5, 0, 4, 1][cell >> 10 & 3]) { layer = cell >> 12 & 1 ? FIRE_LIT : FIRE; shine = cell >> 12 & 1; }
       if (def.kind === 'rail') { const s = cell >> 10 & 7; if (s > 1) { layer = CURVE; spin = s - 2; } else spin = s; }
       if (logAxis) {                                                    // lying logs: rings at the ends, bark along the trunk

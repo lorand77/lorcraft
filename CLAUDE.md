@@ -35,7 +35,7 @@ A browser block-building game for three friends: TypeScript + Vite and our own W
 - Block ids follow the list in `src/world/blocks.ts`. Once a real world is stored, only add at the end.
 - `boxesOf` in `src/world/shapes.ts` is for walking and aiming, `drawnBoxes` is what is seen (finer for chain and pot). Coloured glass is drawn in the see-through pass, with water.
 - Shiny blocks are made with `polished` or `ore` in `src/render/textures.ts`; in a shader never ask for `dFdx`/`fwidth` inside an `if`.
-- What stores like a crate goes into `holds` in `server/survival.ts` (crate, barrel).
+- What stores like a crate goes into `holds` in `server/survival.ts` (crate, barrel, chest).
 - Textures are drawn by `src/render/textures.ts` (style E). No image from Minecraft, ever. Two piles, one for blocks and one for
   things in the hand and bag, of at most 256 each: phones promise no more (a test counts).
 - A new kind of wood goes into `WOOD_IDS` in `src/world/blocks.ts`: recipes, fuel, saplings and falling leaves follow it.

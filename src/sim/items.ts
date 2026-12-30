@@ -82,6 +82,7 @@ const HARD: Hard[] = BLOCKS.map(b => {
   if (n.endsWith('_leaves') || n === 'thatch' || n === 'ivy') return h(0.25, 'axe');
   if (n.endsWith('glass') || n.endsWith('glass_pane')) return h(0.3);
   if (b.kind === 'carpet') return h(0.15);
+  if (b.kind === 'web') return h(2, 'sword');
   if (b.kind === 'chain') return h(2, 'pickaxe', 0);
   if (n === 'hay_bale') return h(0.5, 'hoe');
   if (n.endsWith('_cloth') || n === 'bed') return h(0.6);
@@ -90,13 +91,13 @@ const HARD: Hard[] = BLOCKS.map(b => {
   if (n === 'bell') return h(2, 'pickaxe', 0);
   if (n === 'rail') return h(0.4, 'pickaxe');
   if (n === 'ice') return h(0.5, 'pickaxe');
-  if (b.group === 'Wood' || n === 'sign' || n === 'crate' || n === 'barrel' || n === 'bookshelf' || n === 'workbench') return h(1.4, 'axe');
+  if (b.group === 'Wood' || n === 'sign' || n === 'crate' || n === 'barrel' || n === 'chest' || n === 'bookshelf' || n === 'workbench') return h(1.4, 'axe');
   if (n === 'obsidian') return h(25, 'pickaxe', 3);
   if (/^(gold|emerald|diamond|aluminium)_ore$/.test(n)) return h(2.6, 'pickaxe', 3);
   if (/^(iron|copper|silver|nickel)_ore$/.test(n)) return h(2.4, 'pickaxe', 1);
   if (/_block$/.test(n)) return h(3.5, 'pickaxe', n === 'coal_block' ? 0 : 1);
   if (n === 'iron_bars') return h(3, 'pickaxe', 0);
-  if (n === 'meteorite' || n === 'basalt') return h(2.4, 'pickaxe', 0);
+  if (n === 'meteorite' || /basalt/.test(n)) return h(2.4, 'pickaxe', 0);
   if (n.startsWith('plaster')) return h(0.8, 'pickaxe');
   return h(1.5, 'pickaxe', 0);                                              // stone and everything made of it
 });
@@ -114,7 +115,7 @@ export function dropsOf(cell: number, held: Slot, chance: () => number): Stack[]
   const d = defOf(cell), n = d.name;
   if (!gives(cell, held)) return [];
   if (d.kind === 'door' && prop(cell, 'part')) return [];                    // the lower half gives the door
-  if (d.kind === 'bed' && prop(cell, 'part')) return [];
+  if ((d.kind === 'bed' || d.kind === 'sarcophagus') && prop(cell, 'part')) return [];
   if (n.endsWith('_leaves')) { const q = chance(); return q < (n === 'oak_leaves' ? 0.07 : 0) ? [['apple', 1]] : q < 0.15 ? [['stick', 1]] : q < 0.23 ? [[n.replace('leaves', 'sapling'), 1]] : q < 0.4 ? [[n, 1]] : []; }
   if (n === 'stone') return [['cobblestone', 1]];
   if (n === 'grass' || isFarmland(cell)) return [['dirt', 1]];

@@ -39,7 +39,7 @@ export const REACH = 5;
 const ARM = 4.2, EAT = 1.1, SWING = 0.28;
 /** Blocks that do something when you use them; the server knows what. */
 const ease = (x: number): number => x * x * (3 - 2 * x);
-const USABLE = new Set(['crate', 'barrel', 'workbench', 'furnace', 'bed', 'berry_bush', 'grave']);
+const USABLE = new Set(['crate', 'barrel', 'chest', 'workbench', 'furnace', 'bed', 'berry_bush', 'grave']);
 const WAYS = ['north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west'];
 /** So long (ms) villagers talk about what happened. */
 const NEWS = 900_000;
@@ -119,7 +119,7 @@ export class Life {
       this.wasOpen = false; if (this.g.ui.screen === 'bag' || this.g.ui.screen === 'trade') this.g.back();                      // the server has closed it too
       this.health(); this.redraw();
     } else if (m.t === 'bag') { if (m.n !== this.n) return; this.bag.s = m.s; this.bag.crate = m.crate; this.redraw(); }
-    else if (m.t === 'open') { if (m.what === 'none') { if (this.g.ui.screen === 'bag') this.g.back(); return; } this.bag.wide = m.what === 'bench'; this.openAt = m.at ?? ''; this.openBag(); }
+    else if (m.t === 'open') { if (m.what === 'none') { if (this.g.ui.screen === 'bag') this.g.back(); return; } this.bag.wide = m.what === 'bench'; this.openAt = m.at ?? ''; this.window.called = m.name ?? 'Crate'; this.openBag(); }
     else if (m.t === 'me') {
       const was = this.me; this.me = m.me; this.health();
       if (m.hurt && !m.me.dead) { this.hud.hurt(); this.sound('hurt'); } if (m.me.dead && !was.dead) this.sound('death');
@@ -400,7 +400,7 @@ export class Life {
   }
   /** After every step of the body: how deep did you fall? */
   stepped(): void {
-    const p = this.g.player; if (p.inWater || p.onLadder || this.me.dead) { this.peak = p.y; return; }
+    const p = this.g.player; if (p.inWater || p.onLadder || p.inWeb || this.me.dead) { this.peak = p.y; return; }
     if (p.onGround) { const h = this.peak - p.y; this.peak = p.y; if (h > 3.05 && this.online) this.g.net!.say({ t: 'fall', h: Math.round(h * 100) / 100 }); } else this.peak = Math.max(this.peak, p.y);
   }
   landed(): void { this.peak = -Infinity; }

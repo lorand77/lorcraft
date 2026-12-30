@@ -33,6 +33,8 @@ export class BagWindow {
   readonly root: HTMLElement;
   private readonly places: [i: number, b: HTMLElement][] = []; private readonly result = el('button', { className: 'place result', title: '' });
   private readonly craft = el('div', { className: 'craft' }); private readonly grid = el('div', { className: 'places' }); private readonly crate = el('div', { className: 'places nine' });
+  /** What the open crate is called. */
+  called = 'Crate';
   private readonly title = el('h2'); private readonly hand = el('div', { id: 'inhand', hidden: true }); private readonly tip = el('div', { className: 'tip' }); private readonly toss = el('button', { textContent: 'Throw away' });
   /** What you wear. */ private readonly suit = el('div', { className: 'suit' }); private readonly stops = el('span');
   // the furnace
@@ -117,7 +119,7 @@ export class BagWindow {
   show(open: boolean): void {
     if (!open) { clearTimeout(this.timer); this.drag = null; this.hand.hidden = true; return; }
     const b = this.shown, carry = this.drag?.what === 'carry' && this.drag.over.length > 1 ? b.get(this.drag.from) : null, h = b.s[HAND], size = this.phone() ? 32 : 40; this.hand.hidden = carry ? false : !h || this.phone();
-    const oven = b.oven; this.title.textContent = oven ? 'Furnace' : b.crate ? 'Crate' : b.wide ? 'Workbench' : 'Bag'; this.craft.hidden = !!b.crate; this.crate.hidden = !b.crate || oven; this.oven.hidden = !oven; this.grid.classList.toggle('two', !b.wide);
+    const oven = b.oven; this.title.textContent = oven ? 'Furnace' : b.crate ? this.called : b.wide ? 'Workbench' : 'Bag'; this.craft.hidden = !!b.crate; this.crate.hidden = !b.crate || oven; this.oven.hidden = !oven; this.grid.classList.toggle('two', !b.wide);
     for (const [i, e] of this.places) { if (i < CRATE || b.crate) showSlot(e, b.get(i), size); }
     this.suit.hidden = !!b.crate; const worn = wornOf(b), part = Math.round(stops(worn) * 100); this.stops.textContent = part ? `Armour: stops ${part} %` : 'Armour: none';
     for (const [i, e] of this.places) if (i >= WORN && i <= OFF) { e.classList.toggle('full', !!b.s[i]); if (!b.s[i]) e.title = i === OFF ? 'Second hand: shield, torches, food...' : `Here goes: ${PIECES[i - WORN].label}`; }

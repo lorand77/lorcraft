@@ -27,6 +27,7 @@ shape(['stick', 4], ['P', 'P'], { P: '#planks' });
 shape(['workbench', 1], ['PP', 'PP'], { P: '#planks' });
 shape(['furnace', 1], ['CCC', 'C C', 'CCC'], { C: 'cobblestone' });
 shape(['crate', 1], ['PPP', 'P P', 'PPP'], { P: '#planks' });
+shape(['chest', 1], ['PIP', 'PCP', 'PPP'], { P: '#planks', I: 'iron_ingot', C: 'copper_ingot' });
 shape(['barrel', 1], ['PSP', 'P P', 'PSP'], { P: '#planks', S: '#slabs' });
 shape(['torch', 4], ['o', '/'], { o: 'coal', '/': 'stick' });
 shape(['ladder', 3], ['/ /', '///', '/ /'], { '/': 'stick' });
@@ -38,7 +39,7 @@ shape(['bell', 1], [' / ', 'CCC', 'C C'], { C: 'copper_ingot', '/': 'stick' });
 shape(['lantern', 2], [' C ', 'GTG', ' C '], { C: 'copper_ingot', G: 'glass_pane', T: 'torch' });
 shape(['chain', 4], ['I', 'I'], { I: 'iron_ingot' }); shape(['flower_pot', 1], ['B B', ' B '], { B: 'bricks' });
 shape(['sign', 3], ['PPP', 'PPP', ' / '], { P: '#planks', '/': 'stick' });
-for (const m of ['cobblestone', 'stone_bricks']) shape([`${m}_wall`, 6], ['MMM', 'MMM'], { M: m });
+for (const m of ['cobblestone', 'stone_bricks', 'mossy_stone_bricks']) shape([`${m}_wall`, 6], ['MMM', 'MMM'], { M: m });
 for (const t of TIERS) if (t.id !== 'tipped') {
   const key = { M: t.from, '/': 'stick' };
   shape([`${t.id}_pickaxe`, 1], ['MMM', ' / ', ' / '], key); shape([`${t.id}_axe`, 1], ['MM', 'M/', ' /'], key);
@@ -58,12 +59,18 @@ shape(['bread', 1], ['WWW'], { W: 'wheat' }); shape(['hay_bale', 1], ['WWW', 'WW
 // building
 const four = (out: Stack, from: string): void => shape(out, ['MM', 'MM'], { M: from });
 four(['stone_bricks', 4], 'stone'); four(['sandstone', 1], 'sand'); four(['sandstone_bricks', 4], 'sandstone'); four(['roof_tiles', 4], 'bricks'); four(['thatch', 1], 'tall_grass'); four(['thatch', 2], 'reeds');
-mix(['mossy_cobblestone', 1], 'cobblestone', 'tall_grass'); mix(['plaster', 2], 'limestone', 'sand'); mix(['plaster_ochre', 1], 'plaster', 'yellow_flower'); mix(['path', 2], 'dirt', 'gravel');
+mix(['mossy_cobblestone', 1], 'cobblestone', 'tall_grass'); mix(['mossy_stone_bricks', 1], 'stone_bricks', 'tall_grass'); mix(['plaster', 2], 'limestone', 'sand'); mix(['plaster_ochre', 1], 'plaster', 'yellow_flower'); mix(['path', 2], 'dirt', 'gravel');
 shape(['glass_pane', 16], ['GGG', 'GGG'], { G: 'glass' }); shape(['iron_bars', 16], ['III', 'III'], { I: 'iron_ingot' });
 for (const b of BLOCKS) if (b.kind === 'stairs' || b.kind === 'slab') {
   const short = b.name.replace(/_(stairs|slab)$/, ''), from = BLOCKS.some(q => q.name === `${short}_planks`) ? `${short}_planks` : short;
   if (b.kind === 'stairs') shape([b.name, 4], ['M  ', 'MM ', 'MMM'], { M: from }); else shape([b.name, 6], ['MMM'], { M: from });
 }
+// for vaults, tombs and ruins
+for (const m of ['granite', 'basalt', 'limestone']) four([`polished_${m}`, 4], m);
+for (const m of ['stone', 'limestone', 'marble']) shape([`${m}_pillar`, 2], ['M', 'M'], { M: m });
+shape(['cobweb', 4], ['W W', ' W ', 'W W'], { W: 'white_cloth' });
+for (const [p, ...from] of [['sun', 'yellow_flower'], ['eye', 'blue_flower'], ['bird', 'red_flower'], ['boat', 'red_flower', 'yellow_flower'], ['border', 'red_flower', 'blue_flower']]) mix([`painted_wall_${p}`, 1], 'polished_limestone', ...from);
+shape(['sarcophagus', 1], ['SGS', 'LLL'], { S: 'polished_limestone_slab', G: 'gold_ingot', L: 'polished_limestone' });
 // colours
 const dye = (c: string, ...from: string[]): void => mix([`${c}_cloth`, 1], 'white_cloth', ...from);
 dye('red', 'red_flower'); dye('yellow', 'yellow_flower'); dye('blue', 'blue_flower'); dye('orange', 'red_flower', 'yellow_flower'); dye('green', 'blue_flower', 'yellow_flower');

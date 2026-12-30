@@ -6,7 +6,7 @@ import type { Mood } from '../sim/trade.ts';
 import type { DesignFile, Packed } from '../world/design.ts';
 
 /** Goes up when old browsers would no longer understand the server: they reload. */
-export const VERSION = 14;
+export const VERSION = 15;
 /** Most blocks one action may change (placing a big design). */
 export const MAX_EDIT = 20000;
 export const MAX_MESSAGE = 1 << 20;
@@ -73,7 +73,7 @@ export type ToBrowser =
   /** Your bag, after everything up to number n. */
   | { t: 'bag'; n: number; s: Slot[]; crate: Slot[] | null }
   /** at: which furnace, x,y,z. */
-  | { t: 'open'; what: 'crate' | 'bench' | 'furnace' | 'none'; at?: string }
+  | { t: 'open'; what: 'crate' | 'bench' | 'furnace' | 'none'; at?: string; /** What it is called: crate, barrel, chest. */ name?: string }
   | { t: 'me'; me: Health; hurt?: string }
   | { t: 'clock'; at: number }
   | { t: 'sleep'; n: number; of: number }

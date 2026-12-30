@@ -9,7 +9,7 @@ export const TUNE = {
   half: 0.3, tall: 1.8, eye: 1.62, sneakEye: 1.42,
   gravity: 32, jump: 9.2, walk: 4.3, sprint: 5.8, sneak: 1.5, guard: 1.5,
   fly: 11, flyFast: 24, step: 0.6,
-  swim: 2.4, climb: 2.6, drift: 1.3,
+  swim: 2.4, climb: 2.6, drift: 1.3, /** So much of your speed is left in a cobweb. */ web: 0.18,
   groundGrip: 16, airGrip: 5, flyGrip: 9,          // how fast the speed follows the keys
 };
 export interface Intent { forward: number; side: number; jump: boolean; down: boolean; sprint: boolean; yaw: number; /** Jump by itself against a block (phones). */ hop?: boolean }
@@ -20,7 +20,7 @@ export class Player {
   x = 0.5; y = 64; z = 0.5;                         // middle of the feet
   px = 0.5; py = 64; pz = 0.5;                      // one step earlier, for smooth drawing
   vx = 0; vy = 0; vz = 0;
-  onGround = false; flying = false; sneaking = false; /** Behind a shield: slower. */ guarding = false; inWater = false; eyesInWater = false; onLadder = false;
+  onGround = false; flying = false; sneaking = false; /** Behind a shield: slower. */ guarding = false; inWater = false; eyesInWater = false; onLadder = false; /** In a cobweb: hardly gets anywhere, and falls slowly. */ inWeb = false;
   /** Left-over height after walking up a step; the camera catches up smoothly. */
   lift = 0;
   private readonly solids: Solid[] = [];
@@ -82,11 +82,12 @@ export class Player {
     this.inWater = liquidAt(this.y + 0.4);
     this.eyesInWater = liquidAt(this.y + this.eyeHeight);
     this.onLadder = !this.flying && this.bodyTouches(c => defOf(c).kind === 'ladder', 0, 1);
+    this.inWeb = !this.flying && this.bodyTouches(c => defOf(c).kind === 'web', 0, 1.7);
     this.sneaking = i.down && !this.flying && !this.inWater;
 
     // Sideways speed the keys ask for.
     const n = Math.max(1, Math.hypot(i.forward, i.side)), f = i.forward / n, s = i.side / n;
-    const top = this.flying ? (i.sprint ? T.flyFast : T.fly) : this.sneaking ? T.sneak : this.guarding ? T.guard : (i.sprint && i.forward > 0 ? T.sprint : T.walk) * (this.inWater ? 0.55 : 1);
+    const top = this.flying ? (i.sprint ? T.flyFast : T.fly) : this.sneaking ? T.sneak : this.guarding ? T.guard : (i.sprint && i.forward > 0 ? T.sprint : T.walk) * (this.inWater ? 0.55 : 1) * (this.inWeb ? T.web : 1);
     const sin = Math.sin(i.yaw), cos = Math.cos(i.yaw), grip = this.flying ? T.flyGrip : this.onGround || this.inWater || this.onLadder ? T.groundGrip : T.airGrip;
     const k = 1 - Math.exp(-grip * DT);
     let pushX = 0, pushZ = 0;                                                    // running water and lava take you along
@@ -103,8 +104,8 @@ export class Player {
     else if (this.inWater) this.vy = i.jump ? Math.min(this.vy + 22 * DT, T.swim * 1.4) : Math.max(this.vy < -4 ? this.vy * 0.85 : this.vy - 9 * DT, -T.swim);
     else if (this.onLadder) this.vy = i.jump || i.forward > 0 ? T.climb : i.down ? 0 : Math.max(this.vy - T.gravity * DT, -3);
     else {
-      if (i.jump && this.onGround) this.vy = T.jump;
-      this.vy = Math.max(-60, this.vy - T.gravity * DT);
+      if (i.jump && this.onGround) this.vy = T.jump * (this.inWeb ? 0.4 : 1);
+      this.vy = Math.max(this.inWeb ? -1.2 : -60, this.vy - T.gravity * DT);
     }
 
     let dx = this.vx * DT, dz = this.vz * DT;

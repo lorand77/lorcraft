@@ -2,7 +2,7 @@
 // stairs face, whether a door is open, ...). Ids follow the order of the list below: only ever ADD AT THE END
 // once a real world is stored (milestone 3). Design files store names, not numbers, so they are always safe.
 
-export type Kind = 'cube' | 'log' | 'slab' | 'stairs' | 'fence' | 'gate' | 'door' | 'pane' | 'torch' | 'ladder' | 'liquid' | 'plant' | 'cactus' | 'bed' | 'furnace' | 'rail' | 'grave' | 'moss' | 'bell' | 'lantern' | 'sign' | 'trapdoor' | 'table' | 'chair' | 'wall' | 'lily' | 'carpet' | 'chain' | 'pot';
+export type Kind = 'cube' | 'log' | 'slab' | 'stairs' | 'fence' | 'gate' | 'door' | 'pane' | 'torch' | 'ladder' | 'liquid' | 'plant' | 'cactus' | 'bed' | 'furnace' | 'rail' | 'grave' | 'moss' | 'bell' | 'lantern' | 'sign' | 'trapdoor' | 'table' | 'chair' | 'wall' | 'lily' | 'carpet' | 'chain' | 'pot' | 'chest' | 'web' | 'sarcophagus';
 /** How a face's picture may be turned at random, so big surfaces show no grid. */
 export type Turn = 'all' | 'mirror' | 'none';
 export type Group = 'Nature' | 'Stone' | 'Wood' | 'Building' | 'Ores and metals' | 'Colours';
@@ -193,6 +193,21 @@ add('flower_pot', 'Flower pot', 'Building', 'pot', ['flower_pot_top', 'flower_po
 export const POTTED = ['none', 'red_flower', 'yellow_flower', 'blue_flower', 'white_flower', 'pink_flower', 'purple_flower', 'orange_flower', 'fern', 'dry_bush', 'brown_mushroom', 'red_mushroom',
   'oak_sapling', 'birch_sapling', 'spruce_sapling', 'maple_sapling'] as const;
 
+// ---------- 29 December: for vaults, tombs and ruins ----------
+for (const [m, M] of [['granite', 'Polished granite'], ['basalt', 'Polished basalt'], ['limestone', 'Polished limestone']]) {
+  add(`polished_${m}`, M, 'Stone', 'cube', `polished_${m}`); add(`polished_${m}_stairs`, `${M} stairs`, 'Stone', 'stairs', `polished_${m}`); add(`polished_${m}_slab`, `${M} slab`, 'Stone', 'slab', `polished_${m}`);
+}
+for (const [m, M] of [['stone', 'Stone'], ['limestone', 'Limestone'], ['marble', 'Marble']]) add(`${m}_pillar`, `${M} pillar`, 'Stone', 'log', [`${m}_pillar_top`, `${m}_pillar`, `${m}_pillar_top`]);
+add('mossy_stone_bricks', 'Mossy stone bricks', 'Stone', 'cube', 'mossy_stone_bricks');
+add('mossy_stone_bricks_stairs', 'Mossy stone bricks stairs', 'Stone', 'stairs', 'mossy_stone_bricks'); add('mossy_stone_bricks_slab', 'Mossy stone bricks slab', 'Stone', 'slab', 'mossy_stone_bricks');
+add('mossy_stone_bricks_wall', 'Mossy stone brick wall', 'Stone', 'wall', 'mossy_stone_bricks');
+add('chest', 'Chest', 'Building', 'chest', ['chest_top', 'chest_front', 'chest_side'], { parts: ['', '', '', '', 'copper_block'] });      // holds as much as a crate; the last part is its lock
+add('cobweb', 'Cobweb', 'Building', 'web', 'cobweb');                              // slows down whoever walks into it (sim/player.ts)
+/** Pictures on tomb walls. */
+export const PAINTED = ['sun', 'eye', 'bird', 'boat', 'border'] as const;
+for (const p of PAINTED) add(`painted_wall_${p}`, `Painted wall, ${p}`, 'Building', 'cube', ['polished_limestone', `painted_wall_${p}`, 'polished_limestone']);
+add('sarcophagus', 'Sarcophagus', 'Building', 'sarcophagus', ['sarcophagus_head', 'sarcophagus_side', 'polished_limestone']);      // two long, like a bed
+
 /** Every kind of wood. */
 export const WOOD_IDS = ['oak', 'birch', 'spruce', 'maple'] as const;
 
@@ -225,7 +240,10 @@ export const PROPS: Record<Kind, [string, readonly string[]][]> = {
   bed: [FACE, ['part', ['foot', 'head']]],            // facing: from the foot to the head
   torch: [['wall', ['none', ...FACINGS]]],            // the side with the wall it hangs on
   ladder: [['wall', FACINGS]],
+  sarcophagus: [FACE, ['part', ['foot', 'head']]],    // as a bed
   furnace: [FACE, ['lit', ['no', 'yes']]],            // facing: where its mouth points
+  chest: [FACE],                                      // facing: where its lock points
+  web: [],
   bell: [FACE, ['hang', ['floor', 'ceiling']], ['swung', ['no', 'yes']]],      // swung changes with every ring, so everybody hears of it
   lantern: [['hang', ['floor', 'ceiling']]],
   sign: [FACE, ['stand', ['no', 'yes']], ['shows', SIGNS]],     // facing: where its picture looks
@@ -295,7 +313,7 @@ export function rotateCell(cell: number, q: number): number {
   if (kind === 'torch') { const w = prop(cell, 'wall'); return w > 0 ? withProp(cell, 'wall', ((w - 1 + q) & 3) + 1) : cell; }
   if (kind === 'moss') { const o = prop(cell, 'on'); return o > 1 ? withProp(cell, 'on', 2 + ((o - 2 + q) & 3)) : cell; }
   if (kind === 'ladder') return withProp(cell, 'wall', (prop(cell, 'wall') + q) & 3);
-  if (kind === 'stairs' || kind === 'gate' || kind === 'door' || kind === 'bed' || kind === 'furnace' || kind === 'bell' || kind === 'sign' || kind === 'trapdoor' || kind === 'chair') return withProp(cell, 'facing', (prop(cell, 'facing') + q) & 3);
+  if (kind === 'stairs' || kind === 'gate' || kind === 'door' || kind === 'bed' || kind === 'sarcophagus' || kind === 'chest' || kind === 'furnace' || kind === 'bell' || kind === 'sign' || kind === 'trapdoor' || kind === 'chair') return withProp(cell, 'facing', (prop(cell, 'facing') + q) & 3);
   if (kind === 'rail') { const s = prop(cell, 'shape'); return withProp(cell, 'shape', s < 2 ? s ^ (q & 1) : 2 + ((s - 2 + q) & 3)); }
   return cell;
 }

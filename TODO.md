@@ -1,6 +1,6 @@
 # TODO
 
-Fixes and wishes, numbered for good. Finishing one deletes it in the same commit; a new one takes the next free number (39).
+Fixes and wishes, numbered for good. Finishing one deletes it in the same commit; a new one takes the next free number (40).
 The milestones are in [docs/plan.md](docs/plan.md). **world** = changes the land, so it must be done before 4 January 2027 or never.
 
 ## Before 4 January
@@ -26,10 +26,8 @@ From the owner's testing on 27 December.
     sounds are a few made by the code, nearly the same for every block; villagers never move from their place.
 23. Sitting on chairs and benches. Now only villagers sit.
 24. Signs with your own words. Now they show one of eight pictures. Needs storing on the server and in designs.
-25. Blocks still missing: chimney smoke, double crate, campfire, anvil, a pumpkin and a lamp made of it, paintings, polished granite and basalt. Levers and
-    pressure plates come with milestone 9.
-26. A chest: curved lid, metal bands, faces you, 27 places like the crate. For the treasure, vault ruins and tombs, so with milestones 9 and 10. The
-    crate stays the ordinary storage; no locks.
+25. Blocks still missing: chimney smoke, double crate, campfire, anvil, a pumpkin and a lamp made of it, paintings. Levers, pressure plates and the vault
+    door come with milestone 9.
 28. Simplified in milestone 5: traders never run out of goods or coins and all of one trade ask the same fixed prices (living prices: milestone 7); everything in a furnace takes four seconds; no smoke. A sapling becomes a whole tree at once, without steps in between, needs no
     light, and its leaves may grow into a room with an open side.
 29. Simplified in falling things (28 December): only sand and gravel fall, one block at a time (it looks a little jerky) and never onto a person; sand the
@@ -41,7 +39,7 @@ From the owner's testing on 27 December.
     animals, and never climb or swim after you.
 33. A pattern of your own on a shield.
 34. Simplified in shipwrecks and treasure (28 December): one ship design and one treasure design (the owner: enough); crates
-    instead of chests (26); stairs and slabs under water hold no water; nothing guards them.
+    instead of chests, until the owner puts a chest into those designs (**world**); stairs and slabs under water hold no water; nothing guards them.
 35. Simplified in the wild plants (28 December): only reeds grow again; flowers, mushrooms, lilies and ivy don't spread, so what is picked is gone there
     (berries come back). Mushrooms don't become giant ones, there is no soup, and the fly agaric only gives red colour. Ivy doesn't grow longer by itself.
 36. Simplified in farming and mending (29 December): only wheat, carrots and potatoes; nobody tramples a field and farmland is a whole block high; no bone meal,
@@ -51,3 +49,5 @@ From the owner's testing on 27 December.
     falls; cactus and reeds don't fit into a pot; no bow zoom.
 38. Simplified in animals and gravity (29 December): animals don't drown and don't push each other or you; their bodies go a little into walls now and then;
     beds, pots and graves stay in the air; nothing drifts along with running water; a sapling can grow around somebody.
+39. Simplified in the blocks for tombs and ruins (29 December): the lid of a chest doesn't move, and two chests don't become a big one; a sarcophagus can't be
+    opened (with the tombs, milestone 10); cobwebs are made of cloth, for there is no thread, and don't slow down animals or arrows.

@@ -27,7 +27,7 @@ function doorOther(w: Cells, x: number, y: number, z: number): number | null {
   return idOf(o) === idOf(c) && prop(o, 'part') !== prop(c, 'part') ? y2 : null;
 }
 
-/** The other half of a bed, if it is there. */
+/** The other half of a bed or a sarcophagus, if it is there. */
 function bedOther(w: Cells, x: number, y: number, z: number): [number, number] | null {
   const c = w.get(x, y, z), f = prop(c, 'facing'), way = prop(c, 'part') ? -1 : 1, a = x + DX[f] * way, b = z + DZ[f] * way, o = w.get(a, y, b);
   return idOf(o) === idOf(c) && prop(o, 'facing') === f && prop(o, 'part') !== prop(c, 'part') ? [a, b] : null;
@@ -37,7 +37,7 @@ export function breakEdits(w: Cells, h: Hit): Edit[] {
   if (!defOf(h.cell).breakable) return [];
   const out = [edit(w, h.x, h.y, h.z, AIR)];
   if (defOf(h.cell).kind === 'door') { const y2 = doorOther(w, h.x, h.y, h.z); if (y2 !== null) out.push(edit(w, h.x, y2, h.z, AIR)); }
-  if (defOf(h.cell).kind === 'bed') { const o = bedOther(w, h.x, h.y, h.z); if (o) out.push(edit(w, o[0], h.y, o[1], AIR)); }
+  if (defOf(h.cell).kind === 'bed' || defOf(h.cell).kind === 'sarcophagus') { const o = bedOther(w, h.x, h.y, h.z); if (o) out.push(edit(w, o[0], h.y, o[1], AIR)); }
   if (!free(w, h.x, h.y, h.z)) {                                            // lanterns, bells and signs hold on to anything, also fences and stairs
     const hangs = (y: number, on: number): boolean => { const c = w.get(h.x, y, h.z), k = defOf(c).kind; return k === 'lantern' || k === 'bell' ? prop(c, 'hang') === on : k === 'sign' && !on && prop(c, 'stand') === 1; };
     if (hangs(h.y + 1, 0)) out.push(edit(w, h.x, h.y + 1, h.z, AIR));
@@ -163,11 +163,11 @@ export function placeEdits(w: Cells, h: Hit, id: number, yaw: number, body: Body
       if (hang ? !over : !under) return [];
       cell = withProp(withProp(cell, 'hang', hang), 'facing', face); break;
     }
-    case 'furnace': cell = withProp(cell, 'facing', (face + 2) & 3); break;
+    case 'furnace': case 'chest': cell = withProp(cell, 'facing', (face + 2) & 3); break;
     case 'torch': if (h.ny === -1 && (!inPlant || onMoss)) return []; cell = withProp(cell, 'wall', ground ? 0 : wall + 1); break;
     case 'ladder': if (h.ny || !OPAQUE[behind]) return []; cell = withProp(cell, 'wall', wall); break;
     case 'moss': if (!OPAQUE[behind] || (id === WORMS && h.ny !== -1)) return []; cell = withProp(cell, 'on', h.ny === 1 ? 0 : h.ny === -1 ? 1 : 2 + wall); if (cell === there) return []; break;
-    case 'bed': {                                                          // its foot is where you click, the head behind it
+    case 'bed': case 'sarcophagus': {                                                          // its foot is where you click, the head behind it
       const a = x + DX[face], b = z + DZ[face], head = withProp(cell = withProp(cell, 'facing', face), 'part', 1);
       if (!w.inside(a, y, b) || !free(w, a, y, b) || hitsBody(w, x, y, z, cell, body) || hitsBody(w, a, y, b, head, body)) return [];
       return [edit(w, x, y, z, cell), edit(w, a, y, b, head)];

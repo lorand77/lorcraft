@@ -78,6 +78,10 @@ const CARPET: readonly Box[] = [[0, 0, 0, 16, 1, 16]], POT: readonly Box[] = [[4
 const along = (bs: readonly Box[]): (readonly Box[])[] => [bs, bs.map((b): Box => [b[1], b[0], b[2], b[4], b[3], b[5]]), bs.map((b): Box => [b[0], b[2], b[1], b[3], b[5], b[4]])];
 const CHAIN = along([[6, 0, 6, 10, 16, 10]]), LINKS = along([[6, 0, 7, 7, 8, 9], [9, 0, 7, 10, 8, 9], [7, 0, 7, 9, 1, 9], [7, 7, 7, 9, 8, 9], [7, 8, 6, 9, 16, 7], [7, 8, 9, 9, 16, 10], [7, 8, 7, 9, 9, 9], [7, 15, 7, 9, 16, 9]]);
 const BED: readonly Box[] = [[0, 0, 0, 16, 9, 16]];
+/** A chest with its lock to the north: the box, a lid in three steps, the lock. */
+const CHEST = turns([[1, 0, 1, 15, 9, 15], [1, 9, 1, 15, 12, 15], [1, 12, 2, 15, 13, 14], [1, 13, 4, 15, 14, 12], [7, 7, 0, 9, 11, 1]]);
+/** Foot and head of a sarcophagus: the box, the slab on it, and the figure that lies on that. */
+const SARCOPHAGUS = [turns([[1, 0, 0, 15, 11, 15], [0, 11, 0, 16, 14, 16], [4, 14, 0, 12, 16, 13]]), turns([[1, 0, 1, 15, 11, 16], [0, 11, 0, 16, 14, 16], [4, 14, 2, 12, 16, 16]])];
 const PLANT: readonly Box[] = [[2, 0, 2, 14, 13, 14]], CACTUS: readonly Box[] = [[1, 0, 1, 15, 16, 15]];
 // Rim, body and crown of the bell, clapper, hanger, then the frame it stands in. The clapper leans to the side it rang last.
 const BELL = [0, 1].flatMap(swung => [0, 1].map(hang => { const c = swung ? 9 : 5; return turns([[4, 3, 4, 12, 5, 12], [5, 5, 5, 11, 10, 11], [6, 10, 6, 10, 12, 10], [7, 2, c, 9, 4, c + 2], [7, 12, 7, 9, hang ? 16 : 13, 9],
@@ -101,7 +105,9 @@ export function boxesOf(cell: number, near: Near): readonly Box[] {
   if (cell === 0) return NONE;
   const d = defOf(cell);
   switch (d.kind) {
-    case 'cube': case 'log': case 'furnace': return FULL;
+    case 'cube': case 'log': case 'furnace': case 'web': return FULL;
+    case 'chest': return CHEST[prop(cell, 'facing')];
+    case 'sarcophagus': return SARCOPHAGUS[prop(cell, 'part')][prop(cell, 'facing')];
     case 'slab': return SLABS[prop(cell, 'part')];
     case 'stairs': return STAIRS[prop(cell, 'half') * 20 + stairForm(cell, near) * 4 + prop(cell, 'facing')];
     case 'fence': return FENCE[mask('fence', near)];
@@ -134,7 +140,7 @@ export function boxesOf(cell: number, near: Near): readonly Box[] {
 export function solidBoxesOf(cell: number, near: Near): readonly Box[] {
   if (cell === 0) return NONE;
   switch (defOf(cell).kind) {
-    case 'liquid': case 'torch': case 'ladder': case 'plant': case 'rail': case 'moss': case 'sign': case 'carpet': return NONE;
+    case 'liquid': case 'torch': case 'ladder': case 'plant': case 'rail': case 'moss': case 'sign': case 'carpet': case 'web': return NONE;
     case 'fence': return FENCE_WALL[mask('fence', near)];
     case 'wall': return WALL_SOLID[mask('wall', near)];
     case 'gate': return prop(cell, 'open') ? NONE : [turn([0, 0, 6, 16, 24, 10], prop(cell, 'facing'))];

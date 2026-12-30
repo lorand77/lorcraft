@@ -196,6 +196,16 @@ Made before 4 January, because a kept world remembers the houses it began with, 
 - **Grey and light blue** cloth: white with black or blue.
 - **Stairs and slabs** of plain stone, plaster and ochre plaster.
 
+## Blocks for vaults, tombs and ruins (2026-12-29, the owner)
+
+- **Polished granite, basalt and limestone**, each with stairs and slabs: four of the rough stone give four.
+- **Pillars** of stone, limestone and marble, which stand or lie like a log: two stones, one above the other, give two.
+- **Mossy stone bricks** with stairs, slabs and a wall: stone bricks and tall grass.
+- **Chest:** 27 places like a crate, looks at whoever puts it down. Seven planks, an iron ingot and a copper ingot. The crate stays the cheap one; no locks.
+- **Cobweb:** you walk through it at about a sixth of your speed and sink slowly, so it also breaks a fall. A sword cuts it fast. Five cloth give four.
+- **Painted walls:** sun, eye, bird, boat and a border; the stripes above and below run on from one to the next. Polished limestone and flowers. Our own pictures.
+- **Sarcophagus:** two long, laid down like a bed. Three blocks and two slabs of polished limestone, and a gold ingot. Only to look at until the tombs are built (milestone 10).
+
 ## Shiny metal (the owner, 2026-12-29)
 
 Blocks of metal, diamond and emerald, and the metal in their ores, **mirror a simple sky, the ground, the sun and lamps**, and the shine moves as you walk. Painted stripes

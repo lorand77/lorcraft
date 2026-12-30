@@ -6,7 +6,7 @@ import { World } from '../world/world.ts';
 import { meshSection } from './mesher.ts';
 import { layerOf, textureImage, TS } from './textures.ts';
 
-const FLAT = new Set<Kind>(['door', 'torch', 'ladder', 'pane', 'plant', 'rail', 'moss', 'sign', 'lily']);
+const FLAT = new Set<Kind>(['door', 'torch', 'ladder', 'pane', 'plant', 'rail', 'moss', 'sign', 'lily', 'web']);
 /** The picture of an item that is not drawn as a block. */
 export function flatPicture(id: string): string | null { if (/^bow_[123]$/.test(id)) return `item_${id}`; const i = itemOf(id); if (!i) return null; if (i.tex) return i.tex; const d = defOf(i.block!); return FLAT.has(d.kind) ? d.kind === 'door' || d.kind === 'moss' || d.name === 'reeds' ? d.top : d.side : null; }
 /** The picture of a bow that is drawn this far, 0 to 1. */
@@ -40,7 +40,7 @@ export function itemFaces(id: string): { faces: Uint32Array; flat: boolean } {
     const out = solidPicture(textureImage(pic), layerOf(pic), id === 'torch' ? [7, 6, 9, 16] : undefined);          // a torch is only the middle of its picture
     m = { faces: new Uint32Array(out), flat: true };
   } else {
-    const w = new World(16, 0, 16), b = itemOf(id)?.block ?? 1, d = defOf(b), cell = d.kind === 'stairs' || d.kind === 'furnace' || d.kind === 'chair' ? withProp(makeCell(b), 'facing', d.kind === 'stairs' ? 0 : 2) : makeCell(b);
+    const w = new World(16, 0, 16), b = itemOf(id)?.block ?? 1, d = defOf(b), cell = d.kind === 'stairs' || d.kind === 'furnace' || d.kind === 'chest' || d.kind === 'chair' ? withProp(makeCell(b), 'facing', d.kind === 'stairs' ? 0 : 2) : makeCell(b);
     w.set(0, 0, 0, cell); const faces = meshSection(w, 0, 0, 0); m = { faces: faces.solid.length ? faces.solid : faces.blend, flat: false };
   }
   cache.set(id, m); return m;

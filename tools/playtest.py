@@ -84,7 +84,7 @@ def play(page):
     # block picker
     kb.press("e"); wait(300); shot("2-blocks")
     page.keyboard.type("marble"); wait(120)
-    check("search finds marble", page.locator(".cell:visible").count() == 3, page.locator(".cell:visible").count())
+    check("search finds marble", page.locator(".cell:visible").count() == 4, page.locator(".cell:visible").count())
     page.locator(".cell:visible").first.click(); wait(300)
     check("picked block is in the hand", page.inner_text("#name") == "Marble", page.inner_text("#name"))
     check("mouse is back in the game", g("game.controls.locked"))
@@ -166,6 +166,16 @@ def play(page):
       for (let x = 21; x < 25; x++) set(x, 67, 1, 'oak_planks'); for (const y of [65, 66]) set(21, y, 1, 'chain'); set(21, 64, 1, 'lantern[hang=ceiling]'); set(23, 66, 1, 'chain[axis=x]'); set(24, 66, 1, 'chain[axis=z]');
       POTTED.forEach((n, i) => { set(i, 64, 4, 'oak_planks'); set(i, 65, 4, `flower_pot[holds=${n}]`); }); }""")
     go(66, 66.2, -31); look(0, -.22); wait(400); shot("15-new-blocks"); go(79, 66, -34.5); look(0, -.2); wait(400); shot("15-new-blocks-2"); go(63, 65, -33.2); look(-.1, -.35); wait(350); shot("15-pots")
+    # for vaults, tombs and ruins: a small tomb, a broken corner, and every block on its own
+    page.evaluate("""async () => { const { textToCell, PAINTED } = await import('/src/world/blocks.ts'); const w = window.game.world, set = (x, y, z, t) => w.set(60 + x, y, -62 + z, textToCell(t));
+      for (let x = 0; x < 9; x++) for (let z = 0; z < 7; z++) set(x, 63, z, (x + z) & 1 ? 'polished_limestone' : 'polished_basalt');
+      for (let x = 0; x < 9; x++) { set(x, 64, 0, 'polished_limestone'); set(x, 65, 0, `painted_wall_${PAINTED[x % 5]}`); set(x, 66, 0, 'painted_wall_border'); set(x, 67, 0, 'polished_limestone_slab'); }
+      for (const x of [0, 8]) for (let y = 64; y < 68; y++) set(x, y, 3, 'limestone_pillar');
+      set(4, 64, 3, 'sarcophagus[facing=north,part=foot]'); set(4, 64, 2, 'sarcophagus[facing=north,part=head]'); set(2, 64, 2, 'chest[facing=south]'); set(6, 64, 2, 'chest[facing=east]'); set(1, 66, 1, 'cobweb'); set(7, 64, 4, 'cobweb');
+      ['granite', 'basalt', 'limestone'].forEach((m, i) => { set(11 + i * 3, 64, 0, `polished_${m}`); set(11 + i * 3, 65, 0, `polished_${m}`); set(12 + i * 3, 64, 0, `polished_${m}_stairs[facing=north]`); set(13 + i * 3, 64, 0, `polished_${m}_slab`); });
+      ['stone', 'limestone', 'marble'].forEach((m, i) => { for (let y = 64; y < 67; y++) set(12 + i * 2, y, -3, `${m}_pillar`); set(12 + i * 2, 64, 2, `${m}_pillar[axis=x]`); });
+      for (let x = 21; x < 25; x++) for (let y = 64; y < 67; y++) if (x < 24 || y < 65) set(x, y, 0, (x * 3 + y) % 4 ? 'mossy_stone_bricks' : 'cracked_stone_bricks'); set(25, 64, 0, 'mossy_stone_bricks_stairs[facing=west]'); set(26, 64, 0, 'mossy_stone_bricks_wall'); set(27, 64, 0, 'mossy_stone_bricks_wall'); set(24, 65, 0, 'cobweb'); }""")
+    go(64.5, 65.6, -55.6); look(0, -.22); wait(450); shot("17-tomb"); go(62.9, 65, -57.6); look(0, -.35); wait(350); shot("17-chest"); go(67, 66.4, -58); look(-.95, -.55); wait(350); shot("17-sarcophagus"); go(79.5, 66, -53.8); look(0, -.12); wait(400); shot("17-stones")
     # polished metal, and ores in a wall
     page.evaluate("""async () => { const { textToCell } = await import('/src/world/blocks.ts'); const w = window.game.world, set = (x, y, z, t) => w.set(60 + x, y, -20 + z, textToCell(t));
       ['copper', 'iron', 'nickel', 'steel', 'nickel_steel', 'silver', 'gold', 'diamond', 'emerald', 'coal'].forEach((m, i) => { set(i, 64, 0, `${m}_block`); for (let y = 65; y < 67; y++) set(i, y, 0, m === 'steel' || m === 'nickel_steel' ? 'stone' : `${m}_ore`); }); }""")

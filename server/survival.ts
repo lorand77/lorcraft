@@ -43,9 +43,9 @@ const key = (x: number, y: number, z: number): string => `${x},${y},${z}`;
 const REACH = 8, SEE = 72;
 /** From how far away things on the ground come to you: a little more than an arm, so that digging a tunnel is no work on a phone. */
 const PICK = 2;
-/** Blocks that keep things: a crate or a barrel. */
-const holds = (id: number): boolean => id === CRATE || id === BARREL;
-const CRATE = blockId('crate'), BARREL = blockId('barrel'), POT = blockId('flower_pot'), BENCH = blockId('workbench'), FURNACE = blockId('furnace'), BED = blockId('bed'), BUSH = blockId('berry_bush'), BARE = blockId('bare_bush'), GRAVE = blockId('grave'), CACTUS = blockId('cactus'), REEDS = blockId('reeds'), DIRT = blockId('dirt'), FARMLAND = blockId('farmland'), WET = blockId('wet_farmland');
+/** Blocks that keep things: a crate, a barrel or a chest. */
+const holds = (id: number): boolean => id === CRATE || id === BARREL || id === CHEST;
+const CRATE = blockId('crate'), BARREL = blockId('barrel'), CHEST = blockId('chest'), POT = blockId('flower_pot'), BENCH = blockId('workbench'), FURNACE = blockId('furnace'), BED = blockId('bed'), BUSH = blockId('berry_bush'), BARE = blockId('bare_bush'), GRAVE = blockId('grave'), CACTUS = blockId('cactus'), REEDS = blockId('reeds'), DIRT = blockId('dirt'), FARMLAND = blockId('farmland'), WET = blockId('wet_farmland');
 const SAPLINGS = new Map(WOODS.map(w => [blockId(`${w}_sapling`), w]));
 /** A sapling takes half a day to a whole day (10 to 20 minutes of play). */
 /** Reeds grow one block in 10 to 20 minutes, up to three high. */
@@ -222,7 +222,7 @@ export class Survival {
     if (id === BENCH) { b.bag.wide = true; this.host.send(b.id, { t: 'open', what: 'bench' }); }
     else if (holds(id)) {
       let c = t; if (c?.k !== 'crate') this.setThing(x, y, z, c = { k: 'crate', s: this.loot(x, y, z) });
-      b.bag.crate = c.s; b.open = k; this.host.send(b.id, { t: 'open', what: 'crate' });
+      b.bag.crate = c.s; b.open = k; this.host.send(b.id, { t: 'open', what: 'crate', name: defOf(cell).label });
     } else if (id === FURNACE) {
       let o = t; if (o?.k !== 'furnace') this.setThing(x, y, z, o = { k: 'furnace', s: Array.from({ length: OVEN_SIZE }, () => null), fuel: 0, t: 0 });
       b.bag.crate = o.s; b.open = k; this.host.send(b.id, { t: 'open', what: 'furnace', at: k });
