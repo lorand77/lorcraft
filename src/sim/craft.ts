@@ -47,7 +47,8 @@ for (const t of TIERS) if (t.id !== 'tipped') {
   shape([`${t.id}_hoe`, 1], ['MM', ' /', ' /'], key); shape([`${t.id}_spear`, 1], ['  M', ' / ', '/  '], key);
 }
 for (const k of TOOLS) mix([`tipped_${k}`, 1], `nickel_steel_${k}`, 'diamond', 'diamond');      // a worn tool stays as worn as it was
-for (const s of SHIELDS) shape([s.id, 1], ['PMP', 'PPP', ' P '], { M: s.from, P: '#planks' });      // as in Minecraft: six planks and one ingot; the wooden one is all planks
+for (const s of SHIELDS) if (s.id !== 'roman_shield') shape([s.id, 1], ['PMP', 'PPP', ' P '], { M: s.from, P: '#planks' });      // as in Minecraft: six planks and one ingot; the wooden one is all planks
+shape(['roman_shield', 1], ['PIP', 'PCP', 'PIP'], { I: 'iron_ingot', C: 'red_cloth', P: '#planks' });
 for (const s of SUITS) {                                                       // armour: all of one material, 24 for a suit
   const key = { M: s.from };
   shape([`${s.id}_helmet`, 1], ['MMM', 'M M'], key); shape([`${s.id}_body_armour`, 1], ['M M', 'MMM', 'MMM'], key); shape([`${s.id}_leg_armour`, 1], ['MMM', 'M M', 'M M'], key); shape([`${s.id}_boots`, 1], ['M M', 'M M'], key);
@@ -71,9 +72,8 @@ for (const m of ['granite', 'basalt', 'limestone']) four([`polished_${m}`, 4], m
 for (const m of ['stone', 'limestone', 'marble']) shape([`${m}_pillar`, 2], ['M', 'M'], { M: m });
 shape(['cobweb', 4], ['W W', ' W ', 'W W'], { W: 'white_cloth' });
 for (const [p, ...from] of [['sun', 'yellow_flower'], ['eye', 'blue_flower'], ['bird', 'red_flower'], ['boat', 'red_flower', 'yellow_flower'], ['border', 'red_flower', 'blue_flower']]) mix([`painted_wall_${p}`, 1], 'polished_limestone', ...from);
-shape(['sarcophagus', 1], ['SGS', 'LLL'], { S: 'polished_limestone_slab', G: 'gold_ingot', L: 'polished_limestone' });
 shape(['telescope', 1], ['GC', 'CG'], { G: 'glass', C: 'copper_ingot' });
-// traps for vaults. Vault chests and keys can't be made: whoever could, would open every ruin
+// traps for vaults. A sarcophagus can't be made: the builder pays well for one from a tomb. Vault chests and keys can't either: whoever could, would open every ruin
 shape(['pressure_plate', 1], ['SS'], { S: 'stone' }); shape(['lever', 1], ['/', 'C'], { '/': 'stick', C: 'cobblestone' }); shape(['arrow_slit', 1], ['SSS', 'SBS', 'SCS'], { S: 'stone_bricks', B: 'bow', C: 'copper_ingot' });
 mix(['crumbling_stone', 2], 'cracked_stone_bricks', 'gravel'); mix(['crumbling_planks', 2], '#planks', '#planks', 'gravel'); shape(['spikes', 2], ['I I', 'III', 'CCC'], { I: 'iron_ingot', C: 'cobblestone' });
 shape(['fire_bowl', 1], ['OOO', 'CCC', ' C '], { O: 'coal', C: 'copper_ingot' }); shape(['pedestal', 1], ['LLL', ' L ', 'LLL'], { L: 'polished_limestone' }); shape(['clay_jar', 1], ['C C', 'C C', ' C '], { C: 'clay' });

@@ -65,7 +65,7 @@ export async function startServer(o: Options): Promise<Running> {
     }
     if (!ours(req)) return send(403, { error: 'Not from here.' });
     if (req.method === 'POST' && (path === '/login' || path === '/join')) {
-      const b = await body(req, 4096), p = path === '/login' ? await accounts.login(b.name, b.password, ipOf(req)) : await accounts.join(b.name, b.password, b.invite, ipOf(req));
+      const b = await body(req, 4096), p = path === '/login' ? await accounts.login(b.name, b.password, ipOf(req)) : await accounts.join(b.name, b.password, b.invite, ipOf(req), b.clothes);
       return send(200, { me: about(p) }, keep(accounts.open(p), Accounts.seconds));
     }
     if (req.method === 'POST' && path === '/logout') { accounts.shut(cookie(req)); return send(200, {}, keep('', 0)); }

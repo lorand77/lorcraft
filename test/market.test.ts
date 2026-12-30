@@ -32,7 +32,7 @@ test('a stall has only so many: whoever buys them all finds none, and some days 
   const m = at(5), b = new Bag(); for (let i = 0; i < 20; i++) b.add(['coin', 100]); const n = stock('gold_ingot', m), first = sum('gold_ingot', false, 1, 0, m).coins; assert.equal(n, 32); assert.equal(stock('diamond', m), 18); let last = 0, got = 0;
   for (; got < 99; got++) { last = sum('gold_ingot', false, 1, 0, m).coins; assert.equal(stock('gold_ingot', m), n - got); if (!trade(b, 'gold_ingot', false, 1, 0, ALL, 'smith', undefined, m)) break; } assert.equal(got, n); assert.ok(last >= Math.floor(first * 1.5) - 1); assert.ok(has(b, 'coin') > 500, 'not for want of money');
   assert.equal(trade(b, 'gold_ingot', false, 64, 0, ALL, 'smith', undefined, m), 0); trade(b, 'gold_ingot', true, 3, 0, ALL, 'smith', undefined, m); assert.equal(stock('gold_ingot', m), 3); assert.equal(trade(b, 'gold_ingot', false, 64, 0, ALL, 'smith', undefined, m), 3, 'as many as there are'); wait(m, 1); assert.ok(stock('gold_ingot', m) > 14); wait(m, 8); assert.equal(stock('gold_ingot', m), n);
-  for (const id of IDS) assert.ok(stock(id, m) >= 14 && stock(id, m) <= 400, id);
+  for (const id of IDS) assert.ok(stock(id, m) >= (id === 'sarcophagus' ? 8 : 14) && stock(id, m) <= 400, id);
 });
 test('what only few players have found is worth more, and when all have it, no more', () => {
   assert.deepEqual([fewer(1, 3), fewer(2, 3), fewer(3, 3), fewer(1, 1), fewer(1, 2), fewer(2, 2), fewer(0, 3)], [RARE, RARE / 2, 0, 0, RARE, 0, RARE]); const m = at(5), r = at(5, new Map([['diamond', RARE]]));

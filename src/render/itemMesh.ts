@@ -13,12 +13,14 @@ export function flatPicture(id: string): string | null { if (/^(bow_[123]|crossb
 export const bowDrawn = (pull: number): string => `bow_${pull < .4 ? 1 : pull < .95 ? 2 : 3}`;
 /** The picture of a crossbow while it is loaded. */
 export const bowLoaded = (nock: number): string => nock > .5 ? 'crossbow_1' : 'crossbow';
-/** Front and back of the board. */
-const NEAR = 9, FAR = 7;
+/** The middle of the board, which is two thick. */
+const MIDDLE = 8;
+/** A Roman shield is bent: strips of its picture (from, to), and how far each is towards the enemy. */
+const BENT: readonly (readonly [from: number, to: number, out: number])[] = [[2, 3, 0], [3, 5, 1], [5, 11, 2], [11, 13, 1], [13, 14, 0]];
 /** The faces of a picture as a solid thing: front, back, and an edge wherever a pixel has nothing beside it (one long face for a whole row).
- *  Across an edge the picture runs over just its own pixel, so the edge has that pixel's colour. cut: the part of the picture that counts. */
-export function solidPicture(img: ArrayLike<number>, layer: number, cut: readonly [x0: number, y0: number, x1: number, y1: number] = [0, 0, TS, TS]): number[] {
-  const [l, t, r, b] = cut;
+ *  Across an edge the picture runs over just its own pixel, so the edge has that pixel's colour. cut: the part of the picture that counts; back: so much further away, in sixteenths. */
+export function solidPicture(img: ArrayLike<number>, layer: number, cut: readonly [x0: number, y0: number, x1: number, y1: number] = [0, 0, TS, TS], back = 0): number[] {
+  const [l, t, r, b] = cut, NEAR = MIDDLE + 1 + back, FAR = MIDDLE - 1 + back;
   const out: number[] = [], on = (x: number, y: number): boolean => x >= l && y >= t && x < r && y < b && img[(y * TS + x) * 4 + 3] > 127;
   // corners: x, height, depth, and the place in the picture. bright: 3 full, 0 half
   const face = (bright: number, ...c: [number, number, number, number, number][]): void => { for (const [x, y, z, u, v] of c) out.push((x | y << 9 | z << 18 | 2 << 27 | bright << 30) >>> 0, (layer | u << 10 | v << 15 | 30 << 21) >>> 0); };
@@ -39,7 +41,7 @@ export function itemFaces(id: string): { faces: Uint32Array; flat: boolean } {
   let m = cache.get(id); if (m) return m;
   const pic = flatPicture(id);
   if (pic) {
-    const out = solidPicture(textureImage(pic), layerOf(pic), id === 'torch' ? [7, 6, 9, 16] : undefined);          // a torch is only the middle of its picture
+    const img = textureImage(pic), out = id === 'roman_shield' ? BENT.flatMap(([a, b, out]) => solidPicture(img, layerOf(pic), [a, 0, b, TS], 1 - out)) : solidPicture(img, layerOf(pic), id === 'torch' ? [7, 6, 9, 16] : undefined);          // a torch is only the middle of its picture
     m = { faces: new Uint32Array(out), flat: true };
   } else {
     const w = new World(16, 0, 16), b = itemOf(id)?.block ?? 1, d = defOf(b), cell = d.kind === 'stairs' || d.kind === 'furnace' || d.kind === 'slit' || d.kind === 'chest' || d.kind === 'chair' ? withProp(makeCell(b), 'facing', d.kind === 'stairs' ? 0 : 2) : makeCell(b);

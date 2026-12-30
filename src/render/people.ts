@@ -1,8 +1,9 @@
 // The other players: simple figures made of boxes, in our own look. Every name gets its own colours.
+import { HAIRS, SHIRTS, TROUSERS, usual, type Clothes, type RGB } from '../sim/clothes.ts';
+import { ARMOUR, plates, suitOf } from './armour.ts';
 import type { Mat4 } from './math.ts';
 
-// Until players can choose their look, everybody has the same skin; hair and clothes come from the name.
-export interface Person { x: number; y: number; z: number; yaw: number; pitch: number; stride: number; sneaking: boolean; light: number; name: string; /** On a bench, on the ground asleep. */ sitting?: boolean; lying?: boolean; /** Villagers: a straw hat, and where they look (compared with their body). */ hat?: boolean; look?: number; /** Just hit: red for a moment. */ hurt?: boolean;
+export interface Person { x: number; y: number; z: number; yaw: number; pitch: number; stride: number; sneaking: boolean; light: number; name: string; /** What they chose to wear; without it their name decides. */ clothes?: Clothes; /** On a bench, on the ground asleep. */ sitting?: boolean; lying?: boolean; /** Villagers: a straw hat, and where they look (compared with their body). */ hat?: boolean; look?: number; /** Just hit: red for a moment. */ hurt?: boolean;
   /** What is in the right hand; swing: a blow, from 0 to 1; draw: how far the arms are up with a bow or a crossbow, or a spear is raised; nock: how far its string is drawn, if there is an arrow on it; guard: how far a shield is up. worn: the armour on head, body, legs and feet ('' for none). */ held?: string; swing?: number; draw?: number; nock?: number; guard?: number; /** Running, 0 to 1: a spear is held level. */ run?: number; worn?: readonly string[]; /** A shield in the left hand, and how far that one is up. */ off?: string; offGuard?: number }
 /** An arrow, flying or stuck. */
 export interface Dart { x: number; y: number; z: number; yaw: number; pitch: number; light: number; /** Not an arrow but a spear, and of what. */ spear?: string }
@@ -18,7 +19,21 @@ void main() {
   vP = p + vec3(uAt.x, 0.0, uAt.z); gl_Position = uMVP * vec4(vP, 1.0);
 }`;
 export const PEOPLE_FS = `#version 300 es
-precision highp float; in vec3 vP, vL; uniform vec3 uColor, uSun; uniform float uLight, uHead; out vec4 o;
+precision highp float; in vec3 vP, vL; uniform vec3 uColor, uSun, uLo, uSize; uniform float uLight, uHead; uniform int uPlate; out vec4 o;
+float dice(vec3 p) { p = fract(p * vec3(0.1031, 0.1030, 0.0973)); p += dot(p, p.yzx + 33.33); return fract((p.x + p.y) * p.z); }
+/** The surface of armour, in little squares: leather with a seam, hammered copper, riveted iron, polished steel, nickel steel edged with brass, cut diamond. */
+vec3 plated(vec3 c, vec3 n) {
+  const float S = 0.0225; vec3 a = vL - uLo, d = min(a, uSize - a); float lo = min(d.x, min(d.y, d.z)), hi = max(d.x, max(d.y, d.z)), e = d.x + d.y + d.z - lo - hi;      // e, hi: how far from the edges of this face
+  vec3 q = floor(a / S + 0.001) * step(vec3(lo + 0.0004), d); float in1 = floor(e / S), in2 = floor(hi / S), r = dice(q + 7.0), k = 1.0, gloss = 0.35; vec3 was = c; bool wide = max(uSize.x, uSize.z) > 0.12 && uSize.y > 0.1;
+  if (uPlate == 1) { k = 0.88 + 0.2 * r; gloss = 0.0; if (wide && in1 == 1.0 && mod(q.x + q.y + q.z, 3.0) < 2.0) c = vec3(0.74, 0.58, 0.38); else if (in1 == 0.0) k *= 0.82; }
+  else if (uPlate == 2) { k = 0.84 + 0.3 * dice(floor(q / 2.0) + 3.0); if (r > 0.95) c = mix(c, vec3(0.36, 0.62, 0.5), 0.7); if (in1 == 0.0) k *= 0.8; }
+  else if (uPlate == 3) { k = 0.93 + 0.1 * dice(vec3(q.y, 1.0, 2.0)); if (in1 == 0.0) k = 0.74; if (wide && in1 == 1.0 && (in2 == 1.0 || in2 == 6.0)) k = 1.28; }
+  else if (uPlate == 4) { gloss = 0.8; k = 0.94 + 0.16 * a.y / uSize.y; if (in1 == 0.0) k = 1.17; else if (in1 == 1.0) k = 0.84; }
+  else if (uPlate == 5) { gloss = 0.6; k = 0.95 + 0.08 * r; if (wide && in1 == 0.0) c = vec3(0.86, 0.68, 0.32); else if (wide && in1 == 1.0) k = 0.7; }
+  else { gloss = 1.0; float f = floor(mod(q.x + q.y + q.z, 8.0) / 2.0) + floor(mod(q.x - q.y + q.z + 64.0, 10.0) / 5.0); k = 0.84 + 0.075 * f; if (in1 == 0.0) k = 1.14; else if (r > 0.97) k = 1.4; }
+  c = mix(was, c * k, clamp(1.7 - length(vP) / 14.0, 0.0, 1.0));                // far away the squares would only flicker
+  return c + gloss * pow(max(dot(reflect(normalize(vP), n), uSun), 0.0), 12.0) * 0.5;
+}
 void main() {
   vec3 n = normalize(cross(dFdx(vP), dFdy(vP))), c = uColor;
   if (uHead > 0.5 && vL.z < -0.215) {                                         // the face: two eyes and a mouth
@@ -26,22 +41,15 @@ void main() {
     if (y > 0.20 && y < 0.28 && x > 0.05 && x < 0.15) c = x < 0.10 ? vec3(0.13, 0.12, 0.16) : vec3(0.95);
     if (y > 0.08 && y < 0.115 && x < 0.07) c *= 0.6;
   }
+  if (uPlate > 0) c = plated(c, n);
   o = vec4(c * uLight * (0.80 + 0.10 * n.y + 0.22 * max(dot(n, uSun), 0.0)), 1.0);
 }`;
-type RGB = readonly [number, number, number];
-const SKIN: RGB = [.84, .65, .5], HAIR: RGB[] = [[.2, .14, .1], [.42, .27, .15], [.72, .52, .26], [.12, .12, .14], [.55, .22, .12]];
-const SHIRT: RGB[] = [[.78, .25, .22], [.2, .45, .75], [.3, .6, .32], [.88, .62, .2], [.5, .32, .68], [.2, .62, .62], [.85, .45, .6], [.55, .58, .62]], TROUSERS: RGB[] = [[.22, .26, .4], [.32, .27, .22], [.25, .25, .27], [.36, .4, .28]];
-function looks(name: string): { skin: RGB; hair: RGB; shirt: RGB; legs: RGB } {
-  let h = 2166136261; for (let i = 0; i < name.length; i++) h = Math.imul(h ^ name.charCodeAt(i), 16777619);
-  h = (h ^ h >>> 13) >>> 0;
-  return { skin: SKIN, hair: HAIR[(h >>> 3) % 5], shirt: SHIRT[(h >>> 6) % 8], legs: TROUSERS[(h >>> 10) % 4] };
-}
+const SKIN: RGB = [.84, .65, .5];
+function looks(name: string, c: Clothes = usual(name)): { skin: RGB; hair: RGB; shirt: RGB; legs: RGB } { return { skin: SKIN, shirt: SHIRTS[c[0]][1], legs: TROUSERS[c[1]][1], hair: HAIRS[c[2]][1] }; }
 const red = (c: RGB): RGB => [Math.min(1, c[0] * .6 + .5), c[1] * .45, c[2] * .45];
-export const shirtOf = (name: string): string => `rgb(${looks(name).shirt.map(v => Math.round(v * 255 * 1.1)).join()})`;
+/** The colour of somebody's name: their shirt, but never too dark to read. */
+export function shirtOf(name: string, c?: Clothes): string { const q = looks(name, c).shirt, dark = Math.max(0, .46 - (q[0] * .3 + q[1] * .59 + q[2] * .11)); return `rgb(${q.map(v => Math.round(Math.min(1, (v + dark) * 1.1) * 255)).join()})`; }
 
-const METAL: Record<string, RGB> = { leather: [.5, .32, .19], copper: [.8, .47, .3], iron: [.78, .79, .82], steel: [.45, .54, .69], nickel_steel: [.42, .7, .63], diamond: [.44, .86, .88] };
-/** The colour of a piece of armour, from its name. */
-const metalOf = (id: string | undefined): RGB | null => { const k = id && id.replace(/_(helmet|body_armour|leg_armour|boots)$/, ''); return k ? METAL[k] ?? null : null; };
 const dim = (c: RGB, k: number): RGB => [c[0] * k, c[1] * k, c[2] * k];
 /** How far the right and the left arm are lifted: 0 hanging, a quarter turn straight ahead. */
 export function arms(p: Person): [right: number, left: number] {
@@ -59,44 +67,39 @@ export function handOf(p: Person, q: 1 | -1 = 1): { at: [number, number, number]
 /** One person, relative to the eye. `box` draws the unit box. */
 export function drawPerson(gl: WebGL2RenderingContext, u: (n: string) => WebGLUniformLocation | null, mvp: Mat4, sun: readonly number[], p: Person, box: () => void): void {
   if (p.lying) { drawLying(gl, u, mvp, sun, p, box); return; }
-  const l = looks(p.name), sit = p.sitting ? .42 : 0, down = p.sneaking ? .14 : 0;
+  const l = looks(p.name, p.clothes), sit = p.sitting ? .42 : 0, down = p.sneaking ? .14 : 0;
   gl.uniformMatrix4fv(u('uMVP'), false, mvp); gl.uniform3fv(u('uSun'), sun); gl.uniform1f(u('uLight'), p.light); gl.uniform2f(u('uTurn'), Math.cos(p.yaw), Math.sin(p.yaw));
   const turn = (q: number): void => gl.uniform2f(u('uTurn'), Math.cos(p.yaw + q), Math.sin(p.yaw + q));
-  const part = (joint: number, side: number, bend: number, lo: RGB, size: RGB, color: RGB, head = 0): void => {
+  const part = (joint: number, side: number, bend: number, lo: RGB, size: RGB, color: RGB, head = 0, plate = 0): void => {
     gl.uniform3f(u('uAt'), p.x, p.y + joint - sit * .55, p.z); gl.uniform2f(u('uBend'), Math.cos(bend), Math.sin(bend));
-    gl.uniform3f(u('uLo'), lo[0] + side, lo[1], lo[2]); gl.uniform3f(u('uSize'), ...size); gl.uniform3f(u('uColor'), ...(p.hurt ? red(color) : color)); gl.uniform1f(u('uHead'), head); box();
+    gl.uniform3f(u('uLo'), lo[0] + side, lo[1], lo[2]); gl.uniform3f(u('uSize'), ...size); gl.uniform3f(u('uColor'), ...(p.hurt ? red(color) : color)); gl.uniform1f(u('uHead'), head); gl.uniform1i(u('uPlate'), plate); box();
   };
-  const s = p.stride, [right, left] = arms(p), [helm, plate, shins, boots] = [0, 1, 2, 3].map(i => metalOf(p.worn?.[i]));
+  const s = p.stride, [right, left] = arms(p), [helm, plate, shins, boots] = [0, 1, 2, 3].map(i => suitOf(p.worn?.[i]));
   for (const q of [-1, 1]) {
     const arm = q > 0 ? right : left, leg = sit ? 1.45 : s * q * .8;
     part(.74 - down, q * .12, leg, [-.1, -.74 + down, -.1], [.2, .74 - down, .2], l.legs);
     part(1.34 - down, q * .31, arm, [-.075, -.26, -.09], [.15, .3, .18], l.shirt); part(1.34 - down, q * .31, arm, [-.065, -.62, -.08], [.13, .36, .16], l.skin);
-    if (shins) { part(.74 - down, q * .12, leg, [-.118, -.44, -.118], [.236, .42, .236], shins); part(.74 - down, q * .12, leg, [-.125, -.47 + down, -.13], [.25, .08, .06], dim(shins, .72)); }
-    if (boots) { part(.74 - down, q * .12, leg, [-.12, -.74 + down, -.17], [.24, .1, .29], dim(boots, .8)); part(.74 - down, q * .12, leg, [-.118, -.74 + down, -.118], [.236, .24, .236], boots); }
-    if (plate) { part(1.34 - down, q * .31, arm, [-.105, -.13, -.125], [.21, .2, .25], plate); part(1.34 - down, q * .31, arm, [-.112, -.15, -.132], [.224, .05, .264], dim(plate, .72)); }
+    if (shins) plates(shins, shins.leg, q, (lo, size, c, k) => part(.74 - down, q * .12, leg, lo, size, c, 0, k));
+    if (boots) plates(boots, boots.foot, q, (lo, size, c, k) => part(.74 - down, q * .12, leg, [lo[0], lo[1] + down, lo[2]], size, c, 0, k));
+    if (plate) { plates(plate, plate.shoulder, q, (lo, size, c, k) => part(1.34 - down, q * .31, arm, lo, size, c, 0, k)); plates(plate, plate.hips, q, (lo, size, c, k) => part(.74 - down, 0, 0, lo, size, c, 0, k)); }
   }
   part(.74 - down, 0, 0, [-.23, 0, -.125], [.46, .64, .25], l.shirt);
-  if (plate) {                                                                // a plate with a ridge in front, darker straps at the waist and the neck
-    part(.74 - down, 0, 0, [-.255, .1, -.155], [.51, .53, .31], plate); part(.74 - down, 0, 0, [-.262, .08, -.162], [.524, .07, .324], dim(plate, .66)); part(.74 - down, 0, 0, [-.035, .16, -.185], [.07, .42, .05], dim(plate, 1.14)); part(.74 - down, 0, 0, [-.17, .59, -.162], [.34, .05, .324], dim(plate, .8));
-  }
+  if (plate) plates(plate, plate.chest, 1, (lo, size, c, k) => part(.74 - down, 0, 0, lo, size, c, 0, k));
   if (p.look) turn(p.look);
   part(1.38 - down, 0, p.pitch * .8, [-.22, 0, -.22], [.44, .4, .44], l.skin, 1);
   part(1.38 - down, 0, p.pitch * .8, [-.235, .33, -.235], [.47, .11, .47], l.hair); part(1.38 - down, 0, p.pitch * .8, [-.235, .1, .06], [.47, .24, .175], l.hair);
-  if (helm) {                                                                 // open in front, a rim, and a comb on top
-    const t = p.pitch * .8, h = 1.38 - down; part(h, 0, t, [-.255, .3, -.255], [.51, .16, .51], helm); part(h, 0, t, [-.255, .02, -.06], [.51, .3, .315], helm); for (const q of [-1, 1]) part(h, q * .2375, t, [-.0175, .04, -.24], [.035, .3, .2], helm);
-    part(h, 0, t, [-.265, .285, -.275], [.53, .05, .54], dim(helm, .7)); part(h, 0, t, [-.03, .44, -.2], [.06, .06, .42], dim(helm, .8));
-  }
+  if (helm) for (const q of [0, 1, -1]) plates(helm, q ? helm.ears : helm.head, q || 1, (lo, size, c, k) => part(1.38 - down, 0, p.pitch * .8, lo, size, c, 0, k));
   if (p.hat) { part(1.38 - down, 0, p.pitch * .8, [-.36, .36, -.36], [.72, .05, .72], [.84, .7, .4]); part(1.38 - down, 0, p.pitch * .8, [-.2, .4, -.2], [.4, .14, .4], [.8, .66, .36]); }
 }
 /** Asleep: flat on the bed, seen from the side it is a low box with a head. */
 function drawLying(gl: WebGL2RenderingContext, u: (n: string) => WebGLUniformLocation | null, mvp: Mat4, sun: readonly number[], p: Person, box: () => void): void {
-  const l = looks(p.name), part = boxes(gl, u, mvp, sun, p.x, p.y, p.z, p.yaw + Math.PI, p.light, box);
+  const l = looks(p.name, p.clothes), part = boxes(gl, u, mvp, sun, p.x, p.y, p.z, p.yaw + Math.PI, p.light, box);
   part(0, 0, 0, [-.23, .02, -.1], [.46, .22, .62], l.shirt); part(0, 0, 0, [-.22, .02, .5], [.44, .2, .75], l.legs); part(0, 0, 0, [-.2, .02, -.5], [.4, .36, .4], l.skin); part(0, 0, 0, [-.21, .02, -.55], [.42, .38, .12], l.hair);
 }
 type Part = (joint: number, front: number, bend: number, lo: RGB, size: RGB, color: RGB) => void;
 /** Draws boxes of one creature. joint: how high they turn; front: how far before its middle. */
 function boxes(gl: WebGL2RenderingContext, u: (n: string) => WebGLUniformLocation | null, mvp: Mat4, sun: readonly number[], x: number, y: number, z: number, yaw: number, light: number, box: () => void, k = 1): Part {
-  gl.uniformMatrix4fv(u('uMVP'), false, mvp); gl.uniform3fv(u('uSun'), sun); gl.uniform1f(u('uLight'), light); gl.uniform1f(u('uHead'), 0);
+  gl.uniformMatrix4fv(u('uMVP'), false, mvp); gl.uniform3fv(u('uSun'), sun); gl.uniform1f(u('uLight'), light); gl.uniform1f(u('uHead'), 0); gl.uniform1i(u('uPlate'), 0);
   return (joint, front, bend, lo, size, color) => {
     const c = Math.cos(yaw), s = Math.sin(yaw);
     gl.uniform3f(u('uAt'), x + s * front * k, y + joint * k, z - c * front * k); gl.uniform2f(u('uTurn'), c, s); gl.uniform2f(u('uBend'), Math.cos(bend), Math.sin(bend));
@@ -104,7 +107,7 @@ function boxes(gl: WebGL2RenderingContext, u: (n: string) => WebGLUniformLocatio
   };
 }
 const redder = red;
-const POINTS: Record<string, RGB> = { ...METAL, wooden: [.62, .5, .32], stone: [.56, .56, .58], tipped: [.56, .94, .96] };
+const POINTS: Record<string, RGB> = { ...Object.fromEntries(Object.entries(ARMOUR).map(([k, s]) => [k, s.colour])), wooden: [.62, .5, .32], stone: [.56, .56, .58], tipped: [.56, .94, .96] };
 /** A shaft with a stone point and feathers; or a spear: longer, with its own point and a dark binding. */
 export function drawArrow(gl: WebGL2RenderingContext, u: (n: string) => WebGLUniformLocation | null, mvp: Mat4, sun: readonly number[], a: Dart, box: () => void): void {
   const part = boxes(gl, u, mvp, sun, a.x, a.y, a.z, a.yaw, a.light, box), b = a.pitch;

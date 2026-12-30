@@ -92,7 +92,7 @@ export class Life {
     this.window = new BagWindow(() => this.bag, o => this.op(o), () => g.back(), () => g.phone);
     this.stall = new TradeWindow(() => this.bag, () => this.goods, () => this.sold, () => this.market(this.at2!.home), (what, sell, of) => this.trade(what, sell, of), () => g.back());
     g.ui.addScreen('bag', this.window.root); g.ui.addScreen('trade', this.stall.root); g.ui.addScreen('chat', this.hud.chat); g.ui.addScreen('dead', this.hud.dead);
-    for (const [name, text] of start.said) this.hud.say(name, text, name ? shirtOf(name) : '');
+    for (const [name, text] of start.said) this.hud.say(name, text, name ? shirtOf(name, g.net!.clothes.get(name)) : '');
     this.hud.health(this.me, g.net!.world.name, this.rules.death === 'grave'); g.touch.mining = true; g.controls.runKey = 'KeyR';
   }
   /** How strongly the things in your two hands shine. */
@@ -178,7 +178,7 @@ export class Life {
       this.gone = new Set(m.gone); if (!m.hit) return; const v = this.villagers.find(q => `${q.home}/${q.n}` === m.hit); if (!v) return;
       this.folkHurt.set(m.hit, performance.now()); this.sound('hit', v.x, v.y, v.z); if (!this.gone.has(m.hit)) this.talk.set(v, { text: OUCH[Math.floor(Math.random() * OUCH.length)], until: performance.now() + 2500 });
     }
-    else if (m.t === 'said') this.hud.say(m.name, m.text, m.name ? shirtOf(m.name) : '');
+    else if (m.t === 'said') this.hud.say(m.name, m.text, m.name ? shirtOf(m.name, this.g.net!.clothes.get(m.name)) : '');
   }
   private setClock(at: number): void { this.clockAt = at; this.clockWhen = performance.now(); }
   private health(): void { this.hud.health(this.me, this.g.net!.world.name, this.rules.death === 'grave'); }

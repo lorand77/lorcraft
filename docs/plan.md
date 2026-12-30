@@ -10,7 +10,7 @@ Decisions and reasons are in [design.md](design.md), the open fixes and later wi
 ## Next, in this order
 
 1. **Update the server** to the code of 30 December, with a new test world (a world keeps the houses it began with).
-2. **By 2 January: what is left in [../TODO.md](../TODO.md), "Before the real world"**, and item 17 there (it changes the world).
+2. **By 2 January: what is left in [../TODO.md](../TODO.md), "Before the real world"**. The ore amounts are decided (30 December: diamond and nickel about 40 % more, emerald twice as much, the rest as it was).
 3. **Try milestones 5 and 8 on a real phone**: furnace, traders, saplings; the bow, wolves, bears and boars, fighting each other. And what came on
    29 December: dragging in the bag, fields, feeding animals.
 

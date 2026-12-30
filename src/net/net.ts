@@ -1,5 +1,6 @@
 // The browser's side of the live connection. Your own changes show at once; the server says yes or no a moment later.
 // If the connection is lost it comes back by itself, and everything you missed or built meanwhile is made up for.
+import type { Clothes } from '../sim/clothes.ts';
 import { VERSION, type ColumnData, type Edited, type Place, type ToBrowser, type ToServer } from './protocol.ts';
 import type { Edit } from '../world/world.ts';
 
@@ -20,6 +21,8 @@ const cellKey = (x: number, y: number, z: number): string => `${x},${y},${z}`;
 export class Net {
   world!: Welcome;
   readonly others = new Map<number, Other>();
+  /** What everybody wears who chose it, by name. */
+  readonly clothes = new Map<string, Clothes>();
   /** Columns somebody changed: they must be asked for. */
   readonly changed = new Set<string>();
   on: NetEvents = { blocks: () => {}, note: () => {}, state: () => {}, go: () => {}, life: () => {} };
@@ -77,6 +80,7 @@ export class Net {
       for (let i = 0; i < m.columns.length; i += 2) this.changed.add(`${m.columns[i]},${m.columns[i + 1]}`);
     }
     this.connected = true; this.tries = 0; this.sentAt = '';
+    for (const [name, c] of m.clothes) this.clothes.set(name, c);
     const now = new Set(m.players.map(p => p[0]));
     for (const id of this.others.keys()) if (!now.has(id)) this.others.delete(id);
     for (const [id, name] of m.players) this.arrive(id, name);
@@ -107,6 +111,7 @@ export class Net {
       for (const [id, ...p] of m.l) { const o = this.others.get(id); if (!o) continue; o.from = o.to ? this.where(o, now) : p; o.step = o.to ? Math.max(80, Math.min(250, now - o.when)) : 100; o.to = p; o.when = now; }
     } else if (m.t === 'in') { this.arrive(m.id, m.name); this.on.note(`${m.name} is here`); }
     else if (m.t === 'out') { const o = this.others.get(m.id); this.others.delete(m.id); if (o) this.on.note(`${o.name} left`); }
+    else if (m.t === 'dressed') this.clothes.set(m.name, m.c);
     else if (m.t === 'go') this.on.go(m.p, m.why);
     else if (m.t === 'tell') this.on.note(m.text, m.bad);
     else if (m.t !== 'tick') this.on.life(m);

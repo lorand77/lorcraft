@@ -1,12 +1,13 @@
 // What the server and the browsers say to each other. Used by both sides.
 import type { Op } from '../sim/bag.ts';
+import type { Clothes } from '../sim/clothes.ts';
 import type { Flight } from '../sim/arrow.ts';
 import type { Slot } from '../sim/items.ts';
 import type { Mood } from '../sim/trade.ts';
 import type { DesignFile, Packed } from '../world/design.ts';
 
 /** Goes up when old browsers would no longer understand the server: they reload. */
-export const VERSION = 20;
+export const VERSION = 21;
 /** Most blocks one action may change (placing a big design). */
 export const MAX_EDIT = 20000;
 export const MAX_MESSAGE = 1 << 20;
@@ -41,6 +42,8 @@ export type ToServer =
   | { t: 'hold'; slot: number; does: Does }
   /** Only for whoever runs the server: changes one of the rules of the world. */
   | { t: 'rule'; what: keyof WorldRules; to: string }
+  /** Other clothes, from now on (sim/clothes.ts). */
+  | { t: 'dress'; c: Clothes }
   | { t: 'fall'; h: number }
   | { t: 'up' } | { t: 'respawn' } | { t: 'say'; text: string };
 
@@ -62,11 +65,13 @@ export interface Survival { me: Health; n: number; s: Slot[]; clock: number; sai
 /** What you see somebody hold and wear. worn: head, body, legs, feet; off: in the second hand; '' for nothing. */
 export type Looks = [id: number, held: string, does: Does, worn: string[], off: string];
 
+export type Dressed = [name: string, c: Clothes];
+
 export type ToBrowser =
   | { t: 'welcome'; v: number; epoch: string; rev: number; you: number; name: string; admin: boolean; world: string; houses: DesignFile[]; at: Place | null;
-      /** Columns somebody changed: cx, cz, cx, cz, ... */ columns: number[]; players: [id: number, name: string][]; mode: Mode; life: Survival | null }
+      /** Columns somebody changed: cx, cz, cx, cz, ... */ columns: number[]; players: [id: number, name: string][]; /** Everybody who chose their clothes, also who isn't here. */ clothes: Dressed[]; mode: Mode; life: Survival | null }
   /** After a lost connection: everything that was missed. */
-  | { t: 'resume'; rev: number; you: number; players: [id: number, name: string][]; missed: Edited[]; life: Survival | null }
+  | { t: 'resume'; rev: number; you: number; players: [id: number, name: string][]; clothes: Dressed[]; missed: Edited[]; life: Survival | null }
   | { t: 'col'; cx: number; cz: number; s: ColumnData }
   | Edited
   /** Refused: this is what is really there (x, y, z, cell, ...). */
@@ -114,6 +119,8 @@ export type ToBrowser =
   /** Players who look different now. */
   | { t: 'looks'; l: Looks[] }
   | { t: 'rules'; rules: WorldRules }
+  /** Somebody chose other clothes, perhaps you. */
+  | { t: 'dressed'; name: string; c: Clothes }
   | { t: 'tell'; text: string; bad?: boolean }
   | { t: 'said'; name: string; text: string }
   /** A player died. The villagers talk about it. */

@@ -60,7 +60,8 @@ for (const t of TIERS) for (const k of TOOLS) add(`${t.id}_${k}`, `${t.label} ${
 
 /** Shields: held in the hand, hold to block (sim/armour.ts). uses: how much hurt they stop until they break. */
 export const SHIELDS: { id: string; label: string; from: string; uses: number }[] = [
-  { id: 'wooden_shield', label: 'Wooden shield', from: '#planks', uses: 90 }, { id: 'iron_shield', label: 'Iron shield', from: 'iron_ingot', uses: 300 }, { id: 'steel_shield', label: 'Steel shield', from: 'steel_ingot', uses: 650 }];
+  { id: 'wooden_shield', label: 'Wooden shield', from: '#planks', uses: 90 }, { id: 'iron_shield', label: 'Iron shield', from: 'iron_ingot', uses: 300 }, { id: 'steel_shield', label: 'Steel shield', from: 'steel_ingot', uses: 650 },
+  { id: 'roman_shield', label: 'Roman shield', from: 'iron_ingot', uses: 300 }];                                          // tall and curved, as strong as the iron one: a matter of taste
 for (const s of SHIELDS) add(s.id, s.label, { max: 1, tool: { kind: 'shield', tier: 0, speed: 1, uses: s.uses, damage: 1 } });
 
 /** Armour. stops: all four pieces together; uses: how many blows a piece takes. */

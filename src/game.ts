@@ -13,6 +13,7 @@ import { Chips } from './render/chips.ts';
 import { glowOf, HandLights } from './render/handLight.ts';
 import { forward, through } from './render/math.ts';
 import { shirtOf, type Person } from './render/people.ts';
+import { usual } from './sim/clothes.ts';
 import { Renderer, WorldView, type WireBox } from './render/renderer.ts';
 import { DT, Player, TUNE, type Intent } from './sim/player.ts';
 import { isPhone, keepSettings, loadSettings, type Settings } from './settings.ts';
@@ -98,6 +99,7 @@ export class Game {
       },
       name, me: net?.world.name ?? '', survival: !!net?.world.life, settings: this.settings, phone: () => this.phone,
       change: () => { this.apply(); keepSettings(this.settings); },
+      clothes: net && !trial ? { name: net.world.name, now: () => net.clothes.get(net.world.name) ?? usual(net.world.name), choose: c => { net.clothes.set(net.world.name, c); net.say({ t: 'dress', c }); } } : null,
       rules: net?.world.life ? { mine: net.world.admin, now: () => this.life!.rules, choose: (what, to) => net.say({ t: 'rule', what, to }) } : null,
       tryOut: net && !trial ? null : name => { window.open(`?try=${name}`, `lorcraft-try-${name}`); },
       trial: trial && { ...trial, say: text => net!.say({ t: 'say', text }), mode: free => { this.remember(); location.search = `?try=${trial.name}${free ? '&free=1' : ''}`; },
@@ -377,7 +379,7 @@ export class Game {
       const [x, y, z, yaw, pitch, flags] = o.from ? n.where(o, t) : o.to, d = Math.hypot(x - o.x, z - o.z);
       o.x = x; o.z = z; if (d < 3) o.walked += d;
       const speed = dt > 0 && d < 3 ? d / dt : 0; o.swing += (Math.min(1, speed / 4) * (flags & 1 ? .15 : 1) - o.swing) * Math.min(1, dt * 10); o.pace += (speed - o.pace) * Math.min(1, dt * 4);
-      if (Math.hypot(x - p.x, y - p.y, z - p.z) > .7) out.push({ x, y, z, yaw, pitch, stride: Math.sin(o.walked * 2.3) * o.swing, sneaking: (flags & 2) > 0, light: this.lightAt(x, y + 1, z), name: o.name, lying: (flags & 8) > 0, run: Math.max(0, Math.min(1, (o.pace - 4.7) * 2)), hurt: this.life?.struck(o.id), ...this.life?.pose(o.id, dt) });
+      if (Math.hypot(x - p.x, y - p.y, z - p.z) > .7) out.push({ x, y, z, yaw, pitch, stride: Math.sin(o.walked * 2.3) * o.swing, sneaking: (flags & 2) > 0, light: this.lightAt(x, y + 1, z), name: o.name, clothes: n.clothes.get(o.name), lying: (flags & 8) > 0, run: Math.max(0, Math.min(1, (o.pace - 4.7) * 2)), hurt: this.life?.struck(o.id), ...this.life?.pose(o.id, dt) });
     }
     return out;
   }
@@ -450,7 +452,7 @@ export class Game {
     const bad = !!at && !this.heldFits(at);
     if (at) { const d = this.held!.design; boxes.push({ lo: at, hi: [at[0] + d.w, at[1] + d.h, at[2] + d.l], color: bad ? [1, .2, .15, 1] : [.4, .8, 1, 1] }); }
     const cam = { x, y, z, yaw: this.controls.yaw, pitch: this.controls.pitch, fov: this.tall }, people = this.people(t, dt); this.shine(x, y, z, people);
-    const names = people.map(q => ({ key: q.name, x: q.x, y: q.y + (q.lying ? .9 : 2.25) - (q.sneaking ? .25 : 0), z: q.z, text: q.name, color: shirtOf(q.name) }));
+    const names = people.map(q => ({ key: q.name, x: q.x, y: q.y + (q.lying ? .9 : 2.25) - (q.sneaking ? .25 : 0), z: q.z, text: q.name, color: shirtOf(q.name, q.clothes) }));
     this.renderer.under = p.eyesInWater; this.renderer.draw(cam, this.view, at ? { view: this.held!.view, at, bad } : null, boxes, L ? people.concat(L.people) : people, L?.extras ?? null);
     this.labels.show(L ? names.concat(L.labels) : names, cam);
 

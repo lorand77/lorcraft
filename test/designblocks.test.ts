@@ -57,7 +57,7 @@ test('a cobweb holds you: slow steps, a slow fall, and out again', () => {
   const free = go(false), held = go(true); assert.ok(free.y > 7 && held.y < 1.2 && held.y > .5, `${free.y} ${held.y}`); assert.ok(held.z > .3 && held.z < free.z / 4, `${held.z} ${free.z}`);
   const web = c('cobweb'); assert.deepEqual(dropsOf(web, null, () => .5), [['cobweb', 1]]); assert.ok(digTime(web, ['iron_sword', 1]) < digTime(web, null) / 5);
 });
-test('everything for vaults, tombs and ruins can be made, broken and drawn', () => {
+test('everything for vaults, tombs and ruins but a sarcophagus can be made, and all of it broken and drawn', () => {
   const made = new Set(RECIPES.map(r => r.out[0])), l = ['chest', 'cobweb', 'sarcophagus', 'mossy_stone_bricks', 'mossy_stone_bricks_wall', ...PAINTED.map(p => `painted_wall_${p}`), ...['stone', 'limestone', 'marble'].map(m => `${m}_pillar`), ...['polished_granite', 'polished_basalt', 'polished_limestone', 'mossy_stone_bricks'].flatMap(m => [m, `${m}_stairs`, `${m}_slab`])];
-  const w = new World(32, 0, 128); for (const n of l) { assert.ok(made.has(n), n); assert.ok(itemOf(n)); put(w, 5, 70, 5, n); assert.ok(meshSection(w, 0, 4, 0).solid.length > 0, n); assert.deepEqual(dropsOf(c(n), ['iron_pickaxe', 1], () => .5), [[n, 1]]); }
+  const w = new World(32, 0, 128); for (const n of l) { assert.equal(made.has(n), n !== 'sarcophagus', `${n}: only a sarcophagus has to be found`); assert.ok(itemOf(n)); put(w, 5, 70, 5, n); assert.ok(meshSection(w, 0, 4, 0).solid.length > 0, n); assert.deepEqual(dropsOf(c(n), ['iron_pickaxe', 1], () => .5), [[n, 1]]); }
 });

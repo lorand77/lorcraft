@@ -17,17 +17,23 @@ export const PRICES: Record<string, { gives: number; asks: number; day?: number 
   diamond: { gives: 25, asks: 45 }, emerald: { gives: 30, asks: 55 },
   iron_pickaxe: { gives: 0, asks: 24 }, iron_axe: { gives: 0, asks: 24 }, steel_pickaxe: { gives: 0, asks: 36 },
   wheat_seeds: { gives: 0, asks: 1 }, wheat: { gives: 1, asks: 2, day: 8 }, carrot: { gives: 1, asks: 2, day: 8 }, potato: { gives: 1, asks: 2, day: 8 }, apple: { gives: 1, asks: 2, day: 8 },
-  bread: { gives: 2, asks: 5, day: 4 }, cooked_beef: { gives: 2, asks: 6, day: 4 }, oak_sapling: { gives: 0, asks: 3 },
+  bread: { gives: 2, asks: 5, day: 4 }, cooked_beef: { gives: 2, asks: 6, day: 4 }, cooked_pork: { gives: 2, asks: 6, day: 4 }, cooked_mutton: { gives: 2, asks: 5, day: 4 }, cooked_chicken: { gives: 2, asks: 5, day: 4 }, oak_sapling: { gives: 0, asks: 3 },
+  beef: { gives: 1, asks: 3, day: 4 }, pork: { gives: 1, asks: 3, day: 4 }, mutton: { gives: 1, asks: 3, day: 4 }, chicken: { gives: 1, asks: 3, day: 4 },
   fur: { gives: 4, asks: 9 }, tusk: { gives: 5, asks: 11 }, leather: { gives: 2, asks: 5, day: 8 }, feather: { gives: 1, asks: 3, day: 8 }, arrow: { gives: 0, asks: 2 }, bow: { gives: 0, asks: 14 }, crossbow: { gives: 0, asks: 30 }, sulphur: { gives: 2, asks: 5 },
   glass: { gives: 0, asks: 2 }, white_cloth: { gives: 1, asks: 4, day: 8 }, bricks: { gives: 0, asks: 3 }, roof_tiles: { gives: 0, asks: 3 }, marble: { gives: 0, asks: 4 }, obsidian: { gives: 0, asks: 12 },
-  lantern: { gives: 0, asks: 8 }, bell: { gives: 0, asks: 32 }, fossil: { gives: 1, asks: 2 },
+  lantern: { gives: 0, asks: 8 }, bell: { gives: 0, asks: 32 }, fossil: { gives: 1, asks: 2 }, sarcophagus: { gives: 50, asks: 90 },      // nobody can make a sarcophagus: they come from tombs
 };
+/** What anybody can buy, also who never had it: food, what fields and houses begin with, and arrows. Finding it is no feat, so it is not worth more either. */
+export const OPEN: ReadonlySet<string> = new Set(['wheat', 'bread', 'carrot', 'potato', 'apple', 'cooked_beef', 'cooked_pork', 'cooked_mutton', 'cooked_chicken', 'beef', 'pork', 'mutton', 'chicken', 'wheat_seeds', 'oak_sapling',
+  'arrow', 'glass', 'bricks', 'roof_tiles', 'white_cloth', 'lantern']);
+/** May somebody who has had these things buy this one? */
+export const open = (id: string, known: ReadonlySet<string>): boolean => OPEN.has(id) || known.has(id);
 /** What each trade buys and sells, in the order of the window. At most twelve: they fit on a phone without scrolling. */
 export const STOCK: Record<Trade, readonly string[]> = {
   smith: ['copper_ingot', 'iron_ingot', 'nickel_ingot', 'steel_ingot', 'nickel_steel_ingot', 'silver_ingot', 'gold_ingot', 'diamond', 'emerald', 'iron_pickaxe', 'iron_axe', 'steel_pickaxe'],
-  farmer: ['wheat', 'bread', 'carrot', 'potato', 'apple', 'cooked_beef', 'wheat_seeds', 'oak_sapling'],
-  hunter: ['fur', 'tusk', 'leather', 'feather', 'arrow', 'bow', 'crossbow', 'sulphur'],
-  builder: ['fossil', 'white_cloth', 'glass', 'bricks', 'roof_tiles', 'marble', 'obsidian', 'lantern', 'bell'],
+  farmer: ['wheat', 'bread', 'carrot', 'potato', 'apple', 'cooked_beef', 'cooked_pork', 'cooked_mutton', 'cooked_chicken', 'wheat_seeds', 'oak_sapling'],
+  hunter: ['beef', 'pork', 'mutton', 'chicken', 'fur', 'tusk', 'leather', 'feather', 'arrow', 'bow', 'crossbow', 'sulphur'],
+  builder: ['fossil', 'white_cloth', 'glass', 'bricks', 'roof_tiles', 'marble', 'obsidian', 'lantern', 'bell', 'sarcophagus'],
 };
 /** The trade of a village's stall number k. */
 export const tradeOf = (seed: number, k: number): Trade => k === 0 ? 'smith' : (['farmer', 'hunter', 'builder'] as const)[(k - 1 + (seed >>> 4)) % 3];
@@ -85,10 +91,10 @@ export const has = (b: Bag, id: string): number => b.s.slice(0, PLACES).reduce((
 function pay(b: Bag, id: string, n: number): void { for (let i = PLACES - 1; i >= 0 && n; i--) { const s = b.s[i]; if (s?.[0] === id) { const k = Math.min(n, s[1]); b.take(i, k); n -= k; } } }
 /** How many of this somebody can still sell today. sold: what they sold today. */
 export const wanted = (id: string, sold: ReadonlyMap<string, number>): number => !PRICES[id].gives ? 0 : PRICES[id].day === undefined ? 64 : Math.max(0, PRICES[id].day! - (sold.get(id) ?? 0));
-/** Sells or buys up to n. known: what this player has had before; nothing else is sold to them. of: the trade of the stall; sold: what they sold today, it is
+/** Sells or buys up to n. known: what this player has had before; besides what is OPEN, nothing else is sold to them. of: the trade of the stall; sold: what they sold today, it is
  *  counted there. m: the market of the village, which the trade moves; without it the prices are those of the list. Returns how many it were; 0: nothing changed. */
 export function trade(b: Bag, id: string, sell: boolean, n: number, mood: Mood, known: ReadonlySet<string>, of?: Trade, sold: Map<string, number> = new Map(), m?: Market): number {
-  if (!Object.hasOwn(PRICES, id) || mood === 2 || (!sell && !known.has(id)) || (of && !STOCK[of].includes(id))) return 0;
+  if (!Object.hasOwn(PRICES, id) || mood === 2 || (!sell && !open(id, known)) || (of && !STOCK[of].includes(id))) return 0;
   n = Math.min(n, 64); for (n = sell ? Math.min(n, has(b, id), wanted(id, sold)) : buyable(has(b, 'coin'), id, n, mood, m); n > 0; n--) {
     const before = b.s.slice(), { coins, p } = sum(id, sell, n, mood, m);
     if (sell) pay(b, id, n); else pay(b, 'coin', coins);

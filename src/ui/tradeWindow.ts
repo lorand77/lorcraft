@@ -1,7 +1,7 @@
 // The window at a trader's stall: sell things for coins, or buy them. Big buttons, the same with a mouse and with fingers.
 import type { Bag } from '../sim/bag.ts';
 import { labelOf } from '../sim/items.ts';
-import { buyable, has, PRICES, stock, STOCK, sum, trend, wanted, type Market, type Mood, type Trade } from '../sim/trade.ts';
+import { buyable, has, open, PRICES, stock, STOCK, sum, trend, wanted, type Market, type Mood, type Trade } from '../sim/trade.ts';
 import { el } from './el.ts';
 import { drawItemIcon } from './icons.ts';
 
@@ -26,13 +26,13 @@ export class TradeWindow {
       el('div', { className: 'head' }, this.title, el('div', { className: 'purse' }, picture('coin', 26), this.coins), el('div', { className: 'amounts' }, ...this.amounts.map(a => a[1])), el('button', { className: 'close', textContent: '✕', title: 'Close', onclick: close })), this.says, this.list, this.more, this.legend));
     this.root.addEventListener('pointerdown', e => { if (e.target === this.root) close(); });
   }
-  /** How many a button sells or buys now: what is chosen, or less if you have less. Nothing is sold to you that you never had. */
-  private count(id: string, sell: boolean): number { return !sell && !this.known().has(id) ? 0 : Math.min(this.many, sell ? Math.min(has(this.bag(), id), wanted(id, this.sold())) : buyable(has(this.bag(), 'coin'), id, this.many, this.mood, this.market())); }
+  /** How many a button sells or buys now: what is chosen, or less if you have less. What isn't open to everybody is sold only to who had it before. */
+  private count(id: string, sell: boolean): number { return !sell && !open(id, this.known()) ? 0 : Math.min(this.many, sell ? Math.min(has(this.bag(), id), wanted(id, this.sold())) : buyable(has(this.bag(), 'coin'), id, this.many, this.mood, this.market())); }
   greet(name: string, of: Trade, text: string, mood: Mood = 0): void { this.mood = mood; this.of = of; this.title.textContent = `${name}, ${of}`; this.says.textContent = text; }
   show(): void {
     const b = this.bag(); this.coins.textContent = String(has(b, 'coin')); for (const [n, e] of this.amounts) e.classList.toggle('on', n === this.many);
     // what you never had isn't shown, only how many there are
-    const all = STOCK[this.of], rows = all.filter(id => has(b, id) || this.known().has(id)).map(id => this.rows.find(r => r.id === id)!), less = all.length - rows.length, key = rows.map(r => r.id).join();
+    const all = STOCK[this.of], rows = all.filter(id => has(b, id) || open(id, this.known())).map(id => this.rows.find(r => r.id === id)!), less = all.length - rows.length, key = rows.map(r => r.id).join();
     if (key !== this.shown) { this.shown = key; this.list.replaceChildren(...rows.flatMap(r => [r.icon, r.what, r.sell, r.buy])); }
     this.more.textContent = !less ? '' : rows.length ? `${less} more thing${less > 1 ? 's' : ''} you haven't found yet` : `You haven't found any of the ${less} things sold here yet`;
     const market = this.market(); this.legend.hidden = !rows.length;

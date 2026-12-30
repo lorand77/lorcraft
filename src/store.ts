@@ -16,7 +16,7 @@ export async function tryOut(name: string): Promise<void> {
   const r = await fetch(`api/try/${name}`, { method: 'POST' }).catch(() => { throw new Error('No connection to the design server.'); }); if (!r.ok) throw new Error(await problem(r));
 }
 /** login, join or logout */
-export async function account(what: 'login' | 'join' | 'logout', data: Record<string, string> = {}): Promise<Me> {
+export async function account(what: 'login' | 'join' | 'logout', data: Record<string, unknown> = {}): Promise<Me> {
   const r = await fetch(`api/${what}`, { method: 'POST', body: JSON.stringify(data), headers: { 'content-type': 'application/json' } }).catch(() => { throw new Error('No connection to the server.'); });
   if (!r.ok) throw new Error(await problem(r));
   return (await r.json() as { me: Me }).me;

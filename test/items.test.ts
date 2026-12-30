@@ -26,6 +26,7 @@ test('a recipe works anywhere in the grid and mirrored, but not with something e
 test('a shield is made as in Minecraft: six planks and an ingot, no leather', () => {
   const p = 'oak_planks', make = (m: string): string | undefined => crafted([p, m, p, p, p, p, null, p, null].map(q => q ? [q, 1] as [string, number] : null))?.[0];
   assert.deepEqual(['iron_ingot', 'steel_ingot', 'birch_planks'].map(make), ['iron_shield', 'steel_shield', 'wooden_shield']); assert.equal(make('leather'), undefined);
+  const i = 'iron_ingot'; assert.deepEqual(crafted([p, i, p, p, 'red_cloth', p, p, i, p].map(q => [q, 1])), ['roman_shield', 1]); assert.equal(usesOf('roman_shield'), usesOf('iron_shield')); assert.equal(mendedWith('roman_shield'), i);
 });
 test('everything you need can be made from what lies around', () => {
   const have = new Set(allItems().filter(i => i.block !== undefined && !i.tex && dropsOf(textToCell(i.id), ['iron_pickaxe', 1], () => 0.5).length > 0 && /^(oak_log|birch_log|spruce_log|maple_log|.*_mushroom|reeds|dirt|sand|gravel|clay|limestone|.*_ore|.*flower|tall_grass|dry_bush|basalt|obsidian|cactus|snow|ice)$/.test(i.id)).map(i => i.id));

@@ -2,6 +2,8 @@
 import { BLOCKS, defOf, type Group } from '../world/blocks.ts';
 import { fitsSite, SITES } from '../world/design.ts';
 import { fileName, type DesignInfo } from '../store.ts';
+import type { Clothes } from '../sim/clothes.ts';
+import { wardrobe } from './wardrobe.ts';
 import { PRESETS, presetOf, type Preset, type Settings } from '../settings.ts';
 import { CHOICES, type WorldRules } from '../net/protocol.ts';
 import { labelOf, type Slot } from '../sim/items.ts';
@@ -37,6 +39,8 @@ export interface UiActions {
   settings: Settings;
   /** Is this a phone (or is somebody playing with fingers)? */
   phone(): boolean;
+  /** What you wear, online. */
+  clothes: { name: string; now(): Clothes; choose(c: Clothes): void } | null;
   /** The rules of the world, online in survival. mine: may you change them? */
   rules: { mine: boolean; now(): WorldRules; choose(what: keyof WorldRules, to: string): void } | null;
   /** Opens a saved design in a survival world of its own. null: not from here. */
@@ -149,12 +153,14 @@ export class Ui {
         redraw.push(() => { text.textContent = said[what][r.now()[what]][1]; }); world.push(el('h3', { textContent: said[what][''][0] }), row, text);
       }
     }
+    const c = this.a.clothes, closet = c && wardrobe(c.now, c.choose); if (closet) redraw.push(closet.show);
     const times = (v: number): string => `${Math.round(v * 100)} %`;
     const e = el('div', { className: 'screen', id: 'settings' }, el('div', { className: 'panel' }, el('h2', { textContent: 'Settings' }),
       el('h3', { textContent: 'Graphics' }), el('div', { className: 'row' }, ...presets), slider('View distance', 'far', 4, 20, 1, v => `${v * 16} blocks`), slider('Sharpness', 'sharp', .5, 3, .25, times), check('Sun shadows', 'shadows'),
       el('p', { textContent: 'If the game stutters or the phone gets hot, choose Low.' }),
       el('h3', { textContent: 'Sound' }), slider('Volume', 'volume', 0, 1, .05, times),
       el('h3', { textContent: 'Controls' }), slider('Mouse speed', 'mouse', .2, 3, .1, times), slider('Finger speed', 'touch', .2, 3, .1, times), check('Phone: jump up blocks by itself', 'hop'), ...(this.a.survival ? [] : [check('Phone: a tap places, holding breaks', 'tapPlaces')]),
+      ...(closet ? [el('h3', { textContent: 'Your clothes' }), closet.root, el('p', { textContent: 'The others see them at once. Your name in the chat gets the colour of your shirt.' })] : []),
       ...world, el('div', { className: 'row' }, el('button', { className: 'main big', textContent: 'Done', onclick: () => this.show('start') }))));
     this.redrawSettings = () => { for (const f of redraw) f(); };
     return e;

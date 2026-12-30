@@ -18,7 +18,6 @@ From the owner's testing on 27 December.
 12. Finer 32 × 32 pictures for tools and other things.
 14. Boats.
 15. Weather.
-17. If iron and copper turn out worth too little: about a quarter less coal, iron and copper. **world**, so decide by 2 January.
 18. Smaller things that were left out on purpose, in case somebody misses them: double crates, more kinds of animals, footsteps and music.
 22. Other things that were simplified: no smoke, sparks or drops of water anywhere (only broken blocks throw pieces); others see those pieces, but not the cracks before; eating shows only a progress bar;
     sounds are a few made by the code, nearly the same for every block; villagers never move from their place.

@@ -59,7 +59,8 @@ A browser block-building game for three friends: TypeScript + Vite and our own W
 - Traps (`server/traps.ts`) have no wires: a plate or lever works on what is near (`DOOR_FAR` in `src/world/placement.ts`, `SLIT_FAR`). What stands on a pedestal is a `Lying` with `on`:
   everything that moves, picks up or saves things on the ground must skip it.
 - "Try it" (`server/trial.ts`) is the real `Survival` on flat ground in a process of its own, with its data in `/tmp`; it never writes to `designs/` or `data/`. A new test command gets a button in `trialRows` (`src/ui/ui.ts`) if it helps there.
-- Prices: only `sum` in `src/sim/trade.ts` says what something costs, with the `Market` of that village (what was sold there, and `few`: who has found what); both sides must get the same whole number, so no float functions there.
+- Clothes: `src/sim/clothes.ts`; colours are stored by number, so only add at the end. Armour: shapes in `src/render/armour.ts`, surfaces in the shader of `src/render/people.ts`, pictures in `textures.ts`: change all three together.
+- Prices: only `sum` in `src/sim/trade.ts` says what something costs, with the `Market` of that village (what was sold there, and `few`: who has found what), `OPEN` who may buy without having found it. Nothing that can be made may sell for more than it costs; both sides must get the same whole number, so no float functions there.
 - Fields, crops, saplings and reeds are `things` in `server/survival.ts` with the time of their next step: they grow without anybody near. A crop that a design or the
   world put there is ripe and has none.
 - Vault chests (`lockOf` in `src/world/blocks.ts`): what is in one is kept for each player (thing `vault` in `server/survival.ts`); in survival nothing may break one.
@@ -124,12 +125,12 @@ src/gen/      noise.ts, land.ts (heights, climate, biomes), sites.ts (where stru
 src/sim/      player.ts (walk, jump, swim, climb, fly; 60 steps a second), items.ts (items, tools, digging, furnace, alloys), craft.ts (recipes),
               trade.ts (what each stall buys and sells, and how prices move), talk.ts (what villagers say), ground.ts (what ground is below something),
               bag.ts (every move in the bag), animals.ts (kinds, what they eat, and what makes some of them dangerous),
-              arrow.ts (how arrows fly, what weapons do to people), armour.ts (what armour and shields stop, how armour wears),
+              arrow.ts (how arrows fly, what weapons do to people), armour.ts (what armour and shields stop, how armour wears), clothes.ts (colours of shirt, trousers and hair),
               flow.ts (running water and lava), current.ts (what running water takes along), falling.ts (sand, gravel, leaves without a tree)
 src/render/   textures.ts, mesher.ts (visible faces per 16x16x16 section), renderer.ts (WebGL2), math.ts
-              people.ts (players, villagers, animals), itemMesh.ts (things in the hand and on the ground), sky.ts (day and night), chips.ts (cracks and flying pieces), handLight.ts (the light of a torch in the hand)
+              people.ts (players, villagers, animals), armour.ts (what each suit looks like), itemMesh.ts (things in the hand and on the ground), sky.ts (day and night), chips.ts (cracks and flying pieces), handLight.ts (the light of a torch in the hand)
 src/input/    controls.ts (keyboard, mouse), touch.ts (phones)
-src/ui/       ui.ts, bagWindow.ts (bag, workbench, crate, furnace, recipe book), tradeWindow.ts, hud.ts (health, chat, dying), sound.ts, login.ts, labels.ts (names over heads), icons.ts, style.css       src/settings.ts  presets
+src/ui/       ui.ts, bagWindow.ts (bag, workbench, crate, furnace, recipe book), tradeWindow.ts, hud.ts (health, chat, dying), sound.ts, login.ts, wardrobe.ts (choosing clothes), labels.ts (names over heads), icons.ts, style.css       src/settings.ts  presets
 src/net/      protocol.ts (every message, both sides), net.ts (the browser's side: own changes at once, reconnecting)
 server/       main.ts, server.ts (pages, accounts, designs), live.ts (who is where, who changes what), survival.ts (bags, health, crates, night...), fight.ts (who may hurt whom, arrows, angry villages), traps.ts (plates, slits, floors that break, pedestals), animals.ts (herds, breeding, wolves, bears, boars), world.ts, store.ts (SQLite, backups), accounts.ts, trial.ts (a design tried out in a throwaway world: "Try it" in the designer)
 src/worker.ts makes columns and faces beside the game   src/stream.ts  loads and forgets columns around the player, and the strip the telescope sees

@@ -4,7 +4,7 @@ import { existsSync, mkdirSync, readdirSync, renameSync, rmSync } from 'node:fs'
 import { join } from 'node:path';
 import { DatabaseSync, type StatementSync } from 'node:sqlite';
 
-export interface PlayerRow { id: number; name: string; key: string; pass: string; admin: number; at: string | null; life: string | null }
+export interface PlayerRow { id: number; name: string; key: string; pass: string; admin: number; at: string | null; life: string | null; /** The clothes they chose (src/sim/clothes.ts), or null. */ look: string | null }
 
 /** The game had another name until 27 December 2026: a world saved before that gets the new file name, once. Its land stays the
     same (the seed is in the file). This can go when no such world is left. */
@@ -41,6 +41,7 @@ export class Store {
       CREATE TABLE IF NOT EXISTS herds (gx INTEGER, gz INTEGER, time REAL NOT NULL, PRIMARY KEY (gx, gz)) STRICT;
       CREATE TABLE IF NOT EXISTS chat (time INTEGER NOT NULL, name TEXT NOT NULL, text TEXT NOT NULL) STRICT;`);
     if (!this.all<{ name: string }>('PRAGMA table_info(players)').some(c => c.name === 'life')) this.db.exec('ALTER TABLE players ADD COLUMN life TEXT');
+    if (!this.all<{ name: string }>('PRAGMA table_info(players)').some(c => c.name === 'look')) this.db.exec('ALTER TABLE players ADD COLUMN look TEXT');      // since 30 December 2026
     for (const c of ['young', 'rest', 'bare']) if (!this.all<{ name: string }>('PRAGMA table_info(animals)').some(q => q.name === c)) this.db.exec(`ALTER TABLE animals ADD COLUMN ${c} REAL NOT NULL DEFAULT 0`);      // since 29 December 2026: breeding, and since the 30th shearing
   }
   private sql(text: string): StatementSync { let s = this.cache.get(text); if (!s) this.cache.set(text, s = this.db.prepare(text)); return s; }

@@ -648,18 +648,44 @@ function drawItems(T: Map<string, Img>): void {
     const sword = blank(); line(sword, 2, 13, 5, 10, wood, 2); line(sword, 6, 9, 13, 2, k => tips && k > 3 ? shade(TIP, k % 2 ? 1 : .92) : m(k), 2); line(sword, 4, 7, 8, 11, () => shade(c, .7)); T.set(`item_${n}_sword`, edge(sword));
     const hoe = blank(); line(hoe, 3, 13, 11, 5, wood, 2); for (const [x, y] of [[5, 2], [6, 2], [7, 2], [8, 2], [9, 2], [10, 3], [11, 3], [12, 4], [5, 3], [6, 3], [5, 4]]) { put(hoe, x, y, tips && x < 8 ? TIP : m(x)); if (x > 6) put(hoe, x, y + 1, shade(c, .8)); } T.set(`item_${n}_hoe`, edge(hoe));
   }
-  // armour: every piece a shape of rows (left edge and width), brighter on the left, with a dark band
+  // armour: every piece a shape of rows, brighter on the left; helmets and breasts are each suit's own, as on the body (armour.ts). d dark, h bright, b brass, i ice; r: a rivet
+  const ROUND = ['.......xx.......', '.....xxxxxx.....', '....xxxxxxxx....', '...xxxxxxxxxx...', '...xxxxxxxxxx...', '...dddddddddd...', '...xxx....xxx...', '...xxx....xxx...', '...xxx....xxx...', '....xx....xx....'];
+  const PLATE = ['...xx......xx...', '..xxxx....xxxx..', '..xxxxx..xxxxx..', '..xxxxxxxxxxxx..', '..dxxxxxxxxxxd..', '....xxxxxxxx....', '....xxxxxxxx....', '....xxxxxxxx....', '....xxxxxxxx....', '....dddddddd....', '....xxxxxxxx....'];
+  const over = (rows: string[], more: Record<number, string>): string[] => rows.map((l, y) => [...l].map((q, x) => { const m = more[y]?.[x]; return m && m !== ' ' ? m : q; }).join(''));
+  const HEAD: Record<string, string[]> = {
+    leather: ['................', '......xxxx......', '....xxxxxxxx....', '...xxxxxxxxxx...', '...xxxxxxxxxx...', '...dddddddddd...', '...xxx....xxx...', '...xxx....xxx...', '...xx......xx...', '...d........d...'], copper: ['.......dd.......', '.....xxxxxx.....', '...xxxxxxxxxx...', '...xxxxxxxxxx...', '...xxxxxxxxxx...', '...dddddddddd...', '...xxx....xxx...', '...xxx....xxx...', '..xxxx....xxxx..', '.xxxx......xxxx.'],
+    iron: over(ROUND, { 4: '    r      r    ', 6: '       dd       ', 7: '       hd       ', 8: '       hd       ' }), steel: ['.......hd.......', '.....xxhdxx.....', '....xxxhdxxx....', '...xxxxhdxxxx...', '...xxxxxxxxxx...', '..dddddddddddd..', '...xx......xx...', '...xxxx..xxxx...', '...xxxx..xxxx...', '...xxxx..xxxx...'],
+    nickel_steel: ['.h............h.', '.hh..xxxxxx..hh.', '.hhhxxxbbxxxhhh.', '..hhxxxbbxxxhh..', '..hxxxxbbxxxxh..', '...bbbbbbbbbb...', '...xxx....xxx...', '...xxx....xxx...', '...xxx....xxx...', '....bb....bb....'], diamond: ['.......hh.......', '......hhhh......', '....xxxhhxxx....', '...xxxxiixxxx...', '...xxxxiixxxx...', '...dddddddddd...', '...xxx....xxx...', '...xxxx..xxxx...', '...xxxx..xxxx...', '....xx....xx....'] };
+  const CHEST: Record<string, string[]> = {
+    leather: over(PLATE, { 2: '       dd       ', 3: '      cddc      ', 5: '      cddc      ', 7: '      cddc      ', 9: '       bb       ' }), copper: over(PLATE, { 3: '      hhhh      ', 4: '     hhhhhh     ', 5: '     hhddhh     ', 6: '     hhhhhh     ', 7: '      hhhh      ' }),
+    iron: over(PLATE, { 3: '   r        r   ', 5: '    dddddddd    ', 6: '    r      r    ', 7: '    dddddddd    ', 8: '    r      r    ' }), steel: ['.xxxx......xxxx.', '.xxxxx....xxxxx.', '.xxxxxx..xxxxxx.', '.dxxxxxhdxxxxxd.', '..dd.xxhdxx.dd..', '....xxxhdxxx....', '....xxxhdxxx....', '....xxxhdxxx....', '....dddddddd....', '....xxxddxxx....', '....xxx..xxx....'],
+    nickel_steel: ['hbbbb......bbbbh', 'hxxxxx....xxxxxh', '.xxxxxx..xxxxxx.', '.bxxxxbbbbxxxxb.', '..bb.xbxxbx.bb..', '....xxbxxbxx....', '....xxbxxbxx....', '....xxbbbbxx....', '....dddddddd....', '....xxxddxxx....', '....bbb..bbb....'], diamond: ['.ixxx......xxxi.', '.xxxxx....xxxxx.', '.xxxxxx..xxxxxx.', '.dxxxxxiixxxxxd.', '..dd.xiiiix.dd..', '....xxxiixxx....', '....xxxhdxxx....', '....xxxhdxxx....', '....dddddddd....', '....xxxddxxx....', '....xxx..xxx....'] };
   for (const [n, c] of [['leather', [150, 96, 56]] as [string, RGB], ...heads.slice(2, 7)]) {
-    const piece = (name: string, rows: string[], band: number): void => { const i = blank(), top = (16 - rows.length) >> 1; rows.forEach((l, y) => [...l].forEach((q, x) => { if (q !== '.') put(i, x, top + y, shade(c, (q === 'd' ? .62 : x < 6 ? 1.16 : x > 10 ? .8 : 1) * (y === band ? .7 : 1))); })); T.set(`item_${n}_${name}`, edge(i)); };
-    piece('helmet', ['.......dd.......', '.....xxddxx.....', '....xxxddxxx....', '...xxxxddxxxx...', '...xxxxddxxxx...', '...xxxxxxxxxx...', '...xxx....xxx...', '...xxx....xxx...', '...xxx....xxx...', '....xx....xx....'], 5);
-    piece('body_armour', ['...xx......xx...', '..xxxx....xxxx..', '..xxxxx..xxxxx..', '..xxxxxddxxxxx..', '..dxxxxddxxxxd..', '....xxxddxxx....', '....xxxddxxx....', '....xxxddxxx....', '....xxxxxxxx....', '....xxxxxxxx....', '....xxxxxxxx....'], 9);
-    piece('leg_armour', ['....xxxxxxxx....', '....xxxxxxxx....', '....xxxxxxxx....', '....xxx..xxx....', '....xxx..xxx....', '....ddd..ddd....', '....xxx..xxx....', '....xxx..xxx....', '....xxx..xxx....', '....xxx..xxx....'], 1);
-    piece('boots', ['...xxx...xxx....', '...xxx...xxx....', '...xxx...xxx....', '...ddd...ddd....', '...xxx...xxx....', '...xxxx..xxxx...', '...xxxxx.xxxxx..', '...ddddd.ddddd..'], -1);
+    const own: Record<string, RGB> = { b: [220, 176, 84], i: [214, 255, 255], c: [206, 170, 116] };
+    const piece = (name: string, rows: string[]): void => {
+      const i = blank(), top = (16 - rows.length) >> 1, r = new Rng(`${n} ${name}`), at = (x: number, y: number): boolean => (rows[y]?.[x] ?? '.') !== '.';
+      rows.forEach((l, y) => [...l].forEach((q, x) => {
+        if (q === '.') return; const rim = !at(x - 1, y) || !at(x + 1, y) || !at(x, y - 1) || !at(x, y + 1), side = x < 6 ? 1.14 : x > 10 ? .82 : 1; let k = side * (q === 'd' ? .62 : q === 'h' ? 1.18 : q === 'r' ? 1.3 : 1);
+        if (own[q]) { put(i, x, top + y, shade(own[q], side)); return; }
+        if (q === 'x') { if (n === 'leather' || n === 'copper') k *= r.between(.86, 1.1); else if (n === 'steel' && rim) k *= 1.12; else if (n === 'diamond') k *= [.86, .96, 1.08, 1.16][(x + y * 2) >> 1 & 3]; else if (n === 'nickel_steel' && rim && (y === rows.length - 1 || !at(x, y - 1))) { put(i, x, top + y, shade(own.b, side)); return; } }
+        put(i, x, top + y, shade(c, k));
+      })); T.set(`item_${n}_${name}`, edge(i));
+    };
+    piece('helmet', HEAD[n]); piece('body_armour', CHEST[n]);
+    piece('leg_armour', over(['....xxxxxxxx....', '....dddddddd....', '....xxxxxxxx....', '....xxx..xxx....', '....xxx..xxx....', '....ddd..ddd....', '....xxx..xxx....', '....xxx..xxx....', '....xxx..xxx....', '....xxx..xxx....'], n === 'leather' ? {} : n === 'diamond' ? { 4: '     i    i     ', 5: '    iid  dii    ' } : n === 'iron' ? { 3: '     r    r     ', 5: '    hhd  dhh    ' } : { 5: '    hhd  dhh    ', 6: '    hhd  dhh    ' }));
+    piece('boots', over(['...xxx...xxx....', '...xxx...xxx....', '...xxx...xxx....', '...ddd...ddd....', '...xxx...xxx....', '...xxxx..xxxx...', '...xxxxx.xxxxx..', '...ddddd.ddddd..'], n === 'leather' ? { 0: '   hhh   hhh    ', 3: '   xxx   xxx    ' } : n === 'nickel_steel' ? { 1: '  h     h       ', 2: '  h     h       ' } : n === 'diamond' ? { 6: '       i     i  ' } : n === 'copper' ? {} : { 6: '      hh    hh  ' }));
   }
   // shields: round, boards across, a rim and a knob in the middle
   for (const [n, rim, board] of [['wooden', [104, 72, 42], [168, 122, 72]], ['iron', [206, 208, 214], [150, 104, 60]], ['steel', [122, 144, 178], [120, 82, 50]]] as [string, RGB, RGB][]) {
     const i = blank(); for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) { const d = Math.hypot(x - 7.5, y - 7.5), l = x + y < 13 ? 1.14 : x + y > 18 ? .8 : 1; if (d < 7) put(i, x, y, d > 5.6 || d < 2 ? shade(rim, l * (d < 1 ? 1.2 : 1)) : shade(board, (y % 3 === 0 ? .74 : 1) * l * (Math.abs(x - 7.5) < 1 ? .9 : 1))); }
     if (n !== 'wooden') for (const [x, y] of [[7, 3], [8, 3], [7, 12], [8, 12], [3, 7], [3, 8], [12, 7], [12, 8]]) put(i, x, y, shade(rim, .92)); T.set(`item_${n}_shield`, edge(i));
+  }
+  {                                                                            // the Roman one: tall, red, a brass rim, wings around an iron knob
+    const i = blank(), red: RGB = [170, 40, 36], brass: RGB = [214, 172, 78], iron: RGB = [206, 208, 214];
+    for (let y = 0; y < 16; y++) for (let x = 2; x < 14; x++) { const rim = x === 2 || x === 13 || y === 0 || y === 15, corner = (x < 3 || x > 12) && (y < 1 || y > 14), l = x < 5 ? 1.14 : x > 10 ? .82 : 1; if (!corner) put(i, x, y, rim ? shade(brass, l * .92) : shade(red, l * (y % 5 === 4 ? .9 : 1))); }
+    for (const [x, y] of [[7, 2], [8, 2], [7, 3], [8, 3], [7, 12], [8, 12], [7, 13], [8, 13], [5, 5], [4, 4], [4, 6], [3, 3], [10, 5], [11, 4], [11, 6], [12, 3], [5, 10], [4, 11], [4, 9], [3, 12], [10, 10], [11, 11], [11, 9], [12, 12]]) put(i, x, y, shade(brass, 1.08));
+    for (let y = 6; y < 10; y++) for (let x = 6; x < 10; x++) { const far = Math.hypot(x - 7.5, y - 7.5); put(i, x, y, shade(iron, far > 2 ? .62 : x + y < 15 ? 1.14 : .84)); }
+    T.set('item_roman_shield', i);
   }
   const stick = blank(); line(stick, 3, 13, 12, 4, wood, 2); T.set('item_stick', edge(stick));
   const blob = (name: string, c: RGB, f: (x: number, y: number) => number, spots = 10, lightest = 1.25): Img => { const r = new Rng(name), i = blank(); for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) if (f(x - 7.5, y - 7.5) < 1) put(i, x, y, shade(c, (x + y < 12 ? lightest : x + y > 19 ? .78 : 1) * r.between(.93, 1.07))); for (let k = 0; k < spots; k++) { const x = r.int(16), y = r.int(16); if (i[px(x, y) + 3]) put(i, x, y, shade(c, .7)); } return i; };

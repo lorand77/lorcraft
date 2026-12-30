@@ -11,7 +11,7 @@ import { ANIMALS, WOLF } from '../src/sim/animals.ts';
 import { shieldAt, stops, through, wearArmour, wornOf } from '../src/sim/armour.ts';
 import { Bag, CRATE_SIZE, OFF, validOp } from '../src/sim/bag.ts';
 import { cleanStack, digTime, dropsOf, FIRE, FUEL, hasRoom, itemOf, labelOf, melts, OVEN_SIZE, READY, SMELT_SECONDS, type Oven, type Slot, type Stack, type ToolKind } from '../src/sim/items.ts';
-import { ease, EASE, fewer, learn, PRICES, trade, type Market } from '../src/sim/trade.ts';
+import { ease, EASE, fewer, learn, OPEN, PRICES, trade, type Market } from '../src/sim/trade.ts';
 import { current, DRIFT } from '../src/sim/current.ts';
 import { Falling, isLoose } from '../src/sim/falling.ts';
 import { Flow, LAVA, WATER } from '../src/sim/flow.ts';
@@ -140,7 +140,7 @@ export class Survival {
   private readonly finders = new Map<number, { known: ReadonlySet<string>; last: number }>(); private few = new Map<string, number>();
   /** Counts again who has found what, and tells everybody when it changed. */
   private count(): void {
-    const l = [...this.finders.values()].filter(f => Date.now() - f.last < AWAY), few = new Map(Object.keys(PRICES).map((id): [string, number] => [id, fewer(l.filter(f => f.known.has(id)).length, l.length)]).filter(q => q[1] > 0));
+    const l = [...this.finders.values()].filter(f => Date.now() - f.last < AWAY), few = new Map(Object.keys(PRICES).map((id): [string, number] => [id, OPEN.has(id) ? 0 : fewer(l.filter(f => f.known.has(id)).length, l.length)]).filter(q => q[1] > 0));
     if (few.size === this.few.size && [...few].every(([id, n]) => this.few.get(id) === n)) return; this.few = few; this.host.tell({ t: 'few', l: [...few] });
   }
   private marketTo(home: number): void { this.host.tell({ t: 'market', home, l: [...this.market(home).p] }); }

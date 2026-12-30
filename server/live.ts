@@ -2,7 +2,8 @@
 import { randomBytes } from 'node:crypto';
 import { WebSocket } from 'ws';
 import { MAX_Y, MIN_Y } from '../src/gen/land.ts';
-import { MAX_EDIT, VERSION, type Edited, type Mode, type Place, type ToBrowser, type ToServer } from '../src/net/protocol.ts';
+import { isClothes } from '../src/sim/clothes.ts';
+import { MAX_EDIT, VERSION, type Dressed, type Edited, type Mode, type Place, type ToBrowser, type ToServer } from '../src/net/protocol.ts';
 import { idOf } from '../src/world/blocks.ts';
 import type { PlayerRow, Store } from './store.ts';
 import { Survival, type Rules } from './survival.ts';
@@ -43,6 +44,9 @@ export class Live {
   private tell(m: ToBrowser, not?: Player): void { const s = JSON.stringify(m); for (const p of this.players.values()) if (p !== not && p.ws.readyState === WebSocket.OPEN) p.ws.send(s); }
   private list(): [number, string][] { return [...this.players.values()].map(p => [p.id, p.name]); }
 
+  /** Who chose what to wear. */
+  private clothes(): Dressed[] { return this.store.all<{ name: string; look: string }>('SELECT name, look FROM players WHERE look IS NOT NULL').flatMap(p => { const c: unknown = JSON.parse(p.look); return isClothes(c) ? [[p.name, c]] : []; }); }
+
   /** epoch and rev: what the browser already has, after a lost connection. */
   join(ws: WebSocket, row: PlayerRow, epoch: string, rev: number, free = false): void {
     if (free && this.life?.bodies.has(row.id)) this.life.leave(row.id, () => this.save(true));      // the old window is still there: while it counts, what is in the hand can fall on the ground
@@ -51,9 +55,9 @@ export class Live {
     const p: Player = { id: row.id, name: row.name, ws, at: old?.at ?? (row.at ? JSON.parse(row.at) as Place : null), when: Date.now(), moved: true, saved: true, alive: true, budget: MAX_EDIT * 2, talk: 400, refilled: Date.now(), slack: 30, free, sentTo: 0 }, start = this.life?.rules.trial?.start; if (start && !free && p.at && p.at[5] & 1) p.at = start();      // back on their feet
     this.players.set(p.id, p); const life = free ? null : this.life?.join(p.id, p.name, row.admin === 1, row.life) ?? null;
     const first = this.recent[0]?.rev ?? this.rev + 1;
-    if (epoch === this.epoch && rev <= this.rev && rev >= first - 1) this.send(p, { t: 'resume', rev: this.rev, you: p.id, players: this.list(), missed: this.recent.filter(e => e.rev > rev), life });
-    else this.send(p, { t: 'welcome', v: VERSION, epoch: this.epoch, rev: this.rev, you: p.id, name: p.name, admin: row.admin === 1, world: this.world.name, houses: this.world.houses, at: p.at, columns: this.world.changedList(), players: this.list(), mode: this.life && !free ? 'survival' : 'build', life });
-    if (!old) this.tell({ t: 'in', id: p.id, name: p.name }, p);
+    if (epoch === this.epoch && rev <= this.rev && rev >= first - 1) this.send(p, { t: 'resume', rev: this.rev, you: p.id, players: this.list(), clothes: this.clothes(), missed: this.recent.filter(e => e.rev > rev), life });
+    else this.send(p, { t: 'welcome', v: VERSION, epoch: this.epoch, rev: this.rev, you: p.id, name: p.name, admin: row.admin === 1, world: this.world.name, houses: this.world.houses, at: p.at, columns: this.world.changedList(), players: this.list(), clothes: this.clothes(), mode: this.life && !free ? 'survival' : 'build', life });
+    if (!old) { this.tell({ t: 'in', id: p.id, name: p.name }, p); const c = this.clothes().find(q => q[0] === p.name); if (c) this.tell({ t: 'dressed', name: c[0], c: c[1] }, p); }
     for (const o of this.players.values()) o.moved = true;                      // so the new one hears where everybody is
     ws.on('pong', () => { p.alive = true; });
     ws.on('error', () => ws.terminate());
@@ -71,6 +75,9 @@ export class Live {
     else if (m.t === 'col') {
       if (!Number.isInteger(m.cx) || !Number.isInteger(m.cz) || Math.abs(m.cx) > HALF >> 4 || Math.abs(m.cz) > HALF >> 4) throw new Nonsense('col');
       this.send(p, { t: 'col', cx: m.cx, cz: m.cz, s: this.world.sections(m.cx, m.cz) });
+    } else if (m.t === 'dress') {
+      if (!isClothes(m.c)) throw new Nonsense('dress');
+      p.talk -= 5; this.store.run('UPDATE players SET look = ? WHERE id = ?', JSON.stringify(m.c), p.id); this.tell({ t: 'dressed', name: p.name, c: m.c });
     } else if (p.free) { const w = m.t === 'say' ? String(m.text).split(' ') : []; if (w[0] === '/again') this.life?.again(p.id, w[1]); }
     else if (!this.life?.hear(p.id, m)) throw new Nonsense('unknown');
   }

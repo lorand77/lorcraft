@@ -5,7 +5,7 @@ import { growEdits, WOODS } from '../src/gen/trees.ts';
 import { Bag, CRATE, GRID, HAND, PLACES } from '../src/sim/bag.ts';
 import { groupOf, RECIPES } from '../src/sim/craft.ts';
 import { allItems, ALLOYS, dropsOf, FIRE, FUEL, itemOf, MELT, melts, MIX, OVEN_SIZE, ovenTakes, READY, type Slot } from '../src/sim/items.ts';
-import { goodsOf, has, learn, PRICES, STOCK, trade, tradeOf, wanted } from '../src/sim/trade.ts';
+import { goodsOf, has, learn, open, OPEN, PRICES, STOCK, trade, tradeOf, wanted } from '../src/sim/trade.ts';
 import { AIR, blockId, defOf, idOf } from '../src/world/blocks.ts';
 import { placeEdits } from '../src/world/placement.ts';
 import { flat, put, textToCell } from './helpers.ts';
@@ -72,6 +72,12 @@ test('traders sell only what you have had before, or a tool, armour or block of 
   b.add(['iron_ingot', 1]); assert.equal(learn(known, b), true); assert.equal(learn(known, b), false, 'only once'); assert.equal(trade(b, 'iron_ingot', true, 1, 0, known), 1); assert.equal(has(b, 'iron_ingot'), 0);
   assert.equal(trade(b, 'iron_ingot', false, 2, 0, known), 2, 'also when none is left'); assert.equal(trade(b, 'diamond', false, 1, 0, known), 0);
   for (const [id, l] of [['steel_boots', ['steel_ingot', 'steel_pickaxe']], ['iron_shield', ['iron_axe', 'iron_ingot', 'iron_pickaxe']], ['gold_block', ['gold_ingot']], ['nickel_steel_block', ['nickel_steel_ingot']], ['diamond_block', ['diamond']], ['diamond_hoe', ['diamond']], ['tipped_axe', ['diamond', 'nickel_steel_ingot']], ['fur', ['fur']], ['wooden_axe', []], ['bow', ['bow']], ['bread', ['bread']], ['iron_ore', []], ['coin', []]] as [string, string[]][]) assert.deepEqual(goodsOf(id).sort(), l, id);
+});
+test('food, seeds, glass and the like are sold to everybody, what a tomb hides only to who found it', () => {
+  const b = new Bag(), none = new Set<string>(); b.add(['coin', 300]);
+  for (const id of OPEN) { assert.ok(PRICES[id], id); assert.equal(trade(b, id, false, 1, 0, none), 1, id); assert.ok(open(id, none)); }
+  assert.ok(!Object.keys(PRICES).filter(id => OPEN.has(id)).some(id => STOCK.smith.includes(id) || itemOf(id)!.tool), 'no metals and no weapons');
+  assert.equal(trade(b, 'sarcophagus', false, 1, 0, none), 0); b.add(['sarcophagus', 1]); assert.equal(trade(b, 'sarcophagus', true, 1, 0, none, 'builder'), 1); assert.ok(!RECIPES.some(r => r.out[0] === 'sarcophagus'), 'or buying gold and selling these would make everybody rich');
 });
 test('every stall has its own trade, and takes only a little of what grows again', () => {
   for (const [of, l] of Object.entries(STOCK)) { assert.ok(l.length > 4 && l.length <= 12, of); for (const id of l) assert.ok(PRICES[id] && itemOf(id), id); }

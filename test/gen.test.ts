@@ -39,7 +39,7 @@ test('this exact world must never change once it is real', () => {
   const m = new WorldMaker(seedOf('lorcraft')), got = [[0, 0], [-9, -43], [100, 7], [-300, 250]].map(([x, z]) => sum(m.column(x, z).cells));
   assert.deepEqual(got, FINGERPRINTS, got.join(', '));
 });
-const FINGERPRINTS = [1846062471, 3158140693, 1710662260, 875372623];
+const FINGERPRINTS = [2311945695, 2144653882, 1908636792, 1797929420];
 
 test('reeds on banks, lilies on rivers, ivy on something solid, and maple groves', () => {
   const m = new WorldMaker(seedOf('lorcraft')), v = m.sites.spawn(), n: Record<string, number> = {}, LILY = blockId('water_lily'), REEDS = blockId('reeds'), WATER = blockId('water');

@@ -53,6 +53,8 @@ select option { background: #23272d; }
 input[type=range] { padding: 0; margin: 0; accent-color: var(--gold); }
 #settings .row:first-of-type { justify-content: flex-start; margin: 4px 0 10px; }
 .login { width: min(400px, 100%); } .close { padding: 5px 12px; }
+.wardrobe { display: grid; grid-template-columns: 88px 1fr; gap: 6px 18px; align-items: center; margin: 10px 0; } .wardrobe[hidden] { display: none; } .figure { width: 88px; height: 156px; } .wardrobe span { color: var(--dim); font-size: 13px; }
+.swatches { display: flex; flex-wrap: wrap; gap: 5px; margin: 2px 0 7px; } .swatches button { width: 30px; height: 30px; min-height: 0; padding: 0; border: 2px solid rgba(255, 255, 255, .18); border-radius: 7px; } .swatches button.on { border-color: var(--gold); box-shadow: 0 0 0 2px var(--gold); }
 #offline { position: fixed; left: 50%; top: 46px; transform: translateX(-50%); background: #8c2f26; padding: 7px 15px; border-radius: 6px; z-index: 4; pointer-events: none; text-align: center; }
 #names { position: fixed; inset: 0; overflow: hidden; pointer-events: none; }
 #names div { position: absolute; left: 0; top: 0; background: rgba(0, 0, 0, .5); padding: 1px 8px; border-radius: 5px; border-bottom: 2px solid; font-size: 14px; white-space: pre; }
@@ -165,3 +167,6 @@ body.touch #trade { padding: 6px; } body.touch #trade .panel { padding: 8px 12px
 #touch .shield { grid-column: 2; width: 70px; height: 70px; position: relative; line-height: 0; } #touch .shield canvas { pointer-events: none; } #touch .shield .wear { left: 22%; bottom: 9px; max-width: 56%; }
 .place.over { outline: 2px solid var(--gold, #e2b04a); outline-offset: -2px; } #inhand.carried { opacity: .9; margin-top: -34px; }
 #names .heart { background: none; border: 0; color: #ee4460; font-size: 26px; text-shadow: 0 0 3px #4a0c18; } .place.lifted canvas, .place.lifted .n { opacity: .25; }
+.login .swatches { gap: 4px; } .login .swatches button { width: 26px; height: 26px; }
+body.touch .swatches button { width: 36px; height: 36px; }
+@media (min-width: 700px) and (max-height: 480px) { .login:has(.wardrobe:not([hidden])) { width: min(780px, 100%); display: grid; grid-template-columns: 300px 1fr; column-gap: 22px; align-content: start; } .login:has(.wardrobe:not([hidden])) > * { grid-column: 1; } .login > .wardrobe { grid-column: 2 !important; grid-row: 1 / span 7; } }

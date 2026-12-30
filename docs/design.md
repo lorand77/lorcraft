@@ -145,8 +145,11 @@ feel like a phone game to them, and finding recipes by trying shapes is part of 
   of one material in the shapes Minecraft veterans know, 24 for a suit (the owner, 2026-12-29; before, less metal and a leather lining). A whole suit stops 15, 24, 34, 43, 52 or 58 % of every blow, arrow, bite and cactus: 6, 7, 8, 9,
   11 or 12 blows of an iron sword instead of 5. Nothing against falls, lava, water and hunger. Each blow wears every piece (80 to 750 blows). It is put on in the bag, or
   with a right click or a tap while you hold it. It goes into the grave with everything else. Light aluminium armour comes with electricity. `src/sim/armour.ts`.
+  **Every suit has a look of its own** (the owner, 2026-12-30; before, the same boxes in another colour): leather a soft cap, laces and a belt with a buckle; copper hammered, with a knob on the pot and a disc on
+  the breast; iron riveted, a guard over the nose and a breast of bands; steel polished, cheeks nearly closed and broad shoulders; nickel steel edged with brass, wings at the helmet and heels; diamond cut
+  like a stone, with a crest and crystals. The shapes are a table in `src/render/armour.ts`, the surfaces are in the shader of `src/render/people.ts`, the pictures in the bag follow them. Looks only: what a suit stops didn't change.
 - **Shield** (the owner, 2026-12-28): of wood, iron or steel. **Made as in Minecraft** (the owner, 2026-12-30): six planks and one ingot at the top in the middle, no leather;
-  the wooden one is planks only. Before: three ingots, three planks and leather. It goes into the **second hand** (F, Shift + click, or on phones a tap), so that
+  the wooden one is planks only. **The Roman shield** (the owner, 2026-12-30) is tall, bent and red, with a brass rim and an iron knob: six planks, two iron ingots and a red cloth. As strong as the iron one, a matter of taste. Before: three ingots, three planks and leather. It goes into the **second hand** (F, Shift + click, or on phones a tap), so that
   the sword stays in the other one; it also works in the hand itself. Hold it up with the right button, when that has nothing else to do (eat, build, open, draw a
   bow), or with its own button on phones; a finger on that button also turns you. It stops everything from the front half, blows, arrows and bites, after a
   quarter of a second, and wears as much as it stops (90, 300 or 650), but not from blows under 3. Behind it you walk as slowly as when sneaking and can't hit.
@@ -263,7 +266,14 @@ Made before the real world begins, because a kept world remembers the houses it 
   While designing, doors and levers simply open; the traps work only in survival. To try a design with its traps: a server with `--test`, then
   `/design example-vault 3` puts it north of you, 3 blocks deep. `example-vault` (made by Claude, 13 × 46) shows every one of these blocks at work, one room after the other; it is
   not used in any world.
-- **Sarcophagus:** two long, laid down like a bed. Three blocks and two slabs of polished limestone, and a gold ingot. Only to look at; one stands in every Egyptian tomb.
+- **Sarcophagus:** two long, laid down like a bed. Only to look at; one stands in every Egyptian tomb. **It can't be made** (the owner, 2026-12-30; before, for a gold
+  ingot and limestone), so the builder can pay 50 coins for one: with a recipe, buying gold and selling these would make everybody rich.
+
+## Clothes (the owner, 2026-12-30)
+
+Everybody chooses a shirt (12 colours), trousers (8) and hair (8), **when joining or at any time in the settings**; the others see it at once, and the name in the chat and
+over the head gets the colour of the shirt (made lighter when it would be too dark to read). Who never chooses gets colours from their name, as before. `src/sim/clothes.ts`; kept with the account
+(`look` in the table `players`). The skin is still the same for all.
 
 ## Shiny metal (the owner, 2026-12-29)
 
@@ -624,8 +634,9 @@ until after the break. Realistic animals, no monsters, so the overworld stays re
   Amounts raised 2026-12-25 after the owner's test (too few): about four times as much, in lumps instead of thin strings;
   in a cave you now see ore about 91% of the time, before 47% (`npm run ores` measures it).
   Compared with the friends' Minecraft save (2,488 chunks each, 2026-12-25), per chunk: coal 160 (Minecraft 90), iron 162 (83),
-  copper 124 (93), gold 24 (23), diamond 9 (17). If iron and copper turn out worth too little, cut coal, iron and copper by
-  about a quarter, before the real world begins. Deep caves (below y -32) were made less hollow the same day: 16% -> 8% (Minecraft 5%).
+  copper 124 (93), gold 24 (23), diamond 9 (17).
+  **Final amounts** (the owner, 2026-12-30), per chunk: coal 178, iron 166, copper 134, aluminium 36, silver 33, gold 24, sulphur 13, and raised: **diamond 12** (before 8.4), **nickel 11** (7.8),
+  **emerald 1.2** (0.6; only in mountains). Deep caves (below y -32) were made less hollow the same day: 16% -> 8% (Minecraft 5%).
   No redstone replacement ore: electricity runs on copper wire (see "Electricity"). All are real minerals and free to use.
 - What they're for: coal = fuel, and iron + coal → steel; copper = early tools, wire, roofs that turn green;
   copper + nickel → cupronickel coins; iron + nickel → nickel steel (a tool tier); gold and silver = coins, jewellery, trade;
@@ -659,13 +670,15 @@ until after the break. Realistic animals, no monsters, so the overworld stays re
   | Trade | Roof | Buys and sells | Only sells |
   |---|---|---|---|
   | Smith | blue and white | the metals, diamonds, emeralds | iron pickaxe and axe (24), steel pickaxe (36) |
-  | Farmer | green and white | wheat, carrots, potatoes, apples (1 / 2), bread (2 / 5), cooked beef (2 / 6) | wheat seeds (1), oak saplings (3) |
-  | Hunter | red and white | fur (4 / 9), tusks (5 / 11), leather (2 / 5), feathers (1 / 3), sulphur (2 / 5) | arrows (2), bows (14), crossbows (30) |
-  | Builder | yellow and red | fossil bones (1 / 2), white cloth (1 / 4) | glass (2), bricks and roof tiles (3), marble (4), lanterns (8), obsidian (12), bells (32) |
+  | Farmer | green and white | wheat, carrots, potatoes, apples (1 / 2), bread (2 / 5), cooked beef and boar (2 / 6), cooked mutton and chicken (2 / 5) | wheat seeds (1), oak saplings (3) |
+  | Hunter | red and white | raw beef, boar, mutton and chicken (1 / 3), fur (4 / 9), tusks (5 / 11), leather (2 / 5), feathers (1 / 3), sulphur (2 / 5) | arrows (2), bows (14), crossbows (30) |
+  | Builder | yellow and red | fossil bones (1 / 2), white cloth (1 / 4), a sarcophagus (50 / 90) | glass (2), bricks and roof tiles (3), marble (4), lanterns (8), obsidian (12), bells (32) |
 
-  **What grows again they buy only a little of:** 8 a day of each kind from each player, 4 of bread and beef; leather, feathers and cloth count too. The next
+  **What grows again they buy only a little of:** 8 a day of each kind from each player, 4 of bread and of each kind of meat; leather, feathers and cloth count too. The next
   morning they take more. So nobody gets rich from a field; metals, jewels, fur, tusks and fossils have no limit.
-- **You can buy only what you have had before** (the owner, 2026-12-29): the metal, jewel, fur or tusk itself, or a tool, armour, shield or block of it. So a
+- **Open to everybody** (the owner, 2026-12-30): food and meat, wheat seeds, saplings, arrows, glass, bricks, roof tiles, white cloth and lanterns (`OPEN` in `src/sim/trade.ts`). These aren't worth
+  more when few have found them.
+- **Everything else you can buy only when you have had it before** (the owner, 2026-12-29): the metal, jewel, fur or tusk itself, or a tool, armour, shield or block of it. So a
   treasure full of coins doesn't buy nickel steel on the first day. Each player for themselves, for good, also after dying. The rest isn't shown; one line
   says how many there are ("5 more things you haven't found yet"). A smith's tools open up with their metal. A friend can open something up for you by handing you one. In Minecraft it depends on the villager's level.
 - Tool tiers: copper → iron → steel → nickel steel or diamond → diamond-tipped. There's no bronze (that needs tin, which isn't in the list).

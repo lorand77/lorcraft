@@ -79,7 +79,7 @@ export class Trial {
   }
   /** The player behind this browser: every browser (your PC, your phone) is somebody else. */
   player(key: string): PlayerRow {
-    const find = (): PlayerRow | undefined => this.store.one<PlayerRow>('SELECT id, name, key, pass, admin, at, life FROM players WHERE key = ?', key); let p = find();
+    const find = (): PlayerRow | undefined => this.store.one<PlayerRow>('SELECT id, name, key, pass, admin, at, life, look FROM players WHERE key = ?', key); let p = find();
     if (!p) { const n = this.store.one<{ n: number }>('SELECT COUNT(*) AS n FROM players')!.n; this.store.run('INSERT INTO players (name, key, pass, admin, at, created) VALUES (?, ?, ?, 1, ?, ?)', n ? `Tester ${n + 1}` : 'Tester', key, '', JSON.stringify(this.start), Date.now()); p = find()!; }
     return p;
   }

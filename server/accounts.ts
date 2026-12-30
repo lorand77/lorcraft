@@ -1,5 +1,6 @@
 // Names and passwords. Same rules as LorChess and LorCiv, but with Node's own scrypt instead of the argon2 package.
 import { createHash, randomBytes, scrypt, timingSafeEqual } from 'node:crypto';
+import { isClothes } from '../src/sim/clothes.ts';
 import type { PlayerRow, Store } from './store.ts';
 
 const DAYS = 60, N = 1 << 15;
@@ -35,7 +36,7 @@ export class Accounts {
     if (typeof name !== 'string' || !/^[\p{L}\p{N}_-]{2,16}$/u.test(name)) throw new Refused('A name has 2 to 16 letters or digits, no spaces.');
     if (typeof pass !== 'string' || pass.length < 6 || pass.length > 128) throw new Refused('A password has at least 6 characters.');
   }
-  async join(name: unknown, pass: unknown, invite: unknown, ip: string): Promise<PlayerRow> {
+  async join(name: unknown, pass: unknown, invite: unknown, ip: string, clothes?: unknown): Promise<PlayerRow> {
     if (this.joins.blocked(ip) || this.failures.blocked(ip)) throw new Refused('Too many tries. Wait a while.');
     const a = Buffer.from(tokenHash(String(invite ?? '').trim().toUpperCase())), b = Buffer.from(tokenHash(this.invite));
     if (!timingSafeEqual(a, b)) { this.failures.hit(ip); throw new Refused('That invite code is not right.'); }
@@ -44,7 +45,7 @@ export class Accounts {
     this.joins.hit(ip);
     const salt = randomBytes(16), hash = await this.slow(() => hashPass(pass as string, salt));
     const first = !this.store.one('SELECT id FROM players LIMIT 1');                           // whoever joins first runs the server
-    try { this.store.run('INSERT INTO players (name, key, pass, admin, created) VALUES (?, ?, ?, ?, ?)', name.normalize('NFC'), nameKey(name), `${salt.toString('hex')}:${hash.toString('hex')}`, first ? 1 : 0, Date.now()); }
+    try { this.store.run('INSERT INTO players (name, key, pass, admin, created, look) VALUES (?, ?, ?, ?, ?, ?)', name.normalize('NFC'), nameKey(name), `${salt.toString('hex')}:${hash.toString('hex')}`, first ? 1 : 0, Date.now(), isClothes(clothes) ? JSON.stringify(clothes) : null); }
     catch { throw new Refused('That name is taken.'); }
     return this.store.one<PlayerRow>('SELECT * FROM players WHERE key = ?', nameKey(name))!;
   }

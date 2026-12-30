@@ -880,6 +880,14 @@ P P P
 . P .
 ```
 
+**Roman shield**: I = iron ingot, C = red cloth, P = any planks
+
+```
+P I P
+P C P
+P I P
+```
+
 **Leather helmet**: M = leather
 
 ```
@@ -1450,13 +1458,6 @@ M M M
 W . W
 . W .
 W . W
-```
-
-**Sarcophagus**: S = polished limestone slab, G = gold ingot, L = polished limestone
-
-```
-S G S
-L L L
 ```
 
 **Arrow slit**: S = stone bricks, B = bow, C = copper ingot

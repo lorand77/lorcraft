@@ -17,6 +17,7 @@ test('every item that is no block has thickness, and its edges close all around'
     const torch = i.id === 'torch', on = (x: number, y: number): number => x >= (torch ? 7 : 0) && y >= (torch ? 6 : 0) && x < (torch ? 9 : 16) && y < 16 && img[(y * 16 + x) * 4 + 3] > 127 ? 1 : 0;
     let want = 0, have = 0; for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) if (on(x, y)) want += 4 - on(x - 1, y) - on(x + 1, y) - on(x, y - 1) - on(x, y + 1);
     for (let q = 16; q < faces.length; q += 8) { const p = [0, 4].map(k => [faces[q + k] & 511, faces[q + k] >> 9 & 511]); have += Math.abs(p[0][0] - p[1][0]) + Math.abs(p[0][1] - p[1][1]); }
+    if (i.id === 'roman_shield') { assert.equal(have, 2 * (15 + 18 + 22 + 18 + 15) + 2 * (18 + 22 + 18 + 17), 'bent: five closed boards, and the fronts and backs of the last four'); continue; }
     assert.equal(have, want, i.id);
   }
   assert.ok(n > 30); assert.ok(most < 200, `${most} faces`);
