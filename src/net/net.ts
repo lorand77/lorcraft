@@ -31,7 +31,10 @@ export class Net {
   private readonly mine = new Map<string, number>();
   private readonly waiting = new Map<string, (s: ColumnData) => void>();
 
-  constructor() {
+  private readonly extra: string;
+  /** extra: goes into the address, for trying out a design. */
+  constructor(extra = '') {
+    this.extra = extra;
     setInterval(() => { if (this.connected && performance.now() - this.heard > 14000) this.lost(this.ws!, 0); }, 2000);
     addEventListener('online', () => this.again(0));
     document.addEventListener('visibilitychange', () => { if (!document.hidden && !this.connected) this.again(0); });
@@ -39,7 +42,7 @@ export class Net {
   /** Resolves when the server has said hello. */
   connect(): Promise<void> {
     return new Promise((ok, no) => {
-      const u = new URL('live', document.baseURI); u.protocol = u.protocol === 'https:' ? 'wss:' : 'ws:'; u.search = this.world ? `?epoch=${this.world.epoch}&rev=${this.rev}` : '';
+      const u = new URL('live', document.baseURI); u.protocol = u.protocol === 'https:' ? 'wss:' : 'ws:'; u.search = [this.extra, this.world ? `epoch=${this.world.epoch}&rev=${this.rev}` : ''].filter(q => q).join('&');
       const ws = this.ws = new WebSocket(u);
       const slow = setTimeout(() => this.lost(ws, 0), 10000);
       this.refuse = () => { clearTimeout(slow); no(new Error('No connection to the server.')); };

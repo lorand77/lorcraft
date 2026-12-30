@@ -1,7 +1,7 @@
 # LorCraft: Operations
 
 Everything done again and again on the live server (installing it: [setup.md](setup.md), "Putting it online"). `sudo` commands run as `ubuntu`,
-everything else as `lorcraft`, after `sudo -u lorcraft -i`, in `~/lorcraft`. LorCraft is online (a test world until 4 January 2027).
+everything else as `lorcraft`, after `sudo -u lorcraft -i`, in `~/lorcraft`. LorCraft is online (a test world until 3 January 2027).
 
 ## Deploying new code
 
@@ -39,7 +39,7 @@ Memory, swap, updating Node and pm2, rebooting the machine: LorSpeed's `docs/ope
 
 ## Starting the real world
 
-On 4 January 2027, once, and only after the list in [plan.md](plan.md) ("4 January 2027") is done:
+On 3 January 2027, once, and only after the list in [plan.md](plan.md) ("3 January 2027") is done:
 
 ```sh
 pm2 delete lorcraft                              # saves and stops. Not `pm2 stop`: pm2 remembers `--test` and would start with it again
@@ -84,7 +84,9 @@ Without those two words in front, the old world is back.
 ## Test commands
 
 Only when the server was started with `--test`, and only for the admin, in the chat: `/give iron_ingot 10`, `/time night`, `/time day`, `/heal`, `/hurt 5`,
-`/animal cow`, `/animal bear 10` (ten blocks away), `/animal wolf 4` (a pack of four; by day they run away), `/animal none` (sends away all within 60 blocks), `/village` (takes everybody to the first village), `/city` (to the nearest lost city), `/ship` (into the water beside the nearest shipwreck), `/treasure` (beside the nearest buried treasure), `/tomb` (before the door of an Egyptian tomb), `/grow` (every sapling becomes a tree; `/grow 1` always the same one). Never in the real world.
+`/animal cow`, `/animal bear 10` (ten blocks away), `/animal wolf 4` (a pack of four; by day they run away), `/animal none` (sends away all within 60 blocks), `/village` (takes everybody to the first village), `/city` (to the nearest lost city), `/ship` (into the water beside the nearest shipwreck), `/treasure` (beside the nearest buried treasure), `/tomb` (before the door of an Egyptian tomb), `/grow` (every sapling becomes a tree; `/grow 1` always the same one), `/design example-vault 3` (puts a saved design north of you, 3 blocks deep in the ground, its traps working). Never in the real world.
+
+`/tp NAME` is no test command: everybody has it once the admin allows it (Settings, "Teleporting").
 
 ## Backups and going back
 

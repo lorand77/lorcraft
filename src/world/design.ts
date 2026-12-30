@@ -106,7 +106,7 @@ export function rotateDesign(d: Design, q: number): Design {
 }
 /** The edits that put a design into the world. clear: its empty cells also empty the world, except in the lowest
  *  layer: that is the floor, and clearing beside it would dig a trench around the building. */
-export function pasteEdits(world: World, d: Design, at: Corner, clear: boolean): Edit[] {
+export function pasteEdits(world: Pick<World, 'get'>, d: Design, at: Corner, clear: boolean): Edit[] {
   const out: Edit[] = [];
   let i = 0;
   for (let y = 0; y < d.h; y++) for (let z = 0; z < d.l; z++) for (let x = 0; x < d.w; x++) {

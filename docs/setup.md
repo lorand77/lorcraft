@@ -62,7 +62,7 @@ As in LorSpeed. npm only installs versions published **at least 7 days ago** (`m
 ## Running it on the VM
 
 ```sh
-npm run design -- --host      # the designer, port 5175: every block, flying, saving designs
+npm run design -- --host      # the designer, port 5175: every block, flying, saving designs; "Try it" (B) walks through a saved one in survival
 npm run online -- --host      # builds the game, then the game server, port 5180
 npm run online -- --host --test      # the same with test commands in the chat (see operations.md)
 npm run dev                   # for coding, port 5174, reloads on every change
@@ -87,7 +87,7 @@ From the environment, or from a file `.env` in the project folder (git-ignored; 
 | `LORCRAFT_DESIGNS` | `designs` | saved designs. On the live server `data/designs`, so that `git pull` never meets players' files |
 | `LORCRAFT_WORLD` | `lorcraft` | the world's name = its seed; only used when a world begins |
 | `LORCRAFT_MODE` | survival | `build` (or `--build`): everybody builds freely, no survival |
-| `LORCRAFT_DEATH` | `grave` | your things wait in a grave when you die. `keep`: you keep them |
+| `LORCRAFT_DEATH` | `grave` | your things wait in a grave when you die. `keep`: you keep them. Only until the one who runs the server chooses in the game's settings |
 | `LORCRAFT_PVP` | `on` | where players can hurt each other: `on` everywhere, `villages` not near villages, `off` nowhere. Only until the one who runs the server chooses in the game's settings |
 
 ## Putting it online

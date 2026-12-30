@@ -18,7 +18,7 @@ Needs Node 24. `npm ci --ignore-scripts`, then `npm run online`, and open the ad
 ## Docs
 
 - [docs/design.md](docs/design.md): what LorCraft is and every decision, with the reasons.
-- [docs/plan.md](docs/plan.md): the milestones, what comes next, and the list for 4 January 2027, when the real world begins.
+- [docs/plan.md](docs/plan.md): the milestones, what comes next, and the list for 3 January 2027, when the real world begins.
 - [TODO.md](TODO.md): open fixes and wishes.
 - [docs/setup.md](docs/setup.md): moving, installing, running, putting it online.
 - [docs/operations.md](docs/operations.md): the live server: deploying, players, backups.

@@ -1,9 +1,13 @@
 // Saving for the structure designer, as part of Vite's servers, dev and preview (milestone 1; the game server takes over in
 // milestone 3). Designs go to designs/<name>.json, the building ground to data/build-world.json, changes in a generated world
 // to data/world-<name>.json.
+import { fork, type ChildProcess } from 'node:child_process';
+import { existsSync } from 'node:fs';
 import { copyFile, mkdir, readdir, readFile, rename, stat, writeFile } from 'node:fs/promises';
-import type { IncomingMessage } from 'node:http';
+import type { IncomingMessage, Server } from 'node:http';
+import { connect } from 'node:net';
 import { dirname, join } from 'node:path';
+import type { Duplex } from 'node:stream';
 import type { Connect, Plugin } from 'vite';
 
 export const NAME = /^[a-z0-9][a-z0-9-]{0,48}$/;
@@ -25,10 +29,40 @@ async function safeWrite(file: string, text: string): Promise<void> {
 /** The file's version: when it was last written ("0" = not there yet). */
 const version = async (file: string): Promise<string> => { try { return String((await stat(file)).mtimeMs); } catch { return '0'; } };
 
+/** The throwaway worlds for trying out designs (server/trial.ts): each is a process of its own and ends by itself a minute after the last one left. */
+const TRIES = 3;
+class Tries {
+  private readonly all = new Map<string, { p: ChildProcess; port: Promise<number> }>(); private readonly deep = new Map<string, number>();
+  private readonly root: string; private readonly designs: string;
+  constructor(root: string, designs: string) { this.root = root; this.designs = designs; process.on('exit', () => { for (const t of this.all.values()) t.p.kill(); }); }
+  /** Where the world for this design listens. Starts it, if it isn't there. */
+  port(name: string): Promise<number> {
+    const old = this.all.get(name), file = join(this.designs, `${name}.json`); if (old) return old.port;
+    if (!NAME.test(name) || !existsSync(file)) return Promise.reject(new Error(`There is no saved design called "${name}".`));
+    if (this.all.size >= TRIES) return Promise.reject(new Error(`${TRIES} designs are being tried out already. Close one of those windows and wait a minute.`));
+    const p = fork(join(this.root, 'server/trial.ts'), [name, file, String(this.deep.get(name) ?? '')], { cwd: this.root, execArgv: [] });
+    const port = new Promise<number>((ok, no) => {
+      p.on('message', (m: { port?: number; deep?: number | null; error?: string }) => { if (m.port) ok(m.port); if (typeof m.deep === 'number') this.deep.set(name, m.deep); else if (m.deep === null) this.deep.delete(name); if (m.error) no(new Error(`"${name}" can't be tried out: ${m.error}`)); });
+      p.on('error', no); p.on('exit', () => { if (this.all.get(name)?.p === p) this.all.delete(name); no(new Error('The test world stopped.')); });
+    });
+    port.catch(() => {}); this.all.set(name, { p, port }); return port;
+  }
+}
+/** Does this come from our own page? */
+const ours = (req: IncomingMessage): boolean => { try { return new URL(req.headers.origin ?? '').host === req.headers.host; } catch { return false; } };
+
 export function designStore(): Plugin {
-  const attach = (server: { middlewares: Connect.Server; config: { root: string; logger: { warn(s: string): void } } }): void => {
+  const attach = (server: { middlewares: Connect.Server; config: { root: string; logger: { warn(s: string): void } }; httpServer: unknown }): void => {
       const root = process.env.LORCRAFT_DATA ?? server.config.root;             // tests save somewhere else
-      const designs = join(root, 'designs'), backedUp = new Set<string>();
+      const designs = join(root, 'designs'), backedUp = new Set<string>(), tries = new Tries(server.config.root, designs);
+      // The live connection of somebody who tries out a design goes on to its world, byte for byte.
+      (server.httpServer as Server | null)?.on('upgrade', (req: IncomingMessage, socket: Duplex, head: Buffer) => {
+        const url = new URL(req.url ?? '/', 'http://x'); if (url.pathname !== '/live') return; socket.on('error', () => socket.destroy()); if (!ours(req)) { socket.destroy(); return; }
+        tries.port(url.searchParams.get('try') ?? '').then(port => {
+          const to = connect(port, '127.0.0.1', () => { let h = `GET ${req.url} HTTP/1.1\r\n`; for (let i = 0; i < req.rawHeaders.length; i += 2) h += `${req.rawHeaders[i]}: ${req.rawHeaders[i + 1]}\r\n`; to.write(`${h}\r\n`); to.write(head); to.pipe(socket); socket.pipe(to); });
+          to.on('error', () => socket.destroy()); to.on('close', () => socket.destroy()); socket.on('close', () => to.destroy());
+        }, () => socket.destroy());
+      });
       server.middlewares.use('/api', async (req, res) => {
         const send = (code: number, text: string, v = ''): void => { res.statusCode = code; res.setHeader('content-type', 'application/json'); if (v) res.setHeader('x-version', v); res.end(text); };
         try {
@@ -55,6 +89,9 @@ export function designStore(): Plugin {
             const file = join(designs, `${path.slice(9)}.json`);
             if (put) { await safeWrite(file, await body(req)); send(200, '{}'); }
             else send(200, await readFile(file, 'utf8'));
+          } else if (path.startsWith('/try/') && req.method === 'POST') {
+            if (!ours(req)) return send(403, '{"error":"Not from here."}');
+            try { await tries.port(path.slice(5)); send(200, '{}'); } catch (e) { send(400, JSON.stringify({ error: (e as Error).message })); }
           } else if (path === '/hello') send(200, '{"online":false}');                       // no game server here
           else send(404, '{"error":"not found"}');
         } catch (e) { send(400, JSON.stringify({ error: String(e) })); }

@@ -6,7 +6,7 @@ import type { Mood } from '../sim/trade.ts';
 import type { DesignFile, Packed } from '../world/design.ts';
 
 /** Goes up when old browsers would no longer understand the server: they reload. */
-export const VERSION = 18;
+export const VERSION = 19;
 /** Most blocks one action may change (placing a big design). */
 export const MAX_EDIT = 20000;
 export const MAX_MESSAGE = 1 << 20;
@@ -39,8 +39,8 @@ export type ToServer =
   | { t: 'shoot'; n: number; slot: number; pull: number; d: [number, number, number] }
   /** The place in the hotbar that is in your hand, and what your arm does, so that the others see it (1: hits or digs, 2: draws a bow, loads a crossbow or raises a spear, 3: holds a shield up, in either hand). */
   | { t: 'hold'; slot: number; does: Does }
-  /** Only for whoever runs the server: where players may hurt each other. */
-  | { t: 'rule'; pvp: Pvp }
+  /** Only for whoever runs the server: changes one of the rules of the world. */
+  | { t: 'rule'; what: keyof WorldRules; to: string }
   | { t: 'fall'; h: number }
   | { t: 'up' } | { t: 'respawn' } | { t: 'say'; text: string };
 
@@ -48,14 +48,17 @@ export type Mode = 'survival' | 'build';
 export type Does = 0 | 1 | 2 | 3;
 /** Where players may hurt each other: everywhere, not in villages, or nowhere. */
 export type Pvp = 'on' | 'villages' | 'off';
-export const PVPS: Pvp[] = ['on', 'villages', 'off'];
+/** What whoever runs the server can choose in the settings, and what there is to choose from. pvp: where players may hurt each other; death: do your
+ *  things wait in a grave when you die, or do you keep them; tp: who may use /tp, to go to other players or anywhere. */
+export interface WorldRules { pvp: Pvp; death: 'grave' | 'keep'; tp: 'off' | 'players' | 'anywhere' }
+export const CHOICES: { readonly [K in keyof WorldRules]: readonly WorldRules[K][] } = { pvp: ['on', 'villages', 'off'], death: ['grave', 'keep'], tp: ['off', 'players', 'anywhere'] };
 /** Seconds in a day, and the part of it that is day. It begins at sunrise. */
 export const DAY_SECONDS = 1200, DAY_PART = 0.62;
 export const isNight = (clock: number): boolean => clock % DAY_SECONDS > DAY_SECONDS * (DAY_PART - 0.02);
 export interface Health { hp: number; food: number; air: number; dead: string | null; asleep: boolean }
 export const FULL = 20;
 /** What a new or returning player needs to know in survival. */
-export interface Survival { me: Health; n: number; s: Slot[]; clock: number; said: [name: string, text: string][]; /** Do your things wait in a grave when you die? */ grave: boolean; /** Villagers who are dead (home/number), and villages that are angry with you. */ gone: string[]; /** What you have had before (sim/trade.ts). */ goods: string[]; sold: [what: string, n: number][]; markets: [home: number, l: [what: string, p: number][]][]; few: [what: string, more: number][]; moods: [home: number, mood: Mood][]; pvp: Pvp }
+export interface Survival { me: Health; n: number; s: Slot[]; clock: number; said: [name: string, text: string][];  /** Villagers who are dead (home/number), and villages that are angry with you. */ gone: string[]; /** What you have had before (sim/trade.ts). */ goods: string[]; sold: [what: string, n: number][]; markets: [home: number, l: [what: string, p: number][]][]; few: [what: string, more: number][]; moods: [home: number, mood: Mood][]; rules: WorldRules }
 /** What you see somebody hold and wear. worn: head, body, legs, feet; off: in the second hand; '' for nothing. */
 export type Looks = [id: number, held: string, does: Does, worn: string[], off: string];
 
@@ -110,7 +113,7 @@ export type ToBrowser =
   | { t: 'few'; l: [what: string, more: number][] }
   /** Players who look different now. */
   | { t: 'looks'; l: Looks[] }
-  | { t: 'rules'; pvp: Pvp }
+  | { t: 'rules'; rules: WorldRules }
   | { t: 'tell'; text: string; bad?: boolean }
   | { t: 'said'; name: string; text: string }
   /** A player died. The villagers talk about it. */

@@ -100,13 +100,20 @@ feel like a phone game to them, and finding recipes by trying shapes is part of 
 - **Health and food:** 20 each. A full stomach lasts about 16 minutes of moving. No food: no healing and no running, but nobody starves.
 - **Day:** 20 minutes, 12 of them light. If at least half of the players are in bed, the night is skipped.
 - **Dying:** you wake up at your bed, or where everybody started (see below). Your things wait in a grave that anybody can open and that
-  never disappears (`LORCRAFT_DEATH=keep`: you keep them instead).
+  never disappears, or you keep them: whoever runs the server chooses in the settings.
+- **Teleporting** (2026-12-30): `/tp` in the chat, for everybody, if whoever runs the server allows it in the settings. *Off* (at first), *to players* (`/tp NAME`), or
+  *anywhere* (also `/tp bed`, `/tp X Z`, `/tp X Y Z`: always onto a floor with room to stand). Ten seconds between two times; everybody reads who went. In Minecraft
+  `/tp` is only for operators, and keeping your things is a game rule typed as a command.
 - **Animals** stay where they are when nobody is near, and are saved. Since 2026-12-29 they come up again when they get under water, burn in lava (and leave
   nothing behind), and are hurt by falls of more than 3 blocks, except chickens. They jump over anything one block high, but not over a fence.
 - **What loses its hold comes down** (2026-12-29): things lying on the ground fall when it is dug away, come out on top when somebody builds over them, and
   burn in lava; a door and a cactus break with the block below; villagers follow the ground. Beds, pots, graves and tree trunks stay in the air.
 - **Villagers** tell you which way the next open mine or crater is; distances are rounded to 50 and true. What else they talk about: "Villages and NPCs".
-- Survival is only online. The designer and `--build` servers stay free building.
+- Survival is only online. The designer and `--build` servers stay free building, but the designer can **try a design out** (2026-12-30): "Try it" beside a saved design opens
+  it in a survival world of its own in a new window, on flat ground, with the player in front of the way in. The traps, chests, keys and animals are the real ones, because it is the real
+  server code. The menu there has: survival or building freely, put back as new, one block deeper or higher, tools and armour, day and night, wolves, a bear. A phone that opens the
+  same address comes along as a second player. Nothing is kept: the world is thrown away a minute after the last one left. At most three at once. Simplified: no villagers, and the chests have what a
+  crate in a house has, not the treasure of the real place.
 
 ## Fighting (milestone 8, built 2026-12-28; numbers chosen by Claude, the owner may change any of them)
 
@@ -200,7 +207,7 @@ feel like a phone game to them, and finding recipes by trying shapes is part of 
 
 ## Blocks for the villages (2026-12-28, the owner)
 
-Made before 4 January, because a kept world remembers the houses it began with, so they had to be there while the designs are finished.
+Made before the real world begins, because a kept world remembers the houses it began with, so they had to be there while the designs are finished.
 
 - **Bell:** stands in a frame or hangs. Use it: it rings for everybody within 100 blocks. Every ring changes a hidden state of the block, so the
   ordinary message about changed blocks carries it, also on `--build` servers.
@@ -249,7 +256,9 @@ Made before 4 January, because a kept world remembers the houses it began with, 
   | Clay jar | A tool smashes it, an empty hand takes it. In a ruin there may be coins, arrows, torches, seeds or copper in it |
 
   Different from Minecraft: there a dispenser needs redstone; here the slit is loaded the same way but needs only the plate. Crumbling floors, locks and spikes are ours.
-  While designing, doors, levers and all doors with a lock simply open; the traps work only in survival.
+  While designing, doors, levers and all doors with a lock simply open; the traps work only in survival. To try a design with its traps: a server with `--test`, then
+  `/design example-vault 3` puts it north of you, 3 blocks deep. `example-vault` (made by Claude, 13 × 46) shows every one of these blocks at work, one room after the other; it is
+  not used in any world.
 - **Sarcophagus:** two long, laid down like a bed. Three blocks and two slabs of polished limestone, and a gold ingot. Only to look at; one stands in every Egyptian tomb.
 
 ## Shiny metal (the owner, 2026-12-29)
@@ -343,7 +352,7 @@ is the ladder's, so whoever steps in slides down instead of falling. The other m
 mines that have a way in. Before: 15.6 shafts per km², about 14 within 500 blocks of a village.
 
 **Mine railways (asked for by the owner 2026-12-25, built; carts to ride come later):** old tracks along the mine tunnels, with gaps and a few
-broken pieces, and a rail block that players can use. **The rail block and the tracks must be in before 4 January**: mines
+broken pieces, and a rail block that players can use. **The rail block and the tracks must be in before the real world begins**: mines
 that players have already found are not made again, so later tracks would only be in new land. Mine carts to ride can
 come any time (milestone 11).
 
@@ -378,7 +387,7 @@ from the first village.
 
 ### Reserved sites (decided 2026-12-23)
 
-Because the Jan 4 world is kept, structures finished after the break would otherwise only appear far from explored
+Because the real world is kept, structures finished after the break would otherwise only appear far from explored
 land. So in milestone 2 the generator already picks every structure site (where each vault ruin, shipwreck, tomb
 valley and so on will go), with a size limit. As built: a site follows from the world's seed alone, so nothing has to be
 stored, but the rules in `src/gen/sites.ts` must never change once the real world exists. When a structure type is finished later, the server
@@ -415,7 +424,7 @@ They keep away from every other site and from each other's ground. Like all site
 
 ### The lost city (decided and built 2026-12-28)
 
-- On the surface, so it had to be there before 4 January. About 96 blocks across, flat, in plains, woods or spruce forest. `src/gen/city.ts`.
+- On the surface, so it had to be there before the real world begins. About 96 blocks across, flat, in plains, woods or spruce forest. `src/gen/city.ts`.
 - All five pyramids are the owner's `maya-pyramid` (20 × 20 × 8). The middle one stands on a base of four more layers that carries its steps and
   stairs on, so it is 28 × 28 and 12 high. **Gold and silver blocks only in the middle one** (the owner); in the other four they are cobblestone.
 - A pyramid stands **on** the ground: the lowest layer of its design is the first one above the grass. (For houses the lowest layer is the floor, level
@@ -434,7 +443,7 @@ They keep away from every other site and from each other's ground. Like all site
 ### Shipwrecks and buried treasure (built 2026-12-28)
 
 - Both come from the owner's designs `ship` (7 × 26 × 11) and `treasure` (3 × 3 × 3), by name (`SHIP_DESIGNS`, `TREASURE_DESIGNS` in
-  `src/gen/wreck.ts`). They change the sea floor and the beaches, so they had to be there before 4 January.
+  `src/gen/wreck.ts`). They change the sea floor and the beaches, so they had to be there before the real world begins.
 - **The ship is saved whole; the code breaks it**, every one differently: holes in the wood, one mast end broken off, turned one of four ways, sand
   drifted in. What stands in it (crates, bed, table) keeps the floor below it, and nothing floats without a hold.
 - A ship lies on a fairly flat piece of sea floor, 5 to 20 blocks under the surface, so one breath (15 seconds) is enough to reach it, and at least
@@ -463,7 +472,7 @@ They keep away from every other site and from each other's ground. Like all site
 
 ### More that grows wild (built 2026-12-28)
 
-It changes the land, so it had to be there before 4 January. The rules are Minecraft's where there is something like it, the looks are ours.
+It changes the land, so it had to be there before the real world begins. The rules are Minecraft's where there is something like it, the looks are ours.
 
 | Plant | Where | What for | Like in Minecraft |
 |---|---|---|---|
@@ -488,7 +497,7 @@ still have to build towers to put it up there) and marking the air itself (hard 
 **Which designs villages use (the owner, 2026-12-28):** only `long-house`, `square-house`, `churchwithbell` and `well`, by name (`VILLAGE_DESIGNS` in
 `src/gen/village.ts`). Everything else in `designs/` stays out of the world, also what players save online. The market stalls are
 the owner's `smith`, `farmer`, `hunter` and `builder` since 2026-12-30 (at most 3 × 3 × 5; before that simple ones made by code). A stall opens towards the square, because there nothing
-is in the way of a click on its trader. One without a floor stands on the ground: the code sees that by the empty middle of its lowest layer. Any other new design for villages must be added to the list, before 4 January.
+is in the way of a click on its trader. One without a floor stands on the ground: the code sees that by the empty middle of its lowest layer. Any other new design for villages must be added to the list, before the real world begins.
 
 **The owner designs them in the game while Claude codes** (the "about 40–50% Claude coding" time in "What the hours
 mean"), so designing costs no extra hours. To make that possible from the start, milestone 1 includes a structure
@@ -584,7 +593,7 @@ until after the break. Realistic animals, no monsters, so the overworld stays re
 - **Boars:** in forests and plains; charge in a straight line and knock you back; good meat.
 - Built on the animal code from milestone 4 (movement, health, drops); adds an attack behaviour (chase, hit, flee),
   spawn rules (more at night, none inside lit areas near villages) and drops (hide, fur, meat, tusks for trade).
-- About 4–6 h, in milestone 8, so they are in the Jan 4 playtest.
+- About 4–6 h, in milestone 8, so they are in the playtest before the real world.
 
 **Built 2026-12-28**, numbers chosen by Claude (`src/sim/animals.ts`, `server/animals.ts`):
 
@@ -607,7 +616,7 @@ until after the break. Realistic animals, no monsters, so the overworld stays re
   in a cave you now see ore about 91% of the time, before 47% (`npm run ores` measures it).
   Compared with the friends' Minecraft save (2,488 chunks each, 2026-12-25), per chunk: coal 160 (Minecraft 90), iron 162 (83),
   copper 124 (93), gold 24 (23), diamond 9 (17). If iron and copper turn out worth too little, cut coal, iron and copper by
-  about a quarter, before Jan 4. Deep caves (below y -32) were made less hollow the same day: 16% -> 8% (Minecraft 5%).
+  about a quarter, before the real world begins. Deep caves (below y -32) were made less hollow the same day: 16% -> 8% (Minecraft 5%).
   No redstone replacement ore: electricity runs on copper wire (see "Electricity"). All are real minerals and free to use.
 - What they're for: coal = fuel, and iron + coal → steel; copper = early tools, wire, roofs that turn green;
   copper + nickel → cupronickel coins; iron + nickel → nickel steel (a tool tier); gold and silver = coins, jewellery, trade;
@@ -660,7 +669,7 @@ until after the break. Realistic animals, no monsters, so the overworld stays re
 
 No ore of its own: copper wire carries power from water wheels, windmills and coal generators to machines (aluminium
 smelting first). Added after the break in milestone 11, about 10–20 hours. Nothing about it is needed in the world
-generator, so it doesn't conflict with keeping the Jan 4 world.
+generator, so it doesn't conflict with keeping the real world.
 
 ## Hell (last milestone)
 

@@ -39,6 +39,8 @@ select option { background: #23272d; }
 .scroll { max-height: min(64vh, 560px); overflow: auto; margin-top: 6px; }
 .grid { display: flex; flex-wrap: wrap; gap: 5px; } .cell { padding: 4px; line-height: 0; }
 .list { display: grid; gap: 5px; max-height: 210px; overflow: auto; color: var(--dim); margin-bottom: 10px; } .list button { text-align: left; } .list b { color: var(--text); margin-right: 8px; }
+.two { display: flex; gap: 5px; } .two button { margin: 0; } .two button:first-child { flex: 1; min-width: 0; }
+#trial { display: grid; grid-template-columns: auto 1fr; gap: 8px 14px; align-items: center; margin-top: 18px; } #trial .row { margin: 0; justify-content: flex-start; gap: 6px; } #trial b { color: var(--gold); font-size: 14px; }
 @media (max-width: 560px) { .keys { grid-template-columns: 1fr; } .slot { width: 36px; height: 36px; padding: 1px; } .slot canvas { width: 28px !important; height: 28px !important; } }
 
 .row { display: flex; gap: 10px; align-items: center; justify-content: center; flex-wrap: wrap; margin: 12px 0 0; }
@@ -119,7 +121,7 @@ body.touch #bag .panel { padding: 8px 10px; } body.touch .place .n { font-size: 
 @media (max-width: 800px) and (orientation: landscape) { body.touch .place { width: 33px; height: 33px; } body.touch .places { grid-template-columns: repeat(3, 33px); } body.touch .places.nine { grid-template-columns: repeat(9, 33px); } body.touch .places.two { grid-template-columns: repeat(2, 33px); } body.touch .place canvas { width: 27px !important; height: 27px !important; } }
 @media (orientation: portrait) { body.touch .sides { flex-wrap: wrap; } body.touch .place { width: 100%; height: auto; aspect-ratio: 1; } body.touch .places.nine { grid-template-columns: repeat(9, minmax(0, 1fr)); width: calc(100vw - 40px); } body.touch .place canvas { width: 100% !important; height: 100% !important; } body.touch #bars { max-width: 94vw; bottom: calc(64px + env(safe-area-inset-bottom)); } body.touch #log { width: 80vw; top: calc(84px + env(safe-area-inset-top)); } }
 
-body.touch:not(.playing):not(.chatting) #log { display: none; } #pvp { justify-content: flex-start; margin: 4px 0 8px; }      /* no chat over an open window */
+body.touch:not(.playing):not(.chatting) #log { display: none; } #settings .rule { justify-content: flex-start; margin: 4px 0 8px; }      /* no chat over an open window */
 
 /* what you wear: head, body, legs, feet; and the second hand */
 .suit { display: flex; align-items: center; gap: 12px; margin-top: 12px; font-size: 14px; color: var(--dim); } .places.five { grid-template-columns: repeat(5, 50px); } .worn { background-size: 82%; background-position: center; background-repeat: no-repeat; image-rendering: pixelated; } .worn.full { background-image: none !important; }

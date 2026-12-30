@@ -25,6 +25,7 @@
     "playtest:fight": "python3 tools/playtest_fight.py",
     "playtest:weapons": "python3 tools/playtest_weapons.py",
     "playtest:vault": "python3 tools/playtest_vault.py",
+    "playtest:try": "python3 tools/playtest_try.py",
     "map": "node tools/worldMap.ts",
     "land": "node tools/landCheck.ts",
     "ores": "node tools/oreCount.ts",

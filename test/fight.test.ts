@@ -31,9 +31,9 @@ test('swords and axes hurt people, hands and blocks do not, and the other is thr
 
 test('whoever runs the server chooses where players may fight, and it is remembered', () => {
   const a = arena({ village: true }), hit = (): void => { hold(a.ann, ['iron_sword', 1]); a.bob.me.hp = 20; a.say(a.ann, { t: 'hit', what: 'player', id: 2, home: 0, slot: 0 }); }; a.at.set(2, [a.X + 2.5, a.Y, a.Z + .5, 0, 0, 0]);
-  hit(); assert.equal(a.bob.me.hp, 16, 'also in a village, unless the rule says no'); a.say(a.bob, { t: 'rule', pvp: 'off' }); assert.equal(a.life.rules.pvp, 'on', 'Bob may not change it');
-  a.say(a.ann, { t: 'rule', pvp: 'villages' }); hit(); assert.equal(a.bob.me.hp, 20); assert.ok(a.got.some(q => q.to === 0 && q.m.t === 'rules' && q.m.pvp === 'villages')); assert.equal(a.life.hear(1, { t: 'rule', pvp: 'maybe' as Pvp }), false);
-  a.at.set(1, [a.X + 200.5, a.Y, a.Z + .5, 0, 0, 0]); a.at.set(2, [a.X + 202.5, a.Y, a.Z + .5, 0, 0, 0]); hit(); assert.equal(a.bob.me.hp, 16, 'away from the village they still can'); a.say(a.ann, { t: 'rule', pvp: 'off' }); hit(); assert.equal(a.bob.me.hp, 20);
+  hit(); assert.equal(a.bob.me.hp, 16, 'also in a village, unless the rule says no'); a.say(a.bob, { t: 'rule', what: 'pvp', to: 'off' }); assert.equal(a.life.rules.pvp, 'on', 'Bob may not change it');
+  a.say(a.ann, { t: 'rule', what: 'pvp', to: 'villages' }); hit(); assert.equal(a.bob.me.hp, 20); assert.ok(a.got.some(q => q.to === 0 && q.m.t === 'rules' && q.m.rules.pvp === 'villages')); assert.equal(a.life.hear(1, { t: 'rule', what: 'pvp', to: 'maybe' }), false);
+  a.at.set(1, [a.X + 200.5, a.Y, a.Z + .5, 0, 0, 0]); a.at.set(2, [a.X + 202.5, a.Y, a.Z + .5, 0, 0, 0]); hit(); assert.equal(a.bob.me.hp, 16, 'away from the village they still can'); a.say(a.ann, { t: 'rule', what: 'pvp', to: 'off' }); hit(); assert.equal(a.bob.me.hp, 20);
   assert.equal(arena({ dir: a.dir, pvp: 'on' }).life.rules.pvp, 'off', 'after a restart, whatever the server was started with');
 });
 

@@ -46,7 +46,7 @@ export async function startServer(o: Options): Promise<Running> {
   const designNames = (): string[] => existsSync(o.designs) ? readdirSync(o.designs).filter(f => f.endsWith('.json') && NAME.test(f.slice(0, -5))).map(f => f.slice(0, -5)).sort() : [];
   const houses = designNames().flatMap(n => { try { const d = readDesign(n); fileToDesign(d); return inWorld(n, d.site) ? [d] : []; } catch { say(`Skipped a damaged design: ${n}`); return []; } });
   const fresh = !store.meta('world');
-  const world = new ServerWorld(store, o.world ?? 'lorcraft', houses), live = new Live(world, store, o.mode ?? 'survival', { death: o.death ?? 'grave', test: o.test ?? false, pvp: o.pvp ?? 'on' }), accounts = new Accounts(store, invite), saves = new Limiter(60, 10 * 60e3);
+  const world = new ServerWorld(store, o.world ?? 'lorcraft', houses), live = new Live(world, store, o.mode ?? 'survival', { death: o.death ?? 'grave', test: o.test ?? false, pvp: o.pvp ?? 'on', design: n => { try { return NAME.test(n) ? readDesign(n) : null; } catch { return null; } } }), accounts = new Accounts(store, invite), saves = new Limiter(60, 10 * 60e3);
   // A world keeps the designs of its first start for good, so a forgotten one can never be added.
   const lacks = WORLD_DESIGNS.filter(n => !world.houses.some(d => d.name === n));
   if (lacks.length) say(`WARNING: the world "${world.name}" ${fresh ? 'begins' : 'began'} without ${lacks.join(', ')}, so they will never appear in it${CITY_DESIGNS.some(n => lacks.includes(n)) ? ' (a lost city without pyramids)' : ''}. Only a new world can have them: see "Trying a new world" in docs/operations.md.`);

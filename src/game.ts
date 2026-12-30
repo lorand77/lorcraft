@@ -58,7 +58,8 @@ export class Game {
   private unsaved = false; private saving = false; private canSave = true; private saveTimer = 0;
   private readonly fail: (e: unknown) => void;
 
-  constructor(canvas: HTMLCanvasElement, fail: (e: unknown) => void, name = '', net: Net | null = null) {
+  constructor(canvas: HTMLCanvasElement, fail: (e: unknown) => void, name = '', net: Net | null = null, trial: { name: string; free: boolean } | null = null) {
+    this.trial = trial;
     this.fail = fail; this.name = name; this.net = net;
     this.world = name ? new World(32000, MIN_Y, MAX_Y, true) : makeFlatWorld(new World());
     this.player = new Player(this.world); this.history = new History(this.world);
@@ -97,7 +98,10 @@ export class Game {
       },
       name, me: net?.world.name ?? '', survival: !!net?.world.life, settings: this.settings, phone: () => this.phone,
       change: () => { this.apply(); keepSettings(this.settings); },
-      rules: net?.world.life ? { mine: net.world.admin, pvp: () => this.life!.pvp, choose: v => net.say({ t: 'rule', pvp: v }) } : null,
+      rules: net?.world.life ? { mine: net.world.admin, now: () => this.life!.rules, choose: (what, to) => net.say({ t: 'rule', what, to }) } : null,
+      tryOut: net && !trial ? null : name => { window.open(`?try=${name}`, `lorcraft-try-${name}`); },
+      trial: trial && { ...trial, say: text => net!.say({ t: 'say', text }), mode: free => { this.remember(); location.search = `?try=${trial.name}${free ? '&free=1' : ''}`; },
+        out: () => { window.close(); setTimeout(() => { location.search = ''; }, 300); } },      // a window that wasn't opened by the button can't be closed
       logout: async () => { this.remember(); await store.account('logout'); location.reload(); },
       go: async to => { this.remember(); await this.save(); location.search = to ? `?world=${to}` : ''; },
       load: async (name, clear) => { this.hold({ ...fileToDesign(await store.loadDesign(name)), name }, clear); await this.play(); },
@@ -148,7 +152,8 @@ export class Game {
     const loop = (t: number): void => { try { this.frame(t); } catch (e) { this.fail(e); return; } requestAnimationFrame(loop); };
     requestAnimationFrame(loop);
   }
-  private get memory(): string { return this.net ? 'lorcraft-online' : this.name ? `lorcraft-world-${this.name}` : 'lorcraft'; }
+  /** Trying out a saved design in a world of its own. */ private readonly trial: { name: string; free: boolean } | null;
+  private get memory(): string { return this.trial ? 'lorcraft-try' : this.net ? 'lorcraft-online' : this.name ? `lorcraft-world-${this.name}` : 'lorcraft'; }
   /** Where you stood and what you held, kept in this browser. */
   private remember(): void {
     const p = this.player;

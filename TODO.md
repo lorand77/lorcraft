@@ -1,9 +1,9 @@
 # TODO
 
 Fixes and wishes, numbered for good. Finishing one deletes it in the same commit; a new one takes the next free number (45).
-The milestones are in [docs/plan.md](docs/plan.md). **world** = changes the land, so it must be done before 4 January 2027 or never.
+The milestones are in [docs/plan.md](docs/plan.md). **world** = changes the land, so it must be done by 2 January 2027 (the real world begins on the 3rd) or never.
 
-## Before 4 January
+## Before the real world
 
 From the owner's testing on 27 December.
 
@@ -11,14 +11,14 @@ From the owner's testing on 27 December.
 
 ## Later
 
-9. World settings page for whoever runs the server: what happens when you die (grave for anybody, grave only for you, keep inventory), length of the
-   day, how many must sleep, hunger on or off. Fighting between players is there already (Settings); `LORCRAFT_DEATH=keep` works.
+9. More rules in Settings for whoever runs the server: length of the day, how many must sleep, hunger on or off, a grave only its owner can open. Fighting between
+   players, dying and teleporting are there.
 10. Mine carts to ride (milestone 11; the tracks are there).
 11. Walking villagers (milestone 11, if wanted).
 12. Finer 32 × 32 pictures for tools and other things.
 14. Boats.
 15. Weather.
-17. If iron and copper turn out worth too little: about a quarter less coal, iron and copper. **world**, so decide before 4 January.
+17. If iron and copper turn out worth too little: about a quarter less coal, iron and copper. **world**, so decide by 2 January.
 18. Smaller things that were left out on purpose, in case somebody misses them: double crates, more kinds of animals, footsteps and music.
 22. Other things that were simplified: no smoke, sparks or drops of water anywhere (only broken blocks throw pieces); others see those pieces, but not the cracks before; eating shows only a progress bar;
     sounds are a few made by the code, nearly the same for every block; villagers never move from their place.
@@ -41,7 +41,7 @@ From the owner's testing on 27 December.
     (berries come back). Mushrooms don't become giant ones, there is no soup, and the fly agaric only gives red colour. Ivy doesn't grow longer by itself.
 36. Simplified in farming and mending (29 December): only wheat, carrots and potatoes; nobody tramples a field and farmland is a whole block high; no bone meal,
     eggs or milk; only cows, sheep and chickens can be fed; young animals are the same shape, only smaller; mending has no anvil and costs nothing but
-    material. No fields in the villages: the owner could design one (**world**, so before 4 January).
+    material. No fields in the villages: the owner could design one (**world**, so by 2 January).
 37. Simplified in the blocks of 29 December: coloured glass throws no coloured light; a carpet stays in the air when the sand below it
     falls; cactus and reeds don't fit into a pot; no bow zoom.
 38. Simplified in animals and gravity (29 December): animals don't drown; players don't push each other and nobody pushes villagers; animals' bodies go a little into walls now and then;
@@ -54,7 +54,7 @@ From the owner's testing on 27 December.
     (with the vault ruins), flintlock gun, powder keg.
 41. Simplified in the Egyptian tombs (30 December): one design, so all are the same inside (a second design would help; **world**); no pit trap; nothing guards them. The way
     in is always open.
-42. Simplified in the traps (30 December): plates and levers work only by nearness, no wires; the traps do nothing while designing; vault doors and keys only come with `/give` until
+42. Simplified in the traps (30 December): plates and levers work only by nearness, no wires; the traps do nothing while designing (only with "Try it"); vault doors and keys only come with `/give` until
     there are vault ruins (milestone 9); nothing stops anybody from digging around a vault door; spikes hurt people only; one key works in every door of its colour, and it is used up.
 43. Simplified in the living prices (30 December): no news about prices, no list of all villages; wheat, bread, leather and the like don't get cheaper.
 44. Simplified in the telescope (30 December): no people or animals further than about 70 blocks; only in survival, not in the designer.

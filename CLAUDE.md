@@ -6,7 +6,7 @@ A browser block-building game for three friends: TypeScript + Vite and our own W
 
 ## Read first
 
-- [docs/plan.md](docs/plan.md): the milestones, **what comes next**, and the list for 4 January 2027, when the kept world begins.
+- [docs/plan.md](docs/plan.md): the milestones, **what comes next**, and the list for 3 January 2027, when the kept world begins (everything that changes the land is done by the 2nd).
 - [TODO.md](TODO.md): open fixes and wishes, numbered for good. Finishing one deletes it; a new one takes the next free number.
 - [docs/design.md](docs/design.md): every decision and why. When one changes, change it there at the same time.
 - [docs/setup.md](docs/setup.md) and [docs/operations.md](docs/operations.md): running it, putting it online, the live server.
@@ -41,7 +41,7 @@ A browser block-building game for three friends: TypeScript + Vite and our own W
   things in the hand and bag, of at most 256 each: phones promise no more (a test counts).
 - A new kind of wood goes into `WOOD_IDS` in `src/world/blocks.ts`: recipes, fuel, saplings and falling leaves follow it.
 - `src/gen/`: only `+ - * /`, `Math.sqrt`, `floor`, `imul`. Never `sin`, `pow`, `exp`, `hypot`: browsers round them differently
-  and the world would crack. The fingerprints in `test/gen.test.ts` may change on purpose until Jan 4 2027, then never.
+  and the world would crack. The fingerprints in `test/gen.test.ts` may change on purpose until the real world begins (3 January 2027), then never.
 - Never sample a depth texture in a shader: it crashes the VM's graphics driver (tested 2026-12-24).
 - **The builder and the fighter are Minecraft veterans** (the owner, 2026-12-28): the basic features work the way they know them, with the same keys, unless
   docs/design.md says otherwise. Before building one, compare it with Minecraft and tell the owner what differs. Rules and keys only: looks, names, code and pictures stay ours.
@@ -58,6 +58,7 @@ A browser block-building game for three friends: TypeScript + Vite and our own W
   world's own have not.
 - Traps (`server/traps.ts`) have no wires: a plate or lever works on what is near (`DOOR_FAR` in `src/world/placement.ts`, `SLIT_FAR`). What stands on a pedestal is a `Lying` with `on`:
   everything that moves, picks up or saves things on the ground must skip it.
+- "Try it" (`server/trial.ts`) is the real `Survival` on flat ground in a process of its own, with its data in `/tmp`; it never writes to `designs/` or `data/`. A new test command gets a button in `trialRows` (`src/ui/ui.ts`) if it helps there.
 - Prices: only `sum` in `src/sim/trade.ts` says what something costs, with the `Market` of that village (what was sold there, and `few`: who has found what); both sides must get the same whole number, so no float functions there.
 - Fields, crops, saplings and reeds are `things` in `server/survival.ts` with the time of their next step: they grow without anybody near. A crop that a design or the
   world put there is ripe and has none.
@@ -77,7 +78,7 @@ npm run design      # for designing: a finished copy on http://localhost:5175 th
 npm run dev         # for coding: http://localhost:5174, reloads on every change
 npm run online      # builds and starts the game server on http://localhost:5180 (-- --host: also from other machines)
 npm start           # the same without building; docs/setup.md has the real server
-                    # -- --build: no survival, everybody builds freely   -- --test: test commands in the chat (/give /time /heal /hurt /animal /village /city /ship /treasure /tomb /grow)
+                    # -- --build: no survival, everybody builds freely   -- --test: test commands in the chat (/give /time /heal /hurt /animal /village /city /ship /treasure /tomb /grow, and /design NAME DEPTH: puts a saved design north of you, so its traps can be tried)
 npm test            # rules, physics, faces, server (node --test)
 npm run typecheck
 npm run playtest    # real browser, real keys, about 30 s; pictures in shots/; never touches designs/ or data/
@@ -90,6 +91,7 @@ npm run playtest:fight  # bow, shield, armour, wolves, a bear, a boar, player ag
 npm run playtest:weapons # spear (also thrown and running), crossbow, shears, a bare sheep, sulphur, on a PC and a phone; about a minute; pictures shots/x-*.png
 npm run playtest:vault  # plates, lever, arrow slit, vault door and key, pedestal, spikes, a floor that breaks, the telescope, on a PC and a phone; a bit more than a minute; pictures shots/v-*.png
 npm run playtest:farm   # dragging in the bag, second hand, arrows, a field, mending, breeding, on a PC and a phone; about a minute; pictures shots/g-*.png; only parts: python3 tools/playtest_farm.py field phone
+npm run playtest:try    # "Try it" in the designer: the example vault in survival, on a PC and a phone; about half a minute; pictures shots/t-*.png
 npm run load -- 3 20    # processor, memory and data for 3 simulated players, 20 s, temporary data
 npm run map -- NAME 4000  # a world from above and a cut through it, in shots/ (for judging the generator; never in the game)
 npm run land        # how steep the land is, how wide the rivers are
@@ -101,7 +103,7 @@ npm run password -- NAME NEW  # for a player who forgot theirs
 scripts/backup.sh     # only on the live server: the nightly copy to B2 (tools/backup.ts makes it)
 ```
 
-`npm test`, `npm run typecheck` and all ten play tests pass before anything is called done. Look at the pictures.
+`npm test`, `npm run typecheck` and all eleven play tests pass before anything is called done. Look at the pictures.
 At most two play tests at once: with three, clicks time out and tests fail for no reason (tried 2026-12-26). Start them a few seconds
 apart: Vite refuses two builds at the same moment.
 Run the play test in its own scope: `systemd-run --user --scope -q -p MemoryMax=2500M -p MemorySwapMax=0 nice -n 10 npm run playtest`. The VM has
@@ -127,11 +129,11 @@ src/render/   textures.ts, mesher.ts (visible faces per 16x16x16 section), rende
 src/input/    controls.ts (keyboard, mouse), touch.ts (phones)
 src/ui/       ui.ts, bagWindow.ts (bag, workbench, crate, furnace, recipe book), tradeWindow.ts, hud.ts (health, chat, dying), sound.ts, login.ts, labels.ts (names over heads), icons.ts, style.css       src/settings.ts  presets
 src/net/      protocol.ts (every message, both sides), net.ts (the browser's side: own changes at once, reconnecting)
-server/       main.ts, server.ts (pages, accounts, designs), live.ts (who is where, who changes what), survival.ts (bags, health, crates, night...), fight.ts (who may hurt whom, arrows, angry villages), traps.ts (plates, slits, floors that break, pedestals), animals.ts (herds, breeding, wolves, bears, boars), world.ts, store.ts (SQLite, backups), accounts.ts
+server/       main.ts, server.ts (pages, accounts, designs), live.ts (who is where, who changes what), survival.ts (bags, health, crates, night...), fight.ts (who may hurt whom, arrows, angry villages), traps.ts (plates, slits, floors that break, pedestals), animals.ts (herds, breeding, wolves, bears, boars), world.ts, store.ts (SQLite, backups), accounts.ts, trial.ts (a design tried out in a throwaway world: "Try it" in the designer)
 src/worker.ts makes columns and faces beside the game   src/stream.ts  loads and forgets columns around the player, and the strip the telescope sees
 src/survival.ts  survival in the browser: digging, building, bag, animals, villagers (only online)
 src/game.ts   the frame loop, the designer, autosave   src/store.ts  talks to the design store or the server
-tools/        designStore.ts (saving, inside Vite's servers), playtest*.py, makePlaceholders.ts, backup.ts, and the measuring tools above
+tools/        designStore.ts (saving and "Try it", inside Vite's servers), playtest*.py, makePlaceholders.ts, backup.ts, and the measuring tools above
 scripts/      backup.sh      docs/  design, plan, setup, operations, recipes      prototype/  the texture samples the owner chose from
 designs/      the owner's saved designs      data/  worlds (git-ignored)      shots/  pictures of the play tests (git-ignored)
 ```

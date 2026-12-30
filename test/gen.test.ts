@@ -35,7 +35,7 @@ test('the same seed gives the same world, whatever is made first', () => {
 });
 
 test('this exact world must never change once it is real', () => {
-  // Fingerprints. Until Jan 4 they may change on purpose: put the new numbers here. After that: never.
+  // Fingerprints. Until the real world begins (3 January 2027) they may change on purpose: put the new numbers here. After that: never.
   const m = new WorldMaker(seedOf('lorcraft')), got = [[0, 0], [-9, -43], [100, 7], [-300, 250]].map(([x, z]) => sum(m.column(x, z).cells));
   assert.deepEqual(got, FINGERPRINTS, got.join(', '));
 });

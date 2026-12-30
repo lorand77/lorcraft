@@ -3,20 +3,20 @@
 The milestones in order. Work on the first one that isn't done; when one is finished, mark it here in the same commit.
 Decisions and reasons are in [design.md](design.md), the open fixes and later wishes in [../TODO.md](../TODO.md).
 
-**Status 2026-12-30: milestones 1, 2, 3, 4, 5 and 8, farming and the Egyptian tombs are built, about 4 to 6 days ahead of the dates below.**
+**Status 2026-12-30: milestones 1, 2, 3, 4, 5 and 8, farming and the Egyptian tombs are built, about 3 to 5 days ahead of the dates below.**
 **It is online** on lorcraft.lorand77.dev as a test world, with the nightly backup and the monitor, and the owner tried it on a real phone on
 27 December.
 
 ## Next, in this order
 
 1. **Update the server** to the code of 30 December, with a new test world (a world keeps the houses it began with).
-2. **What is left in [../TODO.md](../TODO.md), "Before 4 January"**, and item 17 there (it changes the world).
+2. **By 2 January: what is left in [../TODO.md](../TODO.md), "Before the real world"**, and item 17 there (it changes the world).
 3. **Try milestones 5 and 8 on a real phone**: furnace, traders, saplings; the bow, wolves, bears and boars, fighting each other. And what came on
    29 December: dragging in the bag, fields, feeding animals.
 
-## 4 January 2027: the real world begins
+## 3 January 2027: the real world begins
 
-That world is **kept, never reset** (decided 2026-12-23). Land that exists is not made again, so before that day:
+Moved forward from 4 January by the owner on 30 December: finished on the 2nd, begun on the 3rd. That world is **kept, never reset** (decided 2026-12-23). Land that exists is not made again, so before that day:
 
 - [ ] Everything in TODO.md marked **world** is done or dropped.
 - [ ] The owner's house, church, pyramid, tomb and stall designs are final and in `designs/`: a world remembers the houses it began with.
@@ -28,13 +28,13 @@ That world is **kept, never reset** (decided 2026-12-23). Land that exists is no
 The shape of the land was accepted by the owner on 25 December ("looks good enough"). Structures built after the break already have their places
 reserved (design.md, "Reserved sites").
 
-## v1, by 4 January
+## v1, by 3 January
 
 | # | Days | Milestone | Done when | Hours |
 |---|---|---|---|---|
 | 1 ✅ | 24 Dec | Engine port and editing | Walk around in the browser; break and place blocks; faces update; a **structure designer** so the owner can start designing right away: building mode (fly, no damage, every block available), a block picker, mark a box and save it as a blueprint, load a saved blueprint to change it, undo; stairs, slabs, doors, fences and glass | 5–8 |
 | 2 ✅ | 24 Dec (planned 26–27) | World generation, lighting + **structure placement** | Hills, caves, water, trees, ores; geodes, meteorite craters, fossils; abandoned mines; torches light things up; **style E textures** for the most-seen blocks (see "Look"). The placement system (where structures go, spacing, biome rules, flattening the ground) is ready, so each later structure is just a blueprint plus a loot list (1–3 h each); **reserved sites** for every later structure (see "Reserved sites") | 8–13 |
-| 3 ✅ | 25 Dec (planned 28–29) | Multiplayer building server + blueprint tool + **phone controls** | Friends join online and build together, on PC or phone; anyone can save blueprints (the milestone 1 command, now for all players). Phones: move and jump buttons, drag to look, tap to break, hold to place, a tappable hotbar; render distance and graphics presets. **Login and player names** (reusing the account code from LorChess / LorCiv / LorConquest), **automatic world backups** (the Jan 4 world is kept, so a bug or crash must never lose it), a **settings menu** (mouse and touch sensitivity, render distance, volume) | 10–16 |
+| 3 ✅ | 25 Dec (planned 28–29) | Multiplayer building server + blueprint tool + **phone controls** | Friends join online and build together, on PC or phone; anyone can save blueprints (the milestone 1 command, now for all players). Phones: move and jump buttons, drag to look, tap to break, hold to place, a tappable hotbar; render distance and graphics presets. **Login and player names** (reusing the account code from LorChess / LorCiv / LorConquest), **automatic world backups** (the real world is kept, so a bug or crash must never lose it), a **settings menu** (mouse and touch sensitivity, render distance, volume) | 10–16 |
 | 4 ✅ | 25 Dec (planned 30–31) | Survival basics + **first-hour essentials** + **village buildings** | Inventory, **grid crafting** (see "Crafting"), tools, a simple furnace (ore and fuel in, ingots out after a few seconds; no slots), health, **simple hunger** (eat now and then, or you stop healing; gentler than Minecraft's), day and night; bare-minimum sounds, simple animals (cows, sheep, chickens), apples and berries for food (crops came on 29 December), beds and respawn, death rules (server setting), chat; villages (houses, roads, well, market square) generated from blueprints, with villagers who stand or sit | 10–15 |
 | 5 ✅ | 28 Dec (planned 1 Jan) | Metals core + **traders** | Copper, iron, steel (iron + coal), nickel steel; one simple coin; traders buy and sell metals for coins (gold, silver and cupronickel coins and minting come with the market, milestone 7) | 2–4 |
 | 8 ✅ | 28 Dec (planned 2 Jan) | Basic combat (moved forward) + **dangerous wildlife** | Melee and bow against animals and players; PvP rules; reputation when villagers are hurt; wolves, bears and boars that attack (see "Dangerous wildlife") | 4–7 |
@@ -44,8 +44,8 @@ reserved (design.md, "Reserved sites").
 | + ✅ | 29 Dec | **What Minecraft veterans expect**, and **farming** (moved forward from 7) | Dragging and gathering in the bag, everything in the second hand, arrows to pull out, mending, diamond tools and armour; fields, three crops, breeding (design.md, "Farming and breeding") | — |
 | + ✅ | 29 Dec | **Blocks for the designs**, a bow that moves | Chain, flower pot, barrel, hay bale, carpets, coloured glass, more stairs and slabs, grey and light blue; the bow is drawn in steps; traders buy fossils (design.md, "Blocks for the villages") | — |
 | + ✅ | 30 Dec | **Egyptian tombs** (moved forward from 10: they are cut into the cliffs) | Up to six in a desert valley, a chamber with a sarcophagus, gold (design.md, "Egyptian tombs") | — |
-| – | 3 Jan | Buffer | Bug fixes, whatever ran over | — |
-| 6 | 4 Jan | **Playtest** | A full survival session with all three, on PC and phone | 3–5 |
+| – | 2 Jan | Buffer | Bug fixes, whatever ran over | — |
+| 6 | 2–3 Jan | **Playtest** | A full survival session with all three, on PC and phone | 3–5 |
 
 Milestone numbers are fixed names; the table is in the order of the dates.
 

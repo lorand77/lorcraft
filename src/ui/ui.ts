@@ -3,7 +3,7 @@ import { BLOCKS, defOf, type Group } from '../world/blocks.ts';
 import { fitsSite, SITES } from '../world/design.ts';
 import { fileName, type DesignInfo } from '../store.ts';
 import { PRESETS, presetOf, type Preset, type Settings } from '../settings.ts';
-import { PVPS, type Pvp } from '../net/protocol.ts';
+import { CHOICES, type WorldRules } from '../net/protocol.ts';
 import { labelOf, type Slot } from '../sim/items.ts';
 import { showSlot } from './bagWindow.ts';
 import { el } from './el.ts';
@@ -38,7 +38,11 @@ export interface UiActions {
   /** Is this a phone (or is somebody playing with fingers)? */
   phone(): boolean;
   /** The rules of the world, online in survival. mine: may you change them? */
-  rules: { mine: boolean; pvp(): Pvp; choose(v: Pvp): void } | null;
+  rules: { mine: boolean; now(): WorldRules; choose(what: keyof WorldRules, to: string): void } | null;
+  /** Opens a saved design in a survival world of its own. null: not from here. */
+  tryOut: ((name: string) => void) | null;
+  /** This is such a world. */
+  trial: { name: string; free: boolean; say(command: string): void; mode(free: boolean): void; out(): void } | null;
   logout(): Promise<void>;
   /** A setting was changed. */
   change(): void;
@@ -61,7 +65,7 @@ export class Ui {
   private readonly search = el('input', { placeholder: 'Search', type: 'search' });
   private readonly nameBox = el('input', { placeholder: 'Name, for example "small house"', maxLength: 48 }); private readonly site = el('select');
   private readonly boxText = el('p'); private readonly saveButton = el('button', { textContent: 'Save design', className: 'main' });
-  private readonly saved = el('div', { className: 'list' }); private readonly clear = el('input', { type: 'checkbox', checked: true });
+  private readonly tryButton = el('button', { hidden: true }); private readonly saved = el('div', { className: 'list' }); private readonly clear = el('input', { type: 'checkbox', checked: true });
   private box: [number, number, number] | null = null; private names: string[] = []; private readonly kinds = new Map<string, string>(); private nameTimer = 0; private overwrite = '';
   private readonly a: UiActions;
 
@@ -72,8 +76,8 @@ export class Ui {
     const keys = (id: string, l: [string, string][]): HTMLElement => el('div', { className: `keys ${id}` }, ...l.map(([k, t]) => el('div', {}, el('b', { textContent: k }), ` ${t}`)));
     const settings = el('button', { type: 'button', textContent: 'Settings', onclick: () => this.show('settings') });
     this.start = el('div', { className: 'screen', id: 'start' }, el('div', { className: 'panel' }, el('h1', { textContent: 'LorCraft' }),
-      el('p', { textContent: a.me ? `World "${a.name}". You are ${a.me}.` : a.name ? `World "${a.name}". Everything you build here is saved.` : 'Building ground: design houses, tombs and ships for the real world.' }),
-      ...(a.me ? [el('div', { className: 'row' }, play, settings, el('button', { textContent: 'Log out', onclick: () => void a.logout().catch(e => this.note((e as Error).message, true)) }))]
+      el('p', { textContent: a.trial ? `Trying out "${a.trial.name}" in a world of its own. Nothing here is kept${a.trial.free ? ', except designs you save' : ''}.` : a.me ? `World "${a.name}". You are ${a.me}.` : a.name ? `World "${a.name}". Everything you build here is saved.` : 'Building ground: design houses, tombs and ships for the real world.' }),
+      ...(a.trial ? [el('div', { className: 'row' }, play, settings, el('button', { textContent: 'Close', onclick: a.trial.out })), this.trialRows(a.trial)] : a.me ? [el('div', { className: 'row' }, play, settings, el('button', { textContent: 'Log out', onclick: () => void a.logout().catch(e => this.note((e as Error).message, true)) }))]
         : [el('div', { className: 'row' }, play, settings), el('form', { className: 'row', onsubmit: e => { e.preventDefault(); const n = fileName(other.value); if (n) void a.go(n); } }, other,
           el('button', { textContent: 'Go to this world' }), ...(a.name ? [el('button', { type: 'button', textContent: 'Building ground', onclick: () => void a.go('') })] : []))]),
       keys('mouse', a.survival ? LIFE_KEYS : KEYS.concat(a.name && !a.me ? [['G', 'visit the next structure (only for testing)']] : [])), keys('fingers', a.survival ? LIFE_TOUCH : TOUCH_KEYS)));
@@ -103,7 +107,7 @@ export class Ui {
     this.saveButton.onclick = () => void this.doSave();
     this.nameBox.onkeydown = e => { if (e.key === 'Enter' && !this.saveButton.disabled) void this.doSave(); };
     this.designs = el('div', { className: 'screen' }, el('div', { className: 'panel' }, el('div', { className: 'head' }, el('h2', { textContent: 'Designs' }), this.close()),
-      el('h3', { textContent: 'Save what you marked' }), this.boxText, this.nameBox, this.site, this.saveButton,
+      el('h3', { textContent: 'Save what you marked' }), this.boxText, this.nameBox, this.site, el('div', { className: 'two' }, this.saveButton, this.tryButton),
       el('h3', { textContent: 'Load' }), this.saved, el('label', {}, this.clear, ' Empty space in the design also clears the ground')));
 
     this.bar.append(...Array.from({ length: 9 }, (_, i) => el('button', { className: 'slot', onclick: () => a.slot(i) })));
@@ -133,11 +137,17 @@ export class Ui {
       return el('label', { className: 'set check' }, i, ` ${label}`);
     };
     const presets = (Object.keys(PRESETS) as Preset[]).map(k => { const b = el('button', { textContent: k[0].toUpperCase() + k.slice(1), onclick: () => { Object.assign(s, PRESETS[k]); changed(); } }); redraw.push(() => b.classList.toggle('main', presetOf(s) === k)); return b; });
-    // where players may hurt each other: whoever runs the server chooses, the others only read it
-    const world: HTMLElement[] = [], r = this.a.rules, said: Record<Pvp, [string, string]> = { on: ['Everywhere', 'Players can hurt each other everywhere.'], villages: ['Not in villages', 'Players can hurt each other, but not in villages.'], off: ['Nowhere', 'Players can\'t hurt each other.'] };
+    // the rules of the world: whoever runs the server chooses, the others only read them
+    const world: HTMLElement[] = [], r = this.a.rules, said: Record<string, Record<string, [string, string]>> = {
+      pvp: { '': ['Fighting between players', ''], on: ['Everywhere', 'Players can hurt each other everywhere.'], villages: ['Not in villages', 'Players can hurt each other, but not in villages.'], off: ['Nowhere', 'Players can\'t hurt each other.'] },
+      death: { '': ['When you die', ''], grave: ['Things in a grave', 'Your things wait in a grave where you died.'], keep: ['Keep everything', 'You keep all your things.'] },
+      tp: { '': ['Teleporting', ''], off: ['Off', 'Nobody can teleport.'], players: ['To players', 'Type /tp and a name in the chat to go to another player.'], anywhere: ['Anywhere', 'Type in the chat: /tp and a name, /tp bed, or /tp X Z.'] } };
     if (r) {
-      const text = el('p'), row = el('div', { className: 'row', id: 'pvp' }, ...(r.mine ? PVPS.map(k => { const b = el('button', { textContent: said[k][0], onclick: () => r.choose(k) }); redraw.push(() => b.classList.toggle('main', r.pvp() === k)); return b; }) : []));
-      redraw.push(() => { text.textContent = said[r.pvp()][1] + (r.mine ? ' Only you see these buttons.' : ''); }); world.push(el('h3', { textContent: 'Fighting between players' }), row, text);
+      world.push(el('h2', { textContent: 'Rules of this world' }), el('p', { textContent: r.mine ? 'Only you can change them.' : 'Whoever runs the server chooses them.' }));
+      for (const what of Object.keys(CHOICES) as (keyof WorldRules)[]) {
+        const text = el('p'), row = el('div', { className: 'row rule', id: what }, ...(r.mine ? CHOICES[what].map(k => { const b = el('button', { textContent: said[what][k][0], onclick: () => r.choose(what, k) }); redraw.push(() => b.classList.toggle('main', r.now()[what] === k)); return b; }) : []));
+        redraw.push(() => { text.textContent = said[what][r.now()[what]][1]; }); world.push(el('h3', { textContent: said[what][''][0] }), row, text);
+      }
     }
     const times = (v: number): string => `${Math.round(v * 100)} %`;
     const e = el('div', { className: 'screen', id: 'settings' }, el('div', { className: 'panel' }, el('h2', { textContent: 'Settings' }),
@@ -148,6 +158,13 @@ export class Ui {
       ...world, el('div', { className: 'row' }, el('button', { className: 'main big', textContent: 'Done', onclick: () => this.show('start') }))));
     this.redrawSettings = () => { for (const f of redraw) f(); };
     return e;
+  }
+  /** What you can do with a design that is being tried out. */
+  private trialRows(t: NonNullable<UiActions['trial']>): HTMLElement {
+    const b = (text: string, f: () => void, on = false): HTMLElement => el('button', { textContent: text, className: on ? 'main' : '', onclick: f }), go = (c: string) => (): void => { t.say(c); this.a.play(); }, stay = (c: string) => (): void => t.say(c);
+    const rows: [string, HTMLElement[]][] = [['You', [b('Survival', () => { if (t.free) t.mode(false); }, !t.free), b('Build freely', () => { if (!t.free) t.mode(true); }, t.free)]], ['Building', [b('Put back as new', go('/again')), b('1 deeper', go('/again deeper')), b('1 higher', go('/again higher'))]]];
+    if (!t.free) rows.push(['Bag', [b('Tools and armour', stay('/kit')), b('Heal', stay('/heal'))]], ['Time', [b('Day', stay('/time day')), b('Night', stay('/time night'))]], ['Animals', [b('Wolves', go('/animal wolf 3')), b('Bear', go('/animal bear 8')), b('Send all away', stay('/animal none'))]]);
+    return el('div', { id: 'trial' }, ...rows.flatMap(([label, l]) => [el('b', { textContent: label }), el('div', { className: 'row' }, ...l)]));
   }
   private redrawSettings: () => void = () => {};
   show(s: Screen): void {
@@ -194,8 +211,10 @@ export class Ui {
     this.boxText.textContent = !b ? 'Nothing marked yet. While playing, mark any two blocks of your building (C, or the Mark button), then move the sides of the box until everything is inside.'
       : `Marked: ${b[0]} × ${b[2]}, ${b[1]} high.${ok ? '' : ' That is too big for this kind of place.'}`;
     this.boxText.classList.toggle('bad', !!b && !ok);
-    this.saveButton.disabled = !ok || !fileName(this.nameBox.value);
+    this.saveButton.disabled = !ok || !fileName(this.nameBox.value); this.refreshTry();
   }
+  /** Beside "Save": try out what is saved under this name. */
+  private refreshTry(): void { const n = fileName(this.nameBox.value), f = this.a.tryOut; this.tryButton.hidden = !f || !this.names.includes(n); this.tryButton.textContent = `Try the saved "${n}"`; this.tryButton.onclick = () => f?.(n); }
   private async doSave(): Promise<void> {
     const n = fileName(this.nameBox.value);
     if (this.names.includes(n) && this.overwrite !== n) { this.overwrite = n; 
@@ -209,8 +228,9 @@ export class Ui {
     try {
       const list = await this.a.list();
       this.names = list.map(d => d.name); this.kinds.clear(); for (const d of list) this.kinds.set(d.name, d.site);
-      this.saved.replaceChildren(...list.map(d => el('button', { onclick: () => void this.a.load(d.name, this.clear.checked).catch(e => this.note((e as Error).message, true)) },
-        el('b', { textContent: d.name }), ` ${d.size[0]} × ${d.size[2]}, ${d.size[1]} high${d.by ? `, by ${d.by}` : ''}`)));
+      this.refreshTry(); const f = this.a.tryOut;
+      this.saved.replaceChildren(...list.map(d => el('div', { className: 'two' }, el('button', { onclick: () => void this.a.load(d.name, this.clear.checked).catch(e => this.note((e as Error).message, true)) },
+        el('b', { textContent: d.name }), ` ${d.size[0]} × ${d.size[2]}, ${d.size[1]} high${d.by ? `, by ${d.by}` : ''}`), ...(f ? [el('button', { textContent: 'Try it', title: 'Walk through it in survival, with its traps and chests', onclick: () => f(d.name) })] : []))));
       if (!list.length) this.saved.textContent = 'No designs saved yet.';
     } catch (e) { this.saved.textContent = (e as Error).message; }
   }

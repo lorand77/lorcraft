@@ -3,7 +3,7 @@
 import type { Game } from './game.ts';
 import type { Site, SiteKind } from './gen/sites.ts';
 import { villagersOf, type Villager } from './gen/village.ts';
-import { type Does, type Pvp, DAY_PART, DAY_SECONDS, FULL, isNight, type Health, type Survival as Start, type ToBrowser, type ToServer } from './net/protocol.ts';
+import { type Does, type WorldRules, DAY_PART, DAY_SECONDS, FULL, isNight, type Health, type Survival as Start, type ToBrowser, type ToServer } from './net/protocol.ts';
 import { shirtOf, type Beast, type Dart, type Person } from './render/people.ts';
 import type { Extras, Lying } from './render/renderer.ts';
 import { ANIMALS, BEAR, BOAR, SHEEP, SMALL, WOLF } from './sim/animals.ts';
@@ -60,7 +60,7 @@ const shotBy = (s: Slot): Shooter | null => { const k = s && itemOf(s[0])?.tool?
 
 export class Life {
   readonly bag = new Bag(); me: Health; readonly hud: Hud; readonly window: BagWindow; readonly stall: TradeWindow;
-  private readonly g: Game; private readonly grave: boolean;
+  private readonly g: Game;
   /** Goes up with everything that changes the bag; an answer with an older number is out of date. */
   private n = 0;
   private clockAt: number; private clockWhen = performance.now();
@@ -81,19 +81,19 @@ export class Life {
   private set sold(m: Map<string, number>) { this.soldNow = m; this.soldOn = Math.floor(this.clock / DAY_SECONDS); }
   /** For the villagers' talk: who died last, and what you last sold. */
   private died: { id: number; name: string; how: string; at: number } | null = null; private last: { what: string; n: number; who: Villager; at: number } | null = null; private at2: Villager | null = null; private warned: { who: Villager; at: number } | null = null; private readonly folkHurt = new Map<string, number>();
-  /** Where players may hurt each other. */ pvp: Pvp = 'on';
+  /** What whoever runs the server has chosen. */ rules: WorldRules;
   /** What the others hold and wear. swing: a blow, 0 to 1; draw: how far their bow is drawn; guard: how far their shield is up. */ private readonly looks = new Map<number, { held: string; does: Does; worn: string[]; off: string; swing: number; draw: number; nock: number; guard: number }>(); /** The shield is up; and how far, for the picture; until when an axe keeps it down. */ private guard = false; private raised = 0; private downUntil = 0; private told2 = ''; private toldAt = 0;
   // villagers
   private looked = -1e9; private readonly heads = new Map<Villager, number>(); private readonly talk = new Map<Villager, { text: string; until: number }>();
 
   constructor(g: Game, start: Start) {
-    this.g = g; this.grave = start.grave; this.me = start.me; this.clockAt = start.clock; this.bag.s = start.s; this.pvp = start.pvp; this.folk(start);
+    this.g = g; this.me = start.me; this.clockAt = start.clock; this.bag.s = start.s; this.rules = start.rules; this.folk(start);
     this.hud = new Hud(t => g.net!.say({ t: 'say', text: t }), () => g.back(), () => { this.askedLife = performance.now(); g.net!.say({ t: 'respawn' }); g.back(); });
     this.window = new BagWindow(() => this.bag, o => this.op(o), () => g.back(), () => g.phone);
     this.stall = new TradeWindow(() => this.bag, () => this.goods, () => this.sold, () => this.market(this.at2!.home), (what, sell, of) => this.trade(what, sell, of), () => g.back());
     g.ui.addScreen('bag', this.window.root); g.ui.addScreen('trade', this.stall.root); g.ui.addScreen('chat', this.hud.chat); g.ui.addScreen('dead', this.hud.dead);
     for (const [name, text] of start.said) this.hud.say(name, text, name ? shirtOf(name) : '');
-    this.hud.health(this.me, g.net!.world.name, this.grave); g.touch.mining = true; g.controls.runKey = 'KeyR';
+    this.hud.health(this.me, g.net!.world.name, this.rules.death === 'grave'); g.touch.mining = true; g.controls.runKey = 'KeyR';
   }
   /** How strongly the things in your two hands shine. */
   get shines(): number { return this.me.dead || this.me.asleep ? 0 : Math.max(glowOf(this.held?.[0]), glowOf(this.bag.s[OFF]?.[0])); }
@@ -128,7 +128,7 @@ export class Life {
   hear(m: ToBrowser): void {
     if (m.t === 'resume') {
       const l = m.life; if (!l) return;
-      this.n = 0; this.bag.s = l.s; this.bag.crate = null; this.bag.wide = false; this.me = l.me; this.setClock(l.clock); this.mobs.clear(); this.things.clear(); this.grains.clear(); this.fires.clear(); this.arrows.clear(); this.pvp = l.pvp; this.folk(l); this.goods = new Set(l.goods); this.sold = new Map(l.sold); this.markets.clear(); for (const [h, q] of l.markets) this.markets.set(h, new Map(q)); this.few = new Map(l.few); this.told2 = '';
+      this.n = 0; this.bag.s = l.s; this.bag.crate = null; this.bag.wide = false; this.me = l.me; this.setClock(l.clock); this.mobs.clear(); this.things.clear(); this.grains.clear(); this.fires.clear(); this.arrows.clear(); this.rules = l.rules; this.folk(l); this.goods = new Set(l.goods); this.sold = new Map(l.sold); this.markets.clear(); for (const [h, q] of l.markets) this.markets.set(h, new Map(q)); this.few = new Map(l.few); this.told2 = '';
       this.wasOpen = false; if (this.g.ui.screen === 'bag' || this.g.ui.screen === 'trade') this.g.back();                      // the server has closed it too
       this.health(); this.redraw();
     } else if (m.t === 'bag') { if (m.n !== this.n) return; this.bag.s = m.s; this.bag.crate = m.crate; this.redraw(); }
@@ -167,7 +167,7 @@ export class Life {
     else if (m.t === 'struck') { this.hurtAt.set(m.id, performance.now()); const o = this.g.net!.others.get(m.id)?.to; if (o) this.sound('hit', o[0], o[1], o[2]); }
     else if (m.t === 'blocked') { if (m.down && m.id === this.g.net!.world.you) this.knocked(m.down); const o = this.g.net!.others.get(m.id)?.to; const s = m.down ? 'smash' : 'shield'; if (o) this.sound(s, o[0], o[1], o[2]); else this.sound(s); }
     else if (m.t === 'looks') for (const [id, held, does, worn, off] of m.l) { const o = this.looks.get(id); this.looks.set(id, { held, does, worn, off, swing: o?.swing ?? 1, draw: o?.draw ?? 0, nock: o?.nock ?? 0, guard: o?.guard ?? 0 }); }
-    else if (m.t === 'rules') { this.pvp = m.pvp; this.g.ui.rulesChanged(); }
+    else if (m.t === 'rules') { this.rules = m.rules; this.g.ui.rulesChanged(); this.health(); }
     else if (m.t === 'goods') { this.goods = new Set(m.l); if (this.g.ui.screen === 'trade') this.stall.show(); }
     else if (m.t === 'sold') { this.sold = new Map(m.l); if (this.g.ui.screen === 'trade') this.stall.show(); }
     else if (m.t === 'market') { this.markets.set(m.home, new Map(m.l)); if (this.g.ui.screen === 'trade') this.stall.show(); }
@@ -181,7 +181,7 @@ export class Life {
     else if (m.t === 'said') this.hud.say(m.name, m.text, m.name ? shirtOf(m.name) : '');
   }
   private setClock(at: number): void { this.clockAt = at; this.clockWhen = performance.now(); }
-  private health(): void { this.hud.health(this.me, this.g.net!.world.name, this.grave); }
+  private health(): void { this.hud.health(this.me, this.g.net!.world.name, this.rules.death === 'grave'); }
   /** Blocks somebody else changed near you make a sound. */
   others(e: number[]): void {
     if (e.length > 12) return; const w = this.g.world;
