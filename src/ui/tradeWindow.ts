@@ -1,7 +1,7 @@
 // The window at a trader's stall: sell things for coins, or buy them; the smith also makes tools and armour better. Big buttons, the same with a mouse and with fingers.
 import type { Bag } from '../sim/bag.ts';
 import { BEST, BETTER, betterName, itemOf, KINDS_AT_ONCE, labelOf, levelOf, nameOf, suits, type Better } from '../sim/items.ts';
-import { costs, full, LEVELS, reaches } from '../sim/smithing.ts';
+import { costs, full, LEVELS, RARE, rareFor, reaches } from '../sim/smithing.ts';
 import { buyable, has, open, PRICES, stock, STOCK, sum, trend, wanted, type Market, type Mood, type Trade } from '../sim/trade.ts';
 import { el } from './el.ts';
 import { showSlot } from './bagWindow.ts';
@@ -40,11 +40,11 @@ export class TradeWindow {
     if (!all.length) { this.forge.replaceChildren(el('p', { textContent: 'You have nothing with you that could be made better: bring a tool, a weapon, a shield or armour.' })); return; }
     const s = b.s[this.chosen]!, digs = ['pickaxe', 'axe', 'shovel'].includes(itemOf(s[0])!.tool?.kind ?? ''), coins = has(b, 'coin'), can = BETTER.filter(w => suits(s[0], w));
     const row = (what: Better): HTMLElement[] => {
-      const n = levelOf(s, what), c = costs(s, what, this.mood), l = LEVELS[n], e = el('button', { disabled: !c || c > coins || l > this.level(), onclick: () => this.improve(this.chosen, what) }, ...(c ? [`Step ${n + 1}`, el('b', { className: c > coins ? 'short' : '', textContent: `−${c}` }), picture('coin', 16), el('b', { className: l > this.level() ? 'xp short' : 'xp', textContent: `−${l}` })] : [n >= BEST ? 'As good as it gets' : full(s, what) ? 'Has two already' : 'Not possible'])); e.dataset.what = what;
-      return [el('div', { className: 'what' }, el('b', { textContent: betterName(s[0], what) }), el('span', { className: 'levels', textContent: '◆'.repeat(n) + '◇'.repeat(BEST - n) }), el('small', { textContent: what === 'edge' && digs ? 'digs a fifth faster' : DOES[what] })), e];
+      const n = levelOf(s, what), c = costs(s, what, this.mood), l = LEVELS[n], r = rareFor(s, what), few = !!r && has(b, r[0]) < r[1], e = el('button', { disabled: !c || c > coins || l > this.level() || few, onclick: () => this.improve(this.chosen, what) }, ...(c ? [`Step ${n + 1}`, el('b', { className: c > coins ? 'short' : '', textContent: `−${c}` }), picture('coin', 16), el('b', { className: l > this.level() ? 'xp short' : 'xp', textContent: `−${l}` }), ...(r ? [el('b', { className: few ? 'short' : '', textContent: `−${r[1]}` }), picture(r[0], 16)] : [])] : [n >= BEST ? 'As good as it gets' : full(s, what) ? 'Has two already' : 'Not possible'])); e.dataset.what = what;
+      return [el('div', { className: 'what' }, el('b', { textContent: betterName(s[0], what) }), el('span', { className: 'levels', textContent: '◆'.repeat(n) + '◇'.repeat(BEST - n) }), ...(c ? [el('span', { className: 'rare', title: `The last step also takes ${RARE[what][1]} × ${labelOf([RARE[what][0], 1]).toLowerCase()}` }, `${RARE[what][1]} `, picture(RARE[what][0], 16))] : []), el('small', { textContent: what === 'edge' && digs ? 'digs a fifth faster' : DOES[what] })), e];
     };
     this.forge.replaceChildren(el('div', { className: 'mine' }, ...all.map(i => { const e = el('button', { className: `place${i === this.chosen ? ' on' : ''}`, onclick: () => { this.chosen = i; this.show(); } }); showSlot(e, b.s[i], 36); return e; })), el('p', { textContent: nameOf(s) }),
-      el('small', { className: 'choose', textContent: `The smith asks for coins and for levels of what you have learned: you are at level ${this.level()}.` }),
+      el('small', { className: 'choose', textContent: `It costs coins and levels: you are at level ${this.level()}. The third step also takes what the small picture shows.` }),
       ...(can.length > KINDS_AT_ONCE ? [el('small', { className: 'choose', textContent: 'Choose well: one thing can have only two of these, and they stay.' })] : []), el('div', { className: 'jobs' }, ...can.flatMap(row)));
   }
   /** How many a button sells or buys now: what is chosen, or less if you have less. What isn't open to everybody is sold only to who had it before. */

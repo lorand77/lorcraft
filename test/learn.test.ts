@@ -4,8 +4,8 @@ import { test } from 'node:test';
 import { ANIMALS, BEAR, SHEEP, WOLF } from '../src/sim/animals.ts';
 import { CRATE } from '../src/sim/bag.ts';
 import { beastGives, levelAt, meltGives, oreGives, partAt, pointsTo, spend, whole } from '../src/sim/learn.ts';
-import { READY, SMELT_SECONDS, type Stack } from '../src/sim/items.ts';
-import { improve, LEVELS } from '../src/sim/smithing.ts';
+import { BEST, BETTER, itemOf, READY, SMELT_SECONDS, suits, withLevel, type Stack } from '../src/sim/items.ts';
+import { improve, LEVELS, RARE, rareFor } from '../src/sim/smithing.ts';
 import { AIR, blockId, defOf, idOf, textToCell } from '../src/world/blocks.ts';
 import { arena, hold } from './arena.ts';
 
@@ -19,6 +19,12 @@ test('levels take more and more points, and spending keeps the way to the next o
 test('the smith takes levels as well as coins, and refuses without them', () => {
   const a = arena(), b = a.ann.bag, me = { xp: pointsTo(LEVELS[0]) - 1 }; hold(a.ann, ['iron_sword', 1], ['coin', 64], ['coin', 64]); assert.equal(improve(b, 0, 'edge', 0, me), false); me.xp++; assert.ok(improve(b, 0, 'edge', 0, me)); assert.equal(me.xp, 0);
   me.xp = pointsTo(20); assert.ok(improve(b, 0, 'edge', 0, me)); assert.equal(levelAt(me.xp), 14); hold(a.ann, b.s[0], ['coin', 5]); const was = me.xp; assert.equal(improve(b, 0, 'edge', 0, me), false); assert.equal(me.xp, was, 'too few coins: the levels stay');
+});
+test('the last step also takes something rare, and nothing is lost without it', () => {
+  const a = arena(), b = a.ann.bag, all = ['iron_sword', 'bow']; for (const what of BETTER) {
+    const id = all.find(i => suits(i, what))!, [r, n] = RARE[what], s = (l: number): Stack => [id, 1, 0, withLevel(0, what, l)], me = { xp: pointsTo(30) }; assert.ok(itemOf(r), r); assert.equal(rareFor(s(BEST - 2), what), null); assert.deepEqual(rareFor(s(BEST - 1), what), [r, n]);
+    hold(a.ann, s(BEST - 1), ['coin', 64], ['coin', 64], [r, n - 1 || 1]); if (n === 1) b.s[3] = null; const was = JSON.stringify(b.s); assert.equal(improve(b, 0, what, 0, me), false, what); assert.equal(JSON.stringify(b.s), was); assert.equal(me.xp, pointsTo(30));
+    b.s[3] = [r, n + 1]; assert.ok(improve(b, 0, what, 0, me), what); assert.deepEqual(b.s[3], [r, 1]); assert.deepEqual(b.s[0], s(BEST)); assert.equal(levelAt(me.xp), 20); }
 });
 test('ores, animals and what comes out of the furnace teach something; a stone does not', () => {
   const a = arena(), me = a.ann.me; a.life.animals.populate = () => {}; const dig = (name: string, held: Stack): number => {

@@ -187,3 +187,4 @@ body.touch .jobs { gap: 4px 12px; } body.touch .jobs button { min-height: 36px; 
 body.touch #sign { padding-top: 4px; } body.touch #sign .panel { margin-top: 0; padding: 6px 12px; } body.touch #sign .head { margin-bottom: 4px; } body.touch #sign h2 { font-size: 15px; } body.touch .board { padding: 4px 8px; } body.touch .board input { font-size: 16px; padding: 1px 6px; }
 /* levels of experience: a small violet diamond before the number */
 b.xp { color: #c9a8ff; } b.xp::before { content: '◆'; font-size: .7em; margin-right: 3px; vertical-align: .1em; } .purse .xp { margin-left: 8px; } .purse .xp[hidden] { display: none; } .jobs button b.xp { margin-left: 4px; } .jobs button b.short { color: #ff8d80; }
+.jobs .rare { display: inline-flex; align-items: center; gap: 3px; margin-left: 8px; font-size: 13px; color: var(--muted, #b9bcc4); }

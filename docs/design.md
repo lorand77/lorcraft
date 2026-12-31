@@ -205,6 +205,9 @@ Instead of enchanting: the smith in a village has a second page, "Make better", 
 
 **Only two kinds on one thing**, and they stay: one has to choose. Mending two things keeps the two best kinds of both, and diamond tips keep what was there. No luck, no books.
 
+**The last step also takes something rare** (the owner, 2026-12-31), so that coins alone never make the best things: sharper or faster 2 silver, lasts longer 2 steel, stronger shot and quicker 1 gold,
+harder push 3 sulphur, good loot 1 emerald, fighter's edge 2 boar tusks (`RARE` in `src/sim/smithing.ts`). The window shows it from the beginning.
+
 The first step costs by material, the second twice, the third three times as much; good loot and fighter's edge cost half more, and so does everything in a village that is angry with you:
 
 | | Wood | Stone | Copper | Bow | Iron | Crossbow | Steel | Nickel steel, diamond | Diamond-tipped |
