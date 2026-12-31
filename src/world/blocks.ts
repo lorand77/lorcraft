@@ -229,6 +229,8 @@ add('iron_trapdoor', 'Iron trapdoor', 'Building', 'trapdoor', 'iron_trapdoor');
 add('button', 'Button', 'Building', 'button', 'polished_limestone');               // a lever that lets go by itself (server/traps.ts)
 /** Logs without their bark: an axe makes them (placement.ts). Their ends are those of the log, without its outermost ring. */
 for (const w of ['oak', 'birch', 'spruce', 'maple']) add(`bare_${w}_log`, `Bare ${w} log`, 'Wood', 'log', [`${w}_log_top`, `bare_${w}_log`, `${w}_log_top`]);
+/** In the designer one can take it away like any other, but in survival nobody can break it (`isFirm`): for a shell around the rooms of a vault ruin. */
+add('vault_stone', 'Vault stone', 'Building', 'cube', 'vault_stone');
 
 /** Every kind of wood. */
 export const WOOD_IDS = ['oak', 'birch', 'spruce', 'maple'] as const;
@@ -250,6 +252,9 @@ const FIRST_CROP = blockId(CROPS[0]), FARMLAND = blockId('farmland'), WET_FARMLA
 const COPPER_LOCK = blockId('copper_vault_chest'), GOLD_LOCK = blockId('gold_vault_chest');
 /** The key that opens this chest, or null: it has no lock. */
 export const lockOf = (cell: number): 'copper_key' | 'gold_key' | null => { const i = cell & ID_MASK; return i === COPPER_LOCK ? 'copper_key' : i === GOLD_LOCK ? 'gold_key' : null; };
+const FIRM = blockId('vault_stone');
+/** In survival nobody can break this: vault stone, and chests with a lock. */
+export const isFirm = (cell: number): boolean => (cell & ID_MASK) === FIRM || lockOf(cell) !== null;
 /** Floors that break under your feet. */
 const CRUMBLES = new Set(['crumbling_stone', 'crumbling_planks'].map(blockId));
 export const crumbles = (cell: number): boolean => CRUMBLES.has(cell & ID_MASK);

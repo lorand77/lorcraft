@@ -1,4 +1,5 @@
 // Fighting, decided by the server: hits, arrows, players against players, and villagers, whose village remembers it.
+import { beastGives } from '../src/sim/learn.ts';
 import { villagersOf, type Villager } from '../src/gen/village.ts';
 import type { Site } from '../src/gen/sites.ts';
 import { DAY_SECONDS, type Place, type ToServer } from '../src/net/protocol.ts';
@@ -118,7 +119,7 @@ export class Fight {
     b.hits = now; b.safe = 0;                                                 // whoever fights is not under protection any more
     if (held && itemOf(held[0])?.tool) { if (b.bag.wear(slot)) this.l.say(b, `Your ${labelOf(held).toLowerCase()} broke`); this.l.bagTo(b); }
   }
-  private hurtAnimal(a: Animal, x: number, z: number, n: number, by: number, steps = 1, loot = 0): void { if (this.l.animals.hit(a, x, z, n, by, steps)) this.left(a, loot); }
+  private hurtAnimal(a: Animal, x: number, z: number, n: number, by: number, steps = 1, loot = 0): void { if (!this.l.animals.hit(a, x, z, n, by, steps)) return; this.left(a, loot); const b = this.l.bodies.get(by); if (b && !this.l.animals.isYoung(a)) this.l.earn(b, beastGives(a.kind, Math.random)); }
   /** What a dead animal leaves behind. */
   left(a: Animal, loot = 0): void {
     if (!this.l.animals.isYoung(a)) for (const s of animalDrops(a.kind, Math.random, loot)) if (!(a.bare && s[0] === 'white_cloth')) this.l.drop(a.x + (Math.random() - .5) * .6, a.y + 0.3, a.z + (Math.random() - .5) * .6, s, 0, 0.4);

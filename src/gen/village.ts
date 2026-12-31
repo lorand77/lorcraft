@@ -33,8 +33,8 @@ export const STALL_DESIGNS = ['stall', ...TRADE_STALLS, ...TRADE_STALLS.map(t =>
 /** The owner's fields (2026-12-30), for the plots where no house stands. In the designer they are "something else". */
 export const FARM_DESIGNS = ['wheatfarm', 'carrotfarm', 'potatofarm'];
 export const inVillages = (name: string, site: string): boolean => FARM_DESIGNS.includes(name) ? site === 'other' : site === 'stall' ? STALL_DESIGNS.includes(name) : VILLAGE_DESIGNS.includes(name) && VILLAGE_SITES.includes(site);
-export interface Buildings { house: Design[]; church: Design[]; well: Design[]; stall: Design[]; farm: Design[]; pyramid: Design[]; ship: Design[]; treasure: Design[]; tomb: Design[] }
-export const noBuildings = (): Buildings => ({ house: [], church: [], well: [], stall: [], farm: [], pyramid: [], ship: [], treasure: [], tomb: [] });
+export interface Buildings { house: Design[]; church: Design[]; well: Design[]; stall: Design[]; farm: Design[]; pyramid: Design[]; ship: Design[]; treasure: Design[]; tomb: Design[]; castle: Design[] }
+export const noBuildings = (): Buildings => ({ house: [], church: [], well: [], stall: [], farm: [], pyramid: [], ship: [], treasure: [], tomb: [], castle: [] });
 /** The design named after a trade is for that trade only; the one called 'stall' is for all the others. */
 function ownStall(l: Design[], of: Trade, q: { d: Design | null; pick: number }): { d: Design | null; pick: number } {
   const own = l.findIndex(d => d.name === of || d.name === `stall-${of}`), any = l.filter(d => d.name === 'stall'); if (own >= 0) return { d: l[own], pick: own };

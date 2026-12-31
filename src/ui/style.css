@@ -95,7 +95,7 @@ body.touch .login { padding-top: 10px; } body.touch .login p { margin: 2px 0 8px
 /* survival */
 #bars { position: fixed; left: 50%; bottom: 82px; transform: translateX(-50%); display: flex; gap: 8px; width: 488px; max-width: 94vw; pointer-events: none; }
 .bar { position: relative; flex: 1; height: 17px; border-radius: 5px; background: rgba(12, 14, 18, .66); overflow: hidden; font-size: 11.5px; line-height: 17px; padding-left: 7px; text-shadow: 0 1px 2px #000; }
-.bar i { position: absolute; inset: 0 auto 0 0; background: #b8362f; transition: width .25s; } .bar.food i { background: #b5762a; } .bar.air i { background: #3c7fc0; } .bar span { position: relative; } .bar.air { flex: .6; }
+.bar i { position: absolute; inset: 0 auto 0 0; background: #b8362f; transition: width .25s; } .bar.food i { background: #b5762a; } .bar.air i { background: #3c7fc0; } .bar.xp { flex: .7; } .bar.xp i { background: #7d55c7; } .bar span { position: relative; } .bar.air { flex: .6; }
 .low .hp { animation: low 1s infinite; } @keyframes low { 50% { filter: brightness(1.7); } }
 body.survival #name { bottom: 104px; }
 body:not(.playing) #bars, body:not(.playing) #ring { display: none; }
@@ -185,3 +185,5 @@ body.touch .jobs { gap: 4px 12px; } body.touch .jobs button { min-height: 36px; 
 .board { display: grid; gap: 2px; padding: 8px 12px; background: #b8925e; border: 4px solid #81663f; border-radius: 3px; } .board input { margin: 0; padding: 3px 6px; border: 0; border-radius: 2px; background: rgba(255, 255, 255, .14); color: #2b1c12; font-size: 18px; font-weight: 600; text-align: center; width: 100%; } .board input:focus { outline: 2px solid #5a3c1c; background: rgba(255, 255, 255, .3); }
 #sign .row { margin-top: 10px; gap: 5px; flex-wrap: wrap; justify-content: flex-start; } #sign .row span { color: var(--dim); font-size: 14px; } #sign .row button:not(.main) { padding: 3px; line-height: 0; } #sign .row button.on { outline: 2px solid var(--gold); } #sign canvas { width: 42px; height: 27px; image-rendering: pixelated; }
 body.touch #sign { padding-top: 4px; } body.touch #sign .panel { margin-top: 0; padding: 6px 12px; } body.touch #sign .head { margin-bottom: 4px; } body.touch #sign h2 { font-size: 15px; } body.touch .board { padding: 4px 8px; } body.touch .board input { font-size: 16px; padding: 1px 6px; }
+/* levels of experience: a small violet diamond before the number */
+b.xp { color: #c9a8ff; } b.xp::before { content: '◆'; font-size: .7em; margin-right: 3px; vertical-align: .1em; } .purse .xp { margin-left: 8px; } .purse .xp[hidden] { display: none; } .jobs button b.xp { margin-left: 4px; } .jobs button b.short { color: #ff8d80; }

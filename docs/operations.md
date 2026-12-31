@@ -83,8 +83,8 @@ Without those two words in front, the old world is back.
 
 ## Test commands
 
-Only when the server was started with `--test`, and only for the admin, in the chat: `/give iron_ingot 10`, `/time night`, `/time day`, `/heal`, `/hurt 5`,
-`/animal cow`, `/animal bear 10` (ten blocks away), `/animal wolf 4` (a pack of four; by day they run away), `/animal none` (sends away all within 60 blocks), `/village` (takes everybody to the first village), `/city` (to the nearest lost city), `/ship` (into the water beside the nearest shipwreck), `/treasure` (beside the nearest buried treasure), `/tomb` (before the door of an Egyptian tomb), `/grow` (every sapling becomes a tree; `/grow 1` always the same one), `/design example-vault 3` (puts a saved design north of you, 3 blocks deep in the ground, its traps working). Never in the real world.
+Only when the server was started with `--test`, and only for the admin, in the chat: `/give iron_ingot 10`, `/time night`, `/time day`, `/heal`, `/hurt 5`, `/xp 20` (makes you level 20),
+`/animal cow`, `/animal bear 10` (ten blocks away), `/animal wolf 4` (a pack of four; by day they run away), `/animal none` (sends away all within 60 blocks), `/village` (takes everybody to the first village), `/city` (to the nearest lost city), `/ship` (into the water beside the nearest shipwreck), `/treasure` (beside the nearest buried treasure), `/tomb` (before the door of an Egyptian tomb), `/castle` (to the nearest abandoned castle), `/grow` (every sapling becomes a tree; `/grow 1` always the same one), `/design example-vault 3` (puts a saved design north of you, 3 blocks deep in the ground, its traps working). Never in the real world.
 
 `/tp NAME` is no test command: everybody has it once the admin allows it (Settings, "Teleporting").
 

@@ -26,7 +26,7 @@ export const RULES: Record<SiteKind, Rule> = {
   ship: { grid: 400, tries: 14, label: 'Shipwreck', built: true },
   treasure: { grid: 300, tries: 10, label: 'Buried treasure', built: true },
   ghost: { grid: 1100, tries: 24, label: 'Ghost town (reserved)', built: false },
-  castle: { grid: 3300, tries: 24, label: 'Castle (reserved)', built: false },
+  castle: { grid: 3300, tries: 24, label: 'Abandoned castle', built: true },
   city: { grid: 2200, tries: 300, label: 'Lost city', built: true },
   // Room for ideas nobody has had yet (the owner, 2026-12-29). A new kind goes into one of these. Only add rules at the end: a rule's number is in its dice.
   spare_big: { grid: 800, tries: 24, label: 'Spare place, 36 x 36 (reserved)', built: false },

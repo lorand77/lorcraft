@@ -19,7 +19,7 @@ Decisions and reasons are in [design.md](design.md), the open fixes and later wi
 Moved forward from 4 January by the owner on 30 December: finished on the 2nd, begun on the 3rd. That world is **kept, never reset** (decided 2026-12-23). Land that exists is not made again, so before that day:
 
 - [ ] Everything in TODO.md marked **world** is done or dropped.
-- [ ] The owner's house, church, pyramid, tomb and stall designs are final and in `designs/`: a world remembers the houses it began with.
+- [x] The owner's house, church, pyramid, tomb, castle and stall designs are final (the owner, 31 December) and in `designs/`: a world remembers the houses it began with.
 - [ ] `G` (visit the next structure) is only in the designer's worlds, not in the online game (so it is today).
 - [ ] The fingerprints in `test/gen.test.ts` are final. **From then on they never change**, nor do the rules in `src/gen/`; block ids are only added at the end.
 - [ ] The server starts with a **new, empty data folder** and **without `--test`** ([operations.md](operations.md), "Starting the real world").
@@ -44,6 +44,8 @@ reserved (design.md, "Reserved sites").
 | + ✅ | 29 Dec | **What Minecraft veterans expect**, and **farming** (moved forward from 7) | Dragging and gathering in the bag, everything in the second hand, arrows to pull out, mending, diamond tools and armour; fields, three crops, breeding (design.md, "Farming and breeding") | — |
 | + ✅ | 29 Dec | **Blocks for the designs**, a bow that moves | Chain, flower pot, barrel, hay bale, carpets, coloured glass, more stairs and slabs, grey and light blue; the bow is drawn in steps; traders buy fossils (design.md, "Blocks for the villages") | — |
 | + ✅ | 30 Dec | **Egyptian tombs** (moved forward from 10: they are cut into the cliffs) | Up to six in a desert valley, a chamber with a sarcophagus, gold (design.md, "Egyptian tombs") | — |
+| + ✅ | 31 Dec | **Abandoned castles** (moved forward from 11), chests in the ships' cabins, vault stone | One castle about every 10 km², old and broken by code (design.md, "Abandoned castles") | — |
+| + ✅ | 31 Dec | **Experience** | Levels from ores, melting, animals and selling; the smith takes them with the coins (design.md, "Experience") | — |
 | – | 2 Jan | Buffer | Bug fixes, whatever ran over | — |
 | 6 | 2–3 Jan | **Playtest** | A full survival session with all three, on PC and phone | 3–5 |
 
@@ -56,7 +58,7 @@ Milestone numbers are fixed names; the table is in the order of the dates.
 | 7 | Market and claims: mining claims, prospecting; gold, silver and cupronickel coins and minting (farming and live prices are built) | 4–7 |
 | 9 | Vault ruins (the trial-chamber replacement, see "Vault ruins in detail"; their traps, locked chests and keys are built); legendary weapons; fuller combat | 5–8 |
 | 10 | Ghost towns (tombs, shipwrecks and buried treasure are built) | 1–2 |
-| 11 | Late extras: abandoned castles, walking villagers (if wanted), hang glider, electricity (copper wire), polish, phone tuning (speed, battery, small screens) | 7–12 |
+| 11 | Late extras: walking villagers (if wanted), hang glider, electricity (copper wire), polish, phone tuning (speed, battery, small screens) | 7–12 |
 | 12 | **Hell, last:** the way in, hell generation, layers, demon market towns, citadels, hell metal | 8–14 |
 
 The whole game: roughly 69–114 hours.

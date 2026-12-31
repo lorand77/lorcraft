@@ -118,7 +118,7 @@ export const nameOf = (s: Stack): string => labelOf(s) + doneTo(s).map(w => `, $
 interface Hard { hard: number; tool: ToolKind | null; need: number }
 const HARD: Hard[] = BLOCKS.map(b => {
   const n = b.name, h = (hard: number, tool: ToolKind | null = null, need = -1): Hard => ({ hard, tool, need });
-  if (n.endsWith('_vault_chest')) return h(25, 'pickaxe', 5);               // building freely only: in survival nobody can break it (server/survival.ts)
+  if (n.endsWith('_vault_chest') || n === 'vault_stone') return h(25, 'pickaxe', 5);               // building freely only: in survival nobody can break it (server/survival.ts)
   if (n === 'crumbling_planks') return h(0.5, 'axe'); if (n === 'crumbling_stone') return h(0.5, 'pickaxe', 0);
   if (b.kind === 'plate' || b.kind === 'lever' || b.kind === 'button') return h(0.4, 'pickaxe'); if (b.kind === 'spikes' || b.kind === 'bowl') return h(2, 'pickaxe', 0);
   if (b.kind === 'jar') return h(0);
@@ -207,7 +207,7 @@ export const ALLOYS: { of: [string, string]; out: string }[] = [
 /** The places in a furnace: what melts, what melts with it, the fuel, what is ready. */
 export const MELT = 0, MIX = 1, FIRE = 2, READY = 3, OVEN_SIZE = 4;
 /** A furnace. `fuel`: how many things the piece in the fire is still good for. `t`: when the next one is ready (server time, 0 = the fire is out). */
-export interface Oven { s: Slot[]; fuel: number; t: number; /** What it is making. */ makes?: string }
+export interface Oven { s: Slot[]; fuel: number; t: number; /** What it is making. */ makes?: string; /** Experience for whoever takes out what is ready. */ xp?: number }
 /** May this go there? Nothing can be put where the result comes out. */
 export const ovenTakes = (place: number, id: string): boolean => place === FIRE ? FUEL[id] > 0 : place !== READY && (!!SMELT[id] || ALLOYS.some(a => a.of.includes(id)));
 /** What comes out of the two upper places, and what one piece of it uses up. */

@@ -8,8 +8,9 @@ import { layers2, noise2, noise3, seedOf } from '../src/gen/noise.ts';
 import { RULES, type SiteKind } from '../src/gen/sites.ts';
 import { FARM_DESIGNS, inVillages, TRADE_STALLS, VILLAGE_DESIGNS, villagersOf } from '../src/gen/village.ts';
 import { inTomb, TOMB_DESIGNS, tombPlace } from '../src/gen/tombs.ts';
+import { CASTLE_DESIGNS, ruined } from '../src/gen/castle.ts';
 import { SHIP_DESIGNS, TREASURE_DESIGNS, wreck } from '../src/gen/wreck.ts';
-import { BLOCKS, blockId, defOf, OPAQUE, prop, textToCell } from '../src/world/blocks.ts';
+import { BLOCKS, blockId, defOf, DX, DZ, OPAQUE, prop, textToCell } from '../src/world/blocks.ts';
 import { fileToDesign, rotateDesign, type Design } from '../src/world/design.ts';
 
 const sum = (cells: Uint16Array): number => { let h = 0; for (const c of cells) h = Math.imul(h ^ c, 16777619) + 1 | 0; return h >>> 0; };
@@ -164,9 +165,9 @@ test('a lost city: five pyramids on flat ground, gold and silver only in the big
 });
 
 test('shipwrecks: broken but with all their crates, full of water, on the sea floor and not far away', () => {
-  const read = (n: string): Design => fileToDesign(JSON.parse(readFileSync(new URL(`../designs/${n}.json`, import.meta.url), 'utf8'))), l = SHIP_DESIGNS.map(read), d = l[0], CRATE = blockId('crate'), WATER = blockId('water');
-  assert.ok(inWorld('ship', d.site) && !inWorld('castle', 'castle')); const count = (q: Design): number => q.cells.filter(c => c === CRATE).length, wood = d.cells.filter(c => c && c !== CRATE).length, left: number[] = [], shapes = new Set<number>();
-  for (let k = 0; k < 40; k++) { const q = wreck(d, k * 77 + 1); assert.equal(count(q), count(d)); left.push(q.cells.filter(c => c && c !== CRATE).length / wood); shapes.add(sum(q.cells)); for (const c of q.cells) if (defOf(c).kind === 'bed') { assert.equal([...q.cells].filter(e => defOf(e).kind === 'bed').length, 2); break; } }
+  const read = (n: string): Design => fileToDesign(JSON.parse(readFileSync(new URL(`../designs/${n}.json`, import.meta.url), 'utf8'))), l = SHIP_DESIGNS.map(read), d = l[0], CRATE = blockId('crate'), CHEST = blockId('chest'), WATER = blockId('water');
+  assert.ok(inWorld('ship', d.site) && !inWorld('castle', 'castle')); const count = (q: Design): number => q.cells.filter(c => c === CRATE || (c & 1023) === CHEST).length, wood = d.cells.filter(c => c && c !== CRATE).length, left: number[] = [], shapes = new Set<number>();
+  for (let k = 0; k < 40; k++) { const q = wreck(d, k * 77 + 1); assert.equal(count(q), count(d)); assert.equal(q.cells.filter(c => (c & 1023) === CHEST).length, 2, 'two chests in the cabin'); left.push(q.cells.filter(c => c && c !== CRATE).length / wood); shapes.add(sum(q.cells)); for (const c of q.cells) if (defOf(c).kind === 'bed') { assert.equal([...q.cells].filter(e => defOf(e).kind === 'bed').length, 2); break; } }
   left.sort((a, b) => a - b); assert.equal(shapes.size, 40, 'no two alike'); assert.ok(left[0] > .55 && left[39] < .97, `${left[0]} ${left[39]}`);
   let seen = 0, masts = 0; const far: number[] = [];
   for (const name of ['lorcraft', 'second', 'w4', 'w7']) {
@@ -174,13 +175,37 @@ test('shipwrecks: broken but with all their crates, full of water, on the sea fl
     for (const s of all.slice(0, 5)) {
       const at = new Map<string, Uint16Array>(), get = (x: number, y: number, z: number): number => { const k = `${x >> 4},${z >> 4}`; let c = at.get(k); if (!c) at.set(k, c = m.column(x >> 4, z >> 4).cells); return c[(x & 15) | (z & 15) << 4 | (y - MIN_Y) << 8] ?? 0; };
       seen++; let crates = 0, high = 0; for (let x = s.x - 15; x <= s.x + 15; x++) for (let z = s.z - 15; z <= s.z + 15; z++) for (let y = s.y - 1; y < s.y + 12; y++) {
-        const c = get(x, y, z), q = defOf(c).name; if (c === CRATE) crates++; if (/^spruce/.test(q)) high = Math.max(high, y); if (c === 0) assert.ok(y > SEA, `air under water: ${name} ${x} ${y} ${z}`);
+        const c = get(x, y, z), q = defOf(c).name; if (c === CRATE || (c & 1023) === CHEST) crates++; if (/^spruce/.test(q)) high = Math.max(high, y); if (c === 0) assert.ok(y > SEA, `air under water: ${name} ${x} ${y} ${z}`);
         if (/^spruce/.test(q) && y === s.y) assert.notEqual(get(x, y - 1, z), WATER, 'it lies on something');
       }
       assert.equal(crates, count(d), `${name} ${s.x} ${s.z}`); if (high > SEA) masts++;
     }
   }
   console.log(`wood left ${left[0].toFixed(2)} to ${left[39].toFixed(2)}; ${seen} ships, mast above the water: ${masts}; the nearest from the first village: ${far.join(', ')}`); assert.ok(seen >= 16 && masts > 0);
+});
+
+test('castles: old but whole inside, on level ground, everything in them has its hold, and you can walk in', () => {
+  const read = (n: string): Design => fileToDesign(JSON.parse(readFileSync(new URL(`../designs/${n}.json`, import.meta.url), 'utf8'))), l = CASTLE_DESIGNS.map(read), d = l[0]; assert.ok(inWorld('biggercastle', d.site) && !inWorld('castle', 'castle') && !inWorld('partofcastle', 'other'));
+  const kinds = (q: Design, k: RegExp): number => q.cells.filter(c => k.test(defOf(c).name)).length, stone = /stone_bricks/, left: number[] = [], shapes = new Set<number>();
+  for (let k = 0; k < 40; k++) {
+    const q = ruined(d, k * 77 + 1); for (const n of [/^crate$/, /^bed$/, /^workbench$/, /^bookshelf$/]) assert.equal(kinds(q, n), kinds(d, n), `${n}`); assert.ok(kinds(q, /^torch$/) < 25 && kinds(q, /^cobweb$/) > 1 && kinds(q, /^mossy/) > 200 && kinds(q, /^cracked/) > 50); left.push(kinds(q, stone) / kinds(d, stone)); shapes.add(sum(q.cells));
+    const at = (x: number, y: number, z: number): number => x < 0 || z < 0 || x >= q.w || z >= q.l || y >= q.h ? 0 : q.cells[x + z * q.w + y * q.w * q.l];
+    for (let y = 1; y < q.h; y++) for (let z = 0; z < q.l; z++) for (let x = 0; x < q.w; x++) { const c = at(x, y, z), n = defOf(c); if (n.kind === 'ladder') { const f = prop(c, 'wall'); assert.ok(OPAQUE[at(x + DX[f], y, z + DZ[f])], `a ladder without a wall at ${x} ${y} ${z}`); } if (n.kind === 'bed' || n.name === 'crate') assert.ok(at(x, y - 1, z), n.name); if (n.kind === 'door') assert.equal(defOf(at(x, y + (prop(c, 'part') ? -1 : 1), z)).kind, 'door', 'half a door'); }
+  }
+  left.sort((a, b) => a - b); console.log(`castle walls left ${left[0].toFixed(2)} to ${left[39].toFixed(2)}`); assert.equal(shapes.size, 40, 'no two alike'); assert.ok(left[0] > .75 && left[39] < .97, `${left[0]} ${left[39]}`);
+  const far: number[] = []; for (const name of ['lorcraft', 'second', 'w4']) {
+    const m = new WorldMaker(seedOf(name)); m.setHouses(l); const v = m.sites.spawn(), s = m.sites.closest('castle', v.x, v.z, 9000)!, get = (() => { const all = new Map<string, Uint16Array>(); return (x: number, y: number, z: number): number => { const k = `${x >> 4},${z >> 4}`; let c = all.get(k); if (!c) all.set(k, c = m.column(x >> 4, z >> 4).cells); return c[(x & 15) | (z & 15) << 4 | (y - MIN_Y) << 8] ?? 0; }; })();
+    far.push(Math.round(Math.hypot(s.x - v.x, s.z - v.z))); let crates = 0; for (let x = s.x - 17; x < s.x + 17; x++) for (let z = s.z - 17; z < s.z + 17; z++) { if (Math.max(Math.abs(x + .5 - s.x), Math.abs(z + .5 - s.z)) < 15) assert.ok(OPAQUE[get(x, s.y, z)], `a hole in the ground: ${name} ${x - s.x} ${z - s.z}`); for (let y = s.y; y < s.y + 12; y++) { if (get(x, y, z) === blockId('crate')) crates++; const c = get(x, y, z); if (defOf(c).name === 'ivy') { const k = prop(c, 'wall'); assert.ok(OPAQUE[get(x + DX[k], y, z + DZ[k])], 'ivy without a wall'); } } } assert.equal(crates, kinds(d, /^crate$/), name);
+    // from outside to every crate, through doors, up ladders, with jumps of one block
+    const free = (x: number, y: number, z: number): boolean => { const k = defOf(get(x, y, z)).kind; return get(x, y, z) === 0 || ['plant', 'torch', 'door', 'ladder', 'web', 'gate'].includes(k); }, seen = new Set<string>(), todo: [number, number, number][] = [[s.x, s.y + 1, s.z + 19]], got = new Set<string>();
+    while (todo.length) {
+      const [x, y, z] = todo.pop()!, k = `${x},${y},${z}`; if (seen.has(k) || Math.abs(x - s.x) > 21 || Math.abs(z - s.z) > 21 || y < s.y - 6 || y > s.y + 16 || !free(x, y, z) || !free(x, y + 1, z)) continue; seen.add(k); const climb = defOf(get(x, y, z)).kind === 'ladder', stand = !free(x, y - 1, z) || climb;
+      for (let q = 0; q < 4; q++) for (let u = 0; u < 3; u++) if (get(x + DX[q], y + u, z + DZ[q]) === blockId('crate')) got.add(`${x + DX[q]},${y + u},${z + DZ[q]}`);
+      todo.push([x, y - 1, z]); if (climb) todo.push([x, y + 1, z]); if (stand) for (let q = 0; q < 4; q++) { todo.push([x + DX[q], y, z + DZ[q]]); if (free(x, y + 2, z)) todo.push([x + DX[q], y + 1, z + DZ[q]]); }
+    }
+    assert.equal(got.size, kinds(d, /^crate$/), `${name}: you get to every crate`);
+  }
+  console.log(`the nearest castle from the first village: ${far.join(', ')}`);
 });
 
 test('buried treasure: a chest two blocks under the sand, below a pile of stones', () => {

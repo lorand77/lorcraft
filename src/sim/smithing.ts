@@ -2,6 +2,7 @@
 // Three levels of each, every one dearer than the last, and at most two kinds on one thing. The browser does it at once and tells the server, which does the same on the real bag.
 import { HAND, OFF, PLACES, WORN, type Bag } from './bag.ts';
 import { BEST, BETTER, doneTo, KINDS_AT_ONCE, levelOf, SHIELDS, suits, SUITS, TIERS, usesOf, withLevel, wornStack, type Better, type Slot } from './items.ts';
+import { levelAt, spend } from './learn.ts';
 import { has, pay, type Mood } from './trade.ts';
 
 /** The first level of a thing of this material; the second costs twice, the third three times as much. */
@@ -19,10 +20,12 @@ export function costs(s: Slot, what: Better, mood: Mood): number {
   if (!s || !usesOf(s[0]) || !suits(s[0], what) || full(s, what) || levelOf(s, what) >= BEST || mood === 2) return 0;
   const c = Math.ceil(costOf(s[0]) * (levelOf(s, what) + 1) * (DEAR.includes(what) ? 1.5 : 1)); return mood ? Math.ceil(c * 1.5) : c;
 }
+/** Levels of experience for the first, second and third step, whatever it is made of. */
+export const LEVELS = [3, 6, 10];
 /** Places of the bag from which a smith takes things: what you carry and what you wear. */
 export const reaches = (place: number): boolean => Number.isInteger(place) && ((place >= 0 && place < PLACES) || (place >= WORN && place <= OFF && place !== HAND));
-/** Makes it better and takes the coins. false: nothing changed. */
-export function improve(b: Bag, place: number, what: Better, mood: Mood): boolean {
-  const s = reaches(place) ? b.s[place] : null, c = costs(s, what, mood); if (!s || !c || has(b, 'coin') < c) return false;
-  pay(b, 'coin', c); b.s[place] = wornStack(s[0], s[2] ?? 0, withLevel(s[3] ?? 0, what, levelOf(s, what) + 1)); return true;
+/** Makes it better and takes the coins and the levels of experience. false: nothing changed. */
+export function improve(b: Bag, place: number, what: Better, mood: Mood, me: { xp: number }): boolean {
+  const s = reaches(place) ? b.s[place] : null, c = costs(s, what, mood); if (!s || !c || has(b, 'coin') < c) return false; const l = LEVELS[levelOf(s, what)]; if (levelAt(me.xp) < l) return false;
+  pay(b, 'coin', c); me.xp = spend(me.xp, l); b.s[place] = wornStack(s[0], s[2] ?? 0, withLevel(s[3] ?? 0, what, levelOf(s, what) + 1)); return true;
 }

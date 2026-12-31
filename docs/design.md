@@ -67,7 +67,7 @@ feel like a phone game to them, and finding recipes by trying shapes is part of 
   Outside the bag the middle button fetches the block you look at from the bag into the hotbar.
 - Phones: tap an item, then tap grid cells. Or drag a pile where it should go; with something in the hand, drag over places to spread it; hold a pile for half.
 - **Mending** (2026-12-29), in any crafting grid: two worn things of one kind become one, with 5 % on top; or a worn one together with what it is made of,
-  each piece brings back a quarter. Tools, armour, shields; a bow or a crossbow only with another one. Different from Minecraft: no anvil and no experience to pay with.
+  each piece brings back a quarter. Tools, armour, shields; a bow or a crossbow only with another one. Different from Minecraft: no anvil, and it costs no experience.
 - **Blocks of nine:** nine ingots, coal, emeralds or diamonds make a block, and the block gives nine back.
 - A recipe book (in the bag and at the workbench) shows every recipe and fills the grid with one tap; a search field (2026-12-31) finds things by name and by what they are made of, for new players and phones.
 
@@ -172,9 +172,26 @@ feel like a phone game to them, and finding recipes by trying shapes is part of 
   stands in that place, so no village stays empty for good.
 - `server/fight.ts` decides all of this; the browser only shows it.
 
+### Experience (the owner, 2026-12-31)
+
+As in Minecraft, so that the smith is not only for the rich: a violet bar "Level 7" beside health and food fills, and the smith takes levels as well as coins (3, 6 and 10 for the three steps, whatever the thing is made of).
+
+| What | Points |
+|---|---|
+| Ores that give something themselves | coal 0–2, sulphur 1–3, emerald and diamond 3–7 |
+| Taking things out of a furnace, each | copper, iron and steel 0.7, silver 0.8, gold, nickel and nickel steel 1, food 0.35, everything else 0.1 |
+| Animals | tame ones 1–3, wolf and boar 5, bear 10; young ones nothing |
+| Two animals you fed have young | 1–7 |
+| Selling to a trader | 1 for every 4 coins |
+
+- Levels grow as in Minecraft: level 3 is 27 points, 6 is 72, 10 is 160, 20 is 550, 30 is 1395.
+- **Different from Minecraft:** no balls of light to pick up, it is yours at once; when you die **all of it** waits in the grave with your things (there most of it is lost), or you keep it, as the rule about dying says.
+  Killing players or villagers gives nothing. Nothing else costs levels, mending neither.
+- `src/sim/learn.ts` has all the numbers; the server gives the points (`earn` in `server/survival.ts`), a furnace keeps its own until somebody takes something out.
+
 ### Better tools at the smith (the owner, 2026-12-31)
 
-Instead of enchanting: the smith in a village has a second page, "Make better", and improves the thing in your hand or bag **for coins**, in up to three steps each:
+Instead of enchanting: the smith in a village has a second page, "Make better", and improves the thing in your hand or bag **for coins and levels** (see above), in up to three steps each:
 
 | What | Each step | For | In Minecraft |
 |---|---|---|---|
@@ -186,7 +203,7 @@ Instead of enchanting: the smith in a village has a second page, "Make better", 
 | Good loot | a quarter more chance that each kind of thing an animal leaves is one more | sword | Looting |
 | Fighter's edge | hurts wolves, bears, boars and players 2 more, nobody else | sword, spear, axe | (Smite) |
 
-**Only two kinds on one thing**, and they stay: one has to choose. Mending two things keeps the two best kinds of both, and diamond tips keep what was there. No levels, no luck, no books.
+**Only two kinds on one thing**, and they stay: one has to choose. Mending two things keeps the two best kinds of both, and diamond tips keep what was there. No luck, no books.
 
 The first step costs by material, the second twice, the third three times as much; good loot and fighter's edge cost half more, and so does everything in a village that is angry with you:
 
@@ -288,6 +305,7 @@ Made before the real world begins, because a kept world remembers the houses it 
   | Crumbling stone, rotten planks | Break half a second after somebody steps on them, whole again after 30 seconds. Animals are safe |
   | Vault chests, copper and gold | Open only with their own key, which is used up; from then on that chest is open for that player, for good. Everybody finds other things in it and nobody sees what is somebody else's. It is not filled again. Nobody can break one in survival |
   | Copper key, gold key | Can't be made, neither can the chests: they are for the ruins (now only with `/give`) |
+  | Vault stone (2026-12-31) | Nobody can break it in survival, not with any tool; in the designer it comes and goes like any block. For a shell behind the walls of the vault ruins, so that nobody digs around the traps; no other structure has it. Can't be made |
   | Spikes | 3 health each time, and a fall on them hurts twice as much |
   | Fire bowl | As bright as a lantern |
   | Pedestal | Shows one thing. Click to put it there or to take it |
@@ -383,7 +401,7 @@ Decided 2026-12-22 after scoring each structure on the players' wishes, how ofte
 | Desert pyramid | **Egyptian-style tombs**, built 2026-12-30: a "valley of the kings" in deserts, tomb doors cut into the cliffs; inside, painted corridors and a burial chamber with a sarcophagus and gold. No pit trap. See "Egyptian tombs" | built |
 | Buried treasure | **Built 2026-12-28:** a chest two blocks under a beach, marked by a small stone cairn. No maps. See "Shipwrecks and buried treasure" | built |
 | Shipwreck | **Merchant shipwrecks** with coins (no treasure maps), built 2026-12-28 | built |
-| Woodland mansion | **Abandoned castle** (blueprint, the builder can make it) | 11 |
+| Woodland mansion | **Abandoned castles**, built 2026-12-31. See "Abandoned castles" | built |
 | — | **Ghost towns:** the village generator without villagers, with damaged houses | 10 |
 | Fossils | **Fossils** that traders buy (1 coin a bone, since 2026-12-29) | 2 |
 | Geodes | **Geodes, crystal caves, meteorite craters** (craters are the nickel source) | 2 |
@@ -506,8 +524,20 @@ They keep away from every other site and from each other's ground. Like all site
   silver, emeralds or a diamond.
 - **Seeing under water:** it was almost black a few blocks down. Now it never gets darker than about half as bright, at night less, and everything fades
   into blue about 46 blocks away.
-- The treasure is a chest since 30 December (the owner); the ship still has crates.
+- The treasure is a chest since 30 December (the owner). In the ship the two crates in the cabin are chests since 31 December (the owner), with the best of the cargo: coins, silver, often gold; those on deck
+  stay crates. The code changes them, the design still has crates there.
 - Simplified: one ship and one treasure design (enough, says the owner); no water inside stairs and slabs; nothing guards them.
+
+### Abandoned castles (built 2026-12-31)
+
+Moved forward from milestone 11 (the owner), so that they stand in the real world from its first day.
+
+- From the owner's design `biggercastle` (30 × 30 × 12), by name (`CASTLE_DESIGNS` in `src/gen/castle.ts`): four towers, two gates, passages in the walls, a hall with a bedroom above. The older `castle` stays out.
+- **Saved whole; the code makes it old**, every one differently: the top of one tower has fallen, holes in the walls, moss, cracks, cobwebs, ivy, tall grass in the yard, most torches gone, turned one of four ways.
+  Doors, beds, tables and crates stay, and what they stand on. You can always walk to every crate (a test does).
+- In its crates: iron, arrows, coins, steel, silver, bread, now and then gold or an emerald, and worn swords, shields, helmets and crossbows.
+- They are rare: about 0.1 per km². In three worlds the nearest was 1200, 2300 and 2400 blocks from the first village. Nobody begins the game within 60 blocks of one.
+- Simplified: one design; nobody lives there and nothing guards it.
 
 ### Egyptian tombs (built 2026-12-30)
 
@@ -571,7 +601,7 @@ What is needed when:
 | Milestone 4 (Dec 30) | Village: 3–5 house types, a well, 2–3 market stalls, a market square; a bed, a bench |
 | Milestone 9 (after the break) | Vault ruin rooms: arrow corridor, pit room, collapsing bridge, lever puzzle, weight puzzle, storeroom, vault hall, entrance stairway |
 | Milestone 10 | Nothing: the tomb, the ship and the treasure are done, ghost towns use the village's houses |
-| Milestone 11 | Abandoned castle |
+| Milestone 11 | Nothing: the castle is done |
 | Milestone 12 | Demon market town buildings, citadel, the hell side of the well |
 
 ### Vault ruins in detail (replaces trial chambers)

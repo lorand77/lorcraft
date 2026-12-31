@@ -7,7 +7,7 @@ import type { Mood } from '../sim/trade.ts';
 import type { DesignFile, Packed } from '../world/design.ts';
 
 /** Goes up when old browsers would no longer understand the server: they reload. */
-export const VERSION = 23;
+export const VERSION = 24;
 /** Most blocks one action may change (placing a big design). */
 export const MAX_EDIT = 20000;
 export const MAX_MESSAGE = 1 << 20;
@@ -64,7 +64,7 @@ export const CHOICES: { readonly [K in keyof WorldRules]: readonly WorldRules[K]
 /** Seconds in a day, and the part of it that is day. It begins at sunrise. */
 export const DAY_SECONDS = 1200, DAY_PART = 0.62;
 export const isNight = (clock: number): boolean => clock % DAY_SECONDS > DAY_SECONDS * (DAY_PART - 0.02);
-export interface Health { hp: number; food: number; air: number; dead: string | null; asleep: boolean }
+export interface Health { hp: number; food: number; air: number; dead: string | null; asleep: boolean; /** Points of experience (sim/learn.ts). */ xp: number }
 export const FULL = 20;
 /** What a new or returning player needs to know in survival. */
 export interface Survival { me: Health; n: number; s: Slot[]; clock: number; said: [name: string, text: string][];  /** Villagers who are dead (home/number), and villages that are angry with you. */ gone: string[]; /** What you have had before (sim/trade.ts). */ goods: string[]; sold: [what: string, n: number][]; markets: [home: number, l: [what: string, p: number][]][]; few: [what: string, more: number][]; moods: [home: number, mood: Mood][]; rules: WorldRules; /** May others teleport to you? */ visits: boolean; signs: Sign[] }

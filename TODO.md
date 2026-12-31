@@ -1,6 +1,6 @@
 # TODO
 
-Fixes and wishes, numbered for good. Finishing one deletes it in the same commit; a new one takes the next free number (48).
+Fixes and wishes, numbered for good. Finishing one deletes it in the same commit; a new one takes the next free number (55).
 The milestones are in [docs/plan.md](docs/plan.md). **world** = changes the land, so it must be done by 2 January 2027 (the real world begins on the 3rd) or never.
 
 ## Before the real world
@@ -33,8 +33,7 @@ From the owner's testing on 27 December.
     hit somebody are gone; the bow doesn't work from the second hand; villagers neither run away nor fight back; bears have no caves; wolves, bears and boars only go after players, never after other
     animals, and never climb or swim after you.
 33. A pattern of your own on a shield.
-34. Simplified in shipwrecks and treasure (28 December): one ship design and one treasure design (the owner: enough); the ship has crates, not chests
-    (**world**); stairs and slabs under water hold no water; nothing guards them.
+34. Simplified in shipwrecks and treasure (28 December): one ship design and one treasure design (the owner: enough); stairs and slabs under water hold no water; nothing guards them.
 35. Simplified in the wild plants (28 December): only reeds grow again; flowers, mushrooms, lilies and ivy don't spread, so what is picked is gone there
     (berries come back). Mushrooms don't become giant ones, there is no soup, and the fly agaric only gives red colour. Ivy doesn't grow longer by itself.
 36. Simplified in farming and mending (29 December): only wheat, carrots and potatoes; nobody tramples a field and farmland is a whole block high; no bone meal,
@@ -60,3 +59,10 @@ From the owner's testing on 27 December.
     decide: what it lights (campfire, wood, a powder keg), whether fire spreads and burns houses down, and whether the admin can switch that off. It never lights a gate to hell (design.md).
 47. Simplified in what came on 31 December: own words on signs only in survival, not in designs or on `--build` servers; armour doesn't stop more at the smith, it only lasts
     longer; what a smith did can't be taken off again; the smith never fails and never runs out; with "only its owner", the grave of somebody who never comes back stays shut until the rule is changed; no visitors within 48 blocks holds only while that player is in the game.
+49. **More animals in caves and in the sea** (the owner, 31 December). Ideas, all real animals as everywhere here: in caves bats (harmless), big spiders and snakes that bite, a cave bear asleep in the deep;
+    in the sea fish to catch and eat, crabs on beaches, jellyfish that sting, dolphins that swim along, and sharks near wrecks and in deep water. To decide: which first, and how dangerous.
+50. **Levers that reach further:** a wire or a rope, so that a lever opens a gate further than 2 blocks away. Copper wire comes with electricity (milestone 11).
+51. Simplified in the castles (31 December): one design, so all are the same inside; nothing guards them.
+52. **Minecarts** (the owner, 31 December): a cart to ride on the rails, which lie in the mines already and can be made. To decide: pushing it, going downhill by itself, a cart with a crate in it.
+53. **Round marble columns** (the owner, 31 December): a shaft that looks round, with a foot and a head, also of stone and limestone. Today's pillars are square, a whole block wide.
+54. Simplified in experience (31 December): no balls of light, only a number and a sound; digging stone, farming, building and exploring teach nothing; only the smith takes levels.

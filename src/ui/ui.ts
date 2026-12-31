@@ -90,7 +90,7 @@ export class Ui {
 
     const groups = new Map<Group, HTMLElement>();
     for (const b of BLOCKS) {
-      if (b.name === 'air') continue;
+      if (b.name === 'air' || !b.breakable) continue;
       let g = groups.get(b.group); if (!g) groups.set(b.group, g = el('div', { className: 'grid' }));
       const cell = el('button', { className: 'cell', title: b.label, onclick: () => a.choose(b.id) }, icon(b.id, 44));
       cell.dataset.label = b.label.toLowerCase(); g.append(cell);
@@ -144,7 +144,7 @@ export class Ui {
     // the rules of the world: whoever runs the server chooses, the others only read them
     const world: HTMLElement[] = [], mine: HTMLElement[] = [], r = this.a.rules, said: Record<string, Record<string, [string, string]>> = {
       pvp: { '': ['Fighting between players', ''], on: ['Everywhere', 'Players can hurt each other everywhere.'], villages: ['Not in villages', 'Players can hurt each other, but not in villages.'], off: ['Nowhere', 'Players can\'t hurt each other.'] },
-      death: { '': ['When you die', ''], grave: ['Things in a grave', 'Your things wait in a grave where you died.'], keep: ['Keep everything', 'You keep all your things.'] },
+      death: { '': ['When you die', ''], grave: ['Things in a grave', 'Your things and your experience wait in a grave where you died.'], keep: ['Keep everything', 'You keep all your things and your experience.'] },
       graves: { '': ['Opening graves', ''], all: ['Everybody', 'Every player can open every grave.'], owner: ['Only their owner', 'Nobody can open the grave of another player.'] },
       tp: { '': ['Teleporting', ''], off: ['Off', 'Nobody can teleport.'], players: ['To players', 'Type /tp and a name in the chat to go to another player.'], anywhere: ['Anywhere', 'Type in the chat: /tp and a name, /tp bed, or /tp X Z.'] } };
     if (r) {

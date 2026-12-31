@@ -1,6 +1,6 @@
 // Shipwrecks on the sea floor, and treasure buried in beaches. Both are saved designs. The ship is saved whole; the sea breaks it here, every
 // one differently. The treasure gets a small pile of stones on the sand above it: the only sign that something lies there.
-import { AIR, defOf, OPAQUE, textToCell } from '../world/blocks.ts';
+import { AIR, defOf, DX, DZ, OPAQUE, textToCell } from '../world/blocks.ts';
 import { rotateDesign, type Design } from '../world/design.ts';
 import { SEA } from './land.ts';
 import { chanceAt, hash, noise2, noise3, Rng } from './noise.ts';
@@ -8,7 +8,7 @@ import type { Site } from './sites.ts';
 import type { Pen } from './structures.ts';
 
 const c = (name: string): number => textToCell(name);
-const WATER = c('water'), ICE = c('ice'), SAND = c('sand'), GRAVEL = c('gravel'), COBBLE = c('cobblestone'), MOSSY = c('mossy_cobblestone'), SLAB = c('cobblestone_slab');
+const WATER = c('water'), ICE = c('ice'), SAND = c('sand'), GRAVEL = c('gravel'), COBBLE = c('cobblestone'), MOSSY = c('mossy_cobblestone'), SLAB = c('cobblestone_slab'), CRATE = c('crate'), CHESTS = ['north', 'east', 'south', 'west'].map(f => c(`chest[facing=${f}]`));
 
 /** The saved designs, by name. */
 export const SHIP_DESIGNS = ['ship'], TREASURE_DESIGNS = ['treasure'];
@@ -32,6 +32,11 @@ export function wreck(whole: Design, seed: number): Design {
       const above = y + 1 < h ? whole.cells[i + w * long] : AIR; if (tall > 5 || (above !== AIR && !wood(above))) continue;      // a mast, or something stands on it
       if (noise3(seed, x / 3.1, y / 2.3, z / 3.1) + chanceAt(seed + 1, x, y, z) * 0.45 > 0.44) cells[i] = AIR;
     }
+  }
+  // In the cabin, below its roof, stand chests instead of crates (the owner, 2026-12-31): each looks to a side where nothing stands.
+  for (let y = 1; y + 2 < h; y++) for (let z = 0; z < long; z++) for (let x = 0; x < w; x++) {
+    const i = at(x, y, z); if (whole.cells[i] !== CRATE || !OPAQUE[whole.cells[i + 2 * w * long]]) continue;
+    const q = [1, 3, 0, 2].find(k => { const a = x + DX[k], b = z + DZ[k]; return a >= 0 && a < w && b >= 0 && b < long && whole.cells[at(a, y, b)] === AIR; }) ?? 0; cells[i] = CHESTS[q];
   }
   // Whatever has lost its hold goes too.
   const held = new Uint8Array(cells.length), todo: number[] = []; for (let i = 0; i < w * long; i++) if (cells[i] !== AIR) { held[i] = 1; todo.push(i); }

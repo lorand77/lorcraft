@@ -14,6 +14,7 @@ import { isShield, RAISE, shieldAt, stops, wornOf } from './sim/armour.ts';
 import { Bag, CRATE, HAND, OFF, PLACES, type Op } from './sim/bag.ts';
 import { talk } from './sim/talk.ts';
 import { improve } from './sim/smithing.ts';
+import { levelAt } from './sim/learn.ts';
 import { STOCK, trade, usual, type Market, type Mood, type Trade } from './sim/trade.ts';
 import { fallen, isLoose, stopsAt, type Grain } from './sim/falling.ts';
 import { digTime, FIRE, gives, itemOf, labelOf, LOADED, MELT, MIX, READY, type Better, type Slot, type Stack } from './sim/items.ts';
@@ -26,7 +27,7 @@ import { SignWindow } from './ui/signWindow.ts';
 import type { Label } from './ui/labels.ts';
 import { play, type Sound } from './ui/sound.ts';
 import { glowOf } from './render/handLight.ts';
-import { byHand, defOf, idOf, isCrop, lockOf, prop } from './world/blocks.ts';
+import { byHand, defOf, idOf, isCrop, isFirm, lockOf, prop } from './world/blocks.ts';
 import { breakEdits, bucketEdits, BUCKETS, bucketSees, hoeEdits, peelEdits, placeEdits, placeSees, useEdits } from './world/placement.ts';
 import type { Hit } from './world/raycast.ts';
 import { boxesOf, drawnBoxes } from './world/shapes.ts';
@@ -98,7 +99,7 @@ export class Life {
     this.g = g; this.me = start.me; this.clockAt = start.clock; this.bag.s = start.s; this.rules = start.rules; this.folk(start);
     this.hud = new Hud(t => g.net!.say({ t: 'say', text: t }), () => g.back(), () => { this.askedLife = performance.now(); g.net!.say({ t: 'respawn' }); g.back(); });
     this.window = new BagWindow(() => this.bag, o => this.op(o), () => g.back(), () => g.phone);
-    this.stall = new TradeWindow(() => this.bag, () => this.goods, () => this.sold, () => this.market(this.at2!.home), (what, sell, of) => this.trade(what, sell, of), () => g.back(), (place, what) => this.better(place, what));
+    this.stall = new TradeWindow(() => this.bag, () => this.goods, () => this.sold, () => this.market(this.at2!.home), (what, sell, of) => this.trade(what, sell, of), () => g.back(), (place, what) => this.better(place, what), () => levelAt(this.me.xp));
     this.letters = new SignWindow((shows, l) => { const [x, y, z] = this.writes; g.net!.say({ t: 'sign', x, y, z, shows, l }); }, () => g.back()); g.ui.addScreen('sign', this.letters.root); this.visits = start.visits; this.written(start.signs, true);
     g.ui.addScreen('bag', this.window.root); g.ui.addScreen('trade', this.stall.root); g.ui.addScreen('chat', this.hud.chat); g.ui.addScreen('dead', this.hud.dead);
     for (const [name, text] of start.said) this.hud.say(name, text, name ? shirtOf(name, g.net!.clothes.get(name)) : '');
@@ -145,6 +146,7 @@ export class Life {
     else if (m.t === 'me') {
       const was = this.me; this.me = m.me; this.health();
       if (m.hurt && !m.me.dead) { this.hud.hurt(); this.sound('hurt'); } if (m.me.dead && !was.dead) this.sound('death');
+      if (levelAt(m.me.xp) > levelAt(was.xp)) this.sound('level'); if (m.me.xp !== was.xp && this.g.ui.screen === 'trade') this.redraw();
       if (was.dead && !m.me.dead) this.peak = -Infinity;
       if (was.asleep && !m.me.asleep) this.hud.sleeping(false, 0, 0);
     } else if (m.t === 'clock') this.setClock(m.at);
@@ -220,7 +222,7 @@ export class Life {
     this.n++; this.g.net!.say({ t: 'trade', n: this.n, what, sell, of: n, who: v.n }); if (sell) { const l = this.last; this.last = { what, n: n + (l?.what === what && l.who === v ? l.n : 0), who: v, at: performance.now() }; } this.sound('coin'); this.redraw();
   }
   /** The smith makes something better. */
-  private better(place: number, what: Better): void { const v = this.at2; if (!this.online || v?.trade !== 'smith' || !improve(this.bag, place, what, this.selling)) return; this.n++; this.g.net!.say({ t: 'improve', n: this.n, place, what, who: v.n }); this.sound('smith'); this.redraw(); }
+  private better(place: number, what: Better): void { const v = this.at2; if (!this.online || v?.trade !== 'smith' || !improve(this.bag, place, what, this.selling, this.me)) return; this.n++; this.g.net!.say({ t: 'improve', n: this.n, place, what, who: v.n }); this.sound('smith'); this.health(); this.redraw(); }
   /** What the village of the open stall thinks of you. */
   private selling: Mood = 0;
   private openChat(): void { this.g.openScreen('chat'); this.hud.focusChat(); }
@@ -293,7 +295,7 @@ export class Life {
     }
     const h = a.hit; if (!h) { if (first) this.wave(); this.at = ''; return null; }
     if (this.rest > 0) return null;
-    if (lockOf(h.cell)) { if (first) { this.wave(); this.sound('tap'); this.note(`Nobody can break this chest. A ${labelOf([lockOf(h.cell)!, 1]).toLowerCase()} opens it.`); } this.at = ''; return null; }
+    if (isFirm(h.cell)) { const key = lockOf(h.cell); if (first) { this.wave(); this.sound('tap'); this.told = 0; this.note(key ? `Nobody can break this chest. A ${labelOf([key, 1]).toLowerCase()} opens it.` : 'Vault stone: nobody can break it. There must be another way.'); } this.at = ''; return null; }
     const held = this.held, k = `${h.x},${h.y},${h.z},${idOf(h.cell)},${held?.[0]}`; if (k !== this.at) { this.at = k; this.done = 0; this.knock = 0; this.scratched = .05; }
     const e = breakEdits(this.g.world, h); if (!e.length) { this.at = ''; if (first) this.wave(); return null; }
     if (!gives(h.cell, held) && this.done === 0 && defOf(h.cell).kind !== 'liquid') this.note(`${defOf(h.cell).label}: you need a better tool to get something out of it`);

@@ -1,6 +1,6 @@
 // The few sounds of the plan: digging, building, hitting, being hurt, dying. Made here, no sound files.
 let ctx: AudioContext | null = null, noise: AudioBuffer | null = null;
-export type Sound = 'dig' | 'tap' | 'put' | 'hit' | 'hurt' | 'death' | 'pick' | 'eat' | 'break' | 'bell' | 'coin' | 'bow' | 'shield' | 'smash' | 'arrow' | 'throw' | 'load' | 'snip' | 'growl' | 'roar' | 'grunt' | 'smith' | 'crack' | 'sweep';
+export type Sound = 'dig' | 'tap' | 'put' | 'hit' | 'hurt' | 'death' | 'pick' | 'eat' | 'break' | 'bell' | 'coin' | 'bow' | 'shield' | 'smash' | 'arrow' | 'throw' | 'load' | 'snip' | 'growl' | 'roar' | 'grunt' | 'smith' | 'crack' | 'sweep' | 'level';
 /** Browsers allow sound only after a click or tap. */
 export function wakeSound(): void {
   try {
@@ -29,6 +29,7 @@ export function play(s: Sound, volume: number, far = 0): void {
   else if (s === 'grunt') { for (const w of [0, 0.17, 0.3]) { tone(170, 95, 0.4, 0.11, 'sawtooth', w); hiss(520, 0.3, 0.09, w); } }
   else if (s === 'smith') for (const w of [0, 0.22, 0.44]) { tone(1240, 1190, 0.22, 0.3, 'triangle', w); tone(2090, 2060, 0.1, 0.4, 'sine', w); hiss(3000, 0.35, 0.03, w); }      // a hammer on an anvil
   else if (s === 'crack') { hiss(1700, 0.8, 0.09); tone(520, 140, 0.45, 0.14, 'square'); } else if (s === 'sweep') { hiss(800, 0.5, 0.16); hiss(1900, 0.3, 0.12, 0.06); }
+  else if (s === 'level') [523, 659, 880].forEach((f, i) => tone(f, f, .16, .28, 'sine', i * .09));
   else if (s === 'coin') { tone(1900, 1860, 0.16, 0.12, 'sine'); tone(2540, 2500, 0.14, 0.22, 'sine', 0.06); }
   else if (s === 'pick') tone(520, 880, 0.18, 0.09, 'sine'); else if (s === 'eat') { hiss(1100, 0.4, 0.07); hiss(900, 0.4, 0.07, 0.13); hiss(1000, 0.35, 0.07, 0.26); } else if (s === 'break') { hiss(2200, 0.5, 0.12); tone(700, 200, 0.3, 0.15, 'square'); }
 }

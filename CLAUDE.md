@@ -34,7 +34,7 @@ A browser block-building game for three friends: TypeScript + Vite and our own W
 - Only erasable TypeScript (no enum, no constructor parameter properties); imports name the real `.ts` file.
 - Block ids follow the list in `src/world/blocks.ts`. Once a real world is stored, only add at the end.
 - `boxesOf` in `src/world/shapes.ts` is for walking and aiming, `drawnBoxes` is what is seen (finer for chain and pot). Coloured glass is drawn in the see-through pass, with water.
-- Marble is one picture of 4 x 4 blocks; the mesher takes the piece for each place (`MARBLE`). For another such stone do the same, but count the pictures: 14 are left.
+- Marble is one picture of 4 x 4 blocks; the mesher takes the piece for each place (`MARBLE`). For another such stone do the same, but count the pictures: 13 are left.
 - Shiny blocks are made with `polished` or `ore` in `src/render/textures.ts`; in a shader never ask for `dFdx`/`fwidth` inside an `if`.
 - What stores like a crate goes into `holds` in `server/survival.ts` (crate, barrel, chest, arrow slit).
 - Textures are drawn by `src/render/textures.ts` (style E). No image from Minecraft, ever. Two piles, one for blocks and one for
@@ -63,13 +63,14 @@ A browser block-building game for three friends: TypeScript + Vite and our own W
 - Prices: only `sum` in `src/sim/trade.ts` says what something costs, with the `Market` of that village (what was sold there, and `few`: who has found what), `OPEN` who may buy without having found it. Nothing that can be made may sell for more than it costs; both sides must get the same whole number, so no float functions there.
 - Fields, crops, saplings and reeds are `things` in `server/survival.ts` with the time of their next step: they grow without anybody near. A crop that a design or the
   world put there is ripe and has none.
-- Vault chests (`lockOf` in `src/world/blocks.ts`): what is in one is kept for each player (thing `vault` in `server/survival.ts`); in survival nothing may break one.
+- Vault chests (`lockOf` in `src/world/blocks.ts`): what is in one is kept for each player (thing `vault` in `server/survival.ts`); in survival nothing may break one, nor vault stone (`isFirm`).
 - What is dug lies on the ground (`pop`); a test must walk there before it is in the bag.
 - A thrown spear leaves the bag: `server/fight.ts` must always give it back (stuck, on the ground, saved). A loaded crossbow is another item, `LOADED` in `src/sim/items.ts`; both kinds wear alike.
 - What others see in somebody's hand and on their body (`looks`) comes from the server's own bag. Places in the bag: `src/sim/bag.ts` (46-49 is what you wear, 50 the second hand,
   which takes anything). Which hand does what: `hand` in `src/survival.ts`; the server takes place 50 only for putting, eating and feeding.
 - Saving (`write` in `server/survival.ts`): what it takes off a list goes into `taken`, so that `unwrite` can put it back when the save fails. Bags, crates and what lies on the ground are written together. `test/keeping.test.ts` watches this.
 - A thing in the bag is `[id, n, wear?, better?]` (`Stack` in `src/sim/items.ts`): wear and what the smith improved (`BETTER`: two bits for each kind, only add at the end) must come along whenever it moves: `slice(2)`, `wornStack`, never only `[id, n]`.
+- Experience (`me.xp`, `src/sim/learn.ts`): only `earn` in `server/survival.ts` gives it, never while dead; a furnace (`xp`) and a grave keep it until somebody opens them.
 - The words on a sign are a thing `sign` in `server/survival.ts`; `commit` removes them with the block.
 - Items are stored by name (`src/sim/items.ts`): never rename one once a real world is stored. After changing recipes: `npm run recipes`.
 - Change `src/net/protocol.ts` in a way old pages don't understand: raise `VERSION`.
@@ -83,7 +84,7 @@ npm run design      # for designing: a finished copy on http://localhost:5175 th
 npm run dev         # for coding: http://localhost:5174, reloads on every change
 npm run online      # builds and starts the game server on http://localhost:5180 (-- --host: also from other machines)
 npm start           # the same without building; docs/setup.md has the real server
-                    # -- --build: no survival, everybody builds freely   -- --test: test commands in the chat (/give /time /heal /hurt /animal /village /city /ship /treasure /tomb /grow, and /design NAME DEPTH: puts a saved design north of you, so its traps can be tried)
+                    # -- --build: no survival, everybody builds freely   -- --test: test commands in the chat (/give /time /heal /hurt /xp /animal /village /city /ship /treasure /tomb /castle /grow, and /design NAME DEPTH: puts a saved design north of you, so its traps can be tried)
 npm test            # rules, physics, faces, server (node --test)
 npm run typecheck
 npm run playtest    # real browser, real keys, about 30 s; pictures in shots/; never touches designs/ or data/
@@ -124,11 +125,11 @@ In survival the server puts you back after a jump of more than about 40 blocks: 
 src/world/    blocks.ts (list, states), shapes.ts (boxes of stairs, fences...), world.ts (sections, undo),
               light.ts (daylight and lamps), raycast.ts (aiming), placement.ts (break, place, open), design.ts (design files, turning, pasting)
 src/gen/      noise.ts, land.ts (heights, climate, biomes), sites.ts (where structures go, also later ones, the first village),
-              trees.ts (their shapes, also from saplings), structures.ts (mines, geodes, craters, fossils), village.ts (villages, stalls, farms and who lives there), city.ts (the lost city: pyramids and ruins), wreck.ts (shipwrecks, buried treasure), tombs.ts (Egyptian tombs in desert cliffs), generate.ts (makes one 16x16 column; `start`: where players begin)
+              trees.ts (their shapes, also from saplings), structures.ts (mines, geodes, craters, fossils), village.ts (villages, stalls, farms and who lives there), city.ts (the lost city: pyramids and ruins), wreck.ts (shipwrecks, buried treasure), castle.ts (castles, made old), tombs.ts (Egyptian tombs in desert cliffs), generate.ts (makes one 16x16 column; `start`: where players begin)
 src/sim/      player.ts (walk, jump, swim, climb, fly; 60 steps a second), items.ts (items, tools, digging, furnace, alloys), craft.ts (recipes),
               trade.ts (what each stall buys and sells, and how prices move), talk.ts (what villagers say), ground.ts (what ground is below something),
               bag.ts (every move in the bag), animals.ts (kinds, what they eat, and what makes some of them dangerous),
-              smithing.ts (what the smith improves, and the price),
+              smithing.ts (what the smith improves, and the price), learn.ts (experience: what gives it, levels),
               arrow.ts (how arrows fly, what weapons do to people), armour.ts (what armour and shields stop, how armour wears), clothes.ts (colours of shirt, trousers and hair),
               flow.ts (running water and lava), current.ts (what running water takes along), falling.ts (sand, gravel, leaves without a tree)
 src/render/   textures.ts, mesher.ts (visible faces per 16x16x16 section), renderer.ts (WebGL2), math.ts

@@ -141,6 +141,7 @@ function sowEdits(w: Cells, h: Hit, id: number): Edit[] { return isFarmland(h.ce
 export function placeEdits(w: Cells, h: Hit, id: number, yaw: number, body: Body): Edit[] {
   const kind = defOf(id).kind, face = facingOf(yaw);
   if (defOf(h.cell).kind === 'pot' && !prop(h.cell, 'holds')) { const i = (POTTED as readonly string[]).indexOf(defOf(id).name); if (i > 0) return [edit(w, h.x, h.y, h.z, withProp(h.cell, 'holds', i))]; }
+  if (!defOf(id).breakable) return [];                                       // deep rock: nobody could take it away again
   if (id === REEDS) return reedEdits(w, h);
   if (isCrop(id)) return sowEdits(w, h, id);
   if (kind === 'lily') return h.ny === 1 && placeSees(id)!(h.cell) && w.inside(h.x, h.y + 1, h.z) && w.get(h.x, h.y + 1, h.z) === AIR && !hitsBody(w, h.x, h.y + 1, h.z, id, body) ? [edit(w, h.x, h.y + 1, h.z, id)] : [];

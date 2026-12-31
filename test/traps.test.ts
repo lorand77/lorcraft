@@ -6,8 +6,8 @@ import { HOLDS, STAYS_DOWN, STAYS_IN, WHOLE } from '../server/traps.ts';
 import { CRATE } from '../src/sim/bag.ts';
 import { has } from '../src/sim/trade.ts';
 import type { Slot } from '../src/sim/items.ts';
-import { AIR, defOf, idOf, prop, rotateCell, textToCell } from '../src/world/blocks.ts';
-import { breakEdits, useEdits } from '../src/world/placement.ts';
+import { AIR, blockId, defOf, idOf, prop, rotateCell, textToCell } from '../src/world/blocks.ts';
+import { breakEdits, placeEdits, useEdits } from '../src/world/placement.ts';
 import { arena, hold } from './arena.ts';
 
 const COW = 0;
@@ -86,4 +86,11 @@ test('the server counts who has found what, tells everybody, remembers it, and f
   hold(a.ann, ['emerald', 1]); a.life.bagTo(a.ann); a.life.leave(1, () => {}); a.run(1.2); assert.equal(a.life.market(1).few.get('emerald'), 20, 'Ann still counts after leaving'); a.life.join(1, 'Ann', true, JSON.stringify({ known: ['diamond', 'emerald'] })); a.life.write(true);
   assert.ok(JSON.parse(a.store.one<{ life: string }>('SELECT life FROM players WHERE id = 2')!.life).last > 0); const third = (ago: number): number => { a.store.run('INSERT OR REPLACE INTO players (id, name, key, pass, created, life) VALUES (3, ?, ?, ?, 0, ?)', 'Cy', 'cy', 'x', JSON.stringify({ known: [], last: Date.now() - ago })); const b = arena({ dir: a.dir }); b.run(1.2); return few(b.life); };
   assert.equal(third(86400000), 10, 'two of three have it'); assert.equal(third(8 * 86400000), 0, 'away for more than a week: only the two others count');
+});
+
+test('vault stone: in survival nobody breaks it, building freely one does; deep rock is not for building', () => {
+  const a = arena(), x = a.X + 2, c = textToCell('vault_stone'), put = (w: { get(x: number, y: number, z: number): number }): Parameters<typeof breakEdits>[0] => w as Parameters<typeof breakEdits>[0]; assert.equal(a.world.change([x, a.Y, a.Z, 0, c], 0), null); hold(a.ann, ['tipped_pickaxe', 1]);
+  const h = { x, y: a.Y, z: a.Z, cell: c, nx: -1, ny: 0, nz: 0, fx: 0, fy: .5, fz: .5, dist: 1 }, e = breakEdits(put(a.world), h).flatMap(q => [q.x, q.y, q.z, q.from, q.to]); assert.equal(e.length, 5, 'the designer may');
+  a.ann.dug = -999; a.say(a.ann, { t: 'act', what: 'dig', seq: a.next(), n: a.next(), slot: 0, h: [x, a.Y, a.Z, -1, 0, 0], fy: .5, yaw: 0, e }); assert.equal(a.world.get(x, a.Y, a.Z), c);
+  const far = { x: 0, y: -999, z: 0, half: .3, tall: 1.8 }, on = { ...h, nx: 0, ny: 1, fy: 1 }; assert.equal(placeEdits(put(a.world), on, blockId('vault_stone'), 0, far).length, 1); assert.equal(placeEdits(put(a.world), on, blockId('deep_rock'), 0, far).length, 0);
 });

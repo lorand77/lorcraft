@@ -35,7 +35,7 @@ const REACH = 6, REACH_FLYING = 12, REACH_DESIGN = 60;
 const FOV = 72 * Math.PI / 180;
 /** The telescope: so many times closer, and how many columns of 16 blocks it shows, on a PC and on a phone. */
 const CLOSER = 6, SCOPE = 32, SCOPE_PHONE = 24;
-const VISIT: SiteKind[] = ['tombs', 'village', 'mine', 'crater', 'geode', 'fossil', 'city', 'ship', 'treasure'];           // what G shows
+const VISIT: SiteKind[] = ['tombs', 'village', 'mine', 'crater', 'geode', 'fossil', 'city', 'ship', 'treasure', 'castle'];           // what G shows
 interface Held { design: Design; view: WorldView; clear: boolean; up: number }
 
 export class Game {

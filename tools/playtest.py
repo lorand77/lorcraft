@@ -247,6 +247,10 @@ def play_world(page):
     run("const p = game.player, t = window.tomb, [x, z] = window.at(7, 19); p.teleport(x, t.y + 1, z); game.controls.yaw = (t.way + 1) * Math.PI / 2; game.controls.pitch = -.2; const [a, b] = window.at(6, 21); game.world.apply([{ x: Math.floor(a), y: t.y + 1, z: Math.floor(b), from: 0, to: game.hotbar[8] }])"); wait(400); shot("8-tomb-chamber")
     run("const p = game.player, s = window.valley, t = window.tomb, [x, z] = window.at(t.door, -46); p.flying = true; p.teleport(x, t.y + 42, z); game.controls.yaw = t.way * Math.PI / 2; game.controls.pitch = -.6"); wait(300); settle(); shot("8-tomb-valley")
 
+    # an abandoned castle, from the air and from its yard
+    run("game.visit('castle'); const p = game.player, s = game.maker.sites.closest('castle', p.x, p.z, 300); window.castle = s; p.flying = true; p.teleport(s.x - 26, s.y + 22, s.z + 26); game.controls.yaw = .785; game.controls.pitch = -.5"); wait(300); settle(); shot("9-castle")
+    check("a castle stands there", g("(() => { const s = window.castle, w = game.world; let n = 0; for (let x = -16; x < 16; x++) for (let z = -16; z < 16; z++) for (let y = 4; y < 9; y++) n += w.get(s.x + x, s.y + y, s.z + z) ? 1 : 0; return n > 500; })()"))
+
     # the lost city, from the air, from the square and from the top of the big pyramid
     run("game.visit('city')"); wait(300); settle(); shot("6-city")
     run("const m = game.maker, p = game.player, s = m.sites.closest('city', p.x, p.z, 200); window.city = s; p.teleport(s.x + 62, s.y + 34, s.z + 62); game.controls.yaw = -.785; game.controls.pitch = -.5"); wait(200); settle(); shot("6-city-corner")

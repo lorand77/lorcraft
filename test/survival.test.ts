@@ -9,7 +9,7 @@ import { startServer, type Running } from '../server/server.ts';
 import { DAY_SECONDS, isNight, type ToBrowser } from '../src/net/protocol.ts';
 import { CRATE, GRID, HAND } from '../src/sim/bag.ts';
 import { RECIPES } from '../src/sim/craft.ts';
-import { FIRE, MELT, MIX, OVEN_SIZE, READY, type Slot } from '../src/sim/items.ts';
+import { FIRE, itemOf, MELT, MIX, OVEN_SIZE, READY, usesOf, type Slot } from '../src/sim/items.ts';
 import { tombPlace } from '../src/gen/tombs.ts';
 import { villagersOf } from '../src/gen/village.ts';
 import { buyable, sum } from '../src/sim/trade.ts';
@@ -19,7 +19,7 @@ import type { Hit } from '../src/world/raycast.ts';
 import type { World } from '../src/world/world.ts';
 
 const dir = mkdtempSync(join(tmpdir(), 'lorcraft-life-')), opt = { data: join(dir, 'data'), designs: join(dir, 'designs'), dist: join(dir, 'dist'), port: 0, host: '127.0.0.1', quiet: true, world: 'testland', mode: 'survival' as const, test: true };
-mkdirSync(opt.dist); writeFileSync(join(opt.dist, 'index.html'), 'x'); mkdirSync(opt.designs); copyFileSync(new URL('../designs/egyptian-tomb-2.json', import.meta.url), join(opt.designs, 'egyptian-tomb-2.json'));
+mkdirSync(opt.dist); writeFileSync(join(opt.dist, 'index.html'), 'x'); mkdirSync(opt.designs); for (const n of ['egyptian-tomb-2', 'biggercastle', 'ship']) copyFileSync(new URL(`../designs/${n}.json`, import.meta.url), join(opt.designs, `${n}.json`));
 let s: Running, base = '', ann = '', bob = '', A: Client, B: Client, X = 0, Y = 0, Z = 0;
 const join1 = async (name: string): Promise<string> => { const r = await fetch(`${base}/api/join`, { method: 'POST', body: JSON.stringify({ name, password: 'secret1', invite: s.invite }), headers: { 'content-type': 'application/json', origin: base } }); assert.equal(r.status, 200); return r.headers.get('set-cookie')!.split(';')[0]; };
 class Client {
@@ -206,6 +206,12 @@ test('coins in the crates of ships and in buried treasure, gold and silver above
   const m = s.world.maker, v = m.sites.spawn(), a = m.sites.closest('ship', v.x, v.z, 6000)!, b = m.sites.closest('treasure', v.x, v.z, 6000)!, loot = (x: number, y: number, z: number): Slot[] => (life() as unknown as { loot(x: number, y: number, z: number): Slot[] }).loot(x, y, z).filter(q => q);
   let coins = 0, full = 0; for (let k = 0; k < 40; k++) { const l = loot(a.x + k % 7 - 3, a.y + 1, a.z + Math.floor(k / 7)); if (l.length) full++; coins += l.reduce((n, q) => n + (q![0] === 'coin' ? q![1] : 0), 0); assert.ok(!l.some(q => q![0].endsWith('pickaxe'))); } assert.ok(full > 34 && coins > 60 && coins < 260, `${full} ${coins}`);
   const t = loot(b.x, m.ground(b.x, b.z) - 2, b.z); assert.ok(t.some(q => q![0] === 'coin' && q![1] >= 12)); assert.ok(!loot(a.x, 20, a.z).some(q => q![0] === 'white_cloth'), 'a mine under a ship is still a mine');
+});
+
+test('castles have iron, arrows and now and then a worn weapon; the best of a ship is in the chests of its cabin', () => {
+  const m = s.world.maker, v = m.sites.spawn(), a = m.sites.closest('castle', v.x, v.z, 9000)!, loot = (x: number, y: number, z: number): Slot[] => (life() as unknown as { loot(x: number, y: number, z: number): Slot[] }).loot(x, y, z).filter(q => q), all: Slot[] = []; for (let k = 0; k < 60; k++) all.push(...loot(a.x + k % 9 - 4, a.y + 1, a.z + Math.floor(k / 9)));
+  for (const n of ['iron_ingot', 'arrow', 'coin', 'iron_sword']) assert.ok(all.some(q => q![0] === n), n); assert.ok(all.filter(q => itemOf(q![0])!.tool || itemOf(q![0])!.armour).every(q => q![2]! > 0 && q![2]! < usesOf(q![0])), 'worn, not broken'); assert.ok(!all.some(q => q![0] === 'apple'));
+  const b = m.sites.closest('ship', v.x, v.z, 6000)!; let chests = 0; for (let x = b.x - 15; x <= b.x + 15; x++) for (let z = b.z - 15; z <= b.z + 15; z++) if (defOf(s.world.get(x, b.y + 1, z)).kind === 'chest') { chests++; assert.ok(loot(x, b.y + 1, z).some(q => q![0] === 'coin' && q![1] >= 8)); } assert.equal(chests, 2);
 });
 
 test('tombs: gold only in the chest and in what is hidden under the floor', () => {

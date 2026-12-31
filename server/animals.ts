@@ -14,7 +14,7 @@ import type { Store } from './store.ts';
 import type { ServerWorld } from './world.ts';
 
 export interface Animal { id: number; kind: number; x: number; y: number; z: number; yaw: number; hp: number; flee: number; wait: number; walking: boolean; hurt: number; /** How far it has fallen, and seconds until lava burns it again. */ fell: number; hot: number; /** Goes up when it moves, turns or is hit. */ seen: number; saved: boolean;
-  /** When it is grown up, and when it can have young again (the world's clock); how many seconds it still looks for another one. */ young: number; rest: number; love: number; /** A sheep: when its wool is back, 0: it has it. */ bare: number;
+  /** When it is grown up, and when it can have young again (the world's clock); how many seconds it still looks for another one, and who fed it. */ young: number; rest: number; love: number; by: number; /** A sheep: when its wool is back, 0: it has it. */ bare: number;
   // only the fierce ones:
   does: 'calm' | 'circle' | 'dash' | 'back' | 'aim' | 'charge' | 'rest' | 'hunt' | 'flee'; /** Seconds until it does something else. */ left: number; /** The player it is after, 0: nobody. */ after: number; /** Seconds since it last got somebody. */ since: number; /** Seconds until it can bite again, until it growls again, and of growling now. */ next: number; quiet: number; voice: number; side: number; pack: Pack | null }
 /** Wolves that came together. They leave in the morning, and run when half of them are dead. */
@@ -39,7 +39,7 @@ export class Animals {
   }
   add(kind: number, x: number, y: number, z: number, hp = ANIMALS[kind].hp, id = this.next): Animal {
     this.next = Math.max(this.next, id + 1);
-    const a: Animal = { id, kind, x, y, z, yaw: Math.random() * 6.28, hp, flee: 0, wait: Math.random() * 5, walking: false, hurt: 0, fell: 0, hot: 0, seen: 1, saved: false, young: 0, rest: 0, love: 0, bare: 0, does: 'calm', left: 0, after: 0, since: 0, next: 0, quiet: 0, voice: 0, side: Math.random() < .5 ? 1 : -1, pack: null };
+    const a: Animal = { id, kind, x, y, z, yaw: Math.random() * 6.28, hp, flee: 0, wait: Math.random() * 5, walking: false, hurt: 0, fell: 0, hot: 0, seen: 1, saved: false, young: 0, rest: 0, love: 0, by: 0, bare: 0, does: 'calm', left: 0, after: 0, since: 0, next: 0, quiet: 0, voice: 0, side: Math.random() < .5 ? 1 : -1, pack: null };
     this.all.set(id, a); return a;
   }
   remove(a: Animal): void { this.all.delete(a.id); if (!a.pack) this.gone.push(a.id); else a.pack.all = a.pack.all.filter(q => q !== a); }
@@ -203,14 +203,15 @@ export class Animals {
     this.crowd(near.filter(a => this.all.has(a.id)), players);
   }
   // ---------- herds of your own ----------
+  /** Who fed the parents of the young ones that were just born: they learn something (survival.ts). */ readonly born: number[] = [];
   isYoung(a: Animal): boolean { return a.young > this.time; }
   /** Somebody gives it something to eat. 'eaten', or why it doesn't want it. */
-  feed(a: Animal, item: string): 'eaten' | 'wrong' | 'full' | 'crowd' {
+  feed(a: Animal, item: string, by = 0): 'eaten' | 'wrong' | 'full' | 'crowd' {
     if (ANIMALS[a.kind].eats !== item) return 'wrong';
     if (this.isYoung(a)) { a.young -= (a.young - this.time) * .1; a.saved = false; return 'eaten'; }
     if (a.love > 0 || a.rest > this.time) return 'full';
     let n = 0; for (const o of this.all.values()) if (o.kind === a.kind && Math.hypot(o.x - a.x, o.z - a.z) < 24) n++; if (n >= CROWD) return 'crowd';
-    a.love = LOVE; a.seen++; return 'eaten';
+    a.love = LOVE; a.by = by; a.seen++; return 'eaten';
   }
   /** Cuts a sheep's wool. How much; 0: it has none, or it is too young. */
   shear(a: Animal): number { if (a.kind !== SHEEP || a.bare || this.isYoung(a)) return 0; a.bare = this.time + WOOL; a.seen++; a.saved = false; return 1 + Math.floor(Math.random() * 3); }
@@ -225,7 +226,7 @@ export class Animals {
       a.love -= dt; if (a.love <= 0) a.seen++; let o: Animal | null = null, far = 9;
       for (const q of this.all.values()) { const d = Math.hypot(q.x - a.x, q.z - a.z); if (q !== a && q.kind === a.kind && q.love > 0 && Math.abs(q.y - a.y) < 2 && d < far) { o = q; far = d; } }
       if (o && far < k.half * 2 + .4) {
-        const y = this.add(a.kind, (a.x + o.x) / 2, Math.max(a.y, o.y), (a.z + o.z) / 2); y.young = this.time + GROW;
+        const y = this.add(a.kind, (a.x + o.x) / 2, Math.max(a.y, o.y), (a.z + o.z) / 2); y.young = this.time + GROW; this.born.push(a.by || o.by);
         for (const q of [a, o]) { q.love = 0; q.rest = this.time + PAUSE; q.seen++; q.saved = false; } return true;
       }
       if (o) { this.follow(a, k, o.x, o.z, 0, 1.6, dt); return true; }

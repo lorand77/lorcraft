@@ -1,7 +1,7 @@
 // The window at a trader's stall: sell things for coins, or buy them; the smith also makes tools and armour better. Big buttons, the same with a mouse and with fingers.
 import type { Bag } from '../sim/bag.ts';
 import { BEST, BETTER, betterName, itemOf, KINDS_AT_ONCE, labelOf, levelOf, nameOf, suits, type Better } from '../sim/items.ts';
-import { costs, full, reaches } from '../sim/smithing.ts';
+import { costs, full, LEVELS, reaches } from '../sim/smithing.ts';
 import { buyable, has, open, PRICES, stock, STOCK, sum, trend, wanted, type Market, type Mood, type Trade } from '../sim/trade.ts';
 import { el } from './el.ts';
 import { showSlot } from './bagWindow.ts';
@@ -19,8 +19,8 @@ export class TradeWindow {
   private many = 1; private readonly amounts: [number, HTMLElement][];
   private readonly bag: () => Bag; private readonly known: () => ReadonlySet<string>; private readonly sold: () => ReadonlyMap<string, number>; private readonly market: () => Market; private mood: Mood = 0; private of: Trade = 'smith'; private shown = '';
 
-  constructor(bag: () => Bag, known: () => ReadonlySet<string>, sold: () => ReadonlyMap<string, number>, market: () => Market, deal: (what: string, sell: boolean, of: number) => void, close: () => void, improve: (place: number, what: Better) => void) {
-    this.improve = improve;
+  constructor(bag: () => Bag, known: () => ReadonlySet<string>, sold: () => ReadonlyMap<string, number>, market: () => Market, deal: (what: string, sell: boolean, of: number) => void, close: () => void, improve: (place: number, what: Better) => void, level: () => number) {
+    this.improve = improve; this.level = level;
     this.bag = bag; this.known = known; this.sold = sold; this.market = market;
     this.amounts = [1, 10].map(n => [n, el('button', { textContent: `${n} at a time`, onclick: () => { this.many = n; this.show(); } })]);
     for (const id of Object.keys(PRICES)) {
@@ -28,10 +28,11 @@ export class TradeWindow {
       if (!PRICES[id].gives) r.sell.classList.add('none'); this.rows.push(r);
     }
     this.root = el('div', { className: 'screen', id: 'trade' }, el('div', { className: 'panel' },
-      el('div', { className: 'head' }, this.title, el('div', { className: 'purse' }, picture('coin', 26), this.coins), this.tab, el('div', { className: 'amounts' }, ...this.amounts.map(a => a[1])), el('button', { className: 'close', textContent: '✕', title: 'Close', onclick: close })), this.says, this.list, this.more, this.legend, this.forge));
+      el('div', { className: 'head' }, this.title, el('div', { className: 'purse' }, picture('coin', 26), this.coins, this.learned), this.tab, el('div', { className: 'amounts' }, ...this.amounts.map(a => a[1])), el('button', { className: 'close', textContent: '✕', title: 'Close', onclick: close })), this.says, this.list, this.more, this.legend, this.forge));
     this.root.addEventListener('pointerdown', e => { if (e.target === this.root) close(); });
   }
   // the smith's other business: what you carry, and for the chosen one everything they can do to it
+  private readonly level: () => number; private readonly learned = el('b', { className: 'xp' });
   private readonly improve: (place: number, what: Better) => void; private forging = false; private chosen = -1; private readonly forge = el('div', { className: 'forge' });
   private readonly tab = el('button', { className: 'tab', onclick: () => { this.forging = !this.forging; this.show(); } });
   private forgeShown(): void {
@@ -39,17 +40,18 @@ export class TradeWindow {
     if (!all.length) { this.forge.replaceChildren(el('p', { textContent: 'You have nothing with you that could be made better: bring a tool, a weapon, a shield or armour.' })); return; }
     const s = b.s[this.chosen]!, digs = ['pickaxe', 'axe', 'shovel'].includes(itemOf(s[0])!.tool?.kind ?? ''), coins = has(b, 'coin'), can = BETTER.filter(w => suits(s[0], w));
     const row = (what: Better): HTMLElement[] => {
-      const n = levelOf(s, what), c = costs(s, what, this.mood), e = el('button', { disabled: !c || c > coins, onclick: () => this.improve(this.chosen, what) }, ...(c ? [`Level ${n + 1}`, el('b', { textContent: `−${c}` }), picture('coin', 16)] : [n >= BEST ? 'As good as it gets' : full(s, what) ? 'Has two already' : 'Not possible'])); e.dataset.what = what;
+      const n = levelOf(s, what), c = costs(s, what, this.mood), l = LEVELS[n], e = el('button', { disabled: !c || c > coins || l > this.level(), onclick: () => this.improve(this.chosen, what) }, ...(c ? [`Step ${n + 1}`, el('b', { className: c > coins ? 'short' : '', textContent: `−${c}` }), picture('coin', 16), el('b', { className: l > this.level() ? 'xp short' : 'xp', textContent: `−${l}` })] : [n >= BEST ? 'As good as it gets' : full(s, what) ? 'Has two already' : 'Not possible'])); e.dataset.what = what;
       return [el('div', { className: 'what' }, el('b', { textContent: betterName(s[0], what) }), el('span', { className: 'levels', textContent: '◆'.repeat(n) + '◇'.repeat(BEST - n) }), el('small', { textContent: what === 'edge' && digs ? 'digs a fifth faster' : DOES[what] })), e];
     };
     this.forge.replaceChildren(el('div', { className: 'mine' }, ...all.map(i => { const e = el('button', { className: `place${i === this.chosen ? ' on' : ''}`, onclick: () => { this.chosen = i; this.show(); } }); showSlot(e, b.s[i], 36); return e; })), el('p', { textContent: nameOf(s) }),
+      el('small', { className: 'choose', textContent: `The smith asks for coins and for levels of what you have learned: you are at level ${this.level()}.` }),
       ...(can.length > KINDS_AT_ONCE ? [el('small', { className: 'choose', textContent: 'Choose well: one thing can have only two of these, and they stay.' })] : []), el('div', { className: 'jobs' }, ...can.flatMap(row)));
   }
   /** How many a button sells or buys now: what is chosen, or less if you have less. What isn't open to everybody is sold only to who had it before. */
   private count(id: string, sell: boolean): number { return !sell && !open(id, this.known()) ? 0 : Math.min(this.many, sell ? Math.min(has(this.bag(), id), wanted(id, this.sold())) : buyable(has(this.bag(), 'coin'), id, this.many, this.mood, this.market())); }
   greet(name: string, of: Trade, text: string, mood: Mood = 0, hand = -1): void { this.forging = false; this.chosen = hand; this.mood = mood; this.of = of; this.title.textContent = `${name}, ${of}`; this.says.textContent = text; }
   show(): void {
-    const b = this.bag(); this.coins.textContent = String(has(b, 'coin')); this.tab.hidden = this.of !== 'smith'; this.tab.textContent = this.forging ? 'Buy and sell' : 'Make better'; this.root.classList.toggle('forging', this.forging); this.forge.hidden = !this.forging; if (this.forging) { this.forgeShown(); return; }
+    const b = this.bag(); this.coins.textContent = String(has(b, 'coin')); this.learned.hidden = !this.forging; this.learned.textContent = String(this.level()); this.tab.hidden = this.of !== 'smith'; this.tab.textContent = this.forging ? 'Buy and sell' : 'Make better'; this.root.classList.toggle('forging', this.forging); this.forge.hidden = !this.forging; if (this.forging) { this.forgeShown(); return; }
     for (const [n, e] of this.amounts) e.classList.toggle('on', n === this.many);
     // what you never had isn't shown, only how many there are
     const all = STOCK[this.of], rows = all.filter(id => has(b, id) || open(id, this.known())).map(id => this.rows.find(r => r.id === id)!), less = all.length - rows.length, key = rows.map(r => r.id).join();

@@ -587,6 +587,10 @@ function drawRuins(T: Map<string, Img>): void {
       if (!top && y === 6) return shade(plate, .42);                         // under the lid
       const e = top ? Math.min(x, 15 - x, y, 15 - y) : Math.min(x, 15 - x, y < 6 ? y - 2 : 15 - y); if (e < 3) return e === 1 && (x + (top ? 0 : 2)) % 4 === 2 && (top || y !== 7) ? shade(plate, 1.75) : e === 2 ? shade(plate, .62) : shade(plate, 1.22 * q.between(.96, 1.04));      // the frame and its rivets
       return shade(plate, (1.02 - y * .012) * q.between(.94, 1.05)); })); };
+    { // vault stone: dark slate behind a lattice of steel, with a rivet where the bars cross
+      const s: RGB = [52, 57, 72], q = new Rng('vault stone'); T.set('vault_stone', each(blank(), (x, y) => {
+        const a = (x + y) & 7, b = (x - y) & 7; if (!a && !b) return shade(plate, 1.7); if (!a || !b) return shade(plate, 1.12 * q.between(.95, 1.05));
+        return shade(s, (a === 1 || b === 7 ? .62 : 1) * q.between(.9, 1.1)); })); }
     steel('vault_chest_top', null, true); steel('vault_chest_side', null); steel('copper_vault_chest_front', [206, 116, 74]); steel('gold_vault_chest_front', [240, 196, 66]);
     { const q = new Rng('fire bowl'), n = soft(q, 5); T.set('fire_bowl', each(blank(), (x, y) => { const k = n(x, y) + (15 - y) * .012; return k > .62 ? [255, 236, 150] : k > .46 ? [252, 188, 66] : k > .3 ? [240, 126, 36] : [196, 66, 26]; })); }
     { // the jar: burnt clay with a painted band, dark inside
