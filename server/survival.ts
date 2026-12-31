@@ -16,7 +16,7 @@ import { levelAt, meltGives, oreGives, pointsTo, SOLD, whole, youngGives } from 
 import { ease, EASE, fewer, has, learn, OPEN, PRICES, trade, type Market } from '../src/sim/trade.ts';
 import { current, DRIFT } from '../src/sim/current.ts';
 import { Falling, isLoose } from '../src/sim/falling.ts';
-import { blast, Fires, FUSE, rubble, SOON } from '../src/sim/fire.ts';
+import { blast, Fires, FUSE, POWER, rubble, SOON } from '../src/sim/fire.ts';
 import { Flow, LAVA, WATER } from '../src/sim/flow.ts';
 import { CAMP, FLAME, fuelOf, KEG } from '../src/world/burns.ts';
 import { boxesOf } from '../src/world/shapes.ts';
@@ -27,6 +27,7 @@ import { GLOW, STOPS } from '../src/world/light.ts';
 import type { Hit } from '../src/world/raycast.ts';
 import type { Edit } from '../src/world/world.ts';
 import { Animals, type Prey } from './animals.ts';
+import { Carts } from './carts.ts';
 import { BUTTON, JAR, PEDESTAL, PRICK, PRICKS, SLIT, SPIKES, Traps, LEVER } from './traps.ts';
 import { solidAt } from '../src/sim/arrow.ts';
 import { groundAt } from '../src/sim/ground.ts';
@@ -96,18 +97,18 @@ const DRAWN = new Set<ToolKind | undefined>(['bow', 'crossbow', 'spear']);
 export class Survival {
   readonly animals: Animals; readonly bodies = new Map<number, Body>();
   readonly things = new Map<string, Thing>(); private readonly changed = new Set<string>();
-  readonly flow: Flow; readonly fires: Fires; readonly falling: Falling; readonly ground = new Map<number, Lying>(); private nextThing = 1;
+  readonly flow: Flow; readonly fires: Fires; readonly carts: Carts; readonly falling: Falling; readonly ground = new Map<number, Lying>(); private nextThing = 1;
   /** Seconds of play since the world began. Stands still while nobody is there. */
   time: number;
   private readonly said: [string, string][] = []; private sleepy = 0; private ticks = 0;
   readonly world: ServerWorld; private readonly store: Store; readonly host: Host; readonly rules: Rules & WorldRules; readonly fight: Fight; readonly traps: Traps;
 
   constructor(world: ServerWorld, store: Store, host: Host, rules: Rules) {
-    this.world = world; this.store = store; this.host = host; this.rules = { pvp: 'on', death: 'grave', graves: 'all', tp: 'off', fire: 'on', kegs: 'villages', ...rules }; for (const k of Object.keys(CHOICES) as (keyof WorldRules)[]) this.choose(k, store.meta(k)); this.animals = new Animals(world, store); this.traps = new Traps(this); this.fight = new Fight(this, JSON.parse(store.meta('folk') ?? '[]')); this.animals.time = Number(store.meta('time') ?? 30); this.animals.onBite = (who, a) => this.fight.bitten(who, a); this.animals.onFall = a => this.fight.left(a); this.flow = new Flow(world); this.fires = new Fires(world); this.falling = new Falling(world);
+    this.world = world; this.store = store; this.host = host; this.rules = { pvp: 'on', death: 'grave', graves: 'all', tp: 'off', fire: 'on', kegs: 'villages', ...rules }; for (const k of Object.keys(CHOICES) as (keyof WorldRules)[]) this.choose(k, store.meta(k)); this.animals = new Animals(world, store); this.traps = new Traps(this); this.fight = new Fight(this, JSON.parse(store.meta('folk') ?? '[]')); this.animals.time = Number(store.meta('time') ?? 30); this.animals.onBite = (who, a) => this.fight.bitten(who, a); this.animals.onFall = a => this.fight.left(a); this.flow = new Flow(world); this.fires = new Fires(world); this.carts = new Carts(this); this.falling = new Falling(world);
     this.flow.load(JSON.parse(store.meta('flow') ?? '[]'));
     this.time = this.eased = Number(store.meta('time') ?? 30); for (const [h, l] of JSON.parse(store.meta('markets') ?? '[]') as [number, [string, number][]][]) this.markets.set(h, new Map(l));
     for (const p of store.all<{ id: number; life: string }>('SELECT id, life FROM players WHERE life IS NOT NULL')) { const v = JSON.parse(p.life) as { known?: string[]; last?: number }; this.finders.set(p.id, { known: new Set(v.known ?? []), last: v.last ?? 0 }); }
-    this.falling.load(JSON.parse(store.meta('falling') ?? 'null'), this.time); this.fires.load(JSON.parse(this.burnt = store.meta('fires') ?? '[]'), this.time);
+    this.falling.load(JSON.parse(store.meta('falling') ?? 'null'), this.time); this.carts.load(JSON.parse(this.rolled = store.meta('carts') ?? '[]')); this.fires.load(JSON.parse(this.burnt = store.meta('fires') ?? '[]'), this.time);
     for (const r of store.all<{ x: number; y: number; z: number; data: string }>('SELECT * FROM things')) {
       const t = JSON.parse(r.data) as Thing; if (t.k === 'furnace') this.renew(t); if (t.k === 'sign') t.l = words(t.l); const whole = (l: Slot[]): Slot[] => Array.from({ length: CRATE_SIZE }, (_, i) => cleanStack(l[i])); if (t.k === 'crate') t.s = whole(t.s); if (t.k === 'vault') for (const [id, l] of Object.entries(t.of)) t.of[+id] = whole(l); this.things.set(key(r.x, r.y, r.z), t); if (t.k === 'stand') { t.s = [cleanStack(t.s[0])]; this.traps.show(key(r.x, r.y, r.z), t.s[0]); }
       if (t.k === 'camp') { t.s = Array.from({ length: ROASTS }, (_, i) => cleanStack(t.s[i])); this.roasts(key(r.x, r.y, r.z), t.s); }
@@ -130,7 +131,7 @@ export class Survival {
       b = { visits: v.visits !== false, slot: 0, does: 0, looks: '', rest: 0, up: 0, down: 0, anger: new Map(v.anger ?? []), known: new Set(v.known ?? []), sold: new Map(v.sold ?? []), soldOn: v.soldOn ?? -1, mood: '', went: -99, safe: 0, shot: 0, id, name, admin, bag: Bag.from(v.bag), n: 0, me: { hp: FULL, food: FULL, air: 15, dead: null, xp: 0, ...v.me, asleep: false, hot: false }, bed: v.bed ?? null, dug: 0, ate: 0, hits: 0, heal: 0, tired: 0, moved: 0, wet: 0, burn: 0, flames: 0, sear: 0, buried: 0, open: null, dirty: !life, mobs: new Map(), things: new Map(), fires: new Set(), talk: 5, full: -99, told: new Set() };
       this.bodies.set(id, b);
     }
-    this.shut(b); b.n = 0; b.mobs.clear(); b.things.clear(); b.fires.clear(); b.safe = Math.max(b.safe, seconds() + SAFE_JOIN); const moods = this.fight.moods(b); b.mood = JSON.stringify(moods); if (learn(b.known, b.bag)) b.dirty = true;
+    this.shut(b); this.carts.forget(id); b.n = 0; b.mobs.clear(); b.things.clear(); b.fires.clear(); b.safe = Math.max(b.safe, seconds() + SAFE_JOIN); const moods = this.fight.moods(b); b.mood = JSON.stringify(moods); if (learn(b.known, b.bag)) b.dirty = true;
     this.finders.set(id, { known: b.known, last: Infinity }); b.dirty = true;
     for (const o of this.bodies.values()) o.looks = '';                         // so the new one hears what everybody looks like
     return { rules: this.chosen, me: b.me, n: 0, s: b.bag.s, clock: this.time, said: this.said.slice(-8), gone: this.fight.gone, moods, goods: [...b.known], sold: [...this.today(b)], markets: [...this.markets].filter(q => q[1].size).map(([h, p]) => [h, [...p]]), few: [...this.few], visits: b.visits, signs: [...this.things].flatMap(([k, t]): Sign[] => { if (t.k !== 'sign') return []; const [x, y, z] = k.split(',').map(Number); return [[x, y, z, t.l]]; }) };
@@ -138,11 +139,11 @@ export class Survival {
   /** Puts away what was in the hand and closes the crate. */
   private shut(b: Body): void { for (const s of b.bag.do(['close'])) this.toss(b, s); b.open = null; b.dirty = true; }
   /** `save` is called while the player still counts. */
-  leave(id: number, save: () => void): void { const b = this.bodies.get(id); if (b) { this.shut(b); save(); this.finders.set(id, { known: b.known, last: Date.now() }); this.bodies.delete(id); this.countSleepers(); } }
+  leave(id: number, save: () => void): void { const b = this.bodies.get(id); if (b) { this.shut(b); this.carts.forget(id); save(); this.finders.set(id, { known: b.known, last: Date.now() }); this.bodies.delete(id); this.countSleepers(); } }
   /** The server stops: hands empty, crates closed. */
   closeAll(): void { for (const b of this.bodies.values()) this.shut(b); this.fight.fallAll(); }
   flags(id: number): number { const m = this.bodies.get(id)?.me; return m ? (m.dead ? 4 : 0) | (m.asleep ? 8 : 0) : 0; }
-  moved(id: number, d: number): void { const b = this.bodies.get(id); if (!b || d < 0.01) return; b.moved = seconds(); if (b.me.asleep && d > 0.3) this.wake(b); }
+  moved(id: number, d: number): void { const b = this.bodies.get(id); if (!b || d < 0.01) return; if (!this.carts.of(id)) b.moved = seconds(); if (b.me.asleep && d > 0.3) this.wake(b); }
 
   /** What somebody sold today. A new day begins with an empty list. */
   private today(b: Body): Map<string, number> { const day = Math.floor(this.time / DAY_SECONDS); if (b.soldOn !== day) { b.soldOn = day; b.sold.clear(); } return b.sold; }
@@ -190,6 +191,10 @@ export class Survival {
     else if (m.t === 'sign') return this.letter(b, m);
     else if (m.t === 'eat') this.eat(b, hand(m.slot));
     else if (m.t === 'feed') this.feed(b, m.id, hand(m.slot));
+    else if (m.t === 'cart') { if (![m.x, m.y, m.z].every(Number.isInteger)) return false; this.carts.put(b, m, hand(m.slot)); this.bagTo(b); }
+    else if (m.t === 'ride') { if (!Number.isInteger(m.id)) return false; this.carts.ride(b, m.id); }
+    else if (m.t === 'steer') { if (![-1, 0, 1].includes(m.go) || !Number.isFinite(m.yaw)) return false; this.carts.steer(b, m.go, m.yaw); }
+    else if (m.t === 'hit' && m.what === 'cart') this.carts.hit(b, m.id, slot(m.slot));
     else if (m.t === 'hit') this.fight.hit(b, m, slot(m.slot));
     else if (m.t === 'shoot') return this.fight.shoot(b, m, slot(m.slot));
     else if (m.t === 'load') this.fight.load(b, slot(m.slot));
@@ -378,7 +383,7 @@ export class Survival {
   private bang(k: string, by: number): void {
     const [x, y, z] = k.split(',').map(Number), c = this.world.get(x, y, z), r = this.rules.kegs; this.setThing(x, y, z, null); if (idOf(c) !== KEG) return;
     if (r === 'off') { this.commit(0, 0, [x, y, z, c, withProp(c, 'lit', 0)], false); return; }
-    if (this.commit(0, 0, [x, y, z, c, AIR], false)) return; this.host.tell({ t: 'boom', at: [x + .5, y + .5, z + .5], fuse: false }); this.fight.bang(x + .5, y + .5, z + .5, by);
+    if (this.commit(0, 0, [x, y, z, c, AIR], false)) return; this.host.tell({ t: 'boom', at: [x + .5, y + .5, z + .5], fuse: false }); this.fight.bang(x + .5, y + .5, z + .5, by); this.carts.bang(x + .5, y + .5, z + .5, POWER);
     const l = rubble(this.world, blast(this.world, x, y, z).filter(q => r !== 'villages' || idOf(q[3]) === KEG || !this.fight.peace(q))); this.gone(l.edits, true); for (const q of l.kegs) this.ignite(...q, by, SOON + Math.random());
   }
   /** Shows what roasts on a campfire. */
@@ -736,7 +741,7 @@ export class Survival {
     if (n % 2 === 0) { this.pick(now); this.show(); this.night(dt * 2); }
     if (n % 2 === 0) this.run(WATER); if (n % 10 === 0) this.run(LAVA);
     if (n % 5 === 2) this.blaze();
-    this.sand(dt); this.drift(dt); if (n % 5 === 0) this.fall(this.falling.rot(this.time));
+    this.sand(dt); this.drift(dt); this.carts.tick(dt, n); if (n % 5 === 0) this.fall(this.falling.rot(this.time));
     if (n % 3 === 0) for (const a of this.animals.all.values()) this.traps.step(a.x, a.y, a.z, false);
     if (n % 5 === 0) for (const [k, t] of this.things) {
       if (t.k === 'furnace' && t.t && this.time >= t.t) {
@@ -763,16 +768,17 @@ export class Survival {
   /** Asked every second: is there anything to write? */
   due(): boolean { this.saves++; return this.changed.size > 0 || this.flew || [...this.bodies.values()].some(b => b.dirty) || (this.bodies.size > 0 && this.saves % 15 === 0); }
   /** What the last write took off the lists. A save that fails (a full disk) puts it back with `unwrite`, or it would never be written. */
-  private taken: { things: string[]; bodies: Body[]; flew: boolean; ground: string; fires: string } | null = null; private lies = ''; private burnt = '';
-  unwrite(): void { const t = this.taken; if (!t) return; this.taken = null; for (const k of t.things) this.changed.add(k); for (const b of t.bodies) b.dirty = true; this.flew ||= t.flew; this.lies = t.ground; this.burnt = t.fires; this.animals.unwrite(); }
+  private taken: { things: string[]; bodies: Body[]; flew: boolean; ground: string; fires: string; carts: string } | null = null; private lies = ''; private burnt = ''; private rolled = '';
+  unwrite(): void { const t = this.taken; if (!t) return; this.taken = null; for (const k of t.things) this.changed.add(k); for (const b of t.bodies) b.dirty = true; this.flew ||= t.flew; this.lies = t.ground; this.burnt = t.fires; this.rolled = t.carts; this.animals.unwrite(); }
   /** Called inside the server's save, together with the blocks. */
   write(all = false): void {
-    this.taken = { things: [...this.changed], bodies: [...this.bodies.values()].filter(b => b.dirty), flew: this.flew, ground: this.lies, fires: this.burnt };
+    this.taken = { things: [...this.changed], bodies: [...this.bodies.values()].filter(b => b.dirty), flew: this.flew, ground: this.lies, fires: this.burnt, carts: this.rolled };
     for (const k of this.changed) { const [x, y, z] = k.split(',').map(Number), t = this.things.get(k); if (t) this.store.run('INSERT OR REPLACE INTO things VALUES (?, ?, ?, ?)', x, y, z, JSON.stringify(t)); else this.store.run('DELETE FROM things WHERE x = ? AND y = ? AND z = ?', x, y, z); }
     this.changed.clear();
     for (const b of this.bodies.values()) if (b.dirty) { b.dirty = false; this.store.run('UPDATE players SET life = ? WHERE id = ?', JSON.stringify({ me: b.me, bag: b.bag.s, bed: b.bed, anger: [...b.anger], known: [...b.known], sold: [...b.sold], soldOn: b.soldOn, last: Date.now(), visits: b.visits }), b.id); }
     // What lies on the ground, and spears on their way, go with the bags every time: a crash neither loses nor doubles them.
     const lies = JSON.stringify([...[...this.ground.values()].filter(t => !t.on).map(t => [t.x, t.y, t.z, t.s]), ...this.fight.spears()]); if (lies !== this.lies) { this.lies = lies; this.store.setMeta('ground', lies); }
+    const carts = JSON.stringify(this.carts.list()); if (carts !== this.rolled) { this.rolled = carts; this.store.setMeta('carts', carts); }                  // with the bags and the ground, for the same reason
     const fires = JSON.stringify(this.fires.list()); if (fires !== this.burnt) { this.burnt = fires; this.store.setMeta('fires', fires); }                  // or a flame would stand there for ever
     if (all || this.flew || this.saves % 15 === 0) { this.flew = false; this.store.setMeta('falling', JSON.stringify(this.falling.list())); }                  // together with the blocks: a crash neither loses nor doubles sand
     this.animals.write(all || this.saves % 15 === 0);

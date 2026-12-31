@@ -3,7 +3,7 @@ import { HAIRS, SHIRTS, TROUSERS, usual, type Clothes, type RGB } from '../sim/c
 import { ARMOUR, plates, suitOf } from './armour.ts';
 import type { Mat4 } from './math.ts';
 
-export interface Person { x: number; y: number; z: number; yaw: number; pitch: number; stride: number; sneaking: boolean; light: number; name: string; /** What they chose to wear; without it their name decides. */ clothes?: Clothes; /** On a bench, on the ground asleep. */ sitting?: boolean; lying?: boolean; /** Villagers: a straw hat, and where they look (compared with their body). */ hat?: boolean; look?: number; /** Just hit: red for a moment. */ hurt?: boolean;
+export interface Person { x: number; y: number; z: number; yaw: number; pitch: number; stride: number; sneaking: boolean; light: number; name: string; /** What they chose to wear; without it their name decides. */ clothes?: Clothes; /** On a bench, on the ground asleep. */ sitting?: boolean; /** In a minecart, with the feet drawn in. */ cart?: boolean; lying?: boolean; /** Villagers: a straw hat, and where they look (compared with their body). */ hat?: boolean; look?: number; /** Just hit: red for a moment. */ hurt?: boolean;
   /** What is in the right hand; swing: a blow, from 0 to 1; draw: how far the arms are up with a bow or a crossbow, or a spear is raised; nock: how far its string is drawn, if there is an arrow on it; guard: how far a shield is up. worn: the armour on head, body, legs and feet ('' for none). */ held?: string; swing?: number; draw?: number; nock?: number; guard?: number; /** Running, 0 to 1: a spear is held level. */ run?: number; worn?: readonly string[]; /** A shield in the left hand, and how far that one is up. */ off?: string; offGuard?: number }
 /** An arrow, flying or stuck. */
 export interface Dart { x: number; y: number; z: number; yaw: number; pitch: number; light: number; /** Not an arrow but a spear, and of what. */ spear?: string }
@@ -77,10 +77,10 @@ export function drawPerson(gl: WebGL2RenderingContext, u: (n: string) => WebGLUn
   const s = p.stride, [right, left] = arms(p), [helm, plate, shins, boots] = [0, 1, 2, 3].map(i => suitOf(p.worn?.[i]));
   for (const q of [-1, 1]) {
     const arm = q > 0 ? right : left, leg = sit ? 1.45 : s * q * .8;
-    part(.74 - down, q * .12, leg, [-.1, -.74 + down, -.1], [.2, .74 - down, .2], l.legs);
+    part(.74 - down, q * .12, leg, [-.1, p.cart ? -.4 : -.74 + down, -.1], [.2, p.cart ? .4 : .74 - down, .2], l.legs);
     part(1.34 - down, q * .31, arm, [-.075, -.26, -.09], [.15, .3, .18], l.shirt); part(1.34 - down, q * .31, arm, [-.065, -.62, -.08], [.13, .36, .16], l.skin);
-    if (shins) plates(shins, shins.leg, q, (lo, size, c, k) => part(.74 - down, q * .12, leg, lo, size, c, 0, k));
-    if (boots) plates(boots, boots.foot, q, (lo, size, c, k) => part(.74 - down, q * .12, leg, [lo[0], lo[1] + down, lo[2]], size, c, 0, k));
+    if (shins && !p.cart) plates(shins, shins.leg, q, (lo, size, c, k) => part(.74 - down, q * .12, leg, lo, size, c, 0, k));
+    if (boots && !p.cart) plates(boots, boots.foot, q, (lo, size, c, k) => part(.74 - down, q * .12, leg, [lo[0], lo[1] + down, lo[2]], size, c, 0, k));
     if (plate) { plates(plate, plate.shoulder, q, (lo, size, c, k) => part(1.34 - down, q * .31, arm, lo, size, c, 0, k)); plates(plate, plate.hips, q, (lo, size, c, k) => part(.74 - down, 0, 0, lo, size, c, 0, k)); }
   }
   part(.74 - down, 0, 0, [-.23, 0, -.125], [.46, .64, .25], l.shirt);
@@ -117,6 +117,17 @@ export function drawArrow(gl: WebGL2RenderingContext, u: (n: string) => WebGLUni
   }
   part(0, 0, b, [-.018, -.018, -.1], [.036, .036, .72], [.6, .44, .26]); part(0, 0, b, [-.035, -.035, -.2], [.07, .07, .12], [.42, .42, .45]);
   part(0, 0, b, [-.07, -.01, .46], [.14, .02, .16], [.93, .93, .95]); part(0, 0, b, [-.01, -.07, .46], [.02, .14, .16], [.93, .93, .95]);
+}
+/** A minecart: a tub of boards with iron bands on four wheels. pitch: how far it goes up in front. */
+export interface Barrow { x: number; y: number; z: number; yaw: number; pitch: number; light: number; hurt: boolean; seed: number }
+export function drawCart(gl: WebGL2RenderingContext, u: (n: string) => WebGLUniformLocation | null, mvp: Mat4, sun: readonly number[], a: Barrow, box: () => void): void {
+  const part = boxes(gl, u, mvp, sun, a.x, a.y, a.z, a.yaw, a.light, box), t = (c: RGB): RGB => a.hurt ? red(c) : c, b = a.pitch, k = .94 + a.seed % 4 * .04, wood: RGB = [.5 * k, .35 * k, .2 * k], iron: RGB = [.4, .42, .47], dark: RGB = [.2, .2, .23];
+  part(0, 0, b, [-.36, .2, -.47], [.72, .06, .94], t(dim(wood, .6)));
+  for (const q of [-1, 1]) {
+    for (const [y, m] of [[.26, .9], [.4, 1.05], [.54, .95]]) { part(0, 0, b, [q * .39 - .03, y, -.47], [.06, .135, .94], t(dim(wood, m))); part(0, 0, b, [-.36, y, q * .44 - .03], [.72, .135, .06], t(dim(wood, m * .92))); }      // three boards on every side
+    part(0, 0, b, [q * .4 - .04, .68, -.49], [.08, .06, .98], t(dim(iron, 1.25))); part(0, 0, b, [-.36, .68, q * .45 - .04], [.72, .06, .08], t(dim(iron, 1.2)));
+    for (const f of [-1, 1]) { part(0, 0, b, [q * .4 - .035, .18, f * .45 - .04], [.07, .5, .08], t(iron)); part(0, 0, b, [q * .32 - .04, 0, f * .27 - .11], [.08, .2, .22], t(dark)); part(0, 0, b, [q * .32 - .05, .07, f * .27 - .035], [.1, .07, .07], t(dim(iron, 1.3))); }
+  }
 }
 const COWS: [RGB, RGB][] = [[[.45, .29, .18], [.9, .87, .8]], [[.2, .18, .18], [.92, .92, .9]], [[.68, .45, .27], [.93, .88, .78]]];
 export function drawAnimal(gl: WebGL2RenderingContext, u: (n: string) => WebGLUniformLocation | null, mvp: Mat4, sun: readonly number[], a: Beast, box: () => void): void {

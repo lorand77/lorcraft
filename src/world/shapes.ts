@@ -1,5 +1,5 @@
 // The boxes a cell is made of, in 1/16 of a block: used for drawing, for aiming and for bumping into things.
-import { defOf, isCrop, OPAQUE, prop, type Kind } from './blocks.ts';
+import { climbOf, defOf, isCrop, OPAQUE, prop, type Kind } from './blocks.ts';
 
 export type Box = readonly [x0: number, y0: number, z0: number, x1: number, y1: number, z1: number];
 /** The cell at an offset from the one being looked at. */
@@ -70,6 +70,8 @@ function mask(kind: Kind, near: Near): number {
   return m || (kind === 'pane' ? 15 : 0);                                   // a pane on its own: a cross, or you'd hardly see it
 }
 
+/** To aim at: two steps up to the north, east, south and west. */
+const SLOPES: readonly (readonly Box[])[] = [[[0, 0, 8, 16, 7, 16], [0, 0, 0, 16, 14, 8]], [[0, 0, 0, 8, 7, 16], [8, 0, 0, 16, 14, 16]], [[0, 0, 0, 16, 7, 8], [0, 0, 8, 16, 14, 16]], [[8, 0, 0, 16, 7, 16], [0, 0, 0, 8, 14, 16]]];
 const RAIL: readonly Box[] = [[0, 0, 0, 16, 1, 16]], LILY: readonly Box[] = [[1, 0, 1, 15, 1, 15]], GRAVE: readonly Box[] = [[2, 0, 2, 14, 2, 14], [3, 2, 6, 13, 13, 9], [5, 13, 6, 11, 15, 9]];
 /** Crops, by age: over young ones you reach the row behind. */
 const CROP = [2, 4, 6, 8, 10, 11, 12, 13].map((h): readonly Box[] => [[1, 0, 1, 15, h, 15]]);
@@ -114,7 +116,7 @@ const BOWL: readonly Box[] = [[5, 11, 5, 11, 15, 11], [3, 10, 3, 13, 11, 13], [2
 const PEDESTAL: readonly Box[] = [[1, 0, 1, 15, 3, 15], [4, 3, 4, 12, 11, 12], [2, 11, 2, 14, 14, 14]], JAR: readonly Box[] = [[5, 0, 5, 11, 1, 11], [3, 1, 3, 13, 9, 13], [4, 9, 4, 12, 11, 12], [6, 11, 6, 10, 13, 10], [5, 13, 5, 11, 15, 11]];
 
 /** What is drawn, where that is finer than what you aim at. */
-export function drawnBoxes(cell: number, near: Near): readonly Box[] { const k = defOf(cell).kind; return k === 'chain' ? LINKS[prop(cell, 'axis')] : k === 'pot' ? POT_DRAWN : k === 'spikes' ? SPIKES_DRAWN : boxesOf(cell, near); }
+export function drawnBoxes(cell: number, near: Near): readonly Box[] { const k = defOf(cell).kind; return k === 'chain' ? LINKS[prop(cell, 'axis')] : k === 'pot' ? POT_DRAWN : k === 'spikes' ? SPIKES_DRAWN : k === 'rail' ? RAIL : boxesOf(cell, near); }
 /** What you can aim at, and for nearly everything also what is drawn. */
 export function boxesOf(cell: number, near: Near): readonly Box[] {
   if (cell === 0) return NONE;
@@ -145,7 +147,7 @@ export function boxesOf(cell: number, near: Near): readonly Box[] {
     case 'cactus': return CACTUS;
     case 'lily': return LILY;
     case 'bed': return BED;
-    case 'rail': return RAIL;
+    case 'rail': return climbOf(cell) ? SLOPES[climbOf(cell) - 1] : RAIL;
     case 'carpet': return CARPET;
     case 'chain': return CHAIN[prop(cell, 'axis')];
     case 'pot': return POT;

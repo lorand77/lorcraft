@@ -33,7 +33,7 @@ shape(['torch', 4], ['o', '/'], { o: 'coal', '/': 'stick' });
 shape(['ladder', 3], ['/ /', '///', '/ /'], { '/': 'stick' });
 shape(['bed', 1], ['WWW', 'PPP'], { W: '#cloth', P: '#planks' });
 shape(['bookshelf', 1], ['PPP', 'LLL', 'PPP'], { P: '#planks', L: 'leather' });
-shape(['rail', 16], ['I I', 'I/I', 'I I'], { I: 'iron_ingot', '/': 'stick' });
+shape(['minecart', 1], ['I I', 'III'], { I: 'iron_ingot' }); shape(['rail', 16], ['I I', 'I/I', 'I I'], { I: 'iron_ingot', '/': 'stick' });
 shape(['bucket', 1], ['I I', ' I '], { I: 'iron_ingot' });
 shape(['bell', 1], [' / ', 'CCC', 'C C'], { C: 'copper_ingot', '/': 'stick' });
 shape(['lantern', 2], [' C ', 'GTG', ' C '], { C: 'copper_ingot', G: 'glass_pane', T: 'torch' });

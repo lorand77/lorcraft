@@ -299,7 +299,7 @@ export const PROPS: Record<Kind, [string, readonly string[]][]> = {
   carpet: [],
   chain: [['axis', ['y', 'x', 'z']]],
   pot: [['holds', POTTED]],
-  rail: [['shape', ['ns', 'ew', 'ne', 'se', 'sw', 'nw']]],
+  rail: [['shape', ['ns', 'ew', 'ne', 'se', 'sw', 'nw']], ['climb', ['no', ...FACINGS]]],      // climb: the side it goes up to, only ns and ew
 };
 /** Leaves somebody put there: they stay when a tree beside them is cut (sim/falling.ts). */
 const LEAF_PROPS: [string, readonly string[]][] = [['placed', ['no', 'yes']]];
@@ -355,6 +355,9 @@ export function validCell(cell: number): boolean {
   return s === 0;
 }
 
+/** Which side this rail goes up to (1 north, 2 east, 3 south, 4 west), 0: it is level. */
+export function climbOf(cell: number): number { const up = prop(cell, 'climb'); return up && prop(cell, 'shape') === ((up - 1) & 1) ? up : 0; }
+
 /** The cell after turning the world clockwise (seen from above) by q quarter turns. */
 export function rotateCell(cell: number, q: number): number {
   q &= 3;
@@ -364,7 +367,7 @@ export function rotateCell(cell: number, q: number): number {
   if (kind === 'moss') { const o = prop(cell, 'on'); return o > 1 ? withProp(cell, 'on', 2 + ((o - 2 + q) & 3)) : cell; }
   if (kind === 'ladder') return withProp(cell, 'wall', (prop(cell, 'wall') + q) & 3);
   if (kind === 'stairs' || kind === 'gate' || kind === 'door' || kind === 'bed' || kind === 'sarcophagus' || kind === 'chest' || kind === 'furnace' || kind === 'slit' || kind === 'bell' || kind === 'sign' || kind === 'trapdoor' || kind === 'chair') return withProp(cell, 'facing', (prop(cell, 'facing') + q) & 3);
-  if (kind === 'rail') { const s = prop(cell, 'shape'); return withProp(cell, 'shape', s < 2 ? s ^ (q & 1) : 2 + ((s - 2 + q) & 3)); }
+  if (kind === 'rail') { const s = prop(cell, 'shape'), up = prop(cell, 'climb'); return withProp(withProp(cell, 'shape', s < 2 ? s ^ (q & 1) : 2 + ((s - 2 + q) & 3)), 'climb', up ? ((up - 1 + q) & 3) + 1 : 0); }
   return cell;
 }
 

@@ -44,9 +44,10 @@ reserved (design.md, "Reserved sites").
 | + ✅ | 29 Dec | **What Minecraft veterans expect**, and **farming** (moved forward from 7) | Dragging and gathering in the bag, everything in the second hand, arrows to pull out, mending, diamond tools and armour; fields, three crops, breeding (design.md, "Farming and breeding") | — |
 | + ✅ | 29 Dec | **Blocks for the designs**, a bow that moves | Chain, flower pot, barrel, hay bale, carpets, coloured glass, more stairs and slabs, grey and light blue; the bow is drawn in steps; traders buy fossils (design.md, "Blocks for the villages") | — |
 | + ✅ | 30 Dec | **Egyptian tombs** (moved forward from 10: they are cut into the cliffs) | Up to six in a desert valley, a chamber with a sarcophagus, gold (design.md, "Egyptian tombs") | — |
-| + ✅ | 31 Dec | **Abandoned castles** (moved forward from 11), chests in the ships' cabins, vault stone | One castle about every 10 km², old and broken by code (design.md, "Abandoned castles") | — |
+| + ✅ | 31 Dec | **Abandoned castles** (moved forward from 11), chests in the ships' cabins, vault stone | One castle about every 5 km² (at first every 14), old and broken by code (design.md, "Abandoned castles") | — |
 | + ✅ | 31 Dec | **Experience** | Levels from ores, melting, animals and selling; the smith takes them with the coins (design.md, "Experience") | — |
 | + ✅ | 31 Dec | **Fire** | Flint and steel, campfires that roast, fire that spreads, powder kegs, two settings for the admin (design.md, "Fire") | — |
+| + ✅ | 31 Dec | **Minecarts**, more castles | Rails that go up and down hills, a cart to ride and push (design.md, "Minecarts") | — |
 | – | 2 Jan | Buffer | Bug fixes, whatever ran over | — |
 | 6 | 2–3 Jan | **Playtest** | A full survival session with all three, on PC and phone | 3–5 |
 

@@ -38,6 +38,8 @@ const CLOSER = 6, SCOPE = 32, SCOPE_PHONE = 24;
 const VISIT: SiteKind[] = ['tombs', 'village', 'mine', 'crater', 'geode', 'fossil', 'city', 'ship', 'treasure', 'castle'];           // what G shows
 interface Held { design: Design; view: WorldView; clear: boolean; up: number }
 
+/** How high the eyes of somebody in a minecart are above the rail. */
+const SEATED = 1.35;
 export class Game {
   /** '' = the building ground, otherwise the name of a generated world. */
   readonly name: string;
@@ -379,10 +381,10 @@ export class Game {
     n.place(this.stand);
     for (const o of n.others.values()) {
       if (!o.to || o.to[5] & 4) continue;                                    // dead: not there until they come back
-      const [x, y, z, yaw, pitch, flags] = o.from ? n.where(o, t) : o.to, d = Math.hypot(x - o.x, z - o.z);
+      const [x0, y0, z0, yaw, pitch, flags] = o.from ? n.where(o, t) : o.to, seat = this.life?.seat(o.id) ?? null, [x, y, z] = seat ?? [x0, y0, z0], d = Math.hypot(x - o.x, z - o.z);
       o.x = x; o.z = z; if (d < 3) o.walked += d;
       const speed = dt > 0 && d < 3 ? d / dt : 0; o.swing += (Math.min(1, speed / 4) * (flags & 1 ? .15 : 1) - o.swing) * Math.min(1, dt * 10); o.pace += (speed - o.pace) * Math.min(1, dt * 4);
-      if (Math.hypot(x - p.x, y - p.y, z - p.z) > .7) out.push({ x, y, z, yaw, pitch, stride: Math.sin(o.walked * 2.3) * o.swing, sneaking: (flags & 2) > 0, light: this.lightAt(x, y + 1, z), name: o.name, clothes: n.clothes.get(o.name), lying: (flags & 8) > 0, run: Math.max(0, Math.min(1, (o.pace - 4.7) * 2)), hurt: this.life?.struck(o.id), ...this.life?.pose(o.id, dt) });
+      if (Math.hypot(x - p.x, y - p.y, z - p.z) > .7) out.push({ x, y, z, yaw, pitch, sitting: !!seat, cart: !!seat, stride: seat ? 0 : Math.sin(o.walked * 2.3) * o.swing, sneaking: (flags & 2) > 0, light: this.lightAt(x, y + 1, z), name: o.name, clothes: n.clothes.get(o.name), lying: (flags & 8) > 0, run: Math.max(0, Math.min(1, (o.pace - 4.7) * 2)), hurt: this.life?.struck(o.id), ...this.life?.pose(o.id, dt) });
     }
     return out;
   }
@@ -418,9 +420,10 @@ export class Game {
       : playing ? this.controls.intent() : { forward: 0, side: 0, jump: false, down: false, sprint: false, yaw: this.controls.yaw };
     if (this.life) i = this.life.intent(i);
     if (!this.world.ready(p.x, p.z)) this.rest = Math.min(this.rest, DT * 0.99);     // the land under you is still being made: wait
+    if (this.life?.carry(i, dt)) this.rest = 0;
     while (this.rest >= DT) { p.step(i); this.life?.stepped(); this.rest -= DT; }
     const f = this.rest / DT, soft = 1 - Math.exp(-14 * dt);
-    this.eye += (p.eyeHeight - this.eye) * soft;
+    this.eye += ((this.life?.riding ? SEATED : p.eyeHeight) - this.eye) * soft;
     const looking = this.life?.looking ?? false; this.fov += (FOV * (looking ? 1 / CLOSER : i.sprint && i.forward > 0 ? 1.08 : 1) - this.fov) * soft; this.controls.calm = this.calm; if (this.scope.hidden === looking) { this.scope.hidden = !looking; document.body.classList.toggle('looking', looking); }
     const x = p.px + (p.x - p.px) * f, y = p.py + (p.y - p.py) * f - p.lift + this.eye, z = p.pz + (p.z - p.pz) * f;
     this.eyeAt[0] = x; this.eyeAt[1] = y; this.eyeAt[2] = z; this.tall = innerWidth >= innerHeight ? this.fov : Math.min(1.75, 2 * Math.atan(Math.tan(this.fov / 2) * Math.min(1.7, innerHeight / innerWidth)));

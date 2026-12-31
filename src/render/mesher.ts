@@ -3,7 +3,7 @@
 // Every face is 4 corners of 2 numbers each:
 //   a: x | y << 9 | z << 18 (1/16 block inside the section, 0..256) | direction << 27 | corner brightness << 30
 //   b: texture | u << 10 | v << 15 (1/16 of the texture, 0..16) | glow << 20 | daylight << 21 | lamp light << 26 (both 0..30)
-import { BLOCKS, blockId, CROPS, defOf, idOf, isBare, isCrop, lockOf, OPAQUE, POTTED, SIGNS } from '../world/blocks.ts';
+import { BLOCKS, blockId, climbOf, CROPS, defOf, idOf, isBare, isCrop, lockOf, OPAQUE, POTTED, SIGNS } from '../world/blocks.ts';
 import { DAY, STOPS } from '../world/light.ts';
 import { boxesOf, drawnBoxes, LIQUID_HIGH, type Box } from '../world/shapes.ts';
 import { cellIndex, type World } from '../world/world.ts';
@@ -144,7 +144,7 @@ export function meshPadded(cells: Uint16Array, light: Uint8Array, sx: number, sy
     const wx = sx * 16 + x, wy = sy * 16 + y, wz = sz * 16 + z;
     let shut = 0; if (STOPS[cell] === 15 && !OPAQUE[cell]) for (let d = 0; d < 6; d++) if (closed(boxes, d)) shut |= 1 << d;       // stairs and slabs: no light from behind these sides
     const slope = def.kind === 'liquid' && boxes[0][4] < 16; if (slope) corners(here, id);
-    const logAxis = def.kind === 'log' ? cell >> 10 & 3 : 0;
+    const climb = def.kind === 'rail' ? climbOf(cell) : 0, logAxis = def.kind === 'log' ? cell >> 10 & 3 : 0;
     for (let i = 0; i < boxes.length; i++) for (let b = boxes[i], part = PARTS[id]?.[i] ?? -1, d = 0; d < 6; d++) {
       if (def.kind === 'rail' && d !== 2) continue;                       // flat: only its picture from above
       if (def.kind === 'lily' && d >> 1 !== 1) continue;                  // from above, and from under water
@@ -195,7 +195,7 @@ export function meshPadded(cells: Uint16Array, light: Uint8Array, sx: number, sy
       const peeled = def.kind === 'log' && layer === layers[0] && isBare(cell);                 // the end of a log, without the ring of bark around it
       if (layer === MARBLE[0]) layer = MARBLE[((axis === 1 ? (up ? wz : -1 - wz) : -1 - wy) & 3) * WIDE + ((axis === 1 ? wx : axis === 0 ? (up ? -1 - wz : wz) : up ? wx : -1 - wx) & 3)];
       for (let k = 0; k < 4; k++) {
-        const c = CORNERS[d][k], q = [c[0] ? b[3] : b[0], c[1] ? b[4] : b[1], c[2] ? b[5] : b[2]]; if (slope && c[1]) q[1] = wave[c[0] + c[2] * 2];
+        const c = CORNERS[d][k], q = [c[0] ? b[3] : b[0], c[1] ? b[4] : b[1], c[2] ? b[5] : b[2]]; if (slope && c[1]) q[1] = wave[c[0] + c[2] * 2]; if (climb && (climb === 1 ? !c[2] : climb === 2 ? c[0] : climb === 3 ? c[2] : !c[0])) q[1] = 17;
         const eu = q[u] === 16 ? su : q[u] === 0 ? -su : 0, ev = q[v] === 16 ? sv : q[v] === 0 ? -sv : 0;
         const s1 = eu ? OPAQUE[pad[base + eu]] : 0, s2 = ev ? OPAQUE[pad[base + ev]] : 0;
         ao[k] = s1 && s2 ? 0 : 3 - s1 - s2 - (eu && ev ? OPAQUE[pad[base + eu + ev]] : 0);

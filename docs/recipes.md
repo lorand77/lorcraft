@@ -460,6 +460,13 @@ L L L
 P P P
 ```
 
+**Minecart**: I = iron ingot
+
+```
+I . I
+I I I
+```
+
 **Rail** (16): I = iron ingot, / = stick
 
 ```

@@ -765,6 +765,12 @@ function drawItems(T: Map<string, Img>): void {
     draw(['................', '................', '........aa......', '.......abba.....', '......abbcba....', '.....abbccbb....', '.....abccccb....', '....abbccdcc....', '....abccddc.....', '...abbccddc.....', '...abcccdc......', '...bbccddc......', '....bccdd.......', '.....ddd........', '................', '................'], 'flint');
     draw(['................', '..ssssssss......', '.ssttttttss.....', '.st......tt.....', '.st.............', '.st......y......', '.st....y........', '.st......aa.....', '.sst..y.abba....', '..ttt..abbcba...', '.......abccbb...', '......abbccdc...', '......abccddc...', '.......bccdd....', '........ddd.....', '................'], 'flint_and_steel');
   }
+  { // a minecart from the side: boards, iron bands and two wheels
+    const i = blank(), q = new Rng('minecart'), wood: RGB = [146, 104, 62], iron: RGB = [124, 128, 138];
+    for (let y = 4; y < 12; y++) for (let x = 1 + (y > 9 ? 1 : 0); x < 15 - (y > 9 ? 1 : 0); x++) put(i, x, y, y === 4 ? shade(iron, 1.25) : x === 3 || x === 12 || y === 11 ? shade(iron, .8) : shade(wood, ((y - 5) % 3 === 2 ? .7 : 1) * q.between(.92, 1.08)));
+    for (const m of [4, 11]) for (let y = -2; y < 2; y++) for (let x = -2; x < 2; x++) if (Math.hypot(x + .5, y + .5) < 2) put(i, m + x + 1, 13 + y, shade(iron, Math.hypot(x + .5, y + .5) < 1 ? 1.2 : .55));
+    set('minecart', i);
+  }
   { // shears, open: two broad blades on a pin, and round grips wound with leather
     const i = blank(), l: Record<string, RGB> = { a: [240, 243, 248], b: [204, 209, 217], c: [150, 156, 168], p: [92, 96, 106], h: [176, 106, 58], k: [122, 70, 38] };
     ['................', '........a.......', '........ab......', '........abc.....', '........abc.....', '........abc.....', '.......abbc.....', '...hh..abb..aaa.', '..h..h.bpbbbbbb.', '..h...hbbbcccc..', '..k..kk.hc......', '...kk...h.h.....', '.......h...h....', '.......k...k....', '........kkk.....', '................'].forEach((r, y) => [...r].forEach((q, x) => { if (q !== '.') put(i, x, y, l[q]); })); set('shears', i);

@@ -61,8 +61,11 @@ From the owner's testing on 27 December.
     in the sea fish to catch and eat, crabs on beaches, jellyfish that sting, dolphins that swim along, and sharks near wrecks and in deep water. To decide: which first, and how dangerous.
 50. **Levers that reach further:** a wire or a rope, so that a lever opens a gate further than 2 blocks away. Copper wire comes with electricity (milestone 11).
 51. Simplified in the castles (31 December): one design, so all are the same inside; nothing guards them.
-52. **Minecarts** (the owner, 31 December): a cart to ride on the rails, which lie in the mines already and can be made. To decide: pushing it, going downhill by itself, a cart with a crate in it.
 53. **Round marble columns** (the owner, 31 December): a shaft that looks round, with a foot and a head, also of stone and limestone. Today's pillars are square, a whole block wide.
 54. Simplified in experience (31 December): no balls of light, only a number and a sound; digging stone, farming, building and exploring teach nothing; only the smith takes levels.
 55. Simplified in fire (31 December): lava lights nothing; no rain puts it out; things lying in it don't burn; nobody sees others burning; no crackling and no smoke; it stands still far from everybody.
     A keg stands still while its fuse burns, instead of falling. No arrows that burn.
+56. Simplified in minecarts (31 December): no cart with a crate in it; no switches or crossings (a cart stops where two lines cross); at the end of the line it stops instead of running onto the ground; it pushes neither animals nor
+    players, and animals don't ride; carts are not in old mines from the beginning.
+57. **Steam engines** (the owner, 31 December): something that burns coal and boils water to move things. Ideas: a locomotive that pulls minecarts by itself, also uphill (the best first step, the rails are there); a pump or a hammer in one
+    place; later a generator for electricity (milestone 11). To decide: which first, what it is made of, whether it needs water as well as coal.

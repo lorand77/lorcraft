@@ -241,6 +241,22 @@ The owner chose the way Minecraft does it: **fire spreads** and can burn a fores
   put fire out.
 - Rules in `src/world/burns.ts` (what burns) and `src/sim/fire.ts` (spreading, explosions), tests in `test/fire.test.ts`.
 
+## Minecarts (the owner, 2026-12-31)
+
+| | Rule |
+|---|---|
+| Making one | 5 iron ingots, as in Minecraft; it is put on a rail |
+| Riding | Click or tap it. W or the stick forward pushes, S or back brakes, Shift or ▼ gets out |
+| Speed | Pushed 6.5 blocks a second on the level (running is 5.8), 2.5 uphill; downhill it rolls by itself, up to 8 |
+| Without a rider | Walk into it to push it; it soon comes to rest. Carts push each other |
+| Taking it off | 3 blows by hand, one with a sword; also when its rail is gone. It lies there as a thing |
+
+- **Rails go up and down hills** by themselves when one lies a block higher than the next (state `climb`, one more than the old rails had, so all old ones keep their meaning). Curves are always level. The rails in old mines work too.
+- **Different from Minecraft:** pushing is much stronger, because there is no powered rail (there W hardly moves a cart, and uphill needs powered rails, gold and redstone); the view turns with the cart in curves, so that nobody has to steer
+  the view on a phone; at the end of the line a cart stops instead of running onto the ground; it doesn't push animals or players; no carts with a crate, furnace or hopper; animals don't ride.
+- Two rails that cross: a cart stops there. Carts stand still when nobody is within 96 blocks.
+- How they roll is one file for both sides, `src/sim/cart.ts`: the server decides (`server/carts.ts`) and speaks twice a second, the browser rolls them on in between with the same rules, so a ride is smooth. Tests in `test/cart.test.ts`.
+
 ## Farming and breeding (built 2026-12-29, moved forward from milestone 7; numbers chosen by Claude, the owner may change any of them)
 
 - **Fields:** a hoe turns grass, dirt or path into farmland. Water within four blocks makes it dark and wet; dry and with nothing on it, it becomes dirt again
@@ -470,14 +486,14 @@ than in Minecraft. Counts are per 1 km × 1 km.
 | Meteorite craters | 700 m | 1–2 | Anywhere, visible from afar (nickel must not be too rare) |
 | Egyptian tomb valleys | one per desert | 0–1 | Deserts, up to 6 tombs each |
 | Ghost towns | 1–1.5 km | 0–1 | Like villages |
-| Castle | 3–4 km | 0.1 | Hills |
+| Castle | 2 km | 0.2 | Hills (the owner, 31 December 2026: before it was 3–4 km and 0.07 per km², too rare for three players) |
 | Lost city | 2.2 km | 0.2 | On fairly flat green land, 180 blocks or more from any village, ghost town, castle or crater |
 | Hell: demon markets / citadels | 500 m / one per layer | 2–3 / 1 | Hell |
 
 Guaranteed start: a village near the start, and one vault ruin, one crater and one open mine within about 1 km of it (tested on 12 worlds).
 
 As built in milestone 2, measured over 12 worlds, per km² including the sea: fossils 75, geodes 44, mines 19, villages 2.9,
-shipwrecks 2.8, buried treasure 2.5, vault ruins 1.6, craters 0.8, ghost towns 0.4, tomb valleys 0.3, castles 0.1. Lost
+shipwrecks 2.8, buried treasure 2.5, vault ruins 1.6, craters 0.8, ghost towns 0.4, tomb valleys 0.3, castles 0.1 (since 31 December 0.2: over 16 worlds the nearest is 330 to 1630 blocks from the first village, usually about 880). Lost
 cities 0.2 (28 December): in 16 worlds the nearest was 650 to 2000 blocks from the first village, usually about 1200.
 Shipwrecks since 28 December 2.0 (only where the sea floor is flat enough) and treasures 2.6; in 4 worlds the nearest of each was 250 to 460 blocks
 from the first village.

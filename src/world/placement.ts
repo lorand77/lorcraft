@@ -96,19 +96,25 @@ export function useEdits(w: Cells, h: Hit): Edit[] {
 // ---------- rails: they join up by themselves ----------
 const isRail = (w: Cells, x: number, y: number, z: number): boolean => defOf(w.get(x, y, z)).kind === 'rail';
 /** Which sides a shape leads to: ns, ew, ne, se, sw, nw. */
-const ENDS = [[0, 2], [1, 3], [0, 1], [1, 2], [2, 3], [3, 0]];
+export const ENDS = [[0, 2], [1, 3], [0, 1], [1, 2], [2, 3], [3, 0]];
+/** How high the rail beside this place lies: level with it, a block higher or a block lower. */
+const railAt = (w: Cells, x: number, y: number, z: number): number | null => [y, y + 1, y - 1].find(u => isRail(w, x, u, z)) ?? null;
 function railEdits(w: Cells, x: number, y: number, z: number, id: number, face: number): Edit[] {
-  const sides = (a: number, c: number): number[] => [0, 1, 2, 3].filter(q => isRail(w, a + DX[q], y, c + DZ[q]) || (a + DX[q] === x && c + DZ[q] === z));
-  const shape = (s: number[], usual: number): number => { const i = s.length === 2 ? ENDS.findIndex(e => s.includes(e[0]) && s.includes(e[1])) : -1; return i >= 0 ? i : s.length ? (s.includes(0) || s.includes(2) ? 0 : 1) : usual; };
-  const open = sides(x, z).filter(q => {                                    // a neighbour that already joins two others stays as it is
-    const a = x + DX[q], c = z + DZ[q], e = ENDS[prop(w.get(a, y, c), 'shape')]; return e.includes((q + 2) & 3) || !e.every(k => isRail(w, a + DX[k], y, c + DZ[k]));
+  /** The rail that leads to these sides; it goes up where the next one lies higher. */
+  const made = (a: number, u: number, c: number, s: number[], usual: number, high: (q: number) => number | null): number => {
+    const i = s.length === 2 ? ENDS.findIndex(e => s.includes(e[0]) && s.includes(e[1])) : -1, shape = i >= 0 ? i : s.length ? s[0] & 1 : usual, up = shape < 2 ? s.find(q => high(q) === u + 1) : undefined;
+    return withProp(withProp(makeCell(id), 'shape', shape), 'climb', up === undefined ? 0 : up + 1);
+  };
+  const next = (q: number): number | null => railAt(w, x + DX[q], y, z + DZ[q]);
+  let open = [0, 1, 2, 3].filter(q => {                                     // a neighbour that already joins two others stays as it is
+    const u = next(q); if (u === null) return false; const a = x + DX[q], c = z + DZ[q], e = ENDS[prop(w.get(a, u, c), 'shape')]; return e.includes((q + 2) & 3) || !e.every(k => railAt(w, a + DX[k], u, c + DZ[k]) !== null);
   });
-  const out = [edit(w, x, y, z, withProp(makeCell(id), 'shape', shape(open.slice(0, 2), face & 1)))];
-  for (const q of open.slice(0, 2)) {
-    const a = x + DX[q], c = z + DZ[q], old = w.get(a, y, c), back = (q + 2) & 3, e = ENDS[prop(old, 'shape')];
-    if (e.includes(back)) continue;
-    const kept = e.find(k => isRail(w, a + DX[k], y, c + DZ[k]));
-    const to = withProp(old, 'shape', shape(kept === undefined ? [back] : [back, kept], 0)); if (to !== old) out.push(edit(w, a, y, c, to));
+  const up = open.find(q => next(q) === y + 1); if (up !== undefined) open = open.filter(q => (q & 1) === (up & 1)); open = open.slice(0, 2);                       // a slope is always straight
+  const out = [edit(w, x, y, z, made(x, y, z, open, face & 1, next))];
+  for (const q of open) {
+    const a = x + DX[q], c = z + DZ[q], u = next(q)!, old = w.get(a, u, c), back = (q + 2) & 3, e = ENDS[prop(old, 'shape')], high = (k: number): number | null => k === back ? y : railAt(w, a + DX[k], u, c + DZ[k]);
+    let kept = e.includes(back) ? e.find(k => k !== back && high(k) !== null) : e.find(k => high(k) !== null); if (u < y && kept !== undefined && (kept & 1) !== (back & 1)) kept = undefined;
+    const to = made(a, u, c, kept === undefined ? [back] : [kept, back], 0, high); if (to !== old) out.push(edit(w, a, u, c, to));
   }
   return out;
 }

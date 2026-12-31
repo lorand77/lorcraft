@@ -8,7 +8,7 @@ import type { Mood } from '../sim/trade.ts';
 import type { DesignFile, Packed } from '../world/design.ts';
 
 /** Goes up when old browsers would no longer understand the server: they reload. */
-export const VERSION = 25;
+export const VERSION = 26;
 /** Most blocks one action may change (placing a big design). */
 export const MAX_EDIT = 20000;
 export const MAX_MESSAGE = 1 << 20;
@@ -40,7 +40,7 @@ export type ToServer =
   /** Give an animal what it eats, or shear a sheep. Like building and eating, also from the second hand (slot 50), but shears not. */
   | { t: 'feed'; n: number; id: number; slot: number }
   /** Hit an animal, another player, or a villager (home: their village, id: their number in it). */
-  | { t: 'hit'; what: 'animal' | 'player' | 'folk'; id: number; home: number; slot: number }
+  | { t: 'hit'; what: 'animal' | 'player' | 'folk' | 'cart'; id: number; home: number; slot: number }
   /** Load the crossbow in that place of the hotbar. */
   | { t: 'load'; n: number; slot: number }
   /** Shoot an arrow, or throw a spear. d: the way it goes; pull: how far the bow is drawn or the spear raised, 0 to 1 (a loaded crossbow: whatever). */
@@ -51,6 +51,8 @@ export type ToServer =
   | { t: 'rule'; what: keyof WorldRules; to: string }
   /** Other clothes, from now on (sim/clothes.ts). */
   | { t: 'dress'; c: Clothes }
+  /** Put a minecart on the rail at this place; sit down in one (0: get out); push on (1), brake (-1) or neither, and where you look. */
+  | { t: 'cart'; n: number; x: number; y: number; z: number; slot: number } | { t: 'ride'; id: number } | { t: 'steer'; go: number; yaw: number }
   | { t: 'fall'; h: number }
   | { t: 'up' } | { t: 'respawn' } | { t: 'say'; text: string };
 
@@ -101,6 +103,8 @@ export type ToBrowser =
   | { t: 'sleep'; n: number; of: number }
   /** Animals near you that moved, and the ones that are gone. hurt: 1 just hit, 2 growls, 4 young, 8 looks for another one, 16 a sheep without its wool; added up. */
   | { t: 'mobs'; l: [id: number, kind: number, x: number, y: number, z: number, yaw: number, hurt: number][]; gone: number[] }
+  /** Minecarts near you that changed (sim/cart.ts; the browser rolls them on by itself), and the ones that are gone. hit: 1 just now. */
+  | { t: 'carts'; l: [id: number, x: number, y: number, z: number, s: number, v: number, rider: number, go: number, yaw: number, hit: number][]; gone: number[] }
   /** Sand and gravel in the air (sim/falling.ts): where they began to fall, and the ones that are down. */
   | { t: 'sand'; l: [id: number, x: number, y: number, z: number, cell: number][]; gone: number[] }
   /** Things lying on the ground near you, also again when water moved them. from: the height they just fell from. */

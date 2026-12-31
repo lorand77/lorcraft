@@ -7,7 +7,7 @@ import { copyPadded, meshSection, PADDED, type SectionMesh } from './mesher.ts';
 import { crackPixels, MOST, type Chips } from './chips.ts';
 import { HANDS, WIDE, type HandLights } from './handLight.ts';
 import { board, READS, WORDS_FS, WORDS_VS, WordPictures, type Words } from './words.ts';
-import { drawAnimal, drawArrow, drawPerson, handOf, PEOPLE_FS, PEOPLE_VS, type Beast, type Dart, type Person } from './people.ts';
+import { drawAnimal, drawArrow, drawCart, drawPerson, handOf, PEOPLE_FS, PEOPLE_VS, type Barrow, type Beast, type Dart, type Person } from './people.ts';
 import { skyAt } from './sky.ts';
 import { bowDrawn, bowLoaded, flatPicture, itemFaces } from './itemMesh.ts';
 import { itemOf } from '../sim/items.ts';
@@ -235,7 +235,7 @@ export class WorldView {
 /** A thing lying on the ground, or in somebody's hand. */
 export interface Lying { item: string; x: number; y: number; z: number; yaw: number; size: number; light: number }
 /** Everything in the picture besides blocks. */
-export interface Extras { /** Signs with words that are near. */ words: readonly Words[]; beasts: readonly Beast[]; arrows: readonly Dart[]; things: readonly Lying[]; /** The block one is digging at, its boxes in sixteenths, and how much is done, 0 to 1. */ crack: { at: readonly number[]; boxes: readonly (readonly number[])[]; done: number; light: number } | null; hand: { item: string; swing: number; /** A bow: how far it is up to aim, how far its string is drawn (0: no arrow on it), and the kick of a shot, 0 to 1. A crossbow or a spear: how far it is being loaded or raised. */ aim?: number; nock?: number; kick?: number; /** A spear: how far it is lowered for a running stab. */ run?: number; /** A shield: how far it is up. */ guard?: number; light: number; /** The shield in the second hand, and how far that one is up. */ off?: string; offGuard?: number } | null }
+export interface Extras { /** Signs with words that are near. */ words: readonly Words[]; beasts: readonly Beast[]; /** Minecarts. */ carts: readonly Barrow[]; arrows: readonly Dart[]; things: readonly Lying[]; /** The block one is digging at, its boxes in sixteenths, and how much is done, 0 to 1. */ crack: { at: readonly number[]; boxes: readonly (readonly number[])[]; done: number; light: number } | null; hand: { item: string; swing: number; /** A bow: how far it is up to aim, how far its string is drawn (0: no arrow on it), and the kick of a shot, 0 to 1. A crossbow or a spear: how far it is being loaded or raised. */ aim?: number; nock?: number; kick?: number; /** A spear: how far it is lowered for a running stab. */ run?: number; /** A shield: how far it is up. */ guard?: number; light: number; /** The shield in the second hand, and how far that one is up. */ off?: string; offGuard?: number } | null }
 
 export class Renderer {
   /** Seconds since sunrise, or null: always a bright morning (while designing). */
@@ -374,10 +374,11 @@ export class Renderer {
       this.drawView(held.view, cam, planes, 'solid', held.at[0], held.at[1], held.at[2]);
       gl.uniform4f(B.u('uTint'), 0, 0, 0, 0);
     }
-    if (people.length || extras?.beasts.length || extras?.arrows.length) {
+    if (people.length || extras?.beasts.length || extras?.arrows.length || extras?.carts.length) {
       const P = this.people; gl.useProgram(P.p); gl.bindVertexArray(this.cube); gl.disable(gl.CULL_FACE);
       for (const p of people) { const q = { ...p, x: p.x - cam.x, y: p.y - cam.y, z: p.z - cam.z }; if (Math.hypot(q.x, q.z) < this.fogEnd) drawPerson(gl, P.u, mvp, SUN, q, () => gl.drawArrays(gl.TRIANGLES, 24, 36)); }
       for (const a of extras?.arrows ?? []) { const q = { ...a, x: a.x - cam.x, y: a.y - cam.y, z: a.z - cam.z }; if (Math.hypot(q.x, q.z) < this.fogEnd) drawArrow(gl, P.u, mvp, SUN, q, () => gl.drawArrays(gl.TRIANGLES, 24, 36)); }
+      for (const a of extras?.carts ?? []) { const q = { ...a, x: a.x - cam.x, y: a.y - cam.y, z: a.z - cam.z }; if (Math.hypot(q.x, q.z) < Math.min(this.fogEnd, 72) && boxVisible(planes, q.x - 1, q.y - .7, q.z - 1, 2, 2.4, 2)) drawCart(gl, P.u, mvp, SUN, q, () => gl.drawArrays(gl.TRIANGLES, 24, 36)); }
       for (const a of extras?.beasts ?? []) { const q = { ...a, x: a.x - cam.x, y: a.y - cam.y, z: a.z - cam.z }; if (Math.hypot(q.x, q.z) < Math.min(this.fogEnd, 72) && boxVisible(planes, q.x - 1, q.y, q.z - 1, 2, 2, 2)) drawAnimal(gl, P.u, mvp, SUN, q, () => gl.drawArrays(gl.TRIANGLES, 24, 36)); }
       gl.enable(gl.CULL_FACE);
     }
