@@ -29,7 +29,7 @@ export interface Fire { fuel: number; left: number; since: number }
 /** A finger or button that is down. from: where it began; over: the places it went over; what: it carries the thing it began on, spreads what is in the hand, or drops one each. */
 interface Drag { id: number; from: number; over: number[]; what: 'carry' | 'spread' | 'ones'; touch: boolean }
 /** What everybody needs comes first in the recipe book, then tools, then the rest. */
-const FIRST = ['workbench', 'stick', 'torch', 'furnace', 'crate', 'bed', 'bucket', 'ladder', 'rail', 'oak_planks', 'birch_planks', 'spruce_planks', 'maple_planks'];
+const FIRST = ['workbench', 'stick', 'torch', 'furnace', 'chest', 'bed', 'bucket', 'ladder', 'rail', 'oak_planks', 'birch_planks', 'spruce_planks', 'maple_planks'];
 export class BagWindow {
   readonly root: HTMLElement;
   private readonly places: [i: number, b: HTMLElement][] = []; private readonly result = el('button', { className: 'place result', title: '' });

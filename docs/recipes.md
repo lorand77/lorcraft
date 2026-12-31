@@ -413,7 +413,7 @@ C . C
 C C C
 ```
 
-**Crate**: P = any planks
+**Chest**: P = any planks
 
 ```
 P P P
@@ -421,11 +421,11 @@ P . P
 P P P
 ```
 
-**Chest**: P = any planks, I = iron ingot, C = copper ingot
+**Crate**: P = any planks
 
 ```
-P I P
-P C P
+P P P
+P P P
 P P P
 ```
 

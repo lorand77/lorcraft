@@ -336,7 +336,7 @@ Made before the real world begins, because a kept world remembers the houses it 
   small steps, which look like grooves. The foot and the head (a ring and a square slab) come by themselves where the column ends, so a single one is a small plinth or table.
   They stand or lie like a log. As with a fence, nothing hangs on their sides, no torch either. The square pillars stay. No new pictures. Nothing in the world uses them yet, only designs can.
 - **Mossy stone bricks** with stairs, slabs and a wall: stone bricks and tall grass.
-- **Chest:** 27 places like a crate, looks at whoever puts it down. Seven planks, an iron ingot and a copper ingot. The crate stays the cheap one; only vault chests have a lock.
+- **Chest:** 27 places like a crate, looks at whoever puts it down. Eight planks in a ring, as in Minecraft (the owner, 2026-12-31; before: seven planks, an iron and a copper ingot). A crate now takes nine planks, the whole grid; what it is for is still open. Only vault chests have a lock.
 - **Health and food as pictures** (the owner, 2026-12-31): ten hearts and ten foods above the hotbar, two points each, halves shown; food empties from its left, as in Minecraft. The level stands between them, experience
   is the thin line below. Our own pictures, drawn in `src/ui/signs.ts`. Hunger is a loaf of bread (the owner chose it on 31 December, out of five foods). Air is still a bar, armour a number in the bag.
 - **Making things on a phone** (the owner, 2026-12-31): a tap on the product makes one and puts it straight into the bag, and says how many you have now; a finger that stays makes all of it. With a mouse it goes onto the

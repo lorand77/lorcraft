@@ -26,8 +26,7 @@ for (const w of WOOD_IDS) {
 shape(['stick', 4], ['P', 'P'], { P: '#planks' });
 shape(['workbench', 1], ['PP', 'PP'], { P: '#planks' });
 shape(['furnace', 1], ['CCC', 'C C', 'CCC'], { C: 'cobblestone' });
-shape(['crate', 1], ['PPP', 'P P', 'PPP'], { P: '#planks' });
-shape(['chest', 1], ['PIP', 'PCP', 'PPP'], { P: '#planks', I: 'iron_ingot', C: 'copper_ingot' });
+shape(['chest', 1], ['PPP', 'P P', 'PPP'], { P: '#planks' }); shape(['crate', 1], ['PPP', 'PPP', 'PPP'], { P: '#planks' });
 shape(['barrel', 1], ['PSP', 'P P', 'PSP'], { P: '#planks', S: '#slabs' });
 shape(['torch', 4], ['o', '/'], { o: 'coal', '/': 'stick' });
 shape(['ladder', 3], ['/ /', '///', '/ /'], { '/': 'stick' });
