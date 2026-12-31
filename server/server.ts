@@ -10,7 +10,7 @@ import { CITY_DESIGNS } from '../src/gen/city.ts';
 import { inWorld, WORLD_DESIGNS } from '../src/gen/generate.ts';
 import { fileToDesign, type DesignFile } from '../src/world/design.ts';
 import { Accounts, Limiter, Refused } from './accounts.ts';
-import { unwell } from './health.ts';
+import { Build, unwell } from './health.ts';
 import { Live } from './live.ts';
 import { Store, type PlayerRow } from './store.ts';
 import { ServerWorld } from './world.ts';
@@ -52,10 +52,11 @@ export async function startServer(o: Options): Promise<Running> {
   const lacks = WORLD_DESIGNS.filter(n => !world.houses.some(d => d.name === n));
   if (lacks.length) say(`WARNING: the world "${world.name}" ${fresh ? 'begins' : 'began'} without ${lacks.join(', ')}, so they will never appear in it${CITY_DESIGNS.some(n => lacks.includes(n)) ? ' (a lost city without pyramids)' : ''}. Only a new world can have them: see "Trying a new world" in docs/operations.md.`);
 
+  const build = new Build(o.dist);
   const api = async (path: string, req: IncomingMessage, res: ServerResponse): Promise<void> => {
     const send = (code: number, v: unknown, more: Record<string, string> = {}): void => { res.writeHead(code, { 'content-type': 'application/json', 'cache-control': 'no-store', ...more }); res.end(JSON.stringify(v)); };
     if (req.method === 'GET' && path === '/health') {
-      const why = unwell(store, live, o.data); if (why) console.error(`${new Date().toISOString()} ERROR health.failed ${why}`);
+      const why = unwell(store, live, build, o.data); if (why) console.error(`${new Date().toISOString()} ERROR health.failed ${why}`);
       return send(why ? 503 : 200, { ok: !why });
     }
     const me = accounts.who(cookie(req)), about = (p: PlayerRow | null): unknown => p && { name: p.name, admin: p.admin === 1 };

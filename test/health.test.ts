@@ -1,15 +1,17 @@
 // /api/health on the real server, with real failures. Only the clock is moved ahead, so that nobody waits 20 seconds.
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, before, test } from 'node:test';
-import { Trouble, unwell } from '../server/health.ts';
+import { Build, Trouble, unwell } from '../server/health.ts';
 import { startServer, type Running } from '../server/server.ts';
 
 const dir = mkdtempSync(join(tmpdir(), 'lorcraft-health-')), real = performance.now, shout = console.error;
+const build = (): void => { mkdirSync(join(dir, 'dist', 'assets'), { recursive: true }); writeFileSync(join(dir, 'dist', 'index.html'), '<script type="module" src="./assets/index-a1.js"></script>'); writeFileSync(join(dir, 'dist', 'assets', 'index-a1.js'), '1'); };
 let s: Running, ahead = 0, log: string[] = [];
 before(async () => {
+  build();
   performance.now = () => real.call(performance) + ahead; console.error = (...a: unknown[]) => { log.push(a.map(String).join(' ')); };
   s = await startServer({ data: join(dir, 'data'), designs: join(dir, 'designs'), dist: join(dir, 'dist'), port: 0, host: '127.0.0.1', quiet: true, world: 'testland', mode: 'survival' });
 });
@@ -39,8 +41,15 @@ test('a game that fails at every step', async () => {
   ahead += 21e3; assert.deepEqual(await ask(), good);
 });
 test('a disk that fills up, and a database that cannot be read', async () => {
-  const at = (bavail: number): string | null => unwell(s.store, s.live, dir, () => ({ bavail, blocks: 1000 })); assert.equal(at(100), null); assert.equal(at(99), 'reason=disk_low free_pct=9');
+  const at = (bavail: number): string | null => unwell(s.store, s.live, new Build(join(dir, 'dist')), dir, () => ({ bavail, blocks: 1000 })); assert.equal(at(100), null); assert.equal(at(99), 'reason=disk_low free_pct=9');
   const one = s.store.one; s.store.one = () => { throw new Error('disk I/O "error"\nx'); };
   try { log = []; assert.deepEqual(await ask(), bad); assert.equal(log.length, 1); assert.match(log[0], /reason=error err="Error: disk I\/O \\"error\\"\\nx"$/); } finally { s.store.one = one; }
   assert.deepEqual(await ask(), good);
+});
+test('a build that failed: not during a deploy, but when the page or its script stays away', async () => {
+  for (const gone of [join(dir, 'dist'), join(dir, 'dist', 'assets', 'index-a1.js')]) {
+    rmSync(gone, { recursive: true }); assert.deepEqual(await ask(), good, 'just gone: a deploy'); ahead += 30e3; assert.deepEqual(await ask(), good);
+    build(); assert.deepEqual(await ask(), good); rmSync(gone, { recursive: true }); ahead += 40e3; assert.deepEqual(await ask(), good, 'it was back in between');
+    ahead += 61e3; assert.deepEqual(await ask(), bad); assert.match(log.at(-1)!, /reason=no_build$/); build(); assert.deepEqual(await ask(), good);
+  }
 });
