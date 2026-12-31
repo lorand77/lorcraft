@@ -104,6 +104,8 @@ const LEVERS = [false, true].map((on): (readonly Box[])[] => {
   const floor: Box[] = [[5, 0, 4, 11, 3, 12], [7, 3, 8, 9, 7, 10], [7, 6, 10, 9, 11, 12]], wall: Box[] = [[5, 4, 0, 11, 12, 3], [7, 8, 3, 9, 10, 7], [7, 10, 5, 9, 14, 7]];
   return [on ? floor.map(b => turn(b, 2)) : floor, ...turns(on ? wall.map(flipY) : wall)];
 });
+/** Buttons, out and pressed in: on the floor or on a wall. */
+const BUTTONS = [2, 1].map((out): (readonly Box[])[] => [[[5, 0, 6, 11, out, 10]], ...turns([[5, 6, 0, 11, 10, out]])]);
 const SPIKES: readonly Box[] = [[0, 0, 0, 16, 11, 16]], SPIKES_DRAWN: readonly Box[] = [[0, 0, 0, 16, 1, 16], ...[[2, 2], [12, 2], [7, 7], [2, 12], [12, 12]].flatMap(([x, z]): Box[] => [[x, 1, z, x + 2, 7, z + 2], [x, 7, z, x + 1, 11, z + 1]])];
 /** Flames, embers, bowl, stem and foot. */
 const BOWL: readonly Box[] = [[5, 11, 5, 11, 15, 11], [3, 10, 3, 13, 11, 13], [2, 6, 2, 14, 10, 14], [6, 2, 6, 10, 6, 10], [4, 0, 4, 12, 2, 12]];
@@ -119,6 +121,7 @@ export function boxesOf(cell: number, near: Near): readonly Box[] {
     case 'cube': case 'log': case 'furnace': case 'web': case 'slit': return FULL;
     case 'plate': return PLATES[prop(cell, 'pressed')];
     case 'lever': return LEVERS[prop(cell, 'on')][Math.min(4, prop(cell, 'wall'))];
+    case 'button': return BUTTONS[prop(cell, 'on')][Math.min(4, prop(cell, 'wall'))];
     case 'spikes': return SPIKES;
     case 'bowl': return BOWL;
     case 'pedestal': return PEDESTAL;
@@ -157,7 +160,7 @@ export function boxesOf(cell: number, near: Near): readonly Box[] {
 export function solidBoxesOf(cell: number, near: Near): readonly Box[] {
   if (cell === 0) return NONE;
   switch (defOf(cell).kind) {
-    case 'liquid': case 'torch': case 'ladder': case 'plant': case 'rail': case 'moss': case 'sign': case 'carpet': case 'web': case 'plate': case 'lever': case 'spikes': return NONE;
+    case 'liquid': case 'torch': case 'ladder': case 'plant': case 'rail': case 'moss': case 'sign': case 'carpet': case 'web': case 'plate': case 'lever': case 'button': case 'spikes': return NONE;
     case 'fence': return FENCE_WALL[mask('fence', near)];
     case 'wall': return WALL_SOLID[mask('wall', near)];
     case 'gate': return prop(cell, 'open') ? NONE : [turn([0, 0, 6, 16, 24, 10], prop(cell, 'facing'))];

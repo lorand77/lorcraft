@@ -6,7 +6,7 @@ import { animalDrops, ANIMALS } from '../src/sim/animals.ts';
 import { arrowAt, arrowHurt, BOLT, CHARGE, DRAW, HEAVY, isWeapon, LEAST, LOAD, RAISED, reachOf, restOf, shootFrom, solidAt, throwHurt, toPeople, TOSS, type Flight } from '../src/sim/arrow.ts';
 import { standsAt } from '../src/sim/ground.ts';
 import { covers, DOWN, RAISE, shieldAt, SMALL } from '../src/sim/armour.ts';
-import { damageOf, itemOf, labelOf, LOADED, usesOf, type Slot, type Stack } from '../src/sim/items.ts';
+import { damageOf, itemOf, labelOf, lasts, LOADED, wornStack, type Slot, type Stack } from '../src/sim/items.ts';
 import { ANGER, FORGET, moodOf, type Mood } from '../src/sim/trade.ts';
 import type { Animal } from './animals.ts';
 import type { Body, Survival } from './survival.ts';
@@ -136,7 +136,7 @@ export class Fight {
       if (held[0] === 'bow' && i >= 0 && pull >= LEAST && now - b.shot > pull * DRAW * .8) { b.bag.take(i); if (b.bag.wear(slot)) this.l.say(b, 'Your bow broke'); go(pull, arrowHurt(pull), ['arrow', 1]); }
       else if (held[0] === LOADED) { b.bag.s[slot] = ['crossbow', 1, ...held.slice(2)] as Stack; if (b.bag.wear(slot)) this.l.say(b, 'Your crossbow broke'); go(BOLT, arrowHurt(BOLT), ['arrow', 1]); }
       else if (kind === 'spear' && pull >= TOSS && now - b.shot > pull * RAISED * .8) {                  // it leaves the hand, and lies or sticks where it comes down
-        const worn = (held[2] ?? 0) + 1, broke = worn >= usesOf(held[0]); b.bag.take(slot); if (broke) this.l.say(b, `Your ${labelOf(held).toLowerCase()} broke`); go(HEAVY * pull, throwHurt(held, pull), broke ? null : [held[0], 1, worn], held[0]);
+        const worn = (held[2] ?? 0) + 1, broke = worn >= lasts(held); b.bag.take(slot); if (broke) this.l.say(b, `Your ${labelOf(held).toLowerCase()} broke`); go(HEAVY * pull, throwHurt(held, pull), broke ? null : wornStack(held[0], worn, held[3]), held[0]);
       }
     }
     this.l.bagTo(b); return true;

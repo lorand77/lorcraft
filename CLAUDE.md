@@ -34,7 +34,7 @@ A browser block-building game for three friends: TypeScript + Vite and our own W
 - Only erasable TypeScript (no enum, no constructor parameter properties); imports name the real `.ts` file.
 - Block ids follow the list in `src/world/blocks.ts`. Once a real world is stored, only add at the end.
 - `boxesOf` in `src/world/shapes.ts` is for walking and aiming, `drawnBoxes` is what is seen (finer for chain and pot). Coloured glass is drawn in the see-through pass, with water.
-- Marble is one picture of 4 x 4 blocks; the mesher takes the piece for each place (`MARBLE`). For another such stone do the same, but count the pictures: 21 are left.
+- Marble is one picture of 4 x 4 blocks; the mesher takes the piece for each place (`MARBLE`). For another such stone do the same, but count the pictures: 14 are left.
 - Shiny blocks are made with `polished` or `ore` in `src/render/textures.ts`; in a shader never ask for `dFdx`/`fwidth` inside an `if`.
 - What stores like a crate goes into `holds` in `server/survival.ts` (crate, barrel, chest, arrow slit).
 - Textures are drawn by `src/render/textures.ts` (style E). No image from Minecraft, ever. Two piles, one for blocks and one for
@@ -56,7 +56,7 @@ A browser block-building game for three friends: TypeScript + Vite and our own W
 - Sand, gravel and leaves (`src/sim/falling.ts`) go the same way: `commit` wakes them. Sand in the air is no block but a `Grain`; the browser is told where it began and draws the same
   fall (`fallen`). It is saved together with the blocks, or a crash would lose or double it. Leaves put down by hand have state `placed`; a design's or the
   world's own have not.
-- Traps (`server/traps.ts`) have no wires: a plate or lever works on what is near (`DOOR_FAR` in `src/world/placement.ts`, `SLIT_FAR`). What stands on a pedestal is a `Lying` with `on`:
+- Traps (`server/traps.ts`) have no wires: a plate, lever or button works on what is near (`DOOR_FAR` in `src/world/placement.ts`, `SLIT_FAR`). What stands on a pedestal is a `Lying` with `on`:
   everything that moves, picks up or saves things on the ground must skip it.
 - "Try it" (`server/trial.ts`) is the real `Survival` on flat ground in a process of its own, with its data in `/tmp`; it never writes to `designs/` or `data/`. A new test command gets a button in `trialRows` (`src/ui/ui.ts`) if it helps there.
 - Clothes: `src/sim/clothes.ts`; colours are stored by number, so only add at the end. Armour: shapes in `src/render/armour.ts`, surfaces in the shader of `src/render/people.ts`, pictures in `textures.ts`: change all three together.
@@ -69,6 +69,8 @@ A browser block-building game for three friends: TypeScript + Vite and our own W
 - What others see in somebody's hand and on their body (`looks`) comes from the server's own bag. Places in the bag: `src/sim/bag.ts` (46-49 is what you wear, 50 the second hand,
   which takes anything). Which hand does what: `hand` in `src/survival.ts`; the server takes place 50 only for putting, eating and feeding.
 - Saving (`write` in `server/survival.ts`): what it takes off a list goes into `taken`, so that `unwrite` can put it back when the save fails. Bags, crates and what lies on the ground are written together. `test/keeping.test.ts` watches this.
+- A thing in the bag is `[id, n, wear?, better?]` (`Stack` in `src/sim/items.ts`): wear and what the smith improved must come along whenever it moves: `slice(2)`, `wornStack`, never only `[id, n]`.
+- The words on a sign are a thing `sign` in `server/survival.ts`; `commit` removes them with the block.
 - Items are stored by name (`src/sim/items.ts`): never rename one once a real world is stored. After changing recipes: `npm run recipes`.
 - Change `src/net/protocol.ts` in a way old pages don't understand: raise `VERSION`.
 - `data/online/` is the shared world: never delete it or test on it. Look at a copy in `/tmp`. Everything in `data/` is git-ignored: it has passwords in it.
@@ -94,6 +96,7 @@ npm run playtest:fight  # bow, shield, armour, wolves, a bear, a boar, player ag
 npm run playtest:weapons # spear (also thrown and running), crossbow, shears, a bare sheep, sulphur, on a PC and a phone; about a minute; pictures shots/x-*.png
 npm run playtest:vault  # plates, lever, arrow slit, vault chest and key, pedestal, spikes, a floor that breaks, the telescope, on a PC and a phone; a bit more than a minute; pictures shots/v-*.png
 npm run playtest:farm   # dragging in the bag, second hand, arrows, a field, mending, breeding, on a PC and a phone; about a minute; pictures shots/g-*.png; only parts: python3 tools/playtest_farm.py field phone
+npm run playtest:signs  # signs with words, walls, bare logs, iron door and button, the smith, graves and visitors, on a PC and a phone; about a minute; pictures shots/b-*.png
 npm run playtest:try    # "Try it" in the designer: the example vault in survival, on a PC and a phone; about half a minute; pictures shots/t-*.png
 npm run load -- 3 20    # processor, memory and data for 3 simulated players, 20 s, temporary data
 npm run map -- NAME 4000  # a world from above and a cut through it, in shots/ (for judging the generator; never in the game)
@@ -106,7 +109,7 @@ npm run password -- NAME NEW  # for a player who forgot theirs
 scripts/backup.sh     # only on the live server: the nightly copy to B2 (tools/backup.ts makes it)
 ```
 
-`npm test`, `npm run typecheck` and all eleven play tests pass before anything is called done. Look at the pictures.
+`npm test`, `npm run typecheck` and all twelve play tests pass before anything is called done. Look at the pictures.
 At most two play tests at once: with three, clicks time out and tests fail for no reason (tried 2026-12-26). Start them a few seconds
 apart: Vite refuses two builds at the same moment.
 Run the play test in its own scope: `systemd-run --user --scope -q -p MemoryMax=2500M -p MemorySwapMax=0 nice -n 10 npm run playtest`. The VM has
@@ -125,12 +128,13 @@ src/gen/      noise.ts, land.ts (heights, climate, biomes), sites.ts (where stru
 src/sim/      player.ts (walk, jump, swim, climb, fly; 60 steps a second), items.ts (items, tools, digging, furnace, alloys), craft.ts (recipes),
               trade.ts (what each stall buys and sells, and how prices move), talk.ts (what villagers say), ground.ts (what ground is below something),
               bag.ts (every move in the bag), animals.ts (kinds, what they eat, and what makes some of them dangerous),
+              smithing.ts (what the smith improves, and the price),
               arrow.ts (how arrows fly, what weapons do to people), armour.ts (what armour and shields stop, how armour wears), clothes.ts (colours of shirt, trousers and hair),
               flow.ts (running water and lava), current.ts (what running water takes along), falling.ts (sand, gravel, leaves without a tree)
 src/render/   textures.ts, mesher.ts (visible faces per 16x16x16 section), renderer.ts (WebGL2), math.ts
-              people.ts (players, villagers, animals), armour.ts (what each suit looks like), itemMesh.ts (things in the hand and on the ground), sky.ts (day and night), chips.ts (cracks and flying pieces), handLight.ts (the light of a torch in the hand)
+              people.ts (players, villagers, animals), armour.ts (what each suit looks like), itemMesh.ts (things in the hand and on the ground), words.ts (writing on signs), sky.ts (day and night), chips.ts (cracks and flying pieces), handLight.ts (the light of a torch in the hand)
 src/input/    controls.ts (keyboard, mouse), touch.ts (phones)
-src/ui/       ui.ts, bagWindow.ts (bag, workbench, crate, furnace, recipe book), tradeWindow.ts, hud.ts (health, chat, dying), sound.ts, login.ts, wardrobe.ts (choosing clothes), labels.ts (names over heads), icons.ts, style.css       src/settings.ts  presets
+src/ui/       ui.ts, bagWindow.ts (bag, workbench, crate, furnace, recipe book), tradeWindow.ts, signWindow.ts, hud.ts (health, chat, dying), sound.ts, login.ts, wardrobe.ts (choosing clothes), labels.ts (names over heads), icons.ts, style.css       src/settings.ts  presets
 src/net/      protocol.ts (every message, both sides), net.ts (the browser's side: own changes at once, reconnecting)
 server/       main.ts, server.ts (pages, accounts, designs), live.ts (who is where, who changes what), survival.ts (bags, health, crates, night...), fight.ts (who may hurt whom, arrows, angry villages), traps.ts (plates, slits, floors that break, pedestals), animals.ts (herds, breeding, wolves, bears, boars), world.ts, store.ts (SQLite, backups), accounts.ts, trial.ts (a design tried out in a throwaway world: "Try it" in the designer)
 src/worker.ts makes columns and faces beside the game   src/stream.ts  loads and forgets columns around the player, and the strip the telescope sees

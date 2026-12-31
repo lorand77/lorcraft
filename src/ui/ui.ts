@@ -6,7 +6,7 @@ import type { Clothes } from '../sim/clothes.ts';
 import { wardrobe } from './wardrobe.ts';
 import { PRESETS, presetOf, type Preset, type Settings } from '../settings.ts';
 import { CHOICES, type WorldRules } from '../net/protocol.ts';
-import { labelOf, type Slot } from '../sim/items.ts';
+import { nameOf, type Slot } from '../sim/items.ts';
 import { showSlot } from './bagWindow.ts';
 import { el } from './el.ts';
 import { drawIcon } from './icons.ts';
@@ -42,7 +42,7 @@ export interface UiActions {
   /** What you wear, online. */
   clothes: { name: string; now(): Clothes; choose(c: Clothes): void } | null;
   /** The rules of the world, online in survival. mine: may you change them? */
-  rules: { mine: boolean; now(): WorldRules; choose(what: keyof WorldRules, to: string): void } | null;
+  rules: { /** May others teleport to you? */ visits(on?: boolean): boolean; mine: boolean; now(): WorldRules; choose(what: keyof WorldRules, to: string): void } | null;
   /** Opens a saved design in a survival world of its own. null: not from here. */
   tryOut: ((name: string) => void) | null;
   /** This is such a world. */
@@ -59,7 +59,7 @@ export interface UiActions {
   load(name: string, clear: boolean): Promise<void>;
   list(): Promise<DesignInfo[]>;
 }
-export type Screen = 'none' | 'start' | 'blocks' | 'designs' | 'settings' | 'bag' | 'trade' | 'chat' | 'dead';
+export type Screen = 'none' | 'start' | 'blocks' | 'designs' | 'settings' | 'bag' | 'trade' | 'chat' | 'sign' | 'dead';
 
 export class Ui {
   screen: Screen = 'start';
@@ -142,9 +142,10 @@ export class Ui {
     };
     const presets = (Object.keys(PRESETS) as Preset[]).map(k => { const b = el('button', { textContent: k[0].toUpperCase() + k.slice(1), onclick: () => { Object.assign(s, PRESETS[k]); changed(); } }); redraw.push(() => b.classList.toggle('main', presetOf(s) === k)); return b; });
     // the rules of the world: whoever runs the server chooses, the others only read them
-    const world: HTMLElement[] = [], r = this.a.rules, said: Record<string, Record<string, [string, string]>> = {
+    const world: HTMLElement[] = [], mine: HTMLElement[] = [], r = this.a.rules, said: Record<string, Record<string, [string, string]>> = {
       pvp: { '': ['Fighting between players', ''], on: ['Everywhere', 'Players can hurt each other everywhere.'], villages: ['Not in villages', 'Players can hurt each other, but not in villages.'], off: ['Nowhere', 'Players can\'t hurt each other.'] },
       death: { '': ['When you die', ''], grave: ['Things in a grave', 'Your things wait in a grave where you died.'], keep: ['Keep everything', 'You keep all your things.'] },
+      graves: { '': ['Opening graves', ''], all: ['Everybody', 'Every player can open every grave.'], owner: ['Only their owner', 'Nobody can open the grave of another player.'] },
       tp: { '': ['Teleporting', ''], off: ['Off', 'Nobody can teleport.'], players: ['To players', 'Type /tp and a name in the chat to go to another player.'], anywhere: ['Anywhere', 'Type in the chat: /tp and a name, /tp bed, or /tp X Z.'] } };
     if (r) {
       world.push(el('h2', { textContent: 'Rules of this world' }), el('p', { textContent: r.mine ? 'Only you can change them.' : 'Whoever runs the server chooses them.' }));
@@ -153,6 +154,7 @@ export class Ui {
         redraw.push(() => { text.textContent = said[what][r.now()[what]][1]; }); world.push(el('h3', { textContent: said[what][''][0] }), row, text);
       }
     }
+    if (r) { const i = el('input', { type: 'checkbox' }); i.onchange = () => { r.visits(i.checked); }; redraw.push(() => { i.checked = r.visits(); }); mine.push(el('h3', { textContent: 'Visitors' }), el('label', { className: 'set check', id: 'visits' }, i, ' Other players may teleport to me'), el('p', { textContent: 'It only counts when teleporting is on in this world.' })); }
     const c = this.a.clothes, closet = c && wardrobe(c.now, c.choose); if (closet) redraw.push(closet.show);
     const times = (v: number): string => `${Math.round(v * 100)} %`;
     const e = el('div', { className: 'screen', id: 'settings' }, el('div', { className: 'panel' }, el('h2', { textContent: 'Settings' }),
@@ -161,7 +163,7 @@ export class Ui {
       el('h3', { textContent: 'Sound' }), slider('Volume', 'volume', 0, 1, .05, times),
       el('h3', { textContent: 'Controls' }), slider('Mouse speed', 'mouse', .2, 3, .1, times), slider('Finger speed', 'touch', .2, 3, .1, times), check('Phone: jump up blocks by itself', 'hop'), ...(this.a.survival ? [] : [check('Phone: a tap places, holding breaks', 'tapPlaces')]),
       ...(closet ? [el('h3', { textContent: 'Your clothes' }), closet.root, el('p', { textContent: 'The others see them at once. Your name in the chat gets the colour of your shirt.' })] : []),
-      ...world, el('div', { className: 'row' }, el('button', { className: 'main big', textContent: 'Done', onclick: () => this.show('start') }))));
+      ...mine, ...world, el('div', { className: 'row' }, el('button', { className: 'main big', textContent: 'Done', onclick: () => this.show('start') }))));
     this.redrawSettings = () => { for (const f of redraw) f(); };
     return e;
   }
@@ -195,7 +197,7 @@ export class Ui {
     this.off.hidden = !off; showSlot(this.off, off, 40);
     s.forEach((q, i) => { const b = this.bar.children[i] as HTMLElement; b.classList.toggle('on', i === selected); showSlot(b, q, 40); });
     if (!named) return;
-    const q = s[selected]; this.name.textContent = q ? labelOf(q) : ''; this.name.classList.toggle('on', !!q); clearTimeout(this.nameTimer); this.nameTimer = window.setTimeout(() => this.name.classList.remove('on'), 1500);
+    const q = s[selected]; this.name.textContent = q ? nameOf(q) : ''; this.name.classList.toggle('on', !!q); clearTimeout(this.nameTimer); this.nameTimer = window.setTimeout(() => this.name.classList.remove('on'), 1500);
   }
   setInfo(t: string): void { if (this.info.textContent !== t) this.info.textContent = t; }
   setHint(t: string): void { if (this.hint.textContent !== t) { this.hint.textContent = t; this.hint.hidden = !t; } }

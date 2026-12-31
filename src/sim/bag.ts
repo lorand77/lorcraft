@@ -1,7 +1,7 @@
 // What a player carries, and every move they can make with it. The browser does a move at once and tells the server,
 // which does the same move on the real bag: same file, same result.
 import { crafted, groupOf, is, layout, RECIPES } from './craft.ts';
-import { cleanStack, FIRE, FUEL, itemOf, MELT, MIX, OVEN_SIZE, ovenTakes, READY, usesOf, type Slot, type Stack } from './items.ts';
+import { cleanStack, FIRE, FUEL, itemOf, lasts, MELT, MIX, OVEN_SIZE, ovenTakes, READY, wornStack, type Slot, type Stack } from './items.ts';
 
 /** Places: 0-8 hotbar, 9-35 bag, 36-44 crafting grid, 45 in the hand (on the mouse), 46-49 what you wear (head, body, legs, feet), 50 the second hand (anything), 51-77 the open crate, or 51-54 the open furnace. */
 export const PLACES = 36, GRID = 36, HAND = 45, WORN = 46, WEAR = 4, OFF = 50, SIZE = 51, CRATE = 51, CRATE_SIZE = 27;
@@ -45,8 +45,8 @@ export class Bag {
   private fill(v: Stack, a: number, b: number): Slot {
     let n = v[1];
     for (let i = a; i < b && n; i++) { const q = this.get(i); if (same(q, v)) { const k = Math.min(n, maxOf(v) - q![1]); if (k > 0) { this.set(i, [q![0], q![1] + k]); n -= k; } } }
-    for (let i = a; i < b && n; i++) if (!this.get(i)) { const k = Math.min(n, maxOf(v)); this.set(i, v.length > 2 ? [v[0], k, v[2]] : [v[0], k]); n -= k; }
-    return n ? (v.length > 2 ? [v[0], n, v[2]] : [v[0], n]) : null;
+    for (let i = a; i < b && n; i++) if (!this.get(i)) { const k = Math.min(n, maxOf(v)); this.set(i, [v[0], k, ...v.slice(2)] as Stack); n -= k; }
+    return n ? [v[0], n, ...v.slice(2)] as Stack : null;
   }
   /** Into the bag; onto the same things in the second hand first. */
   add(v: Stack): Slot { const left = same(this.s[OFF], v) ? this.fill(v, OFF, OFF + 1) : v; return left && this.fill(left, 0, PLACES); }
@@ -74,8 +74,8 @@ export class Bag {
       const q = want[k]; if (!q) continue;
       const has = (id: string): number => this.s.slice(0, PLACES).reduce((m, s) => m + (s?.[0] === id ? s[1] : 0), 0), id = groupOf(q).reduce((a, b) => has(b) > has(a) ? b : a);
       if (has(id) < n || n > itemOf(id)!.max) return false;
-      let left = n, worn: number | undefined; for (let p = PLACES - 1; p >= 0 && left; p--) if (this.s[p]?.[0] === id) { const m = Math.min(left, this.s[p]![1]); worn = this.s[p]![2]; this.take(p, m); left -= m; }
-      this.s[GRID + k] = worn ? [id, n, worn] : [id, n];
+      let left = n, more: Slot = null; for (let p = PLACES - 1; p >= 0 && left; p--) if (this.s[p]?.[0] === id) { const m = Math.min(left, this.s[p]![1]); more = this.s[p]; this.take(p, m); left -= m; }
+      this.s[GRID + k] = more?.[2] || more?.[3] ? [id, n, ...more.slice(2)] as Stack : [id, n];
     }
     return true;
   }
@@ -84,8 +84,8 @@ export class Bag {
 
   /** One more use of a tool, or one more blow on armour. Returns true when it breaks. */
   wear(i: number): boolean {
-    const q = this.get(i), uses = q ? usesOf(q[0]) : 0; if (!q || !uses) return false;
-    const w = (q[2] ?? 0) + 1; this.set(i, w >= uses ? null : [q[0], 1, w]); return w >= uses;
+    const q = this.get(i), uses = q ? lasts(q) : 0; if (!q || !uses) return false;
+    const w = (q[2] ?? 0) + 1; this.set(i, w >= uses ? null : wornStack(q[0], w, q[3])); return w >= uses;
   }
 
   /** Does a move. Returns what falls on the ground. */

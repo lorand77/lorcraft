@@ -3,11 +3,12 @@ import type { Op } from '../sim/bag.ts';
 import type { Clothes } from '../sim/clothes.ts';
 import type { Flight } from '../sim/arrow.ts';
 import type { Slot } from '../sim/items.ts';
+import type { Better } from '../sim/smithing.ts';
 import type { Mood } from '../sim/trade.ts';
 import type { DesignFile, Packed } from '../world/design.ts';
 
 /** Goes up when old browsers would no longer understand the server: they reload. */
-export const VERSION = 21;
+export const VERSION = 22;
 /** Most blocks one action may change (placing a big design). */
 export const MAX_EDIT = 20000;
 export const MAX_MESSAGE = 1 << 20;
@@ -29,6 +30,12 @@ export type ToServer =
   | { t: 'touch'; n: number; x: number; y: number; z: number; slot: number }
   /** Sell something to a trader beside you, or buy it. of: how many. who: their number in the village. */
   | { t: 'trade'; n: number; what: string; sell: boolean; of: number; who: number }
+  /** Let the smith beside you make what is in this place of the bag better (sim/smithing.ts). */
+  | { t: 'improve'; n: number; place: number; what: Better; who: number }
+  /** What this sign says: up to four lines of your own, or without them one of its pictures. */
+  | { t: 'sign'; x: number; y: number; z: number; shows: number; l: string[] }
+  /** May other players teleport to you? */
+  | { t: 'visits'; on: boolean }
   | { t: 'eat'; n: number; slot: number }
   /** Give an animal what it eats, or shear a sheep. Like building and eating, also from the second hand (slot 50), but shears not. */
   | { t: 'feed'; n: number; id: number; slot: number }
@@ -52,16 +59,20 @@ export type Does = 0 | 1 | 2 | 3;
 /** Where players may hurt each other: everywhere, not in villages, or nowhere. */
 export type Pvp = 'on' | 'villages' | 'off';
 /** What whoever runs the server can choose in the settings, and what there is to choose from. pvp: where players may hurt each other; death: do your
- *  things wait in a grave when you die, or do you keep them; tp: who may use /tp, to go to other players or anywhere. */
-export interface WorldRules { pvp: Pvp; death: 'grave' | 'keep'; tp: 'off' | 'players' | 'anywhere' }
-export const CHOICES: { readonly [K in keyof WorldRules]: readonly WorldRules[K][] } = { pvp: ['on', 'villages', 'off'], death: ['grave', 'keep'], tp: ['off', 'players', 'anywhere'] };
+ *  things wait in a grave when you die, or do you keep them; graves: who may open one; tp: who may use /tp, to go to other players or anywhere. */
+export interface WorldRules { pvp: Pvp; death: 'grave' | 'keep'; graves: 'all' | 'owner'; tp: 'off' | 'players' | 'anywhere' }
+export const CHOICES: { readonly [K in keyof WorldRules]: readonly WorldRules[K][] } = { pvp: ['on', 'villages', 'off'], death: ['grave', 'keep'], graves: ['all', 'owner'], tp: ['off', 'players', 'anywhere'] };
 /** Seconds in a day, and the part of it that is day. It begins at sunrise. */
 export const DAY_SECONDS = 1200, DAY_PART = 0.62;
 export const isNight = (clock: number): boolean => clock % DAY_SECONDS > DAY_SECONDS * (DAY_PART - 0.02);
 export interface Health { hp: number; food: number; air: number; dead: string | null; asleep: boolean }
 export const FULL = 20;
 /** What a new or returning player needs to know in survival. */
-export interface Survival { me: Health; n: number; s: Slot[]; clock: number; said: [name: string, text: string][];  /** Villagers who are dead (home/number), and villages that are angry with you. */ gone: string[]; /** What you have had before (sim/trade.ts). */ goods: string[]; sold: [what: string, n: number][]; markets: [home: number, l: [what: string, p: number][]][]; few: [what: string, more: number][]; moods: [home: number, mood: Mood][]; rules: WorldRules }
+export interface Survival { me: Health; n: number; s: Slot[]; clock: number; said: [name: string, text: string][];  /** Villagers who are dead (home/number), and villages that are angry with you. */ gone: string[]; /** What you have had before (sim/trade.ts). */ goods: string[]; sold: [what: string, n: number][]; markets: [home: number, l: [what: string, p: number][]][]; few: [what: string, more: number][]; moods: [home: number, mood: Mood][]; rules: WorldRules; /** May others teleport to you? */ visits: boolean; signs: Sign[] }
+/** A sign with somebody's own words. No lines: it has none any more. */
+export type Sign = [x: number, y: number, z: number, l: string[]];
+/** How much goes on a sign. */
+export const LINES = 4, LETTERS = 15;
 /** What you see somebody hold and wear. worn: head, body, legs, feet; off: in the second hand; '' for nothing. */
 export type Looks = [id: number, held: string, does: Does, worn: string[], off: string];
 
@@ -119,6 +130,7 @@ export type ToBrowser =
   /** Players who look different now. */
   | { t: 'looks'; l: Looks[] }
   | { t: 'rules'; rules: WorldRules }
+  | { t: 'signs'; l: Sign[] }
   /** Somebody chose other clothes, perhaps you. */
   | { t: 'dressed'; name: string; c: Clothes }
   | { t: 'tell'; text: string; bad?: boolean }

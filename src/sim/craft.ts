@@ -1,6 +1,6 @@
 // The recipes. A grid of 3 x 3 (2 x 2 without a workbench): the shape counts, not where in the grid it is.
 import { BLOCKS, COLOURS, WOOD_IDS } from '../world/blocks.ts';
-import { itemOf, LOADED, PIECES, SHIELDS, SUITS, TIERS, TOOLS, usesOf, type Slot, type Stack } from './items.ts';
+import { edgeOf, itemOf, lastOf, lasts, LOADED, packed, PIECES, SHIELDS, SUITS, TIERS, TOOLS, usesOf, wornStack, type Slot, type Stack } from './items.ts';
 
 export interface Recipe {
   /** Rows of letters, and what each letter stands for; or just a list, in any order. */
@@ -19,7 +19,7 @@ const shape = (out: Stack, rows: string[], key: Record<string, string>): void =>
 const mix = (out: Stack, ...any: string[]): void => { RECIPES.push({ any, out }); };
 
 for (const w of WOOD_IDS) {
-  const p = `${w}_planks`; mix([p, 4], `${w}_log`);
+  const p = `${w}_planks`; mix([p, 4], `${w}_log`); mix([p, 4], `bare_${w}_log`);
   shape([`${w}_fence`, 3], ['P/P', 'P/P'], { P: p, '/': 'stick' }); shape([`${w}_gate`, 1], ['/P/', '/P/'], { P: p, '/': 'stick' }); shape([`${w}_door`, 1], ['PP', 'PP', 'PP'], { P: p });
   shape([`${w}_trapdoor`, 2], ['PPP', 'PPP'], { P: p }); shape([`${w}_table`, 1], ['PPP', '/ /', '/ /'], { P: p, '/': 'stick' }); shape([`${w}_chair`, 2], ['P ', 'PP', '//'], { P: p, '/': 'stick' });
 }
@@ -39,7 +39,7 @@ shape(['bell', 1], [' / ', 'CCC', 'C C'], { C: 'copper_ingot', '/': 'stick' });
 shape(['lantern', 2], [' C ', 'GTG', ' C '], { C: 'copper_ingot', G: 'glass_pane', T: 'torch' });
 shape(['chain', 4], ['I', 'I'], { I: 'iron_ingot' }); shape(['flower_pot', 1], ['B B', ' B '], { B: 'bricks' });
 shape(['sign', 3], ['PPP', 'PPP', ' / '], { P: '#planks', '/': 'stick' });
-for (const m of ['cobblestone', 'stone_bricks', 'mossy_stone_bricks']) shape([`${m}_wall`, 6], ['MMM', 'MMM'], { M: m });
+for (const b of BLOCKS) if (b.kind === 'wall') shape([b.name, 6], ['MMM', 'MMM'], { M: b.name.slice(0, -5) });
 for (const t of TIERS) if (t.id !== 'tipped') {
   const key = { M: t.from, '/': 'stick' };
   shape([`${t.id}_pickaxe`, 1], ['MMM', ' / ', ' / '], key); shape([`${t.id}_axe`, 1], ['MM', 'M/', ' /'], key);
@@ -74,7 +74,7 @@ shape(['cobweb', 4], ['W W', ' W ', 'W W'], { W: 'white_cloth' });
 for (const [p, ...from] of [['sun', 'yellow_flower'], ['eye', 'blue_flower'], ['bird', 'red_flower'], ['boat', 'red_flower', 'yellow_flower'], ['border', 'red_flower', 'blue_flower']]) mix([`painted_wall_${p}`, 1], 'polished_limestone', ...from);
 shape(['telescope', 1], ['GC', 'CG'], { G: 'glass', C: 'copper_ingot' });
 // traps for vaults. A sarcophagus can't be made: the builder pays well for one from a tomb. Vault chests and keys can't either: whoever could, would open every ruin
-shape(['pressure_plate', 1], ['SS'], { S: 'stone' }); shape(['lever', 1], ['/', 'C'], { '/': 'stick', C: 'cobblestone' }); shape(['arrow_slit', 1], ['SSS', 'SBS', 'SCS'], { S: 'stone_bricks', B: 'bow', C: 'copper_ingot' });
+shape(['pressure_plate', 1], ['SS'], { S: 'stone' }); shape(['lever', 1], ['/', 'C'], { '/': 'stick', C: 'cobblestone' }); mix(['button', 1], 'stone'); shape(['iron_door', 3], ['II', 'II', 'II'], { I: 'iron_ingot' }); shape(['iron_trapdoor', 1], ['II', 'II'], { I: 'iron_ingot' }); shape(['arrow_slit', 1], ['SSS', 'SBS', 'SCS'], { S: 'stone_bricks', B: 'bow', C: 'copper_ingot' });
 mix(['crumbling_stone', 2], 'cracked_stone_bricks', 'gravel'); mix(['crumbling_planks', 2], '#planks', '#planks', 'gravel'); shape(['spikes', 2], ['I I', 'III', 'CCC'], { I: 'iron_ingot', C: 'cobblestone' });
 shape(['fire_bowl', 1], ['OOO', 'CCC', ' C '], { O: 'coal', C: 'copper_ingot' }); shape(['pedestal', 1], ['LLL', ' L ', 'LLL'], { L: 'polished_limestone' }); shape(['clay_jar', 1], ['C C', 'C C', ' C '], { C: 'clay' });
 // colours
@@ -93,17 +93,17 @@ const MENDS = new Map<string, string>([...TIERS.flatMap(t => TOOLS.map((k): [str
 export const mendedWith = (id: string): string | null => MENDS.get(id) ?? null;
 /** The part of all its uses that one piece of its material brings back, and what two worn ones together get on top. */
 export const MEND = .25, BOTH = .05;
-/** Two worn ones of a kind become one; or a worn one gets better with pieces of what it is made of. Never uses up more than helps. */
+/** Two worn ones of a kind become one, with the better of what a smith did to each; or a worn one gets better with pieces of what it is made of. Never uses up more than helps. */
 function mended(used: readonly Stack[]): Stack | null {
   const worn = used.filter(s => usesOf(s[0])), rest = used.filter(s => !usesOf(s[0])), id = worn[0]?.[0]; if (!id || id === LOADED) return null;
-  const all = usesOf(id), out = (w: number): Stack => w > 0 ? [id, 1, w] : [id, 1], a = worn[0][2] ?? 0;
-  if (worn.length === 2 && !rest.length && worn[1][0] === id) { const b = worn[1][2] ?? 0; return a || b ? out(all - Math.min(all, all - a + all - b + Math.floor(all * BOTH))) : null; }
+  const [p, q] = worn, both = q && packed(Math.max(edgeOf(p), edgeOf(q)), Math.max(lastOf(p), lastOf(q))), better = both ?? p[3] ?? 0, out = (w: number): Stack => wornStack(id, w, better), all = lasts(out(0)), a = p[2] ?? 0;
+  if (worn.length === 2 && !rest.length && q[0] === id) { const b = q[2] ?? 0; return a || b ? out(all - Math.min(all, lasts(p) - a + lasts(q) - b + Math.floor(all * BOTH))) : null; }
   const from = mendedWith(id), one = Math.ceil(all * MEND); if (worn.length !== 1 || !rest.length || !from || !rest.every(s => is(s[0], from)) || a <= one * (rest.length - 1)) return null;
   return out(Math.max(0, a - one * rest.length));
 }
-/** What it makes; a tool made better from another one (diamond tips) keeps the part it was worn. */
+/** What it makes; a tool made better from another one (diamond tips) keeps the part it was worn, and what a smith did to it. */
 function made(r: Recipe, used: readonly Stack[]): Stack {
-  const old = itemOf(r.out[0])!.tool && used.find(s => s[2]); return old ? [r.out[0], 1, Math.floor(old[2]! / usesOf(old[0]) * usesOf(r.out[0]))] : [...r.out] as Stack;
+  const old = itemOf(r.out[0])!.tool && used.find(s => s[2] || s[3]); return old ? wornStack(r.out[0], Math.floor((old[2] ?? 0) / usesOf(old[0]) * usesOf(r.out[0])), old[3]) : [...r.out] as Stack;
 }
 
 /** What the grid (9 places, row by row) makes, or null. */

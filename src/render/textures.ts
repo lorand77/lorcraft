@@ -131,6 +131,26 @@ function dull(name: string, c: RGB): Img {
     return shade(c, (y === 5 || y === 10 ? .92 : 1) * r.between(.97, 1.03));
   });
 }
+/** Wood without its bark: long smooth grain, two darker streaks and an eye where a branch was. */
+function bareSide(name: string, c: RGB): Img {
+  const r = new Rng(name), col = Array.from({ length: 16 }, () => [.93, .98, 1.02, 1.07][r.int(4)]), streaks = [2 + r.int(5), 9 + r.int(5)], ex = 4 + r.int(8), ey = 4 + r.int(8);
+  return each(blank(), (x, y) => {
+    const d = Math.hypot((x - ex) * 1.5, (y - ey) * .8), split = streaks.some((s, i) => x === s && (y + i * 7) % 16 < 10);
+    return shade(c, (d < 1 ? .66 : d < 2.2 ? 1.1 : d < 3 ? .86 : split ? .82 : col[x]) * r.between(.98, 1.02));
+  });
+}
+/** One half of an iron door: riveted plates in a frame, above a window with bars, below a round handle that nobody can turn. */
+function ironDoor(upper: boolean): Img {
+  const r = new Rng(`iron_door${upper}`), c: RGB = [176, 180, 188], img = blank();
+  each(img, (x, y) => {
+    const rim = x < 2 || x > 13 || (upper ? y < 2 : y > 13), k = x === 0 || (upper && y === 0) ? 1.2 : x === 15 || (!upper && y === 15) ? .55 : x === 2 || (upper && y === 2) ? .62 : x === 13 ? 1.12 : rim ? 1 : .86;
+    return shade(c, k * (!rim && y % 8 === (upper ? 7 : 5) ? .72 : 1) * r.between(.97, 1.03));
+  });
+  for (const x of [1, 14]) for (const y of [2, 7, 12]) { put(img, x, y, shade(c, 1.35)); put(img, x, y + 1, shade(c, .6)); }
+  if (upper) { for (let y = 4; y < 10; y++) for (let x = 4; x < 12; x++) if (x === 4 || y === 4) put(img, x, y, shade(c, .5)); else if (x === 11 || y === 9) put(img, x, y, shade(c, 1.2)); else if (x === 6 || x === 9) put(img, x, y, shade(c, x === 6 ? .95 : .8)); else put(img, x, y, [0, 0, 0], 0); }
+  else { for (const [x, y, k] of [[11, 1, 1.3], [12, 1, 1.1], [11, 2, .8], [12, 2, .6]]) put(img, x, y, shade([120, 124, 134], k)); for (let x = 4; x < 12; x++) { put(img, x, 9, shade(c, .66)); put(img, x, 10, shade(c, 1.1)); } }
+  return img;
+}
 /** One half of a door: a frame of thick boards, a window above, a sunken panel below, iron hinges on the left and a brass handle on the right. */
 function door(name: string, c: RGB, upper: boolean): Img {
   const img = planks(name, shade(c, .93)), r = new Rng(name + upper), iron: RGB = [62, 62, 68], brass: RGB = [222, 178, 84];
@@ -233,7 +253,7 @@ function makeAll(): Map<string, Img> {
   for (const [w, plank, bark, leaf, marks] of wood) {
     T.set(`${w}_planks`, planks(`${w}_planks`, plank));
     T.set(`${w}_log`, logSide(`${w}_log`, bark, marks));
-    T.set(`${w}_log_top`, logTop(`${w}_log_top`, plank, bark));
+    T.set(`${w}_log_top`, logTop(`${w}_log_top`, plank, bark)); T.set(`bare_${w}_log`, bareSide(`bare_${w}_log`, whiter(plank, .12)));
     T.set(`${w}_leaves`, leaves(`${w}_leaves`, leaf));
     T.set(`${w}_door_upper`, door(`${w}_door`, plank, true));
     T.set(`${w}_door_lower`, door(`${w}_door`, plank, false));
@@ -466,6 +486,12 @@ function makeAll(): Map<string, Img> {
         if ((x === 3 || x === 12) && (y === 1 || y === 14)) return [70, 72, 78];
         return rim ? shade(c, x === 0 || y === 0 ? 1.02 : .8) : bar ? shade(c, x > y ? .7 : 1.12) : shade(get(boards, y, x), .9);
       }));
+    }
+    T.set('iron_door_upper', ironDoor(true)); T.set('iron_door_lower', ironDoor(false));
+    { // a hatch: a riveted frame, two crossing bands, four holes one can see through
+      const q = new Rng('iron_trapdoor'), c: RGB = [176, 180, 188], i = each(blank(), (x, y) => { const rim = x < 2 || x > 13 || y < 2 || y > 13, band = x === 7 || x === 8 || y === 7 || y === 8; return shade(c, (x === 0 || y === 0 ? 1.2 : x === 15 || y === 15 ? .55 : rim ? 1 : band ? (x === 8 || y === 8 ? .8 : 1.08) : .86) * q.between(.97, 1.03)); });
+      for (const x of [1, 14]) for (const y of [1, 14]) put(i, x, y, shade(c, 1.35)); for (const x of [4, 10]) for (const y of [4, 10]) for (const a of [0, 1]) for (const b of [0, 1]) put(i, x + a, y + b, [0, 0, 0], 0);
+      T.set('iron_trapdoor', i);
     }
     const ink: Record<string, RGB> = { d: [58, 42, 30], g: [238, 190, 62], G: [178, 128, 34], b: [206, 142, 74], B: [150, 92, 44], s: [206, 210, 218], S: [128, 134, 146], r: [176, 48, 44], w: [240, 238, 230] };
     const SHOWS: Record<string, string[]> = {

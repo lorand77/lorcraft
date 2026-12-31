@@ -3,7 +3,7 @@
 import { stops, wornOf } from '../sim/armour.ts';
 import { Bag, CRATE, CRATE_SIZE, GRID, HAND, OFF, PLACES, WEAR, WORN, type Op } from '../sim/bag.ts';
 import { GROUP_NAMES, groupOf, layout, RECIPES } from '../sim/craft.ts';
-import { ALLOYS, FIRE, FUEL, hasRoom, itemOf, labelOf, MELT, melts, MIX, PIECES, READY, SMELT, SMELT_SECONDS, usesOf, type Slot } from '../sim/items.ts';
+import { ALLOYS, edgeOf, FIRE, FUEL, hasRoom, itemOf, labelOf, lastOf, lasts, MELT, melts, MIX, nameOf, PIECES, READY, SMELT, SMELT_SECONDS, type Slot } from '../sim/items.ts';
 import { el } from './el.ts';
 import { drawItemIcon } from './icons.ts';
 
@@ -11,9 +11,10 @@ import { drawItemIcon } from './icons.ts';
 export function showSlot(b: HTMLElement, s: Slot, size: number): void {
   const k = s ? `${s.join()}|${size}` : ''; if (b.dataset.k === k) return; b.dataset.k = k;
   if (!s) { b.replaceChildren(); b.title = ''; return; }
-  const c = el('canvas'); drawItemIcon(c, s[0], size); b.replaceChildren(c); b.title = labelOf(s);
+  const c = el('canvas'); drawItemIcon(c, s[0], size); b.replaceChildren(c); b.title = nameOf(s);
   if (s[1] > 1) b.append(el('span', { className: 'n', textContent: String(s[1]) }));
-  const uses = usesOf(s[0]); if (uses && s[2]) { const w = el('i', { className: 'wear' }), left = 1 - s[2] / uses; w.style.width = `${Math.max(6, left * 84)}%`; w.style.background = `hsl(${left * 120} 75% 48%)`; b.append(w); }
+  if (s[3]) b.append(el('span', { className: 'better', textContent: '◆'.repeat(Math.max(edgeOf(s), lastOf(s))) }));
+  const uses = lasts(s); if (uses && s[2]) { const w = el('i', { className: 'wear' }), left = 1 - s[2] / uses; w.style.width = `${Math.max(6, left * 84)}%`; w.style.background = `hsl(${left * 120} 75% 48%)`; b.append(w); }
 }
 /** Flames for the furnace window, drawn here: small dots, wide below and pointed above. */
 function flames(): HTMLCanvasElement {
@@ -126,7 +127,7 @@ export class BagWindow {
     this.turn.hidden = !!b.crate; this.turn.classList.toggle('on', this.open); const book = this.open && !b.crate; this.book.hidden = !book; this.own.hidden = book;
     if (book) for (const { b: e, i } of this.entries) e.classList.toggle('can', b.can(i));
     const r = b.result; showSlot(this.result, r, size); showSlot(this.hand, carry ?? h, 40); this.toss.hidden = !h;
-    if (this.phone()) this.tip.textContent = h ? `In your hand: ${h[1]} ${labelOf(h)}. Tap a place.` : r ? labelOf(r) : '';
+    if (this.phone()) this.tip.textContent = h ? `In your hand: ${h[1]} ${nameOf(h)}. Tap a place.` : r ? nameOf(r) : '';
   }
 
   // ---------- the furnace ----------

@@ -88,7 +88,7 @@ export function trend(id: string, m: Market): number { const f = usual(m.seed, m
 export const EASE = 60;
 export function ease(p: Map<string, number>): boolean { const was = p.size; for (const [id, v] of p) { const w = Math.trunc(v * .966); if (w) p.set(id, w); else p.delete(id); } return was > 0; }
 export const has = (b: Bag, id: string): number => b.s.slice(0, PLACES).reduce((n, s) => n + (s?.[0] === id ? s[1] : 0), 0);
-function pay(b: Bag, id: string, n: number): void { for (let i = PLACES - 1; i >= 0 && n; i--) { const s = b.s[i]; if (s?.[0] === id) { const k = Math.min(n, s[1]); b.take(i, k); n -= k; } } }
+export function pay(b: Bag, id: string, n: number): void { for (let i = PLACES - 1; i >= 0 && n; i--) { const s = b.s[i]; if (s?.[0] === id) { const k = Math.min(n, s[1]); b.take(i, k); n -= k; } } }
 /** How many of this somebody can still sell today. sold: what they sold today. */
 export const wanted = (id: string, sold: ReadonlyMap<string, number>): number => !PRICES[id].gives ? 0 : PRICES[id].day === undefined ? 64 : Math.max(0, PRICES[id].day! - (sold.get(id) ?? 0));
 /** Sells or buys up to n. known: what this player has had before; besides what is OPEN, nothing else is sold to them. of: the trade of the stall; sold: what they sold today, it is

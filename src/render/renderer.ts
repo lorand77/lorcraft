@@ -6,6 +6,7 @@ import type { Pool } from '../stream.ts';
 import { copyPadded, meshSection, PADDED, type SectionMesh } from './mesher.ts';
 import { crackPixels, MOST, type Chips } from './chips.ts';
 import { HANDS, WIDE, type HandLights } from './handLight.ts';
+import { board, READS, WORDS_FS, WORDS_VS, WordPictures, type Words } from './words.ts';
 import { drawAnimal, drawArrow, drawPerson, handOf, PEOPLE_FS, PEOPLE_VS, type Beast, type Dart, type Person } from './people.ts';
 import { skyAt } from './sky.ts';
 import { bowDrawn, bowLoaded, flatPicture, itemFaces } from './itemMesh.ts';
@@ -233,7 +234,7 @@ export class WorldView {
 /** A thing lying on the ground, or in somebody's hand. */
 export interface Lying { item: string; x: number; y: number; z: number; yaw: number; size: number; light: number }
 /** Everything in the picture besides blocks. */
-export interface Extras { beasts: readonly Beast[]; arrows: readonly Dart[]; things: readonly Lying[]; /** The block one is digging at, its boxes in sixteenths, and how much is done, 0 to 1. */ crack: { at: readonly number[]; boxes: readonly (readonly number[])[]; done: number; light: number } | null; hand: { item: string; swing: number; /** A bow: how far it is up to aim, how far its string is drawn (0: no arrow on it), and the kick of a shot, 0 to 1. A crossbow or a spear: how far it is being loaded or raised. */ aim?: number; nock?: number; kick?: number; /** A spear: how far it is lowered for a running stab. */ run?: number; /** A shield: how far it is up. */ guard?: number; light: number; /** The shield in the second hand, and how far that one is up. */ off?: string; offGuard?: number } | null }
+export interface Extras { /** Signs with words that are near. */ words: readonly Words[]; beasts: readonly Beast[]; arrows: readonly Dart[]; things: readonly Lying[]; /** The block one is digging at, its boxes in sixteenths, and how much is done, 0 to 1. */ crack: { at: readonly number[]; boxes: readonly (readonly number[])[]; done: number; light: number } | null; hand: { item: string; swing: number; /** A bow: how far it is up to aim, how far its string is drawn (0: no arrow on it), and the kick of a shot, 0 to 1. A crossbow or a spear: how far it is being loaded or raised. */ aim?: number; nock?: number; kick?: number; /** A spear: how far it is lowered for a running stab. */ run?: number; /** A shield: how far it is up. */ guard?: number; light: number; /** The shield in the second hand, and how far that one is up. */ off?: string; offGuard?: number } | null }
 
 export class Renderer {
   /** Seconds since sunrise, or null: always a bright morning (while designing). */
@@ -243,7 +244,7 @@ export class Renderer {
   readonly gl: WebGL2RenderingContext;
   private readonly canvas: HTMLCanvasElement;
   private readonly shiny = shinyLayers();
-  private readonly block; private readonly sky; private readonly line; private readonly people; private readonly crackDraw; private readonly chip;
+  private readonly block; private readonly sky; private readonly line; private readonly people; private readonly crackDraw; private readonly chip; private readonly words; private readonly texts;
   private readonly index: WebGLBuffer; private indexQuads = 0;
   private readonly cube: WebGLVertexArrayObject; private readonly empty: WebGLVertexArrayObject;
   faces = 0;
@@ -265,7 +266,7 @@ export class Renderer {
     const gl = canvas.getContext('webgl2', { antialias: true, alpha: false, powerPreference: 'high-performance' });
     if (!gl) throw new Error('This browser has no WebGL2 graphics (or hardware graphics are switched off).');
     this.gl = gl;
-    this.block = this.program(BLOCK_VS, BLOCK_FS); this.sky = this.program(SKY_VS, SKY_FS); this.line = this.program(LINE_VS, LINE_FS); this.sunCast = this.program(SUN_VS, SUN_FS); this.people = this.program(PEOPLE_VS, PEOPLE_FS); this.crackDraw = this.program(CRACK_VS, CRACK_FS); this.chip = this.program(CHIP_VS, CHIP_FS);
+    this.block = this.program(BLOCK_VS, BLOCK_FS); this.sky = this.program(SKY_VS, SKY_FS); this.line = this.program(LINE_VS, LINE_FS); this.sunCast = this.program(SUN_VS, SUN_FS); this.people = this.program(PEOPLE_VS, PEOPLE_FS); this.crackDraw = this.program(CRACK_VS, CRACK_FS); this.chip = this.program(CHIP_VS, CHIP_FS); this.words = this.program(WORDS_VS, WORDS_FS); this.texts = new WordPictures(gl);
     const an = gl.getExtension('EXT_texture_filter_anisotropic'), pile = (k: 0 | 1): WebGLTexture => {
       const tex = gl.createTexture(), set = (q: number, v: number): void => gl.texParameteri(gl.TEXTURE_2D_ARRAY, q, v);
       gl.bindTexture(gl.TEXTURE_2D_ARRAY, tex);
@@ -385,6 +386,14 @@ export class Renderer {
     if (this.chips?.all.length) {
       const C = this.chip, n = this.chips.pack(this.pieceData, cam); gl.useProgram(C.p); gl.uniformMatrix4fv(C.u('uMVP'), false, mvp); gl.uniform3fv(C.u('uSun'), SUN);
       gl.bindVertexArray(this.pieces); gl.bindBuffer(gl.ARRAY_BUFFER, this.pieceBuffer); gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.pieceData, 0, n * 8); gl.drawArraysInstanced(gl.TRIANGLES, 0, 36, n);
+    }
+    if (extras?.words.length) {
+      const W = this.words; gl.useProgram(W.p); gl.uniformMatrix4fv(W.u('uMVP'), false, mvp); gl.uniform1i(W.u('uText'), 4); gl.activeTexture(gl.TEXTURE4); gl.bindVertexArray(this.empty); gl.enable(gl.BLEND); gl.depthMask(false);
+      for (const q of extras.words) {                                                 // from behind the board hides them (culling)
+        const { at, right } = board(q), far = Math.hypot(at[0] - cam.x, at[1] - cam.y, at[2] - cam.z); if (far > READS || !boxVisible(planes, q.x - cam.x, q.y - cam.y, q.z - cam.z, 1, 1, 1)) continue;
+        this.texts.bind(q.l); gl.uniform3f(W.u('uAt'), at[0] - cam.x, at[1] - cam.y, at[2] - cam.z); gl.uniform3fv(W.u('uRight'), right); gl.uniform1f(W.u('uLight'), Math.min(1.2, q.light)); gl.uniform1f(W.u('uClear'), Math.min(1, (READS - far) / 6)); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+      }
+      gl.activeTexture(gl.TEXTURE0); gl.depthMask(true); gl.disable(gl.BLEND);
     }
     if (extras?.crack) {
       const { at, boxes, done, light } = extras.crack, C = this.crackDraw; gl.useProgram(C.p); gl.uniformMatrix4fv(C.u('uMVP'), false, mvp); gl.uniform1i(C.u('uCrack'), 2); gl.uniform1f(C.u('uDone'), done); gl.uniform1f(C.u('uLight'), Math.min(1, light));

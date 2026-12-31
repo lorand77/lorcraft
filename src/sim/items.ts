@@ -2,8 +2,8 @@
 // Items are stored by name, so this list may change freely; only renaming needs care once the real world exists.
 import { BLOCKS, blockId, defOf, idOf, isCrop, isFarmland, POTTED, prop, RIPE, WOOD_IDS } from '../world/blocks.ts';
 
-/** Name, how many, and for tools how worn it is. */
-export type Stack = [id: string, n: number, wear?: number];
+/** Name, how many, and for tools and armour how worn they are, and what a smith made better (two levels in one number, see `packed`). */
+export type Stack = [id: string, n: number, wear?: number, better?: number];
 export type Slot = Stack | null;
 export type ToolKind = 'pickaxe' | 'axe' | 'shovel' | 'sword' | 'hoe' | 'bow' | 'shield' | 'spear' | 'crossbow' | 'shears';
 export interface Item {
@@ -80,6 +80,23 @@ export const itemOf = (id: string): Item | undefined => ITEMS.get(id);
 export const allItems = (): Item[] => [...ITEMS.values()];
 export const labelOf = (s: Stack): string => ITEMS.get(s[0])?.label ?? s[0];
 
+// ---------- what a smith makes better, for coins (smithing.ts) ----------
+/** The highest level. */
+export const BEST = 3;
+/** One level of an edge: so much more hurt, or so much faster digging; one level of lasting longer: so many more uses. */
+export const EDGE_HURT = 1, EDGE_SPEED = .2, LASTS = .3;
+export const edgeOf = (s: Slot): number => (s?.[3] ?? 0) & 3;
+export const lastOf = (s: Slot): number => (s?.[3] ?? 0) >> 2 & 3;
+export const packed = (edge: number, last: number): number => edge | last << 2;
+/** A worn thing with these improvements. Written as short as it can be, so that equal things look equal. */
+export const wornStack = (id: string, wear: number, better = 0): Stack => better ? [id, 1, wear, better] : wear ? [id, 1, wear] : [id, 1];
+/** Can this have an edge: does it stab, or dig? */
+export const hasEdge = (id: string): boolean => ['sword', 'spear', 'pickaxe', 'axe', 'shovel'].includes(ITEMS.get(id)?.tool?.kind ?? '');
+const stabs = (id: string): boolean => ['sword', 'spear'].includes(ITEMS.get(id)?.tool?.kind ?? '');
+const ROMAN = ['', ' I', ' II', ' III'];
+/** Its name with everything a smith did to it. */
+export const nameOf = (s: Stack): string => labelOf(s) + (edgeOf(s) ? `, ${stabs(s[0]) ? 'sharper' : 'faster'}${ROMAN[edgeOf(s)]}` : '') + (lastOf(s) ? `, lasts longer${ROMAN[lastOf(s)]}` : '');
+
 // ---------- digging ----------
 /** How hard (seconds of work), the tool that helps, and the tool level without which nothing comes out (-1: by hand is fine). */
 interface Hard { hard: number; tool: ToolKind | null; need: number }
@@ -87,7 +104,7 @@ const HARD: Hard[] = BLOCKS.map(b => {
   const n = b.name, h = (hard: number, tool: ToolKind | null = null, need = -1): Hard => ({ hard, tool, need });
   if (n.endsWith('_vault_chest')) return h(25, 'pickaxe', 5);               // building freely only: in survival nobody can break it (server/survival.ts)
   if (n === 'crumbling_planks') return h(0.5, 'axe'); if (n === 'crumbling_stone') return h(0.5, 'pickaxe', 0);
-  if (b.kind === 'plate' || b.kind === 'lever') return h(0.4, 'pickaxe'); if (b.kind === 'spikes' || b.kind === 'bowl') return h(2, 'pickaxe', 0);
+  if (b.kind === 'plate' || b.kind === 'lever' || b.kind === 'button') return h(0.4, 'pickaxe'); if (b.kind === 'spikes' || b.kind === 'bowl') return h(2, 'pickaxe', 0);
   if (b.kind === 'jar') return h(0);
   if (b.kind === 'plant' || b.kind === 'torch' || b.kind === 'moss' || b.kind === 'lily' || b.kind === 'pot') return h(0);
   if (/^(dirt|sand|gravel|clay|snow|grass|path|scorched_earth|farmland|wet_farmland)$/.test(n)) return h(0.5, 'shovel');
@@ -108,7 +125,7 @@ const HARD: Hard[] = BLOCKS.map(b => {
   if (/^(gold|emerald|diamond|aluminium)_ore$/.test(n)) return h(2.6, 'pickaxe', 3);
   if (/^(iron|copper|silver|nickel|sulphur)_ore$/.test(n)) return h(2.4, 'pickaxe', 1);
   if (/_block$/.test(n)) return h(3.5, 'pickaxe', n === 'coal_block' ? 0 : 1);
-  if (n === 'iron_bars') return h(3, 'pickaxe', 0);
+  if (n === 'iron_bars' || n === 'iron_door' || n === 'iron_trapdoor') return h(3, 'pickaxe', 0);
   if (n === 'meteorite' || /basalt/.test(n)) return h(2.4, 'pickaxe', 0);
   if (n.startsWith('plaster')) return h(0.8, 'pickaxe');
   return h(1.5, 'pickaxe', 0);                                              // stone and everything made of it
@@ -121,7 +138,8 @@ export function gives(cell: number, held: Slot): boolean { const h = HARD[idOf(c
 /** Seconds of digging. */
 export function digTime(cell: number, held: Slot): number {
   const h = HARD[idOf(cell)], t = held && ITEMS.get(held[0])?.tool, right = !!t && helps(cell, t.kind);
-  return gives(cell, held) ? h.hard * 1.5 / (right ? t.speed : 1) : h.hard * 5 / (right ? t.speed : 1);
+  const speed = right ? t.speed * (1 + EDGE_SPEED * edgeOf(held)) : 1;
+  return h.hard * (gives(cell, held) ? 1.5 : 5) / speed;
 }
 /** How often tall grass hides a seed. */
 const SEEDS = .125;
@@ -152,8 +170,10 @@ export function dropsOf(cell: number, held: Slot, chance: () => number): Stack[]
 }
 /** How often a tool or a piece of armour can be used. 0: it doesn't wear. */
 export const usesOf = (id: string): number => { const i = ITEMS.get(id); return i?.tool?.uses ?? i?.armour?.uses ?? 0; };
+/** The same for this very one, which a smith may have made to last longer. */
+export const lasts = (s: Stack): number => Math.round(usesOf(s[0]) * (1 + LASTS * lastOf(s)));
 /** The hurt a hit with this does, of 20. */
-export const damageOf = (held: Slot): number => (held && ITEMS.get(held[0])?.tool?.damage) || 1;
+export const damageOf = (held: Slot): number => ((held && ITEMS.get(held[0])?.tool?.damage) || 1) + (held && stabs(held[0]) ? EDGE_HURT * edgeOf(held) : 0);
 
 // ---------- the furnace: things to melt on top, fuel below, the result comes out at the side ----------
 export const SMELT: Record<string, string> = {
@@ -163,7 +183,7 @@ export const SMELT: Record<string, string> = {
 };
 /** How many things one piece of fuel melts or cooks. */
 export const FUEL: Record<string, number> = { coal: 8, coal_block: 80, stick: 1 };
-for (const w of WOOD_IDS) { FUEL[`${w}_log`] = 4; FUEL[`${w}_planks`] = 2; }
+for (const w of WOOD_IDS) { FUEL[`${w}_log`] = FUEL[`bare_${w}_log`] = 4; FUEL[`${w}_planks`] = 2; }
 export const SMELT_SECONDS = 4;
 /** Two things melted together. */
 export const ALLOYS: { of: [string, string]; out: string }[] = [
@@ -186,5 +206,6 @@ export const hasRoom = (s: readonly Slot[], out: string): boolean => !s[READY] |
 export function cleanStack(v: unknown): Slot {
   if (!Array.isArray(v) || typeof v[0] !== 'string') return null;
   const i = ITEMS.get(v[0]), n = Math.floor(Number(v[1])); if (!i || !(n > 0)) return null;
-  return i.tool || i.armour ? [i.id, 1, Math.max(0, Math.floor(Number(v[2]) || 0))] : [i.id, Math.min(n, i.max)];
+  if (!i.tool && !i.armour) return [i.id, Math.min(n, i.max)];
+  const wear = Math.max(0, Math.floor(Number(v[2]) || 0)), b = Number(v[3]), better = Number.isInteger(b) && b > 0 && b < 16 ? packed(hasEdge(i.id) ? b & 3 : 0, b >> 2) : 0; return better ? [i.id, 1, wear, better] : [i.id, 1, wear];
 }

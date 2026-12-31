@@ -99,11 +99,13 @@ feel like a phone game to them, and finding recipes by trying shapes is part of 
 - **Crates** hold 27 stacks and can be opened by several people at once. Crates in mines and villages have something in them.
 - **Health and food:** 20 each. A full stomach lasts about 16 minutes of moving. No food: no healing and no running, but nobody starves.
 - **Day:** 20 minutes, 12 of them light. If at least half of the players are in bed, the night is skipped.
-- **Dying:** you wake up at your bed (beside it when something is built over it), or where everybody started (see below), at the nearest place with room. Your things wait in a grave that anybody can open and that
-  never disappears, or you keep them: whoever runs the server chooses in the settings.
+- **Dying:** you wake up at your bed (beside it when something is built over it), or where everybody started (see below), at the nearest place with room. Your things wait in a grave that
+  never disappears, or you keep them: whoever runs the server chooses in the settings. There too: whether *everybody* can open a grave (at first) or *only its owner* (2026-12-31).
 - **Teleporting** (2026-12-30): `/tp` in the chat, for everybody, if whoever runs the server allows it in the settings. *Off* (at first), *to players* (`/tp NAME`), or
   *anywhere* (also `/tp bed`, `/tp X Z`, `/tp X Y Z`: always onto a floor with room to stand). Ten seconds between two times; everybody reads who went. In Minecraft
   `/tp` is only for operators, and keeping your things is a game rule typed as a command.
+  **No visitors** (the owner, 2026-12-31): every player can switch off in the settings that others teleport to them. Then `/tp NAME` is refused, and so is every place within 48 blocks of
+  that player while they are in the game; whoever tries reads why. Walking there is always possible.
 - **Animals** stay where they are when nobody is near, and are saved. Since 2026-12-29 they come up again when they get under water, burn in lava (and leave
   nothing behind), and are hurt by falls of more than 3 blocks, except chickens. They jump over anything one block high, but not over a fence.
 - **What loses its hold comes down** (2026-12-29): things lying on the ground fall when it is dug away, come out on top when somebody builds over them, and
@@ -166,6 +168,19 @@ feel like a phone game to them, and finding recipes by trying shapes is part of 
   stands in that place, so no village stays empty for good.
 - `server/fight.ts` decides all of this; the browser only shows it.
 
+### Better tools at the smith (the owner, 2026-12-31)
+
+Instead of enchanting: the smith in a village has a second page, "Make better", and improves the thing in your hand or bag **for coins**, in up to three steps each:
+
+| What | Each step | For |
+|---|---|---|
+| Sharper | digs 20 % faster, hits for 1 more | tools, swords, spears |
+| Lasts longer | wears out 30 % slower | the same, and bows, crossbows, shears, armour, shields |
+
+The first step costs by material (wood 4 coins, stone 6, copper 10, iron 16, steel 28, nickel steel and diamond 45), the second twice, the third three times as much; half more in a village that
+is angry with you. Mending two things keeps the better of both, and diamond tips keep what was there. Improved things carry small marks in the bag. No levels, no luck, no books.
+Rules in `src/sim/smithing.ts`.
+
 ## Farming and breeding (built 2026-12-29, moved forward from milestone 7; numbers chosen by Claude, the owner may change any of them)
 
 - **Fields:** a hoe turns grass, dirt or path into farmland. Water within four blocks makes it dark and wet; dry and with nothing on it, it becomes dirt again
@@ -217,8 +232,11 @@ Made before the real world begins, because a kept world remembers the houses it 
 - **Lantern:** stands or hangs, a little brighter than a torch. Our own shape: copper roof and four small windows.
 - **Sign:** on a wall or on a post, with **pictures instead of writing** (blank, coin, bread, hammer, sword, bed, arrow left, arrow right); using it shows
   the next one. A block has room for 6 bits of state, not for text; pictures also work in designs and need no typing on a phone.
+  **Your own words** (the owner, 2026-12-31), only in survival: putting a sign down, or using one, opens a small window with four lines of 15 letters and the pictures to choose from. The words
+  are kept on the server beside the block and are drawn up to 26 blocks away. As in Minecraft anybody may write a sign anew. Designs and `--build` servers have only the pictures.
 - **Trapdoor, table, chair** in all three woods. Tables side by side grow together. Nobody can sit on a chair yet (TODO 23).
-- **Stone walls** of cobblestone and stone bricks: thick posts at ends and corners, smooth in between, too high to jump over.
+- **Stone walls** of cobblestone and stone bricks: thick posts at ends and corners, smooth in between, too high to jump over. Since 2026-12-31 also of stone, marble,
+  sandstone bricks, bricks, white and ochre plaster, and polished granite, basalt and limestone; six blocks give six.
 - Bells, lanterns and signs come down when what holds them goes.
 
 **More of them on 29 December**, for the same reason:
@@ -266,6 +284,10 @@ Made before the real world begins, because a kept world remembers the houses it 
   While designing, doors and levers simply open; the traps work only in survival. To try a design with its traps: a server with `--test`, then
   `/design example-vault 3` puts it north of you, 3 blocks deep. `example-vault` (made by Claude, 13 × 46) shows every one of these blocks at work, one room after the other; it is
   not used in any world.
+- **Iron door, iron trapdoor, button** (the owner, 2026-12-31): the iron ones don't open by hand, only by what is near them: a button, a lever or a pressure plate within 2 blocks. A button does the
+  same as a lever, but lets go after 1.5 seconds; it also fires arrow slits. In Minecraft a button works on the block it hangs on, here on everything near, like all our traps.
+  Six iron ingots make three doors, four a trapdoor, one stone a button.
+- **Bare logs** (the owner, 2026-12-31): an axe used on a log takes the bark off, as in Minecraft, in all four woods. They give planks like the others, and hold leaves.
 - **Sarcophagus:** two long, laid down like a bed. Only to look at; one stands in every Egyptian tomb. **It can't be made** (the owner, 2026-12-30; before, for a gold
   ingot and limestone), so the builder can pay 50 coins for one: with a recipe, buying gold and selling these would make everybody rich.
 

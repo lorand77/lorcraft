@@ -144,6 +144,13 @@ S S
 C
 ```
 
+**Iron trapdoor**: I = iron ingot
+
+```
+I I
+I I
+```
+
 **White carpet** (3): C = white cloth
 
 ```
@@ -514,6 +521,69 @@ M M M
 ```
 
 **Mossy stone brick wall** (6): M = mossy stone bricks
+
+```
+M M M
+M M M
+```
+
+**Stone wall** (6): M = stone
+
+```
+M M M
+M M M
+```
+
+**Marble wall** (6): M = marble
+
+```
+M M M
+M M M
+```
+
+**Sandstone brick wall** (6): M = sandstone bricks
+
+```
+M M M
+M M M
+```
+
+**Brick wall** (6): M = bricks
+
+```
+M M M
+M M M
+```
+
+**White plaster wall** (6): M = white plaster
+
+```
+M M M
+M M M
+```
+
+**Ochre plaster wall** (6): M = ochre plaster
+
+```
+M M M
+M M M
+```
+
+**Polished granite wall** (6): M = polished granite
+
+```
+M M M
+M M M
+```
+
+**Polished basalt wall** (6): M = polished basalt
+
+```
+M M M
+M M M
+```
+
+**Polished limestone wall** (6): M = polished limestone
 
 ```
 M M M
@@ -1460,6 +1530,14 @@ W . W
 W . W
 ```
 
+**Iron door** (3): I = iron ingot
+
+```
+I I
+I I
+I I
+```
+
 **Arrow slit**: S = stone bricks, B = bow, C = copper ingot
 
 ```
@@ -1685,9 +1763,13 @@ G G G
 Up to 4 things also in the bag.
 
 - **Oak planks** (4): oak log
+- **Oak planks** (4): bare oak log
 - **Birch planks** (4): birch log
+- **Birch planks** (4): bare birch log
 - **Spruce planks** (4): spruce log
+- **Spruce planks** (4): bare spruce log
 - **Maple planks** (4): maple log
+- **Maple planks** (4): bare maple log
 - **Diamond-tipped pickaxe**: nickel steel pickaxe + diamond + diamond
 - **Diamond-tipped axe**: nickel steel axe + diamond + diamond
 - **Diamond-tipped shovel**: nickel steel shovel + diamond + diamond
@@ -1715,6 +1797,7 @@ Up to 4 things also in the bag.
 - **Painted wall, bird**: polished limestone + poppy
 - **Painted wall, boat**: polished limestone + poppy + buttercup
 - **Painted wall, border**: polished limestone + poppy + cornflower
+- **Button**: stone
 - **Crumbling stone** (2): cracked stone bricks + gravel
 - **Rotten planks** (2): any planks + any planks + gravel
 - **Red cloth**: white cloth + poppy
@@ -1756,4 +1839,4 @@ Two things side by side melt together.
 - Brown mushroom → Fried mushrooms
 - Potato → Baked potato
 
-Fuel, and for how many things one piece lasts: coal 8, coal block 80, stick 1, oak log 4, oak planks 2, birch log 4, birch planks 2, spruce log 4, spruce planks 2, maple log 4, maple planks 2.
+Fuel, and for how many things one piece lasts: coal 8, coal block 80, stick 1, bare oak log 4, oak log 4, oak planks 2, bare birch log 4, birch log 4, birch planks 2, bare spruce log 4, spruce log 4, spruce planks 2, bare maple log 4, maple log 4, maple planks 2.

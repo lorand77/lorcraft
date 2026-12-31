@@ -3,7 +3,7 @@
 // Every face is 4 corners of 2 numbers each:
 //   a: x | y << 9 | z << 18 (1/16 block inside the section, 0..256) | direction << 27 | corner brightness << 30
 //   b: texture | u << 10 | v << 15 (1/16 of the texture, 0..16) | glow << 20 | daylight << 21 | lamp light << 26 (both 0..30)
-import { BLOCKS, blockId, CROPS, defOf, idOf, isCrop, lockOf, OPAQUE, POTTED, SIGNS } from '../world/blocks.ts';
+import { BLOCKS, blockId, CROPS, defOf, idOf, isBare, isCrop, lockOf, OPAQUE, POTTED, SIGNS } from '../world/blocks.ts';
 import { DAY, STOPS } from '../world/light.ts';
 import { boxesOf, drawnBoxes, LIQUID_HIGH, type Box } from '../world/shapes.ts';
 import { cellIndex, type World } from '../world/world.ts';
@@ -184,6 +184,7 @@ export function meshPadded(cells: Uint16Array, light: Uint8Array, sx: number, sy
         layer = axis === la ? layers[0] : layers[1];
         if (axis !== la && !(axis === 1 && la === 2)) spin = 1;
       }
+      const peeled = def.kind === 'log' && layer === layers[0] && isBare(cell);                 // the end of a log, without the ring of bark around it
       if (layer === MARBLE[0]) layer = MARBLE[((axis === 1 ? (up ? wz : -1 - wz) : -1 - wy) & 3) * WIDE + ((axis === 1 ? wx : axis === 0 ? (up ? -1 - wz : wz) : up ? wx : -1 - wx) & 3)];
       for (let k = 0; k < 4; k++) {
         const c = CORNERS[d][k], q = [c[0] ? b[3] : b[0], c[1] ? b[4] : b[1], c[2] ? b[5] : b[2]]; if (slope && c[1]) q[1] = wave[c[0] + c[2] * 2];
@@ -203,7 +204,7 @@ export function meshPadded(cells: Uint16Array, light: Uint8Array, sx: number, sy
         if (axis === 1) { tu = q[0]; tv = up ? q[2] : 16 - q[2]; }
         else { tu = axis === 0 ? (up ? 16 - q[2] : q[2]) : up ? q[0] : 16 - q[0]; tv = 16 - q[1]; }
         for (let r = 0; r < turn + spin; r++) [tu, tv] = [tv, 16 - tu];
-        if (flip) tu = 16 - tu;
+        if (flip) tu = 16 - tu; if (peeled) { tu = Math.max(1, Math.min(15, tu)); tv = Math.max(1, Math.min(15, tv)); }
         pa[k] = (x * 16 + q[0]) | (y * 16 + q[1]) << 9 | (z * 16 + q[2]) << 18 | d << 27;
         pb[k] = layer | tu << 10 | tv << 15 | shine << 20 | sky[k] << 21;
       }

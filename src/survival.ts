@@ -3,15 +3,17 @@
 import type { Game } from './game.ts';
 import type { Site, SiteKind } from './gen/sites.ts';
 import { villagersOf, type Villager } from './gen/village.ts';
-import { type Does, type WorldRules, DAY_PART, DAY_SECONDS, FULL, isNight, type Health, type Survival as Start, type ToBrowser, type ToServer } from './net/protocol.ts';
+import { type Does, type WorldRules, DAY_PART, DAY_SECONDS, FULL, isNight, type Health, type Sign, type Survival as Start, type ToBrowser, type ToServer } from './net/protocol.ts';
 import { shirtOf, type Beast, type Dart, type Person } from './render/people.ts';
 import type { Extras, Lying } from './render/renderer.ts';
+import { READS } from './render/words.ts';
 import { ANIMALS, BEAR, BOAR, SHEEP, SMALL, WOLF } from './sim/animals.ts';
 import { arrowAt, arrowWay, CHARGE, DRAW, isWeapon, LEAST, LOAD, RAISED, reachOf, restOf, solidAt, TOSS, type Flight } from './sim/arrow.ts';
 import { standsAt } from './sim/ground.ts';
 import { isShield, RAISE, shieldAt, stops, wornOf } from './sim/armour.ts';
 import { Bag, CRATE, HAND, OFF, PLACES, type Op } from './sim/bag.ts';
 import { talk } from './sim/talk.ts';
+import { improve, type Better } from './sim/smithing.ts';
 import { STOCK, trade, usual, type Market, type Mood, type Trade } from './sim/trade.ts';
 import { fallen, isLoose, stopsAt, type Grain } from './sim/falling.ts';
 import { digTime, FIRE, gives, itemOf, labelOf, LOADED, MELT, MIX, READY, type Slot, type Stack } from './sim/items.ts';
@@ -20,11 +22,12 @@ import { TUNE } from './sim/player.ts';
 import { BagWindow, showSlot } from './ui/bagWindow.ts';
 import { TradeWindow } from './ui/tradeWindow.ts';
 import { Hud } from './ui/hud.ts';
+import { SignWindow } from './ui/signWindow.ts';
 import type { Label } from './ui/labels.ts';
 import { play, type Sound } from './ui/sound.ts';
 import { glowOf } from './render/handLight.ts';
-import { defOf, idOf, isCrop, lockOf } from './world/blocks.ts';
-import { breakEdits, bucketEdits, BUCKETS, bucketSees, hoeEdits, placeEdits, placeSees, useEdits } from './world/placement.ts';
+import { byHand, defOf, idOf, isCrop, lockOf, prop } from './world/blocks.ts';
+import { breakEdits, bucketEdits, BUCKETS, bucketSees, hoeEdits, peelEdits, placeEdits, placeSees, useEdits } from './world/placement.ts';
 import type { Hit } from './world/raycast.ts';
 import { boxesOf, drawnBoxes } from './world/shapes.ts';
 import type { Edit } from './world/world.ts';
@@ -82,6 +85,12 @@ export class Life {
   /** For the villagers' talk: who died last, and what you last sold. */
   private died: { id: number; name: string; how: string; at: number } | null = null; private last: { what: string; n: number; who: Villager; at: number } | null = null; private at2: Villager | null = null; private warned: { who: Villager; at: number } | null = null; private readonly folkHurt = new Map<string, number>();
   /** What whoever runs the server has chosen. */ rules: WorldRules;
+  /** May others teleport to you? */ visits = true;
+  // signs with words on them, and the one you write on
+  private readonly signs = new Map<string, Sign>(); private readonly letters: SignWindow; private writes: [x: number, y: number, z: number] = [0, 0, 0];
+  private written(l: readonly Sign[], all = false): void { if (all) this.signs.clear(); for (const s of l) { const k = `${s[0]},${s[1]},${s[2]}`; if (s[3].length) this.signs.set(k, s); else this.signs.delete(k); } }
+  /** The window for writing on a sign. */
+  private letter(x: number, y: number, z: number): void { this.writes = [x, y, z]; this.g.openScreen('sign'); this.letters.open(prop(this.g.world.get(x, y, z), 'shows'), this.signs.get(`${x},${y},${z}`)?.[3] ?? [], !this.g.phone); }
   /** What the others hold and wear. swing: a blow, 0 to 1; draw: how far their bow is drawn; guard: how far their shield is up. */ private readonly looks = new Map<number, { held: string; does: Does; worn: string[]; off: string; swing: number; draw: number; nock: number; guard: number }>(); /** The shield is up; and how far, for the picture; until when an axe keeps it down. */ private guard = false; private raised = 0; private downUntil = 0; private told2 = ''; private toldAt = 0;
   // villagers
   private looked = -1e9; private readonly heads = new Map<Villager, number>(); private readonly talk = new Map<Villager, { text: string; until: number }>();
@@ -90,7 +99,8 @@ export class Life {
     this.g = g; this.me = start.me; this.clockAt = start.clock; this.bag.s = start.s; this.rules = start.rules; this.folk(start);
     this.hud = new Hud(t => g.net!.say({ t: 'say', text: t }), () => g.back(), () => { this.askedLife = performance.now(); g.net!.say({ t: 'respawn' }); g.back(); });
     this.window = new BagWindow(() => this.bag, o => this.op(o), () => g.back(), () => g.phone);
-    this.stall = new TradeWindow(() => this.bag, () => this.goods, () => this.sold, () => this.market(this.at2!.home), (what, sell, of) => this.trade(what, sell, of), () => g.back());
+    this.stall = new TradeWindow(() => this.bag, () => this.goods, () => this.sold, () => this.market(this.at2!.home), (what, sell, of) => this.trade(what, sell, of), () => g.back(), (place, what) => this.better(place, what));
+    this.letters = new SignWindow((shows, l) => { const [x, y, z] = this.writes; g.net!.say({ t: 'sign', x, y, z, shows, l }); }, () => g.back()); g.ui.addScreen('sign', this.letters.root); this.visits = start.visits; this.written(start.signs, true);
     g.ui.addScreen('bag', this.window.root); g.ui.addScreen('trade', this.stall.root); g.ui.addScreen('chat', this.hud.chat); g.ui.addScreen('dead', this.hud.dead);
     for (const [name, text] of start.said) this.hud.say(name, text, name ? shirtOf(name, g.net!.clothes.get(name)) : '');
     this.hud.health(this.me, g.net!.world.name, this.rules.death === 'grave'); g.touch.mining = true; g.controls.runKey = 'KeyR';
@@ -128,7 +138,7 @@ export class Life {
   hear(m: ToBrowser): void {
     if (m.t === 'resume') {
       const l = m.life; if (!l) return;
-      this.n = 0; this.bag.s = l.s; this.bag.crate = null; this.bag.wide = false; this.me = l.me; this.setClock(l.clock); this.mobs.clear(); this.things.clear(); this.grains.clear(); this.fires.clear(); this.arrows.clear(); this.rules = l.rules; this.folk(l); this.goods = new Set(l.goods); this.sold = new Map(l.sold); this.markets.clear(); for (const [h, q] of l.markets) this.markets.set(h, new Map(q)); this.few = new Map(l.few); this.told2 = '';
+      this.n = 0; this.bag.s = l.s; this.bag.crate = null; this.bag.wide = false; this.me = l.me; this.setClock(l.clock); this.mobs.clear(); this.things.clear(); this.grains.clear(); this.fires.clear(); this.arrows.clear(); this.rules = l.rules; this.visits = l.visits; this.written(l.signs, true); this.g.ui.rulesChanged(); this.folk(l); this.goods = new Set(l.goods); this.sold = new Map(l.sold); this.markets.clear(); for (const [h, q] of l.markets) this.markets.set(h, new Map(q)); this.few = new Map(l.few); this.told2 = '';
       this.wasOpen = false; if (this.g.ui.screen === 'bag' || this.g.ui.screen === 'trade') this.g.back();                      // the server has closed it too
       this.health(); this.redraw();
     } else if (m.t === 'bag') { if (m.n !== this.n) return; this.bag.s = m.s; this.bag.crate = m.crate; this.redraw(); }
@@ -168,6 +178,7 @@ export class Life {
     else if (m.t === 'blocked') { if (m.down && m.id === this.g.net!.world.you) this.knocked(m.down); const o = this.g.net!.others.get(m.id)?.to; const s = m.down ? 'smash' : 'shield'; if (o) this.sound(s, o[0], o[1], o[2]); else this.sound(s); }
     else if (m.t === 'looks') for (const [id, held, does, worn, off] of m.l) { const o = this.looks.get(id); this.looks.set(id, { held, does, worn, off, swing: o?.swing ?? 1, draw: o?.draw ?? 0, nock: o?.nock ?? 0, guard: o?.guard ?? 0 }); }
     else if (m.t === 'rules') { this.rules = m.rules; this.g.ui.rulesChanged(); this.health(); }
+    else if (m.t === 'signs') this.written(m.l);
     else if (m.t === 'goods') { this.goods = new Set(m.l); if (this.g.ui.screen === 'trade') this.stall.show(); }
     else if (m.t === 'sold') { this.sold = new Map(m.l); if (this.g.ui.screen === 'trade') this.stall.show(); }
     else if (m.t === 'market') { this.markets.set(m.home, new Map(m.l)); if (this.g.ui.screen === 'trade') this.stall.show(); }
@@ -208,6 +219,8 @@ export class Life {
     const v = this.at2; if (!this.online || !v?.trade) return; const n = trade(this.bag, what, sell, of, this.selling, this.goods, v.trade, this.sold, this.market(v.home)); if (!n) { this.note(sell ? 'There is no room for coins in your bag' : 'There is no room in your bag'); return; }
     this.n++; this.g.net!.say({ t: 'trade', n: this.n, what, sell, of: n, who: v.n }); if (sell) { const l = this.last; this.last = { what, n: n + (l?.what === what && l.who === v ? l.n : 0), who: v, at: performance.now() }; } this.sound('coin'); this.redraw();
   }
+  /** The smith makes something better. */
+  private better(place: number, what: Better): void { const v = this.at2; if (!this.online || v?.trade !== 'smith' || !improve(this.bag, place, what, this.selling)) return; this.n++; this.g.net!.say({ t: 'improve', n: this.n, place, what, who: v.n }); this.sound('smith'); this.redraw(); }
   /** What the village of the open stall thinks of you. */
   private selling: Mood = 0;
   private openChat(): void { this.g.openScreen('chat'); this.hud.focusChat(); }
@@ -227,6 +240,7 @@ export class Life {
       return true;
     }
     if (s === 'trade') { if (code === 'Escape' || code === 'KeyE') { e.preventDefault(); this.g.back(); } return true; }
+    if (s === 'sign') { if (code === 'Escape') { e.preventDefault(); this.g.back(); } return true; }
     return s === 'chat' || s === 'dead';
   }
   press(w: string): void { if (w === 'bag') this.key('KeyE'); else if (w === 'chat') this.key('KeyT'); }
@@ -239,14 +253,16 @@ export class Life {
 
   // ---------- hands ----------
   /** Does what you look at answer to a click: somebody from the village, a crate, a door? */
-  private answers(a: Aim): boolean { return !!a.who || (!!a.hit && !this.g.player.sneaking && (USABLE.has(defOf(a.hit.cell).name) || useEdits(this.g.world, a.hit).length > 0)); }
+  private answers(a: Aim): boolean { return !!a.who || (!!a.hit && !this.g.player.sneaking && (USABLE.has(defOf(a.hit.cell).name) || !byHand(a.hit.cell) || useEdits(this.g.world, a.hit).length > 0)); }
   private get free(): boolean { return this.online && !this.me.dead && !this.me.asleep; }
   private get hungry(): boolean { return this.me.food < FULL || this.me.hp < FULL; }
   /** Would the right button do something with this? */
   private works(s: Slot, a: Aim): boolean {
     const i = s && itemOf(s[0]); if (!i) return false; if (a.mob) return this.feeds(s, a) || (!!i.food && this.hungry);
-    return i.block !== undefined || s[0] in BUCKETS || !!i.armour || !!shotBy(s) || i.tool?.kind === 'shield' || (i.tool?.kind === 'hoe' && !!a.hit && hoeEdits(this.g.world, a.hit).length > 0) || (!!i.food && this.hungry);
+    return i.block !== undefined || s[0] in BUCKETS || !!i.armour || !!shotBy(s) || i.tool?.kind === 'shield' || (!!a.hit && this.shapes(s, a.hit).length > 0) || (!!i.food && this.hungry);
   }
+  /** What a hoe makes of earth, or an axe of a log. */
+  private shapes(s: Slot, h: Hit): Edit[] { const k = s && itemOf(s[0])?.tool?.kind; return k === 'hoe' ? hoeEdits(this.g.world, h) : k === 'axe' ? peelEdits(this.g.world, h) : []; }
   /** Is this what the animal eats that you look at, or shears and a sheep with wool? */
   private feeds(s: Slot, a: Aim): boolean { const m = this.mobs.get(a.mob); return !!m && !!s && (ANIMALS[m.kind].eats === s[0] || (s[0] === 'shears' && m.kind === SHEEP && !m.young && !m.bare)); }
   /** Which hand the right button uses: the right one, or the second one (its place in the bag) when the first has nothing to do. */
@@ -303,9 +319,14 @@ export class Life {
     if (isShield(held) && !this.answers(a)) { if (finger && first) { this.swap(g.slot); this.note('The shield is in your other hand. Hold its button to block.'); } return; }
     const sees = item?.block ? placeSees(item.block) : null, h = sees ? g.cast(d, sees) : a.man ? g.cast(d) : a.hit;
     if (h && !g.player.sneaking) {
-      const e = useEdits(g.world, h);
+      if (defOf(h.cell).kind === 'sign') { if (first) { this.wave(); this.letter(h.x, h.y, h.z); } return; }
+      const e = useEdits(g.world, h); if (defOf(h.cell).kind === 'button' && prop(h.cell, 'on')) return;         // it comes out by itself; building freely, a second click does it
       if (e.length) { if (first) { this.wave(); this.act('use', h, e); this.sound(defOf(h.cell).kind === 'bell' ? 'bell' : 'tap'); } return; }
+      if (!byHand(h.cell)) { if (first) { this.wave(); this.sound('tap'); this.note('Iron doors don\'t open by hand: put a button, a lever or a pressure plate near them'); } return; }
       if (USABLE.has(defOf(h.cell).name)) { if (first) { this.wave(); this.n++; g.net!.say({ t: 'touch', n: this.n, x: h.x, y: h.y, z: h.z, slot: g.slot }); } return; }
+    }
+    if (h && item?.tool?.kind === 'axe') {
+      const e = first ? peelEdits(g.world, h) : []; if (e.length) { this.swing = 0; this.act('put', h, e, slot); this.sound('dig'); return; }
     }
     if (h && item?.tool?.kind === 'hoe') {
       const e = hoeEdits(g.world, h); if (e.length) { this.swing = 0; this.act('put', h, e, slot); this.sound('dig'); } else if (first && finger) this.note('Farmland comes from grass or earth with nothing on it'); return;
@@ -315,7 +336,7 @@ export class Life {
     if (held && BUCKETS[held[0]]) { if (first) this.pour(held[0], d, slot); return; }
     if (h && item?.block) {
       const p = g.player, e = placeEdits(g.world, h, item.block, g.controls.yaw, { x: p.x, y: p.y, z: p.z, half: TUNE.half, tall: TUNE.tall });
-      if (e.length) { this.swing = 0; this.act('put', h, e, slot); this.bag.take(slot); this.sound('put'); this.redraw(); }
+      if (e.length) { this.swing = 0; this.act('put', h, e, slot); this.bag.take(slot); this.sound('put'); this.redraw(); if (defOf(item.block).kind === 'sign') this.letter(e[0].x, e[0].y, e[0].z); }
       else if (first && held![0].endsWith('_sapling')) this.note('A sapling needs grass or dirt to grow on');
       else if (first && isCrop(item.block)) this.note('Seeds go on farmland: make some with a hoe')
       else if (first && defOf(item.block).kind === 'carpet') this.note('A carpet needs something to lie on');
@@ -365,7 +386,7 @@ export class Life {
     if (i < 0 || performance.now() < this.downUntil || !c.held.right) this.kept = false; if (i < 0 || performance.now() < this.downUntil) return false;
     if (this.g.touch.guard || (finger && i !== OFF)) return true;
     if (!c.held.right || this.kept) return this.kept; if (this.pull || this.answers(this.aim)) return false;
-    const busy = i === OFF && !!item && held !== null && (!!this.shoots || held[0] === 'telescope' || !!item.armour || held[0] in BUCKETS || (!!item.food && this.hungry) || this.feeds(held, this.aim) || (item.tool?.kind === 'hoe' && !!this.aim.hit && hoeEdits(this.g.world, this.aim.hit).length > 0) || (!!item.block && !(right && !this.aim.hit)));
+    const busy = i === OFF && !!item && held !== null && (!!this.shoots || held[0] === 'telescope' || !!item.armour || held[0] in BUCKETS || (!!item.food && this.hungry) || this.feeds(held, this.aim) || (!!this.aim.hit && this.shapes(held, this.aim.hit).length > 0) || (!!item.block && !(right && !this.aim.hit)));
     return this.kept = !busy;
   }
   private hands(dt: number, playing: boolean): number | null {
@@ -421,7 +442,7 @@ export class Life {
     const text = talk(n, { trade: v.trade, sitting: v.sitting, mood, night: isNight(this.clock), beast: near === undefined ? null : near === WOLF ? 'wolf' : near === BEAR ? 'bear' : 'boar', hp: this.me.hp, food: this.me.food, armour: of ? { of: of.replace('_', ' '), n: worn.length } : null,
       died: died && { name: died.name, how: died.how, you: died.id === this.g.net!.world.you }, sold: last && last.who.home === v.home ? { what: labelOf([last.what, 1]).toLowerCase().replace(' ingot', ''), n: last.n, to: last.who.name, mine: last.who === v } : null, tip: n & 4 && !v.trade ? this.pays(n, v) ?? this.tip('mine', v) : this.tip(n & 2 ? 'mine' : 'crater', v), pays: v.trade && this.pays(n, v, v.trade) });
     this.talk.set(v, { text, until: now + 5000 });
-    if (v.trade && this.online && mood !== 2) { this.selling = mood; this.at2 = v; this.stall.greet(v.name, v.trade, text, mood); this.g.openScreen('trade'); this.redraw(); }
+    if (v.trade && this.online && mood !== 2) { this.selling = mood; this.at2 = v; this.stall.greet(v.name, v.trade, text, mood, this.g.slot); this.g.openScreen('trade'); this.redraw(); }
   }
   /** What another village not far away pays more for than this one, or sells for less. */
   private pays(n: number, v: Villager, of: Trade = 'smith'): string | null {
@@ -513,7 +534,8 @@ export class Life {
     this.ran = this.shoots === 'spear' && Math.hypot(p.vx, p.vz) > CHARGE.speed ? this.ran + dt : 0; this.lowered = Math.max(0, Math.min(1, this.lowered + (this.ran >= CHARGE.run ? dt : -dt) / .18));
     this.raisedBow = Math.max(0, Math.min(1, this.raisedBow + (this.pull ? dt / .22 : -dt / .3))); this.kick = Math.max(0, this.kick - dt / .22);
     const h = this.held, off = this.bag.s[OFF], mine = isShield(h);
-    return { extras: { beasts, arrows, things, crack, hand: (h || off) && !this.me.dead && !this.me.asleep && !this.looking ? { item: h?.[0] ?? '', off: off?.[0], offGuard: mine ? 0 : this.raised, swing: this.swing, aim: ease(this.raisedBow), nock: this.drawn, run: ease(this.lowered), kick: this.kick, guard: mine ? this.raised : 0, light: g.lightAt(p.x, p.y + 1.5, p.z) } : null }, people, labels };
+    const words = [...this.signs.values()].flatMap(([x, y, z, l]) => { if (Math.hypot(x - p.x, y - p.y, z - p.z) > READS + 2) return []; const cell = g.world.get(x, y, z); return defOf(cell).kind === 'sign' && !prop(cell, 'shows') ? [{ x, y, z, cell, l, light: g.lightAt(x + .5, y + .6, z + .5) }] : []; });
+    return { extras: { words, beasts, arrows, things, crack, hand: (h || off) && !this.me.dead && !this.me.asleep && !this.looking ? { item: h?.[0] ?? '', off: off?.[0], offGuard: mine ? 0 : this.raised, swing: this.swing, aim: ease(this.raisedBow), nock: this.drawn, run: ease(this.lowered), kick: this.kick, guard: mine ? this.raised : 0, light: g.lightAt(p.x, p.y + 1.5, p.z) } : null }, people, labels };
   }
   /** For the line on top: which day it is, and the time. */
   get time(): string { const c = this.clock, f = c / DAY_SECONDS % 1, h = f < DAY_PART ? 6 + 14 * f / DAY_PART : (20 + 10 * (f - DAY_PART) / (1 - DAY_PART)) % 24; return `Day ${Math.floor(c / DAY_SECONDS) + 1}  ${String(Math.floor(h)).padStart(2, '0')}:${String(Math.floor(h * 6 % 6) * 10).padStart(2, '0')}${isNight(c) ? ' (night)' : ''}`; }

@@ -1,16 +1,18 @@
 // The traps of the vault ruins, decided by the server: pressure plates, arrow slits, floors that break, and pedestals.
-// There are no wires: a plate or a lever works on whatever is near it (placement.ts: DOOR_FAR, here: SLIT_FAR).
+// There are no wires: a plate, a button or a lever works on whatever is near it (placement.ts: DOOR_FAR, here: SLIT_FAR).
 import { dropsOf, itemOf, type Slot, type Stack } from '../src/sim/items.ts';
 import { AIR, blockId, crumbles, defOf, DX, DZ, idOf, prop, withProp } from '../src/world/blocks.ts';
 import { breakEdits, DOOR_FAR, swings } from '../src/world/placement.ts';
 import type { Edit } from '../src/world/world.ts';
 import type { Body, Survival } from './survival.ts';
 
-export const PLATE = blockId('pressure_plate'), LEVER = blockId('lever'), SLIT = blockId('arrow_slit'), SPIKES = blockId('spikes'), PEDESTAL = blockId('pedestal'), JAR = blockId('clay_jar');
+export const PLATE = blockId('pressure_plate'), LEVER = blockId('lever'), BUTTON = blockId('button'), SLIT = blockId('arrow_slit'), SPIKES = blockId('spikes'), PEDESTAL = blockId('pedestal'), JAR = blockId('clay_jar');
 /** How far a plate or a lever fires arrow slits; and the shortest time between two arrows of one slit. */
 export const SLIT_FAR = 6, RELOAD = .5;
 /** Seconds until a floor breaks under somebody, and until it is whole again; how long a plate stays down after the last foot. */
 export const HOLDS = .5, WHOLE = 30, STAYS_DOWN = .8;
+/** Seconds a button stays in: enough to walk through a door. */
+export const STAYS_IN = 1.5;
 /** What spikes do, and how long until they do it again. */
 export const PRICK = 3, PRICKS = .6;
 /** Places under somebody's feet: the middle and the corners. */
@@ -36,12 +38,14 @@ export class Traps {
     if (this.l.commit(0, 0, [x, y, z, c, withProp(c, 'pressed', 1), ...flat(swings(this.l.world, x, y, z, true))], false)) return;
     this.l.setThing(x, y, z, { k: 'plate', t: this.l.time + STAYS_DOWN }); this.fire(x, y, z);
   }
-  /** Nobody stands on it any more, or it is gone. A door that another plate or a lever still holds open stays open. */
+  /** Somebody pressed this button. */
+  button(x: number, y: number, z: number): void { this.l.setThing(x, y, z, { k: 'plate', t: this.l.time + STAYS_IN }); this.fire(x, y, z); }
+  /** Nobody stands on it any more, a button comes out again, or it is gone. A door that another one or a lever still holds open stays open. */
   release(k: string): void {
     const [x, y, z] = k.split(',').map(Number), w = this.l.world, c = w.get(x, y, z), R = DOOR_FAR; this.l.setThing(x, y, z, null);
     const down = [...this.l.things].filter(([q, t]) => t.k === 'plate' && q !== k).map(([q]) => q.split(',').map(Number)), lever = (e: Edit): boolean => { for (let a = -R; a <= R; a++) for (let b = -R - 1; b <= R + 1; b++) for (let d = -R; d <= R; d++) { const q = w.get(e.x + a, e.y + b, e.z + d); if (idOf(q) === LEVER && prop(q, 'on')) return true; } return false; };
     const held = (e: Edit): boolean => lever(e) || down.some(q => Math.abs(q[0] - e.x) <= DOOR_FAR && Math.abs(q[2] - e.z) <= DOOR_FAR && Math.abs(q[1] - e.y) <= DOOR_FAR + 1);
-    const e = [...(idOf(c) === PLATE ? [x, y, z, c, withProp(c, 'pressed', 0)] : []), ...flat(swings(w, x, y, z, false).filter(e => !held(e)))]; if (e.length) this.l.commit(0, 0, e, false);
+    const e = [...(idOf(c) === PLATE ? [x, y, z, c, withProp(c, 'pressed', 0)] : idOf(c) === BUTTON ? [x, y, z, c, withProp(c, 'on', 0)] : []), ...flat(swings(w, x, y, z, false).filter(e => !held(e)))]; if (e.length) this.l.commit(0, 0, e, false);
   }
   /** The floor gives way. Whatever stood on it falls down too. */
   collapse(k: string): void {

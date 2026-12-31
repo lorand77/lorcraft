@@ -2,7 +2,7 @@
 // stairs face, whether a door is open, ...). Ids follow the order of the list below: only ever ADD AT THE END
 // once a real world is stored (milestone 3). Design files store names, not numbers, so they are always safe.
 
-export type Kind = 'cube' | 'log' | 'slab' | 'stairs' | 'fence' | 'gate' | 'door' | 'pane' | 'torch' | 'ladder' | 'liquid' | 'plant' | 'cactus' | 'bed' | 'furnace' | 'rail' | 'grave' | 'moss' | 'bell' | 'lantern' | 'sign' | 'trapdoor' | 'table' | 'chair' | 'wall' | 'lily' | 'carpet' | 'chain' | 'pot' | 'chest' | 'web' | 'sarcophagus' | 'plate' | 'lever' | 'slit' | 'spikes' | 'bowl' | 'pedestal' | 'jar';
+export type Kind = 'cube' | 'log' | 'slab' | 'stairs' | 'fence' | 'gate' | 'door' | 'pane' | 'torch' | 'ladder' | 'liquid' | 'plant' | 'cactus' | 'bed' | 'furnace' | 'rail' | 'grave' | 'moss' | 'bell' | 'lantern' | 'sign' | 'trapdoor' | 'table' | 'chair' | 'wall' | 'lily' | 'carpet' | 'chain' | 'pot' | 'chest' | 'web' | 'sarcophagus' | 'plate' | 'lever' | 'slit' | 'spikes' | 'bowl' | 'pedestal' | 'jar' | 'button';
 /** How a face's picture may be turned at random, so big surfaces show no grid. */
 export type Turn = 'all' | 'mirror' | 'none';
 export type Group = 'Nature' | 'Stone' | 'Wood' | 'Building' | 'Ores and metals' | 'Colours';
@@ -221,6 +221,15 @@ add('fire_bowl', 'Fire bowl', 'Building', 'bowl', 'fire_bowl', { parts: ['', '',
 add('pedestal', 'Pedestal', 'Building', 'pedestal', 'polished_limestone');                  // shows one thing
 add('clay_jar', 'Clay jar', 'Building', 'jar', ['clay_jar_top', 'clay_jar', 'clay_jar_top']);
 
+// ---------- 31 December ----------
+for (const [m, M] of [['stone', 'Stone'], ['marble', 'Marble'], ['sandstone_bricks', 'Sandstone brick'], ['bricks', 'Brick'], ['plaster', 'White plaster'], ['plaster_ochre', 'Ochre plaster'], ['polished_granite', 'Polished granite'],
+  ['polished_basalt', 'Polished basalt'], ['polished_limestone', 'Polished limestone']]) add(`${m}_wall`, `${M} wall`, byName.get(m)!.group, 'wall', m);
+add('iron_door', 'Iron door', 'Building', 'door', ['iron_door_upper', 'iron_door_lower', 'iron_door_lower']);      // these two open only by a button, a lever or a plate
+add('iron_trapdoor', 'Iron trapdoor', 'Building', 'trapdoor', 'iron_trapdoor');
+add('button', 'Button', 'Building', 'button', 'polished_limestone');               // a lever that lets go by itself (server/traps.ts)
+/** Logs without their bark: an axe makes them (placement.ts). Their ends are those of the log, without its outermost ring. */
+for (const w of ['oak', 'birch', 'spruce', 'maple']) add(`bare_${w}_log`, `Bare ${w} log`, 'Wood', 'log', [`${w}_log_top`, `bare_${w}_log`, `${w}_log_top`]);
+
 /** Every kind of wood. */
 export const WOOD_IDS = ['oak', 'birch', 'spruce', 'maple'] as const;
 
@@ -231,6 +240,12 @@ export function blockId(name: string): number {
   return d.id;
 }
 export const hasBlock = (name: string): boolean => byName.has(name);
+/** Every log, and the same one without its bark. */
+export const BARE_LOG = new Map(WOOD_IDS.map(w => [blockId(`${w}_log`), blockId(`bare_${w}_log`)])); const BARE = new Set(BARE_LOG.values());
+export const isBare = (cell: number): boolean => BARE.has(cell & ID_MASK);
+/** Doors and trapdoors that no hand opens, only a button, a lever or a plate near them. */
+const IRON = new Set([blockId('iron_door'), blockId('iron_trapdoor')]);
+export const byHand = (cell: number): boolean => !IRON.has(cell & ID_MASK);
 const FIRST_CROP = blockId(CROPS[0]), FARMLAND = blockId('farmland'), WET_FARMLAND = blockId('wet_farmland');
 const COPPER_LOCK = blockId('copper_vault_chest'), GOLD_LOCK = blockId('gold_vault_chest');
 /** The key that opens this chest, or null: it has no lock. */
@@ -265,6 +280,7 @@ export const PROPS: Record<Kind, [string, readonly string[]][]> = {
   web: [], spikes: [], bowl: [], pedestal: [], jar: [],
   plate: [['pressed', ['no', 'yes']]],
   lever: [['wall', ['none', ...FACINGS]], ['on', ['no', 'yes']]],               // the side with the wall it is on
+  button: [['wall', ['none', ...FACINGS]], ['on', ['no', 'yes']]],
   slit: [FACE],                                       // facing: where it shoots
   bell: [FACE, ['hang', ['floor', 'ceiling']], ['swung', ['no', 'yes']]],      // swung changes with every ring, so everybody hears of it
   lantern: [['hang', ['floor', 'ceiling']]],
@@ -335,7 +351,7 @@ export function rotateCell(cell: number, q: number): number {
   q &= 3;
   const kind = defOf(cell).kind;
   if (kind === 'log' || kind === 'chain') { const a = prop(cell, 'axis'); return q & 1 && a > 0 ? withProp(cell, 'axis', 3 - a) : cell; }
-  if (kind === 'torch' || kind === 'lever') { const w = prop(cell, 'wall'); return w > 0 ? withProp(cell, 'wall', ((w - 1 + q) & 3) + 1) : cell; }
+  if (kind === 'torch' || kind === 'lever' || kind === 'button') { const w = prop(cell, 'wall'); return w > 0 ? withProp(cell, 'wall', ((w - 1 + q) & 3) + 1) : cell; }
   if (kind === 'moss') { const o = prop(cell, 'on'); return o > 1 ? withProp(cell, 'on', 2 + ((o - 2 + q) & 3)) : cell; }
   if (kind === 'ladder') return withProp(cell, 'wall', (prop(cell, 'wall') + q) & 3);
   if (kind === 'stairs' || kind === 'gate' || kind === 'door' || kind === 'bed' || kind === 'sarcophagus' || kind === 'chest' || kind === 'furnace' || kind === 'slit' || kind === 'bell' || kind === 'sign' || kind === 'trapdoor' || kind === 'chair') return withProp(cell, 'facing', (prop(cell, 'facing') + q) & 3);

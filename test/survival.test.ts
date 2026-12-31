@@ -61,10 +61,10 @@ test('you start with nothing; blocks come out of your bag and go back into it', 
   await B.next('edit', m => m.e[1] === Y); await A.act('dig', X - 3, Y, Z); assert.equal(world().get(X - 3, Y, Z), AIR);
   assert.equal(A.count('dirt'), 1, 'it lies on the ground first'); assert.equal(life().ground.size, 1); await A.fetch(X - 3, Z); assert.equal(A.count('dirt'), 2); assert.equal(life().ground.size, 0);
 });
-test('a bell rings for everybody, a sign turns to its next picture, and what holds a lantern gives the lantern back', async () => {
+test('a bell rings for everybody, a sign says what somebody wrote or shows a picture, and what holds a lantern gives the lantern back', async () => {
   await A.give('bell'); await A.act('put', X + 4, Y - 1, Z + 4, 'bell'); const at = [X + 4, Y, Z + 4] as const, was = world().get(...at); assert.equal(defOf(was).kind, 'bell'); B.got = [];
   await A.act('use', ...at); const m = await B.next('edit', q => q.e[1] === Y); assert.equal(defOf(m.e[3]).kind, 'bell'); assert.notEqual(m.e[3], was); assert.equal(world().get(...at), m.e[3]);
-  await A.give('sign'); await A.act('put', X + 5, Y - 1, Z + 4, 'sign'); await A.act('use', X + 5, Y, Z + 4); assert.equal(prop(world().get(X + 5, Y, Z + 4), 'shows'), 1);
+  await A.give('sign'); await A.act('put', X + 5, Y - 1, Z + 4, 'sign'); B.got = []; A.say({ t: 'sign', x: X + 5, y: Y, z: Z + 4, shows: 0, l: ['Hello', 'you'] }); assert.deepEqual((await B.next('signs')).l, [[X + 5, Y, Z + 4, ['Hello', 'you']]]); A.say({ t: 'sign', x: X + 5, y: Y, z: Z + 4, shows: 1, l: [] }); await B.next('edit', q => q.e[0] === X + 5); assert.equal(prop(world().get(X + 5, Y, Z + 4), 'shows'), 1);
   assert.equal(s.world.change([X - 5, Y, Z + 4, AIR, textToCell('oak_leaves'), X - 5, Y + 1, Z + 4, AIR, textToCell('lantern'), ...[at, [X + 5, Y, Z + 4]].flatMap(([x, y, z]) => [x, y, z, world().get(x, y, z), AIR])], 0), null);
   await A.act('dig', X - 5, Y, Z + 4); if (world().get(X - 5, Y, Z + 4) !== AIR) { await new Promise(r => setTimeout(r, 700)); await A.act('dig', X - 5, Y, Z + 4); }
   assert.equal(world().get(X - 5, Y + 1, Z + 4), AIR); assert.ok([...life().ground.values()].some(q => q.s[0] === 'lantern')); life().ground.clear();

@@ -1,5 +1,5 @@
 // What breaking, placing and using do to the blocks. Every function returns the edits; the caller applies them.
-import { AIR, blockId, defOf, DX, DZ, idOf, isCrop, isFarmland, makeCell, OPAQUE, POTTED, prop, SIGNS, withProp, WOOD_IDS } from './blocks.ts';
+import { AIR, BARE_LOG, blockId, byHand, defOf, DX, DZ, idOf, isCrop, isFarmland, makeCell, OPAQUE, POTTED, prop, SIGNS, withProp, WOOD_IDS } from './blocks.ts';
 import type { Hit } from './raycast.ts';
 import { solidBoxesOf } from './shapes.ts';
 import type { Edit } from './world.ts';
@@ -53,20 +53,20 @@ export function breakEdits(w: Cells, h: Hit): Edit[] {
   if (OPAQUE[h.cell]) {                                                     // whatever stood or hung on it comes down too
     const above = w.get(h.x, h.y + 1, h.z), k = defOf(above).kind, below = w.get(h.x, h.y - 1, h.z);
     if (idOf(above) === REEDS) reedsOn(w, h.x, h.y, h.z, out);
-    else if (k === 'plant' || k === 'lily' || k === 'rail' || k === 'plate' || k === 'spikes' || ((k === 'torch' || k === 'lever') && prop(above, 'wall') === 0) || (k === 'moss' && prop(above, 'on') === 0)) out.push(edit(w, h.x, h.y + 1, h.z, AIR));
+    else if (k === 'plant' || k === 'lily' || k === 'rail' || k === 'plate' || k === 'spikes' || ((k === 'torch' || k === 'lever' || k === 'button') && prop(above, 'wall') === 0) || (k === 'moss' && prop(above, 'on') === 0)) out.push(edit(w, h.x, h.y + 1, h.z, AIR));
     if (defOf(below).kind === 'moss' && prop(below, 'on') === 1) out.push(edit(w, h.x, h.y - 1, h.z, AIR));
     for (let q = 0; q < 4; q++) {                                           // q: the side of the neighbour where the broken block was
       const x = h.x - DX[q], z = h.z - DZ[q], c = w.get(x, h.y, z), kind = defOf(c).kind;
-      if (((kind === 'torch' || kind === 'lever') && prop(c, 'wall') === q + 1) || (kind === 'ladder' && prop(c, 'wall') === q) || (kind === 'moss' && prop(c, 'on') === q + 2)) out.push(edit(w, x, h.y, z, AIR));
+      if (((kind === 'torch' || kind === 'lever' || kind === 'button') && prop(c, 'wall') === q + 1) || (kind === 'ladder' && prop(c, 'wall') === q) || (kind === 'moss' && prop(c, 'on') === q + 2)) out.push(edit(w, x, h.y, z, AIR));
     }
   } else if (idOf(h.cell) === REEDS) reedsOn(w, h.x, h.y, h.z, out);
   else if (idOf(h.cell) === CACTUS) for (let y = h.y + 1; idOf(w.get(h.x, y, h.z)) === CACTUS; y++) out.push(edit(w, h.x, y, h.z, AIR));
   return out;
 }
 
-/** How far from it a lever or a pressure plate moves doors, gates and trapdoors. */
+/** How far from it a lever, a button or a pressure plate moves doors, gates and trapdoors. */
 export const DOOR_FAR = 2;
-/** Everything near this place that a lever or a plate opens or closes. */
+/** Everything near this place that a lever, a button or a plate opens or closes. */
 export function swings(w: Cells, x: number, y: number, z: number, on: boolean): Edit[] {
   const out: Edit[] = [], open = on ? 1 : 0;
   for (let a = x - DOOR_FAR; a <= x + DOOR_FAR; a++) for (let b = y - DOOR_FAR; b <= y + DOOR_FAR; b++) for (let c = z - DOOR_FAR; c <= z + DOOR_FAR; c++) {
@@ -76,14 +76,14 @@ export function swings(w: Cells, x: number, y: number, z: number, on: boolean): 
   return out;
 }
 
-/** Right-click on something that reacts (doors, gates, trapdoors, levers, bells, signs, a flower in a pot). Empty if it doesn't. */
+/** Right-click on something that reacts (doors, gates, trapdoors, levers, buttons, bells, signs, a flower in a pot). Empty if it doesn't. */
 export function useEdits(w: Cells, h: Hit): Edit[] {
   const kind = defOf(h.cell).kind;
   if (kind === 'bell') return [edit(w, h.x, h.y, h.z, withProp(h.cell, 'swung', prop(h.cell, 'swung') ^ 1))];
   if (kind === 'sign') return [edit(w, h.x, h.y, h.z, withProp(h.cell, 'shows', (prop(h.cell, 'shows') + 1) % SIGNS.length))];
   if (kind === 'pot') return prop(h.cell, 'holds') ? [edit(w, h.x, h.y, h.z, withProp(h.cell, 'holds', 0))] : [];           // whoever does it has the flower
-  if (kind === 'lever') { const on = prop(h.cell, 'on') ^ 1; return [edit(w, h.x, h.y, h.z, withProp(h.cell, 'on', on)), ...swings(w, h.x, h.y, h.z, on === 1)]; }
-  if (kind !== 'door' && kind !== 'gate' && kind !== 'trapdoor') return [];
+  if (kind === 'lever' || kind === 'button') { const on = prop(h.cell, 'on') ^ 1; return [edit(w, h.x, h.y, h.z, withProp(h.cell, 'on', on)), ...swings(w, h.x, h.y, h.z, on === 1)]; }
+    if ((kind !== 'door' && kind !== 'gate' && kind !== 'trapdoor') || !byHand(h.cell)) return [];
   const open = prop(h.cell, 'open') ? 0 : 1, out = [edit(w, h.x, h.y, h.z, withProp(h.cell, 'open', open))];
   if (kind === 'door') {
     const y2 = doorOther(w, h.x, h.y, h.z);
@@ -133,6 +133,8 @@ function reedEdits(w: Cells, h: Hit): Edit[] {
 
 /** A hoe makes farmland of earth with nothing on it. */
 export function hoeEdits(w: Cells, h: Hit): Edit[] { return h.ny !== -1 && HOED.has(idOf(h.cell)) && w.inside(h.x, h.y + 1, h.z) && w.get(h.x, h.y + 1, h.z) === AIR ? [edit(w, h.x, h.y, h.z, FARMLAND)] : []; }
+/** An axe takes the bark off a log. */
+export function peelEdits(w: Cells, h: Hit): Edit[] { const to = BARE_LOG.get(idOf(h.cell)); return to === undefined ? [] : [edit(w, h.x, h.y, h.z, withProp(makeCell(to), 'axis', prop(h.cell, 'axis')))]; }
 /** Seeds go on farmland, whichever side of it you aim at. */
 function sowEdits(w: Cells, h: Hit, id: number): Edit[] { return isFarmland(h.cell) && w.inside(h.x, h.y + 1, h.z) && w.get(h.x, h.y + 1, h.z) === AIR ? [edit(w, h.x, h.y + 1, h.z, id)] : []; }
 
@@ -177,7 +179,7 @@ export function placeEdits(w: Cells, h: Hit, id: number, yaw: number, body: Body
       cell = withProp(withProp(cell, 'hang', hang), 'facing', face); break;
     }
     case 'furnace': case 'chest': case 'slit': cell = withProp(cell, 'facing', (face + 2) & 3); break;
-    case 'torch': case 'lever': if (h.ny === -1 && (!inPlant || onMoss)) return []; cell = withProp(cell, 'wall', ground ? 0 : wall + 1); break;
+    case 'torch': case 'lever': case 'button': if (h.ny === -1 && (!inPlant || onMoss)) return []; cell = withProp(cell, 'wall', ground ? 0 : wall + 1); break;
     case 'ladder': if (h.ny || !OPAQUE[behind]) return []; cell = withProp(cell, 'wall', wall); break;
     case 'moss': if (!OPAQUE[behind] || (id === WORMS && h.ny !== -1)) return []; cell = withProp(cell, 'on', h.ny === 1 ? 0 : h.ny === -1 ? 1 : 2 + wall); if (cell === there) return []; break;
     case 'bed': case 'sarcophagus': {                                                          // its foot is where you click, the head behind it

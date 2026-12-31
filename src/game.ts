@@ -100,7 +100,7 @@ export class Game {
       name, me: net?.world.name ?? '', survival: !!net?.world.life, settings: this.settings, phone: () => this.phone,
       change: () => { this.apply(); keepSettings(this.settings); },
       clothes: net && !trial ? { name: net.world.name, now: () => net.clothes.get(net.world.name) ?? usual(net.world.name), choose: c => { net.clothes.set(net.world.name, c); net.say({ t: 'dress', c }); } } : null,
-      rules: net?.world.life ? { mine: net.world.admin, now: () => this.life!.rules, choose: (what, to) => net.say({ t: 'rule', what, to }) } : null,
+      rules: net?.world.life ? { visits: on => { const l = this.life!; if (on !== undefined) { l.visits = on; net.say({ t: 'visits', on }); } return l.visits; }, mine: net.world.admin, now: () => this.life!.rules, choose: (what, to) => net.say({ t: 'rule', what, to }) } : null,
       tryOut: net && !trial ? null : name => { window.open(`?try=${name}`, `lorcraft-try-${name}`); },
       trial: trial && { ...trial, say: text => net!.say({ t: 'say', text }), mode: free => { this.remember(); location.search = `?try=${trial.name}${free ? '&free=1' : ''}`; },
         out: () => { window.close(); setTimeout(() => { location.search = ''; }, 300); } },      // a window that wasn't opened by the button can't be closed

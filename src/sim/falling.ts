@@ -1,6 +1,6 @@
 // Sand and gravel that fall, and leaves that go when their tree is cut. Only survival, only on the server, and only next to
 // something that changed: loose sand the world was made with stays until somebody touches it.
-import { AIR, blockId, defOf, idOf, prop, WOOD_IDS } from '../world/blocks.ts';
+import { AIR, BARE_LOG, blockId, defOf, idOf, prop, WOOD_IDS } from '../world/blocks.ts';
 import { breakEdits, type Cells } from '../world/placement.ts';
 import { solidBoxesOf } from '../world/shapes.ts';
 import type { Edit } from '../world/world.ts';
@@ -11,6 +11,7 @@ export const isLoose = (c: number): boolean => LOOSE.has(idOf(c));
 /** Loose blocks begin to fall through these, and can lie down in them: plants break, water makes room. Anything else holds up what lies on it. */
 const opens = (c: number): boolean => { const k = defOf(c).kind; return c === AIR || k === 'liquid' || (k === 'plant' && idOf(c) !== REEDS) || k === 'moss' || k === 'lily'; };
 const LEAF_OF = new Map(WOOD_IDS.map(w => [blockId(`${w}_log`), blockId(`${w}_leaves`)])), LOG_OF = new Map([...LEAF_OF].map(([a, b]) => [b, a]));
+for (const [log, bare] of BARE_LOG) LEAF_OF.set(bare, LEAF_OF.get(log)!);          // without its bark it still holds them
 /** How many steps through leaves (also across corners) a log holds them. */
 export const HOLDS = 4;
 const wild = (c: number, leaf: number): boolean => idOf(c) === leaf && !prop(c, 'placed');
@@ -48,12 +49,12 @@ export class Falling {
   /** This block was `from` until now. */
   wake(x: number, y: number, z: number, from: number, now: number): void {
     for (const u of [y, y + 1]) if (this.w.inside(x, u, z) && isLoose(this.w.get(x, u, z))) this.loose.set(`${x},${u},${z}`, [x, u, z]);
-    const leaf = LEAF_OF.get(idOf(from)); if (leaf !== undefined && idOf(this.w.get(x, y, z)) !== idOf(from)) this.cut(x, y, z, leaf, now);
+    const leaf = LEAF_OF.get(idOf(from)); if (leaf !== undefined && LEAF_OF.get(idOf(this.w.get(x, y, z))) !== leaf) this.cut(x, y, z, leaf, now);
   }
   /** A log is gone: which leaves around it does no other log hold? */
   private cut(x: number, y: number, z: number, leaf: number, now: number): void {
-    const w = this.w, R = HOLDS * 2, S = R * 2 + 1, far = new Int8Array(S * S * S).fill(-1), is = new Uint16Array(S * S * S), log = LOG_OF.get(leaf)!; let edge: number[] = [];
-    for (let b = 0, i = 0; b < S; b++) for (let d = 0; d < S; d++) for (let a = 0; a < S; a++, i++) { if (!w.inside(x + a - R, y + b - R, z + d - R)) continue; const c = is[i] = w.get(x + a - R, y + b - R, z + d - R); if (idOf(c) === log) { far[i] = 0; edge.push(i); } }
+    const w = this.w, R = HOLDS * 2, S = R * 2 + 1, far = new Int8Array(S * S * S).fill(-1), is = new Uint16Array(S * S * S), log = LOG_OF.get(leaf)!, bare = BARE_LOG.get(log); let edge: number[] = [];
+    for (let b = 0, i = 0; b < S; b++) for (let d = 0; d < S; d++) for (let a = 0; a < S; a++, i++) { if (!w.inside(x + a - R, y + b - R, z + d - R)) continue; const c = is[i] = w.get(x + a - R, y + b - R, z + d - R); if (idOf(c) === log || idOf(c) === bare) { far[i] = 0; edge.push(i); } }
     for (let n = 1; n <= HOLDS; n++) {
       const next: number[] = [];
       for (const i of edge) {

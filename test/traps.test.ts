@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { Body } from '../server/survival.ts';
-import { HOLDS, STAYS_DOWN, WHOLE } from '../server/traps.ts';
+import { HOLDS, STAYS_DOWN, STAYS_IN, WHOLE } from '../server/traps.ts';
 import { CRATE } from '../src/sim/bag.ts';
 import { has } from '../src/sim/trade.ts';
 import type { Slot } from '../src/sim/items.ts';
@@ -34,6 +34,13 @@ test('a lever opens and closes, and falls off when its wall goes', () => {
   use(a, a.ann, 2, 0, 1); assert.ok(open(a, 3, 1) && prop(at(a, 2, 0, 1), 'on') === 1); use(a, a.ann, 2, 0, 1); assert.ok(!open(a, 3, 1));
   const e = breakEdits(a.world, { x: a.X + 2, y: a.Y, z: a.Z, cell: at(a, 2, 0, 0), nx: 0, ny: 0, nz: 1, fx: 0, fy: 0, fz: 0, dist: 1 }); assert.equal(e.length, 2); assert.equal(defOf(e[1].from).name, 'lever');
   assert.equal(rotateCell(textToCell('arrow_slit[facing=north]'), 1), textToCell('arrow_slit[facing=east]')); assert.equal(rotateCell(textToCell('lever[wall=north,on=yes]'), 1), textToCell('lever[wall=east,on=yes]'));
+});
+test('a button opens an iron door, which no hand opens, and lets go by itself; a lever beside it keeps the door open', () => {
+  const a = arena(); stand(a, 2, -20, -20); put(a, [2, 0, 0, 'stone'], [2, 0, 1, 'button[wall=north,on=no]'], [5, 0, 1, 'lever[wall=none,on=no]'], [2, 1, -4, 'arrow_slit[facing=south]']); door(a, 3, 1, 'iron_door'); put(a, [1, 0, 2, 'iron_trapdoor[facing=north,half=bottom,open=no]']); stand(a, 1, 2, 3); hold(a.ann, null);
+  assert.equal(useEdits(a.world, { x: a.X + 3, y: a.Y, z: a.Z + 1, cell: at(a, 3, 0, 1), nx: 0, ny: 0, nz: 1, fx: .5, fy: .5, fz: .5, dist: 1 }).length, 0, 'not by hand'); const s = a.life.stock(a.X + 2, a.Y + 1, a.Z - 4), n = s.reduce((k, q) => k + (q?.[1] ?? 0), 0);
+  use(a, a.ann, 2, 0, 1); assert.ok(open(a, 3, 1) && open(a, 1, 2) && prop(at(a, 3, 1, 1), 'open') === 1 && prop(at(a, 2, 0, 1), 'on') === 1); assert.equal(s.reduce((k, q) => k + (q?.[1] ?? 0), 0), n - 1, 'slits hear it too'); a.run(.5); use(a, a.ann, 2, 0, 1); assert.ok(open(a, 3, 1), 'a second push changes nothing');
+  a.run(STAYS_IN + .5); assert.ok(!open(a, 3, 1) && !open(a, 1, 2) && prop(at(a, 2, 0, 1), 'on') === 0); use(a, a.ann, 5, 0, 1, [0, 1, 0]); use(a, a.ann, 2, 0, 1); a.run(STAYS_IN + .5); assert.ok(open(a, 3, 1), 'the lever holds it');
+  const e = breakEdits(a.world, { x: a.X + 2, y: a.Y, z: a.Z, cell: at(a, 2, 0, 0), nx: 0, ny: 0, nz: 1, fx: 0, fy: 0, fz: 0, dist: 1 }); assert.ok(e.some(q => defOf(q.from).name === 'button')); assert.equal(rotateCell(textToCell('button[wall=north,on=no]'), 1), textToCell('button[wall=east,on=no]'));
 });
 test('a vault chest: only its own key opens it, once for each player, everybody finds their own things in it, and nobody can break it', () => {
   const a = arena(), X = a.X + 3, open = (b: Body): string | null => { a.got.length = 0; touch(a, b, 3, 0, 0); const m = a.got.find(q => q.to === b.id && q.m.t === 'open')?.m; return m?.t === 'open' ? m.name ?? '' : null; }, told = (): string => a.got.flatMap(q => q.m.t === 'tell' ? [q.m.text] : []).join(); put(a, [3, 0, 0, 'copper_vault_chest[facing=south]'], [6, 0, 0, 'gold_vault_chest[facing=south]']); stand(a, 1, 3, 2); stand(a, 2, 4, 2);

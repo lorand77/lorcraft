@@ -1,6 +1,6 @@
 # TODO
 
-Fixes and wishes, numbered for good. Finishing one deletes it in the same commit; a new one takes the next free number (45).
+Fixes and wishes, numbered for good. Finishing one deletes it in the same commit; a new one takes the next free number (48).
 The milestones are in [docs/plan.md](docs/plan.md). **world** = changes the land, so it must be done by 2 January 2027 (the real world begins on the 3rd) or never.
 
 ## Before the real world
@@ -11,8 +11,8 @@ From the owner's testing on 27 December.
 
 ## Later
 
-9. More rules in Settings for whoever runs the server: length of the day, how many must sleep, hunger on or off, a grave only its owner can open. Fighting between
-   players, dying and teleporting are there.
+9. More rules in Settings for whoever runs the server: length of the day, how many must sleep, hunger on or off. Fighting between
+   players, dying, opening graves and teleporting are there.
 10. Mine carts to ride (milestone 11; the tracks are there).
 11. Walking villagers (milestone 11, if wanted).
 12. Finer 32 × 32 pictures for tools and other things.
@@ -22,7 +22,6 @@ From the owner's testing on 27 December.
 22. Other things that were simplified: no smoke, sparks or drops of water anywhere (only broken blocks throw pieces); others see those pieces, but not the cracks before; eating shows only a progress bar;
     sounds are a few made by the code, nearly the same for every block; villagers never move from their place.
 23. Sitting on chairs and benches. Now only villagers sit.
-24. Signs with your own words. Now they show one of eight pictures. Needs storing on the server and in designs.
 25. Blocks still missing: chimney smoke, double crate, campfire, anvil, a pumpkin and a lamp made of it, paintings. 
 28. Simplified in milestone 5: traders never run out of coins; everything in a furnace takes four seconds; no smoke. A sapling becomes a whole tree at once, without steps in between, needs no
     light, and its leaves may grow into a room with an open side.
@@ -57,3 +56,7 @@ From the owner's testing on 27 December.
     there are vault ruins (milestone 9); one key works in every chest of its colour; the lid doesn't move, and others don't see that you opened one; spikes hurt people only.
 43. Simplified in the living prices (30 December): no news about prices, no list of all villages; wheat, bread, leather and the like don't get cheaper.
 44. Simplified in the telescope (30 December): no people or animals further than about 70 blocks; only in survival, not in the designer.
+45. **Flint and steel** (the owner, 31 December): a tool to make fire. Flint now and then from digging gravel, put together with a piece of steel. There is no fire yet, so first to
+    decide: what it lights (campfire, wood, a powder keg), whether fire spreads and burns houses down, and whether the admin can switch that off. It never lights a gate to hell (design.md).
+47. Simplified in what came on 31 December: own words on signs only in survival, not in designs or on `--build` servers; bows don't shoot harder and armour doesn't stop more at the smith, they only last
+    longer; the smith never fails and never runs out; with "only its owner", the grave of somebody who never comes back stays shut until the rule is changed; no visitors within 48 blocks holds only while that player is in the game.
