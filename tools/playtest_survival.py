@@ -116,6 +116,7 @@ def play(browser, start_server, invite, watch):
 
     # eating
     say("/give cooked_beef 3"); say("/give apple 5"); s = find("cooked_beef"); prun(f"game.net.say({{t:'say', text:'/hurt 9'}})"); pc.wait_for_timeout(300); check("being hurt shows", pg("game.life.me.hp") == 11, pc.inner_text("#bars"))
+    hearts = pg("[...document.querySelectorAll('.signs.hp i')].map(e => e.style.backgroundImage)"); check("and in the hearts: five full, half a one, four empty", len(set(hearts[:5])) == 1 and len(set(hearts[6:])) == 1 and len({hearts[0], hearts[5], hearts[9]}) == 3 and pc.get_attribute(".signs.hp", "title") == "Health 11 of 20", pc.get_attribute(".signs.hp", "title"))
     if s > 8:
         ops(f"['click', {s}, false]", "['click', 3, false]", f"['click', {s}, false]", "['close']"); s = 3
     prun(f"game.select({s}); game.controls.pitch = 1.2"); n0 = count(pg, "cooked_beef"); pc.mouse.down(button="right"); pc.wait_for_timeout(700); shot(pc, "18-eating"); pc.wait_for_timeout(700); pc.mouse.up(button="right"); pc.wait_for_timeout(250); check("holding right eats one", count(pg, "cooked_beef") == n0 - 1, count(pg, "cooked_beef"))

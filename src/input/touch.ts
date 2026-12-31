@@ -2,6 +2,12 @@
 // Drag = look around. Tap and hold = break and place, at the spot you touch (which is which: the button on the right).
 type Child = Node | string;
 const el = (cls: string, ...kids: Child[]): HTMLElement => { const e = document.createElement('button'); e.type = 'button'; e.className = cls; e.append(...kids); return e; };
+/** A button that also answers to a second finger, while the first one walks: browsers make a click only of a finger that is alone on the glass. */
+export function tapped(e: HTMLElement, f: () => void): HTMLElement {
+  e.onpointerdown = q => q.preventDefault(); e.onclick = f;                    // the mouse
+  e.onpointerup = q => { const r = e.getBoundingClientRect(); if (q.pointerType === 'touch' && q.clientX >= r.left && q.clientX <= r.right && q.clientY >= r.top && q.clientY <= r.bottom) f(); };
+  e.addEventListener('touchend', q => q.preventDefault(), { passive: false }); return e;      // no click after it: it would hit what opened under the finger
+}
 export interface TouchActions {
   look(dx: number, dy: number): void;
   /** Quick tap, or finger held still. nx, ny: the spot, -1..1 from the middle of the picture, up is positive. */
@@ -29,11 +35,12 @@ export class Touch {
     this.root.id = 'touch';
     const stick = document.createElement('div'); stick.id = 'stick'; stick.append(this.knob);
     const hold = (e: HTMLElement, set: (on: boolean) => void): HTMLElement => {
+      this.holds.push(() => { set(false); e.classList.remove('on'); });
       e.onpointerdown = q => { q.preventDefault(); e.setPointerCapture(q.pointerId); set(true); e.classList.add('on'); };
       e.onpointerup = e.onpointercancel = () => { set(false); e.classList.remove('on'); };
       return e;
     };
-    const click = (e: HTMLElement, what: Parameters<TouchActions['press']>[0]): HTMLElement => { e.onpointerdown = q => q.preventDefault(); e.onclick = () => a.press(what); return e; };
+    const click = (e: HTMLElement, what: Parameters<TouchActions['press']>[0]): HTMLElement => tapped(e, () => a.press(what));
     let lastUp = -1000;
     const jump = hold(el('round big', '▲'), on => { this.up = on; if (on) { const t = performance.now(); if (t - lastUp < 300) a.press('fly'); lastUp = t; } });
     jump.title = 'Jump, swim or fly up'; const low = hold(el('round', '▼'), on => { this.down = on; }); low.title = 'Sneak or fly down';
@@ -56,40 +63,44 @@ export class Touch {
       this.knob.style.transform = `translate(${x * R * .55}px, ${y * R * .55}px)`;
       const dead = n < .16 ? 0 : 1; this.x = x * dead; this.y = -y * dead;
     };
-    let thumb = -1;
+    let thumb = -1; const freeStick = (): void => { thumb = -1; this.x = this.y = 0; this.knob.style.transform = ''; };
     stick.onpointerdown = e => { e.preventDefault(); if (thumb >= 0) return; thumb = e.pointerId; stick.setPointerCapture(thumb); move(e); };
     stick.onpointermove = e => { if (e.pointerId === thumb) move(e); };
-    stick.onpointerup = stick.onpointercancel = e => { if (e.pointerId === thumb) { thumb = -1; this.x = this.y = 0; this.knob.style.transform = ''; } };
+    stick.onpointerup = stick.onpointercancel = e => { if (e.pointerId === thumb) freeStick(); };
 
     // The picture itself: every finger on its own, so you can walk, look and build together.
-    const lift = (): void => { this.finger = null; this.dig = null; };
     const fingers = new Map<number, { x: number; y: number; far: boolean; timer: number; acted: boolean }>();
+    let digger = -1;                                                        // the finger that digs: another one may look around or tap meanwhile
+    this.holds.push(freeStick, () => { for (const f of fingers.values()) clearTimeout(f.timer); fingers.clear(); digger = -1; this.finger = this.dig = null; });
     const spot = (x: number, y: number): [number, number] => { const r = canvas.getBoundingClientRect(); return [(x - r.left) / r.width * 2 - 1, 1 - (y - r.top) / r.height * 2]; };
     canvas.addEventListener('pointerdown', e => {
       if (e.pointerType !== 'touch' || !this.active) return;
       e.preventDefault(); canvas.setPointerCapture(e.pointerId);
       const f = { x: e.clientX, y: e.clientY, far: false, timer: 0, acted: false }; fingers.set(e.pointerId, f); this.finger = spot(f.x, f.y);
-      const fire = (): void => { if (!this.active) return; if (this.mining) { f.acted = true; this.dig = spot(f.x, f.y); a.tap(...this.dig, true, false); return; } a.tap(...spot(f.x, f.y), true, f.acted); f.acted = true; f.timer = window.setTimeout(fire, REPEAT); };
+      const fire = (): void => { if (!this.active) return; if (this.mining) { f.acted = true; if (digger >= 0) return; digger = e.pointerId; this.finger = this.dig = spot(f.x, f.y); a.tap(...this.dig, true, false); return; } a.tap(...spot(f.x, f.y), true, f.acted); f.acted = true; if (fingers.get(e.pointerId) === f) f.timer = window.setTimeout(fire, REPEAT); };
       f.timer = window.setTimeout(fire, HOLD);
     });
     canvas.addEventListener('pointermove', e => {
       const f = fingers.get(e.pointerId); if (!f) return;
       const dx = e.clientX - f.x, dy = e.clientY - f.y;
       if (!f.far && !f.acted && Math.hypot(dx, dy) < STILL) return;
-      if (this.mining && f.acted) { f.x = e.clientX; f.y = e.clientY; this.finger = this.dig = spot(f.x, f.y); if (this.active) a.look(dx, dy); return; }
+      if (this.mining && f.acted) { f.x = e.clientX; f.y = e.clientY; if (digger === e.pointerId) this.finger = this.dig = spot(f.x, f.y); if (this.active) a.look(dx, dy); return; }
       if (!f.far) { f.far = true; clearTimeout(f.timer); this.finger = null; f.x = e.clientX; f.y = e.clientY; return; }        // no jump when a drag begins
       f.x = e.clientX; f.y = e.clientY; if (this.active) a.look(dx, dy);
     });
     const end = (e: PointerEvent, tap: boolean): void => {
       const f = fingers.get(e.pointerId); if (!f) return;
-      fingers.delete(e.pointerId); clearTimeout(f.timer); lift();
+      fingers.delete(e.pointerId); clearTimeout(f.timer); if (digger === e.pointerId) { digger = -1; this.dig = null; } this.finger = this.dig;
       if (tap && !f.far && !f.acted && this.active) a.tap(...spot(f.x, f.y), false, false);
     };
     canvas.addEventListener('pointerup', e => end(e, true)); canvas.addEventListener('pointercancel', e => end(e, false));
     for (const t of ['touchstart', 'touchmove', 'gesturestart', 'dblclick']) document.addEventListener(t, e => { if (this.active && !(e.target as Element).closest?.('.screen, button')) e.preventDefault(); }, { passive: false });
   }
   active = false;
-  show(on: boolean): void { this.active = on; if (!on) { this.x = this.y = 0; this.up = this.down = false; this.letGo(); this.finger = this.dig = null; } }
+  /** Everything that a finger can hold down. */ private readonly holds: (() => void)[] = [];
+  /** Lets go of everything: when the buttons go away, or somebody turns to another app, some browsers never say that the fingers were lifted. */
+  free(): void { for (const f of this.holds) f(); }
+  show(on: boolean): void { this.active = on; if (!on) this.free(); }
   private letGo(): void { this.guard = false; this.shield.classList.remove('on'); }
   /** Shows the button for the shield, or takes it away. */
   shielded(on: boolean): void { if (this.shield.hidden === !on) return; this.shield.hidden = !on; if (!on) this.letGo(); }

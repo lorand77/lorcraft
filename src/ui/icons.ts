@@ -29,7 +29,7 @@ export function drawIcon(cv: HTMLCanvasElement, id: number, size = 48): void {
   if (d.kind === 'torch') { g.drawImage(picture(d.side, 1), 7, 6, 2, 10, n * .43, n * .16, n * .14, n * .7); return; }
   if (d.kind === 'ladder' || d.kind === 'pane' || d.kind === 'plant' || d.kind === 'rail' || d.kind === 'moss' || d.kind === 'sign' || d.kind === 'lily' || d.kind === 'web') { g.drawImage(picture(d.kind === 'moss' || d.name === 'reeds' ? d.top : d.side, 1), n * .12, n * .12, n * .76, n * .76); return; }
   const cell = d.kind === 'stairs' ? withProp(makeCell(id), 'facing', 0) : d.kind === 'chair' || d.kind === 'chest' ? withProp(makeCell(id), 'facing', 2) : makeCell(id);
-  const boxes = [...drawnBoxes(cell, dx => dx && (d.kind === 'fence' || d.kind === 'wall') ? id : 0).map((b, i) => [...b, d.parts?.[i] ?? ''] as const)].sort((a, b) => a[0] + a[1] + a[2] - b[0] - b[1] - b[2]);
+  const boxes = [...drawnBoxes(cell, dx => dx && (d.kind === 'fence' || d.kind === 'wall') ? id : 0).map((b, i) => [...b, d.parts?.[i] ?? ''] as const)].sort((a, b) => d.kind === 'column' ? a[1] - b[1] || a[2] - b[2] : a[0] + a[1] + a[2] - b[0] - b[1] - b[2]);
   const mid = d.kind === 'pot' ? 3 : d.kind === 'button' ? 1 : 8, s = n / (d.kind === 'pot' ? 20 : d.kind === 'button' ? 13 : d.kind === 'chain' ? 24 : 36), C = .87 * s, H = .5 * s, X = (x: number, z: number): number => n / 2 + (x - z) * C, Y = (x: number, y: number, z: number): number => n * .5 + (x + z - 16) * H - (y - mid) * s;
   for (const [x0, y0, z0, x1, y1, z1, part] of boxes) {
     const top = part || d.top, side = part || d.side, right = part || (d.kind === 'chest' ? d.bottom : d.kind === 'slit' ? 'arrow_slit' : d.side);

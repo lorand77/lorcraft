@@ -2,14 +2,14 @@
 import { AIR, BARE_LOG, blockId, byHand, defOf, DX, DZ, idOf, isCrop, isFarmland, makeCell, OPAQUE, POTTED, prop, SIGNS, withProp, WOOD_IDS } from './blocks.ts';
 import { FLAME, fuelOf } from './burns.ts';
 import type { Hit } from './raycast.ts';
-import { solidBoxesOf } from './shapes.ts';
+import { halfOf, solidBoxesOf } from './shapes.ts';
 import type { Edit } from './world.ts';
 
 /** The blocks, in the browser or on the server. */
 export interface Cells { get(x: number, y: number, z: number): number; inside(x: number, y: number, z: number): boolean }
 export interface Body { x: number; y: number; z: number; half: number; tall: number }      // feet in the middle of the bottom
 
-const CACTUS = blockId('cactus'), WORMS = blockId('glow_worms');
+const CHEST = blockId('chest'), CACTUS = blockId('cactus'), WORMS = blockId('glow_worms');
 const REEDS = blockId('reeds'), REED_SOIL = new Set(['grass', 'dirt', 'sand', 'gravel', 'clay'].map(blockId));
 const FARMLAND = blockId('farmland'), HOED = new Set(['grass', 'dirt', 'path'].map(blockId));
 /** Plants that nothing can be built into: they have to be dug out first. */
@@ -34,11 +34,23 @@ function bedOther(w: Cells, x: number, y: number, z: number): [number, number] |
   return idOf(o) === idOf(c) && prop(o, 'facing') === f && prop(o, 'part') !== prop(c, 'part') ? [a, b] : null;
 }
 
+/** The other half of a double chest, or null: it is a single one. */
+export function chestOther(w: Cells, x: number, y: number, z: number): [number, number, number] | null { const q = halfOf(w.get(x, y, z), (a, b, c) => w.get(x + a, y + b, z + c)); return q === null ? null : [x + DX[q], y, z + DZ[q]]; }
+/** A chest beside another that looks the same way becomes a double one with it. Whoever sneaks joins it only to the very chest they click on the side of, whichever way they look; otherwise it stays single. */
+function chestEdits(w: Cells, h: Hit, x: number, y: number, z: number, face: number, sneaking: boolean): Edit[] {
+  const single = (q: number): number | null => { const a = x + DX[q], b = z + DZ[q], c = w.get(a, y, b); return idOf(c) === CHEST && !chestOther(w, a, y, b) ? c : null; };
+  const pair = (f: number, q: number): Edit[] => { const j = q === (f + 1 & 3) ? 1 : 2, one = withProp(makeCell(CHEST), 'facing', f); return [edit(w, x, y, z, withProp(one, 'joins', j)), edit(w, x + DX[q], y, z + DZ[q], withProp(one, 'joins', 3 - j))]; };
+  if (!sneaking) for (const q of [face + 1 & 3, face + 3 & 3]) { const c = single(q); if (c !== null && prop(c, 'facing') === face) return pair(face, q); }
+  if (sneaking && !h.ny && x === h.x + h.nx && z === h.z + h.nz) { const q = [0, 1, 2, 3].find(k => x + DX[k] === h.x && z + DZ[k] === h.z)!, c = single(q); if (c !== null && (prop(c, 'facing') ^ q) & 1) return pair(prop(c, 'facing'), q); }
+  return [edit(w, x, y, z, withProp(makeCell(CHEST), 'facing', face))];
+}
+
 export function breakEdits(w: Cells, h: Hit): Edit[] {
   if (!defOf(h.cell).breakable) return [];
   const out = [edit(w, h.x, h.y, h.z, AIR)];
   if (defOf(h.cell).kind === 'door') { const y2 = doorOther(w, h.x, h.y, h.z); if (y2 !== null) out.push(edit(w, h.x, y2, h.z, AIR)); }
   if (defOf(h.cell).kind === 'bed' || defOf(h.cell).kind === 'sarcophagus') { const o = bedOther(w, h.x, h.y, h.z); if (o) out.push(edit(w, o[0], h.y, o[1], AIR)); }
+  const half = chestOther(w, h.x, h.y, h.z); if (half) out.push(edit(w, ...half, withProp(w.get(...half), 'joins', 0)));      // the other half stays, as a small chest
   if (!free(w, h.x, h.y, h.z)) {                                            // lanterns, bells and signs hold on to anything, also fences and stairs
     const hangs = (y: number, on: number): boolean => { const c = w.get(h.x, y, h.z), k = defOf(c).kind; return k === 'lantern' || k === 'bell' ? prop(c, 'hang') === on : k === 'sign' && !on && prop(c, 'stand') === 1; };
     if (hangs(h.y + 1, 0)) out.push(edit(w, h.x, h.y + 1, h.z, AIR));
@@ -155,7 +167,7 @@ export const douseEdits = (w: Cells, h: Hit): Edit[] => defOf(h.cell).kind === '
 /** Seeds go on farmland, whichever side of it you aim at. */
 function sowEdits(w: Cells, h: Hit, id: number): Edit[] { return isFarmland(h.cell) && w.inside(h.x, h.y + 1, h.z) && w.get(h.x, h.y + 1, h.z) === AIR ? [edit(w, h.x, h.y + 1, h.z, id)] : []; }
 
-export function placeEdits(w: Cells, h: Hit, id: number, yaw: number, body: Body): Edit[] {
+export function placeEdits(w: Cells, h: Hit, id: number, yaw: number, body: Body, sneaking = false): Edit[] {
   const kind = defOf(id).kind, face = facingOf(yaw);
   if (defOf(h.cell).kind === 'pot' && !prop(h.cell, 'holds')) { const i = (POTTED as readonly string[]).indexOf(defOf(id).name); if (i > 0) return [edit(w, h.x, h.y, h.z, withProp(h.cell, 'holds', i))]; }
   if (!defOf(id).breakable) return [];                                       // deep rock: nobody could take it away again
@@ -180,11 +192,12 @@ export function placeEdits(w: Cells, h: Hit, id: number, yaw: number, body: Body
   if (kind === 'carpet' && free(w, x, y - 1, z)) return [];                      // it lies on something
   if (SAPLINGS.has(id) && !SOIL.has(idOf(w.get(x, y - 1, z)))) return [];        // a tree needs earth
   if (kind === 'rail') return railEdits(w, x, y, z, id, face);
+  if (id === CHEST) return hitsBody(w, x, y, z, id, body) ? [] : chestEdits(w, h, x, y, z, (face + 2) & 3, sneaking);
   let cell = defOf(id).name.endsWith('_leaves') ? withProp(makeCell(id), 'placed', 1) : makeCell(id);
   const ground = (inPlant && !onMoss) || h.ny !== 0;
   const wall = h.nz === 1 ? 0 : h.nx === -1 ? 1 : h.nz === -1 ? 2 : 3;       // the side of the new cell where the clicked block is
   switch (kind) {
-    case 'log': case 'chain': cell = withProp(cell, 'axis', ground ? 0 : h.nx ? 1 : 2); break;
+    case 'log': case 'chain': case 'column': cell = withProp(cell, 'axis', ground ? 0 : h.nx ? 1 : 2); break;
     case 'slab': cell = withProp(cell, 'part', upper); break;
     case 'stairs': cell = withProp(withProp(cell, 'facing', face), 'half', upper); break;
     case 'gate': cell = withProp(cell, 'facing', face); break;

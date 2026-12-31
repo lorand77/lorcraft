@@ -3,7 +3,7 @@
 import { crafted, groupOf, is, layout, RECIPES } from './craft.ts';
 import { cleanStack, FIRE, FUEL, itemOf, lasts, MELT, MIX, OVEN_SIZE, ovenTakes, READY, wornStack, type Slot, type Stack } from './items.ts';
 
-/** Places: 0-8 hotbar, 9-35 bag, 36-44 crafting grid, 45 in the hand (on the mouse), 46-49 what you wear (head, body, legs, feet), 50 the second hand (anything), 51-77 the open crate, or 51-54 the open furnace. */
+/** Places: 0-8 hotbar, 9-35 bag, 36-44 crafting grid, 45 in the hand (on the mouse), 46-49 what you wear (head, body, legs, feet), 50 the second hand (anything), 51-77 the open crate (51-104 a double chest), or 51-54 the open furnace. */
 export const PLACES = 36, GRID = 36, HAND = 45, WORN = 46, WEAR = 4, OFF = 50, SIZE = 51, CRATE = 51, CRATE_SIZE = 27;
 export type Op =
   | ['click', place: number, right: boolean]                               // pick up, put down, swap; right: half, or just one
@@ -13,7 +13,7 @@ export type Op =
   | ['spread', places: number[]]                                           // what is in the hand, evenly over these places
   | ['gather', place: number]                                              // everything of the kind in the hand, into the hand
   | ['bring', from: number, to: number]                                    // a place of the bag changes with one of the hotbar
-  | ['make', all: boolean]
+  | ['make', how: boolean | 'bag']                                          // false: one time, into the hand if it fits there; 'bag': one time, into the bag; true: as often as it goes, into the bag
   | ['lay', recipe: number]                                                // puts the things for a recipe into the grid; once more: for one more
   | ['throw', place: number, all: boolean]
   | ['close'];                                                             // everything in the grid and the hand goes back
@@ -26,17 +26,21 @@ const maxOf = (s: Stack): number => itemOf(s[0])!.max;
 export class Bag {
   s: Slot[] = Array.from({ length: SIZE }, () => null);
   crate: Slot[] | null = null;
+  /** On the server: the right half of a double chest. The browser gets both halves as one `crate`. */
+  second: Slot[] | null = null;
+  /** How many places the open crate has. */
+  get room(): number { return (this.crate?.length ?? 0) + (this.second?.length ?? 0); }
   /** Is it a furnace that is open? */
   get oven(): boolean { return this.crate?.length === OVEN_SIZE; }
   /** At a workbench: all 9 places of the grid. */
   wide = false;
 
   static from(v: unknown): Bag { const b = new Bag(); if (Array.isArray(v)) for (let i = 0; i < SIZE; i++) b.s[i] = cleanStack(v[i]); return b; }
-  get(i: number): Slot { return i >= CRATE ? this.crate?.[i - CRATE] ?? null : this.s[i]; }
-  set(i: number, v: Slot): void { const s = v && v[1] > 0 ? v : null; if (i >= CRATE) { if (this.crate) this.crate[i - CRATE] = s; } else this.s[i] = s; }
+  get(i: number): Slot { const k = i - CRATE, n = this.crate?.length ?? 0; return k < 0 ? this.s[i] : (k < n ? this.crate?.[k] : this.second?.[k - n]) ?? null; }
+  set(i: number, v: Slot): void { const s = v && v[1] > 0 ? v : null; const k = i - CRATE, n = this.crate?.length ?? 0; if (k < 0) this.s[i] = s; else if (k < n) this.crate![k] = s; else if (this.second) this.second[k - n] = s; }
   private usable(i: number): boolean {
     if (!Number.isInteger(i) || i < 0) return false;
-    if (i >= CRATE) return !!this.crate && i < CRATE + this.crate.length;
+    if (i >= CRATE) return i < CRATE + this.room;
     return i < GRID || i >= WORN || (i < HAND && (this.wide || [0, 1, 3, 4].includes(i - GRID)));
   }
   get result(): Stack | null { return crafted(this.s.slice(GRID, HAND)); }
@@ -55,7 +59,7 @@ export class Bag {
   /** Could this go onto that place, or into it, from the hand? */
   takes(i: number, s: Stack): boolean { const q = this.get(i); return this.usable(i) && fits(i, s) && (!this.oven || i < CRATE || ovenTakes(i - CRATE, s[0])) && (!q || (same(q, s) && q[1] < maxOf(s))); }
   /** Is there more of what the hand holds? */
-  more(): boolean { const h = this.s[HAND]; for (let i = 0; h && i < CRATE + (this.crate?.length ?? 0); i++) if (this.usable(i) && same(this.get(i), h)) return true; return false; }
+  more(): boolean { const h = this.s[HAND]; for (let i = 0; h && i < CRATE + this.room; i++) if (this.usable(i) && same(this.get(i), h)) return true; return false; }
   /** Take n away from a place (building, eating). */
   take(i: number, n = 1): void { const q = this.get(i); if (q) this.set(i, q[1] > n ? [q[0], q[1] - n, ...q.slice(2)] as Stack : null); }
   /** One of a place becomes something else (a bucket is filled or emptied). Returns what didn't fit. */
@@ -107,7 +111,7 @@ export class Bag {
       }
       const on = i < GRID && !this.crate ? itemOf(q[0])?.armour?.on : undefined; if (on !== undefined && !this.s[WORN + on]) { this.s[WORN + on] = q; this.set(i, null); return out; }
       if (i < GRID && !this.crate && shield(q) && !this.s[OFF]) { this.s[OFF] = q; this.set(i, null); return out; }
-      const [a, b] = i >= GRID ? [0, PLACES] : this.crate && !this.oven ? [CRATE, CRATE + CRATE_SIZE] : i < 9 ? [9, PLACES] : [0, 9];
+      const [a, b] = i >= GRID ? [0, PLACES] : this.crate && !this.oven ? [CRATE, CRATE + this.room] : i < 9 ? [9, PLACES] : [0, 9];
       this.set(i, null); const left = this.fill(q, a, b); this.set(i, left);
     } else if (o[0] === 'wear') {
       const i = o[1], q = this.get(i), on = q && itemOf(q[0])?.armour?.on; if (!q || on === null || on === undefined || i >= PLACES || !this.usable(i)) return out;
@@ -125,15 +129,15 @@ export class Bag {
       this.take(HAND, hand[1] - left);
     } else if (o[0] === 'gather') {
       if (!hand) return out;
-      for (const full of [false, true]) for (let i = 0; i < CRATE + (this.crate?.length ?? 0); i++) {                              // the small piles first
+      for (const full of [false, true]) for (let i = 0; i < CRATE + this.room; i++) {                              // the small piles first
         const q = this.get(i), n = maxOf(hand) - this.s[HAND]![1]; if (!n || !this.usable(i) || !same(q, hand) || (q![1] === maxOf(hand)) !== full) continue;
         const k = Math.min(n, q![1]); this.set(HAND, [hand[0], this.s[HAND]![1] + k]); this.take(i, k);
       }
     } else if (o[0] === 'make') {
-      for (let n = 0; n < (o[1] ? 64 : 1); n++) {
+      for (let n = 0; n < (o[1] === true ? 64 : 1); n++) {
         const r = this.result, h = this.s[HAND]; if (!r) break;
-        if (o[1]) { const before = this.s.map(q => q && [...q] as Stack); if (this.add(r)) { this.s = before; break; } }
-        else if (!h) this.set(HAND, r); else if (same(h, r) && h[1] + r[1] <= maxOf(r)) this.set(HAND, [h[0], h[1] + r[1]]); else break;
+        if (o[1] || (h && (!same(h, r) || h[1] + r[1] > maxOf(r)))) { const before = this.s.map(q => q && [...q] as Stack); if (this.add(r)) { this.s = before; break; } }
+        else this.set(HAND, h ? [h[0], h[1] + r[1]] : r);
         for (let i = GRID; i < HAND; i++) this.take(i);
       }
     } else if (o[0] === 'lay') this.lay(o[1]);
@@ -142,7 +146,7 @@ export class Bag {
       const n = o[2] ? q[1] : 1; out.push([q[0], n, ...q.slice(2)] as Stack); this.take(i, n);
     } else {
       for (let i = GRID; i <= HAND; i++) { const q = this.s[i]; if (!q) continue; this.s[i] = null; const left = this.add(q); if (left) out.push(left); }
-      this.wide = false; this.crate = null;
+      this.wide = false; this.crate = this.second = null;
     }
     return out;
   }
@@ -150,6 +154,6 @@ export class Bag {
 export function validOp(o: unknown): o is Op {
   if (!Array.isArray(o)) return false;
   const [k, a, b] = o as unknown[];
-  return k === 'close' || (k === 'make' && typeof a === 'boolean') || ((k === 'quick' || k === 'lay' || k === 'wear' || k === 'swap' || k === 'gather') && Number.isInteger(a)) || ((k === 'click' || k === 'throw') && Number.isInteger(a) && typeof b === 'boolean')
+  return k === 'close' || (k === 'make' && (typeof a === 'boolean' || a === 'bag')) || ((k === 'quick' || k === 'lay' || k === 'wear' || k === 'swap' || k === 'gather') && Number.isInteger(a)) || ((k === 'click' || k === 'throw') && Number.isInteger(a) && typeof b === 'boolean')
     || (k === 'bring' && Number.isInteger(a) && Number.isInteger(b)) || (k === 'spread' && Array.isArray(a) && a.length > 0 && a.length <= 90 && a.every(Number.isInteger));
 }

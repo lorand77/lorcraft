@@ -332,8 +332,20 @@ Made before the real world begins, because a kept world remembers the houses it 
 - **Marble** (2026-12-30) is one picture of 4 x 4 blocks: its grey veins run on from block to block, over stairs and slabs too. A single 16 x 16 picture always
   looked like a pattern. It takes 16 of the 256 pictures (235 are used); pillars keep the calm marble without veins.
 - **Pillars** of stone, limestone and marble, which stand or lie like a log: two stones, one above the other, give two.
+- **Round columns** (the owner, 2026-12-31) of stone, limestone, marble and sandstone: three stones, one above the other, give three. The shaft is twelve sixteenths wide and round in
+  small steps, which look like grooves. The foot and the head (a ring and a square slab) come by themselves where the column ends, so a single one is a small plinth or table.
+  They stand or lie like a log. As with a fence, nothing hangs on their sides, no torch either. The square pillars stay. No new pictures. Nothing in the world uses them yet, only designs can.
 - **Mossy stone bricks** with stairs, slabs and a wall: stone bricks and tall grass.
 - **Chest:** 27 places like a crate, looks at whoever puts it down. Seven planks, an iron ingot and a copper ingot. The crate stays the cheap one; only vault chests have a lock.
+- **Health and food as pictures** (the owner, 2026-12-31): ten hearts and ten foods above the hotbar, two points each, halves shown; food empties from its left, as in Minecraft. The level stands between them, experience
+  is the thin line below. Our own pictures, drawn in `src/ui/signs.ts`. Hunger is a loaf of bread (the owner chose it on 31 December, out of five foods). Air is still a bar, armour a number in the bag.
+- **Making things on a phone** (the owner, 2026-12-31): a tap on the product makes one and puts it straight into the bag, and says how many you have now; a finger that stays makes all of it. With a mouse it goes onto the
+  mouse as in Minecraft, but into the bag when something else is there (in Minecraft nothing happens then).
+- **Habits of a phone** (2026-12-31): the phone's back button closes the window that is open, then opens the menu, and only from there leaves the game. Turning to another app lets go of every button.
+  While somebody searches in the recipe book, only what is found shows, for the keyboard covers half the glass. Held upright, notes appear above the thumbs, not on the chat.
+- **Double chest** (the owner, 2026-12-31): two chests side by side that look the same way become one with one lid, one lock and 54 places, as in Minecraft. The left half comes first,
+  whichever half you open. Each half keeps its own things: breaking one drops only what was in it, and the other stays as a small chest. Of three in a row the third is single.
+  Whoever sneaks puts down a single one, or joins the very chest they click on the side of. Crates and vault chests never join. Chests that stood side by side before stay two.
 - **Cobweb:** you walk through it at about a sixth of your speed and sink slowly, so it also breaks a fall. A sword cuts it fast. Five cloth give four.
 - **Painted walls:** sun, eye, bird, boat and a border; the stripes above and below run on from one to the next. Polished limestone and flowers. Our own pictures.
 - **Traps and locks** (the owner, 2026-12-30; built before milestone 9, so that vaults can be designed; the server decides all of it in `server/traps.ts`). **No wires:**

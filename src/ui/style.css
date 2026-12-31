@@ -93,11 +93,14 @@ body.touch .head input { width: 40%; } body.touch .scroll { max-height: calc(100
 body.touch .login { padding-top: 10px; } body.touch .login p { margin: 2px 0 8px; font-size: 14px; } body.touch .login .row { margin-top: 2px; }
 
 /* survival */
-#bars { position: fixed; left: 50%; bottom: 82px; transform: translateX(-50%); display: flex; gap: 8px; width: 488px; max-width: 94vw; pointer-events: none; }
-.bar { position: relative; flex: 1; height: 17px; border-radius: 5px; background: rgba(12, 14, 18, .66); overflow: hidden; font-size: 11.5px; line-height: 17px; padding-left: 7px; text-shadow: 0 1px 2px #000; }
-.bar i { position: absolute; inset: 0 auto 0 0; background: #b8362f; transition: width .25s; } .bar.food i { background: #b5762a; } .bar.air i { background: #3c7fc0; } .bar.xp { flex: .7; } .bar.xp i { background: #7d55c7; } .bar span { position: relative; } .bar.air { flex: .6; }
+#bars { position: fixed; left: 50%; bottom: 80px; transform: translateX(-50%); display: grid; grid-template-columns: 1fr 48px 1fr; gap: 3px 0; align-items: center; width: 488px; max-width: 94vw; pointer-events: none; }
+.signs { display: flex; } .signs i { flex: 1; aspect-ratio: 1; background-size: 100% 100%; image-rendering: pixelated; filter: drop-shadow(0 1px 1px rgba(0, 0, 0, .55)); }
+#bars > span { text-align: center; white-space: nowrap; font-size: 11.5px; font-weight: 600; color: #cdb6ff; text-shadow: 0 0 3px #000, 0 1px 2px #000; }
+.bar { position: relative; border-radius: 3px; background: rgba(12, 14, 18, .66); overflow: hidden; font-size: 11.5px; line-height: 15px; text-shadow: 0 1px 2px #000; }
+.bar i { position: absolute; inset: 0 auto 0 0; transition: width .25s; } .bar.xp { grid-column: 1 / 4; height: 5px; } .bar.xp i { background: #8d64da; }
+.bar.air { padding-left: 7px; isolation: isolate; position: absolute; right: 0; bottom: calc(100% + 4px); width: calc(50% - 24px); height: 15px; } .bar.air i { background: #3c7fc0; z-index: -1; }
 .low .hp { animation: low 1s infinite; } @keyframes low { 50% { filter: brightness(1.7); } }
-body.survival #name { bottom: 104px; }
+body.survival #name { bottom: 116px; }
 body:not(.playing) #bars, body:not(.playing) #ring { display: none; }
 #red { position: fixed; inset: 0; opacity: 0; pointer-events: none; background: radial-gradient(transparent 35%, #a01812); }
 #log { position: fixed; left: 12px; bottom: 112px; width: min(420px, 46vw); display: grid; gap: 2px; pointer-events: none; max-height: 40vh; overflow: hidden; align-content: end; }
@@ -112,11 +115,11 @@ body:not(.playing) #bars, body:not(.playing) #ring { display: none; }
 .places { display: grid; grid-template-columns: repeat(3, 50px); gap: 3px; } .places.nine { grid-template-columns: repeat(9, 50px); } .places.hot { margin-top: 10px; }
 .places.two { grid-template-columns: repeat(2, 50px); } .places.two .place:nth-child(3n), .places.two .place:nth-child(n+7) { display: none; }
 .place { width: 50px; height: 50px; padding: 4px; border-radius: 5px; line-height: 0; background: rgba(255, 255, 255, .07); touch-action: none; } .place canvas, .slot canvas { pointer-events: none; } .place .n, .slot .n { line-height: 1.2; } .hot .place { background: rgba(226, 176, 74, .13); }
-.craft { display: flex; align-items: center; gap: 12px; } .arrow { font-size: 24px; color: var(--dim); } .place.result { width: 60px; height: 60px; background: rgba(226, 176, 74, .2); }
+.craft { display: flex; align-items: center; gap: 12px; } .made { font-size: 13px; line-height: 1.35; color: var(--dim); } .made b { color: #8fd07a; font-weight: 600; } .arrow { font-size: 24px; color: var(--dim); } .place.result { width: 60px; height: 60px; background: rgba(226, 176, 74, .2); }
 #inhand { position: fixed; left: 0; top: 0; z-index: 6; pointer-events: none; line-height: 0; } #inhand .n { line-height: 1.2; }
 body:not(.survival) #touch .bag, body:not(.survival) #touch .chat, body.survival #touch .blocks, body.survival #touch .undo, body.survival #touch .mark, body.survival #touch .designs, body.survival #touch .mode, body.survival #touch .fly { display: none; }
 body.survival #thumb { grid-template-columns: 58px 70px; }
-body.touch #bars { bottom: calc(56px + env(safe-area-inset-bottom)); width: 340px; max-width: 42vw; } body.touch .bar { height: 13px; line-height: 13px; font-size: 10px; } body.touch.survival #name { bottom: calc(76px + env(safe-area-inset-bottom)); }
+body.touch #bars { bottom: calc(56px + env(safe-area-inset-bottom)); width: 340px; max-width: 42vw; } body.touch #bars { grid-template-columns: 1fr 42px 1fr; } body.touch #bars > span { font-size: 10px; } body.touch .bar.xp { height: 4px; } body.touch .bar.air { height: 13px; line-height: 13px; font-size: 10px; } body.touch.survival #name { bottom: calc(82px + env(safe-area-inset-bottom)); }
 body.touch #log { left: calc(10px + env(safe-area-inset-left)); top: calc(34px + env(safe-area-inset-top)); bottom: auto; font-size: 12.5px; max-height: 32vh; } body.touch #chat { place-items: start; }
 body.touch .place { width: 38px; height: 38px; padding: 2px; } body.touch .places { grid-template-columns: repeat(3, 38px); } body.touch .places.nine { grid-template-columns: repeat(9, 38px); } body.touch .places.two { grid-template-columns: repeat(2, 38px); } body.touch .place.result { width: 46px; height: 46px; } body.touch .sides { gap: 14px; flex-wrap: nowrap; } body.touch #bag .head { margin-bottom: 6px; }
 body.touch #bag .panel { padding: 8px 10px; } body.touch .place .n { font-size: 12px; } body.touch .places { gap: 2px; }
@@ -191,3 +194,20 @@ b.xp { color: #c9a8ff; } b.xp::before { content: '◆'; font-size: .7em; margin-
 /* you are on fire */
 #flames { position: fixed; inset: 45% 0 0 0; pointer-events: none; background: linear-gradient(transparent, rgba(255, 150, 40, .42) 60%, rgba(214, 60, 16, .72)); animation: flames .35s steps(3) infinite alternate; transform-origin: bottom; } body:not(.playing) #flames { display: none; }
 @keyframes flames { from { transform: scaleY(.82); opacity: .75; } to { transform: scaleY(1.05); opacity: 1; } }
+/* small phones */
+@media (max-width: 380px) { body.touch #info { font-size: 10px; } #touch .pill { padding: 7px 8px; font-size: 13px; } body.touch #bag h2 { font-size: 17px; } body.touch #bag .head { gap: 7px; } body.touch #bag .find { min-width: 60px; } body.touch #bag .tip { min-width: 6em; font-size: 13px; } }
+@media (orientation: landscape) { body.touch.chatting #log { top: calc(64px + env(safe-area-inset-top)); } }
+/* what is said stays below the hint, not on it */
+body.touch.playing #hint:not([hidden]) ~ #notes { top: calc(110px + env(safe-area-inset-top)); } @media (orientation: portrait) { body.touch.playing #hint:not([hidden]) ~ #notes { top: calc(162px + env(safe-area-inset-top)); } }
+/* held upright, the hearts and the food are as wide as the glass: thumbs go above them */
+@media (orientation: portrait) { body.touch.survival #stick { bottom: calc(98px + env(safe-area-inset-bottom)); } body.touch.survival #thumb { bottom: calc(98px + env(safe-area-inset-bottom)); } }
+/* the smith's window: the things you carry are as big as in the bag, also on a phone held upright */
+body.touch .forge .place { width: 44px; height: 44px; } body.touch .forge .place canvas { width: 36px !important; height: 36px !important; }
+@media (max-width: 560px) { body.touch #trade h2 { font-size: 17px; } #trade .head .tab { padding: 5px 8px; } }
+/* settings on a phone: sliders that a thumb can take hold of */
+body.touch .set input[type=range] { touch-action: pan-y; } body.touch .set.mouse { display: none; } body.touch .set input[type=range] { height: 34px; } body.touch .set:not(.check) { margin: 2px 0; }
+@media (max-width: 560px) { body.touch .set:not(.check) { grid-template-columns: 1fr auto; gap: 0 12px; } body.touch .set input[type=range] { grid-row: 2; grid-column: 1 / 3; width: 100%; } }
+/* held upright there is no room beside the chat: the notes go above the thumbs */
+@media (orientation: portrait) { body.touch.survival.playing #notes, body.touch.survival.playing #hint:not([hidden]) ~ #notes { top: auto; bottom: calc(246px + env(safe-area-inset-bottom)); } }
+/* searching with the keyboard open */
+#bag.finding .sides > div:first-child, #bag.finding .how { display: none; } body.touch #bag.finding .recipes { height: min(420px, calc(100dvh - 76px)); }

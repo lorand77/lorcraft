@@ -276,7 +276,7 @@ export class Life {
   private hand(a: Aim): number { const off = this.bag.s[OFF], i = off && itemOf(off[0]); return !i || i.tool || i.armour || this.works(this.held, a) || !this.works(off, a) ? this.g.slot : OFF; }
   private act(what: Act['what'], h: Hit, edits: Edit[], slot = this.g.slot): void {
     this.n++; this.g.world.apply(edits);
-    this.g.net!.send(edits, { n: this.n, what, h: [h.x, h.y, h.z, h.nx, h.ny, h.nz], fy: h.fy, yaw: this.g.controls.yaw, slot });
+    this.g.net!.send(edits, { n: this.n, what, h: [h.x, h.y, h.z, h.nx, h.ny, h.nz], fy: h.fy, yaw: this.g.controls.yaw, slot, ...(this.g.player.sneaking ? { low: true } : {}) });
   }
   private note(t: string): void { const now = performance.now(); if (now - this.told > 2500) { this.told = now; this.g.ui.note(t); } }
   /** What is in the way of a look: an animal, somebody from the village, a block, or with a weapon in the hand another player. Otherwise you build and dig past your friends. */
@@ -356,7 +356,7 @@ export class Life {
     if (item?.armour) { if (first) { this.op(['wear', g.slot]); this.sound('tap'); this.note(`${item.label} on: your armour stops ${Math.round(stops(wornOf(this.bag)) * 100)} %`); } return; }
     if (held && BUCKETS[held[0]]) { if (first) this.pour(held[0], d, slot); return; }
     if (h && item?.block) {
-      const p = g.player, e = placeEdits(g.world, h, item.block, g.controls.yaw, { x: p.x, y: p.y, z: p.z, half: TUNE.half, tall: TUNE.tall });
+      const p = g.player, e = placeEdits(g.world, h, item.block, g.controls.yaw, { x: p.x, y: p.y, z: p.z, half: TUNE.half, tall: TUNE.tall }, p.sneaking);
       if (e.length) { this.swing = 0; this.act('put', h, e, slot); this.bag.take(slot); this.sound('put'); this.redraw(); if (defOf(item.block).kind === 'sign') this.letter(e[0].x, e[0].y, e[0].z); }
       else if (first && held![0].endsWith('_sapling')) this.note('A sapling needs grass or dirt to grow on');
       else if (first && isCrop(item.block)) this.note('Seeds go on farmland: make some with a hoe')

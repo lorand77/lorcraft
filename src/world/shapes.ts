@@ -1,5 +1,5 @@
 // The boxes a cell is made of, in 1/16 of a block: used for drawing, for aiming and for bumping into things.
-import { climbOf, defOf, isCrop, OPAQUE, prop, type Kind } from './blocks.ts';
+import { blockId, climbOf, defOf, DX, DZ, idOf, isCrop, OPAQUE, prop, type Kind } from './blocks.ts';
 
 export type Box = readonly [x0: number, y0: number, z0: number, x1: number, y1: number, z1: number];
 /** The cell at an offset from the one being looked at. */
@@ -79,9 +79,26 @@ const CARPET: readonly Box[] = [[0, 0, 0, 16, 1, 16]], POT: readonly Box[] = [[4
 /** A chain along y, x or z: something to aim at, and its links, one each way round. */
 const along = (bs: readonly Box[]): (readonly Box[])[] => [bs, bs.map((b): Box => [b[1], b[0], b[2], b[4], b[3], b[5]]), bs.map((b): Box => [b[0], b[2], b[1], b[3], b[5], b[4]])];
 const CHAIN = along([[6, 0, 6, 10, 16, 10]]), LINKS = along([[6, 0, 7, 7, 8, 9], [9, 0, 7, 10, 8, 9], [7, 0, 7, 9, 1, 9], [7, 7, 7, 9, 8, 9], [7, 8, 6, 9, 16, 7], [7, 8, 9, 9, 16, 10], [7, 8, 7, 9, 9, 9], [7, 15, 7, 9, 16, 9]]);
+/** A round stone in slices, from y0 to y1: twelve sixteenths wide (the shaft) or fourteen (the rings of foot and head). */
+const slices = (halves: readonly (readonly [number, number, number])[], y0: number, y1: number): Box[] => halves.map(([z0, z1, h]) => [8 - h, y0, 8 + z0, 8 + h, y1, 8 + z1]);
+const both = (l: readonly (readonly [number, number, number])[]): [number, number, number][] => l.flatMap(([z0, z1, h]): [number, number, number][] => z0 < 0 ? [[z0, z1, h]] : [[z0, z1, h], [-z1, -z0, h]]);
+const SHAFT = both([[-2, 2, 6], [2, 4, 5], [4, 5, 4], [5, 6, 2]]), RING = both([[-2, 2, 7], [2, 4, 6], [4, 5, 5], [5, 6, 4], [6, 7, 2]]);
+/** A column by what goes on along it: 1 below, 2 above. Where it ends it has a foot or a head: a square slab and a ring. What is drawn, and what you aim at. */
+const COLUMN = [0, 1, 2, 3].map(m => along([...slices(SHAFT, m & 1 ? 0 : 5, m & 2 ? 16 : 11), ...(m & 1 ? [] : [[0, 0, 0, 16, 3, 16] as Box, ...slices(RING, 3, 5)]), ...(m & 2 ? [] : [[0, 13, 0, 16, 16, 16] as Box, ...slices(RING, 11, 13)])]));
+const COLUMN_AIM = [0, 1, 2, 3].map(m => along([[2, 0, 2, 14, 16, 14], ...(m & 1 ? [] : [[0, 0, 0, 16, 3, 16], [1, 3, 1, 15, 5, 15]] as Box[]), ...(m & 2 ? [] : [[0, 13, 0, 16, 16, 16], [1, 11, 1, 15, 13, 15]] as Box[])]));
+const COLUMN_SOLID = along([[1, 0, 1, 15, 16, 15]]);
+function columns(cell: number, near: Near): number { const a = prop(cell, 'axis'), x = a === 1 ? 1 : 0, y = a === 0 ? 1 : 0, z = a === 2 ? 1 : 0; return (near(-x, -y, -z) === cell ? 1 : 0) | (near(x, y, z) === cell ? 2 : 0); }
 const BED: readonly Box[] = [[0, 0, 0, 16, 9, 16]];
 /** A chest with its lock to the north: the box, a lid in three steps, the lock. */
 const CHEST = turns([[1, 0, 1, 15, 9, 15], [1, 9, 1, 15, 12, 15], [1, 12, 2, 15, 13, 14], [1, 13, 4, 15, 14, 12], [7, 7, 0, 9, 11, 1]]);
+/** The halves of a double chest: the one with the other on its left (seen from the front), then the one with it on its right. The lock is where they meet. */
+const HALVES = [turns([[1, 0, 1, 16, 9, 15], [1, 9, 1, 16, 12, 15], [1, 12, 2, 16, 13, 14], [1, 13, 4, 16, 14, 12], [14, 7, 0, 16, 11, 1]]), turns([[0, 0, 1, 15, 9, 15], [0, 9, 1, 15, 12, 15], [0, 12, 2, 15, 13, 14], [0, 13, 4, 15, 14, 12], [0, 7, 0, 2, 11, 1]])];
+const JOINS = blockId('chest');
+/** On which compass side of this chest its other half really stands. null: it is a single one (also when the other half was blown up). */
+export function halfOf(cell: number, near: Near): number | null {
+  const j = idOf(cell) === JOINS ? prop(cell, 'joins') : 0; if (!j) return null;
+  const f = prop(cell, 'facing'), q = f + (j === 1 ? 1 : 3) & 3, o = near(DX[q], 0, DZ[q]); return idOf(o) === JOINS && prop(o, 'facing') === f && prop(o, 'joins') === 3 - j ? q : null;
+}
 /** Foot and head of a sarcophagus: the box, the slab on it, and the figure that lies on that. */
 const SARCOPHAGUS = [turns([[1, 0, 0, 15, 11, 15], [0, 11, 0, 16, 14, 16], [4, 14, 0, 12, 16, 13]]), turns([[1, 0, 1, 15, 11, 16], [0, 11, 0, 16, 14, 16], [4, 14, 2, 12, 16, 16]])];
 const PLANT: readonly Box[] = [[2, 0, 2, 14, 13, 14]], CACTUS: readonly Box[] = [[1, 0, 1, 15, 16, 15]];
@@ -116,7 +133,7 @@ const BOWL: readonly Box[] = [[5, 11, 5, 11, 15, 11], [3, 10, 3, 13, 11, 13], [2
 const PEDESTAL: readonly Box[] = [[1, 0, 1, 15, 3, 15], [4, 3, 4, 12, 11, 12], [2, 11, 2, 14, 14, 14]], JAR: readonly Box[] = [[5, 0, 5, 11, 1, 11], [3, 1, 3, 13, 9, 13], [4, 9, 4, 12, 11, 12], [6, 11, 6, 10, 13, 10], [5, 13, 5, 11, 15, 11]];
 
 /** What is drawn, where that is finer than what you aim at. */
-export function drawnBoxes(cell: number, near: Near): readonly Box[] { const k = defOf(cell).kind; return k === 'chain' ? LINKS[prop(cell, 'axis')] : k === 'pot' ? POT_DRAWN : k === 'spikes' ? SPIKES_DRAWN : k === 'rail' ? RAIL : boxesOf(cell, near); }
+export function drawnBoxes(cell: number, near: Near): readonly Box[] { const k = defOf(cell).kind; return k === 'chain' ? LINKS[prop(cell, 'axis')] : k === 'column' ? COLUMN[columns(cell, near)][prop(cell, 'axis')] : k === 'pot' ? POT_DRAWN : k === 'spikes' ? SPIKES_DRAWN : k === 'rail' ? RAIL : boxesOf(cell, near); }
 /** What you can aim at, and for nearly everything also what is drawn. */
 export function boxesOf(cell: number, near: Near): readonly Box[] {
   if (cell === 0) return NONE;
@@ -133,7 +150,7 @@ export function boxesOf(cell: number, near: Near): readonly Box[] {
     case 'fire': return FLAMES;
     case 'pedestal': return PEDESTAL;
     case 'jar': return JAR;
-    case 'chest': return CHEST[prop(cell, 'facing')];
+    case 'chest': return (halfOf(cell, near) === null ? CHEST : HALVES[prop(cell, 'joins') - 1])[prop(cell, 'facing')];
     case 'sarcophagus': return SARCOPHAGUS[prop(cell, 'part')][prop(cell, 'facing')];
     case 'slab': return SLABS[prop(cell, 'part')];
     case 'stairs': return STAIRS[prop(cell, 'half') * 20 + stairForm(cell, near) * 4 + prop(cell, 'facing')];
@@ -150,6 +167,7 @@ export function boxesOf(cell: number, near: Near): readonly Box[] {
     case 'rail': return climbOf(cell) ? SLOPES[climbOf(cell) - 1] : RAIL;
     case 'carpet': return CARPET;
     case 'chain': return CHAIN[prop(cell, 'axis')];
+    case 'column': return COLUMN_AIM[columns(cell, near)][prop(cell, 'axis')];
     case 'pot': return POT;
     case 'grave': return GRAVE;
     case 'bell': return BELL[prop(cell, 'swung') * 2 + prop(cell, 'hang')][prop(cell, 'facing')];
@@ -170,6 +188,7 @@ export function solidBoxesOf(cell: number, near: Near): readonly Box[] {
     case 'liquid': case 'torch': case 'ladder': case 'plant': case 'rail': case 'moss': case 'sign': case 'carpet': case 'web': case 'plate': case 'lever': case 'button': case 'spikes': case 'fire': return NONE;
     case 'fence': return FENCE_WALL[mask('fence', near)];
     case 'wall': return WALL_SOLID[mask('wall', near)];
+    case 'column': return COLUMN_SOLID[prop(cell, 'axis')];                 // smooth to walk along: nobody climbs onto its foot
     case 'gate': return prop(cell, 'open') ? NONE : [turn([0, 0, 6, 16, 24, 10], prop(cell, 'facing'))];
     default: return boxesOf(cell, near);
   }

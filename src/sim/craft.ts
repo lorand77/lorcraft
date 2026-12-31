@@ -71,6 +71,7 @@ for (const b of BLOCKS) if (b.kind === 'stairs' || b.kind === 'slab') {
 // for vaults, tombs and ruins
 for (const m of ['granite', 'basalt', 'limestone']) four([`polished_${m}`, 4], m);
 for (const m of ['stone', 'limestone', 'marble']) shape([`${m}_pillar`, 2], ['M', 'M'], { M: m });
+for (const m of ['stone', 'limestone', 'marble', 'sandstone']) shape([`${m}_column`, 3], ['M', 'M', 'M'], { M: m });
 shape(['cobweb', 4], ['W W', ' W ', 'W W'], { W: 'white_cloth' });
 for (const [p, ...from] of [['sun', 'yellow_flower'], ['eye', 'blue_flower'], ['bird', 'red_flower'], ['boat', 'red_flower', 'yellow_flower'], ['border', 'red_flower', 'blue_flower']]) mix([`painted_wall_${p}`, 1], 'polished_limestone', ...from);
 shape(['telescope', 1], ['GC', 'CG'], { G: 'glass', C: 'copper_ingot' });

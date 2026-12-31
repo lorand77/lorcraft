@@ -57,7 +57,7 @@ export class Game {
   private hit: Hit | null = null;
   /** Survival: your bag, health and everything alive. null: free building. */
   life: Life | null = null;
-  private last = 0; private rest = 0; private repeat = 0; private fps = 60; private fov = FOV; private eye = TUNE.eye;
+  private last = 0; private rest = 0; private repeat = 0; /** Pictures a second, really counted, and since when. */ private fps = 60; private drawn = 0; private since = 0; private fov = FOV; private eye = TUNE.eye;
   private unsaved = false; private saving = false; private canSave = true; private saveTimer = 0;
   private readonly fail: (e: unknown) => void;
 
@@ -115,7 +115,11 @@ export class Game {
       tap: (x, y, long, again) => { if (this.life) this.life.tap(this.ray(x, y), long); else this.tap(x, y, long, again); },
       press: w => this.press(w),
     });
-    addEventListener('popstate', () => { if (this.controls.touching) this.controls.unlock(); });         // the phone's back button opens the menu
+    addEventListener('popstate', () => {                                      // the phone's back button: opens the menu, or closes the window that is open. Only from the menu it leaves the game
+      const s = this.ui.screen; if (this.controls.touching) this.controls.unlock(); else if (!this.phone || s === 'none' || s === 'start') return; else if (s === 'settings') this.ui.show('start'); else if (s === 'dead') history.pushState('playing', ''); else this.back();
+    });
+    document.addEventListener('visibilitychange', () => { if (document.hidden) { this.touch.free(); this.remember(); void this.save(); } });      // another app, or the phone was put away: often the page never comes back
+    document.addEventListener('focusout', () => { if (this.phone) scrollTo(0, 0); });                    // the keyboard of an iPhone pushes the page up and leaves it there
     if (net?.world.life) this.life = new Life(this, net.world.life);
     this.scope.id = 'scope'; this.scope.hidden = true; canvas.after(this.scope); this.apply();
     canvas.addEventListener('click', () => { if (!this.controls.locked) void this.play(); });
@@ -349,7 +353,7 @@ export class Game {
     const p = this.player, used = p.sneaking || defOf(h.cell).kind === 'plant' ? [] : useEdits(this.world, h);
     if (used.length) { if (use && this.history.do(used)) { this.changed(); if (defOf(h.cell).kind === 'bell') play('bell', this.settings.volume); } return; }
     if (!p.sneaking && defOf(h.cell).kind === 'camp') { if (use && this.history.do([{ x: h.x, y: h.y, z: h.z, from: h.cell, to: withProp(h.cell, 'lit', prop(h.cell, 'lit') ^ 1) }])) this.changed(); return; }
-    const e = placeEdits(this.world, h, this.hotbar[this.slot], this.controls.yaw, { x: p.x, y: p.y, z: p.z, half: TUNE.half, tall: TUNE.tall });
+    const e = placeEdits(this.world, h, this.hotbar[this.slot], this.controls.yaw, { x: p.x, y: p.y, z: p.z, half: TUNE.half, tall: TUNE.tall }, p.sneaking);
     if (this.history.do(e.map(q => isCrop(q.to) ? { ...q, to: withProp(q.to, 'age', RIPE) } : q))) this.changed();              // building freely: crops are ripe at once
   }
   /** Somebody else rang a bell: it is heard from far away. */
@@ -414,7 +418,7 @@ export class Game {
   }
   frame(t: number): void {
     const dt = Math.min(0.1, Math.max(0, (t - this.last) / 1000)), p = this.player, playing = this.controls.locked;
-    this.last = t; if (dt > 0) this.fps += (1 / dt - this.fps) * 0.05;
+    this.last = t; this.drawn++; if (!this.since) { this.since = t; this.drawn = 0; } if (t - this.since >= 500) { this.fps = this.drawn * 1000 / (t - this.since); this.drawn = 0; this.since = t; }
     this.rest += dt;
     const T = this.touch; let i: Intent = playing && this.controls.touching ? { forward: T.y, side: T.x, jump: T.up, down: T.down, sprint: T.y > .8, yaw: this.controls.yaw, hop: this.settings.hop }
       : playing ? this.controls.intent() : { forward: 0, side: 0, jump: false, down: false, sprint: false, yaw: this.controls.yaw };

@@ -35,6 +35,7 @@ A browser block-building game for three friends: TypeScript + Vite and our own W
 - Block ids follow the list in `src/world/blocks.ts`. Once a real world is stored, only add at the end.
 - `boxesOf` in `src/world/shapes.ts` is for walking and aiming, `drawnBoxes` is what is seen (finer for chain and pot). Coloured glass is drawn in the see-through pass, with water.
 - Marble is one picture of 4 x 4 blocks; the mesher takes the piece for each place (`MARBLE`). For another such stone do the same, but count the pictures: 11 are left.
+- Round columns (kind `column`): `COLUMN` in `src/world/shapes.ts` adds foot and head by what stands along the axis. Its first seven boxes are the shaft; `parts` in `blocks.ts` counts on that order.
 - Shiny blocks are made with `polished` or `ore` in `src/render/textures.ts`; in a shader never ask for `dFdx`/`fwidth` inside an `if`.
 - What stores like a crate goes into `holds` in `server/survival.ts` (crate, barrel, chest, arrow slit).
 - Textures are drawn by `src/render/textures.ts` (style E). No image from Minecraft, ever. Two piles, one for blocks and one for
@@ -45,6 +46,7 @@ A browser block-building game for three friends: TypeScript + Vite and our own W
 - Never sample a depth texture in a shader: it crashes the VM's graphics driver (tested 2026-12-24).
 - **The builder and the fighter are Minecraft veterans** (the owner, 2026-12-28): the basic features work the way they know them, with the same keys, unless
   docs/design.md says otherwise. Before building one, compare it with Minecraft and tell the owner what differs. Rules and keys only: looks, names, code and pictures stay ours.
+- A button on a phone uses `tapped` (`src/input/touch.ts`), not only `onclick`: browsers make no click of a second finger, so it would be dead while the thumb walks. What a finger holds down goes into `holds` there, so that `free` lets go of it (a window opens, another app comes to the front).
 - **The builder and the fighter only have phones**: a feature is done when it works well by touch (`src/input/touch.ts`), and is tested that way.
 - Online, the server decides. When building freely, every change of blocks goes through `History.do` (it tells the server); in survival
   through `Life.act` in `src/survival.ts`. Never `world.set` alone. The server does the same move again with the same shared files
@@ -65,6 +67,7 @@ A browser block-building game for three friends: TypeScript + Vite and our own W
 - Prices: only `sum` in `src/sim/trade.ts` says what something costs, with the `Market` of that village (what was sold there, and `few`: who has found what), `OPEN` who may buy without having found it. Nothing that can be made may sell for more than it costs; both sides must get the same whole number, so no float functions there.
 - Fields, crops, saplings and reeds are `things` in `server/survival.ts` with the time of their next step: they grow without anybody near. A crop that a design or the
   world put there is ripe and has none.
+- Double chests: each half is a thing `crate` of its own; `joins` in the block says on which side the other is, and only `halfOf`/`chestOther` say whether it is really there. Open: `b.open` is the left half, `b.also` the right one, `bag.second` its things; whoever looks for an open crate asks for both.
 - Vault chests (`lockOf` in `src/world/blocks.ts`): what is in one is kept for each player (thing `vault` in `server/survival.ts`); in survival nothing may break one, nor vault stone (`isFirm`).
 - What is dug lies on the ground (`pop`); a test must walk there before it is in the bag.
 - A thrown spear leaves the bag: `server/fight.ts` must always give it back (stuck, on the ground, saved). A loaded crossbow is another item, `LOADED` in `src/sim/items.ts`; both kinds wear alike.
@@ -98,7 +101,7 @@ npm run playtest:metals # the furnace window, steel, traders, saplings, falling 
 npm run playtest:fight  # bow, shield, armour, wolves, a bear, a boar, player against player, angry villagers, on a PC and a phone; about a minute and a half; pictures shots/k-*.png
 npm run playtest:weapons # spear (also thrown and running), jump hits, the sweep, crossbow, shears, a bare sheep, sulphur, on a PC and a phone; a bit more than a minute; pictures shots/x-*.png
 npm run playtest:vault  # plates, lever, arrow slit, vault chest and key, pedestal, spikes, a floor that breaks, the telescope, on a PC and a phone; a bit more than a minute; pictures shots/v-*.png
-npm run playtest:farm   # dragging in the bag, second hand, arrows, a field, mending, breeding, on a PC and a phone; about a minute; pictures shots/g-*.png; only parts: python3 tools/playtest_farm.py field phone
+npm run playtest:farm   # dragging in the bag, making things by touch, second hand, a double chest, arrows, a field, mending, breeding, on a PC and a phone; about a minute; pictures shots/g-*.png; only parts: python3 tools/playtest_farm.py field phone
 npm run playtest:signs  # signs with words, walls, bare logs, iron door and button, the smith, graves and visitors, on a PC and a phone; about a minute; pictures shots/b-*.png
 npm run playtest:fire   # campfire, a fire that spreads, burning, powder kegs, their settings, on a PC and a phone; about a minute; pictures shots/h-*.png
 npm run playtest:cart   # rails over a hill, riding, pushing and taking off a minecart, on a PC and a phone; about half a minute; pictures shots/r-*.png

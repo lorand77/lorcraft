@@ -55,6 +55,9 @@ test('the bag never makes or loses anything, whatever you do', () => {
 test('making things uses up the grid; all at once with Shift; a full bag loses nothing', () => {
   const b = new Bag(); b.s[GRID] = ['oak_log', 10]; b.do(['make', false]); assert.deepEqual([b.s[HAND], b.s[GRID]], [['oak_planks', 4], ['oak_log', 9]]); b.do(['close']);
   b.s[GRID] = ['oak_log', 9]; b.s.fill(null, 0, PLACES); b.do(['make', true]); assert.deepEqual([b.s[0], b.s[GRID]], [['oak_planks', 36], null]);
+  { const p = new Bag(); p.s[GRID] = ['oak_log', 3]; p.do(['make', 'bag']); assert.deepEqual([p.s[0], p.s[HAND], p.s[GRID]], [['oak_planks', 4], null, ['oak_log', 2]], 'on a phone: one time, into the bag');
+    p.s[HAND] = ['coal', 5]; p.do(['make', false]); assert.deepEqual([p.s[0], p.s[HAND], p.s[GRID]], [['oak_planks', 8], ['coal', 5], ['oak_log', 1]], 'something else in the hand: into the bag');
+    p.s[HAND] = ['oak_planks', 62]; p.do(['make', false]); assert.deepEqual([p.s[0], p.s[HAND], p.s[GRID]], [['oak_planks', 12], ['oak_planks', 62], null], 'a full hand too'); assert.ok(validOp(['make', 'bag']) && !validOp(['make', 'x'])); }
   b.s.fill(['dirt', 64], 0, PLACES); b.s[GRID] = ['oak_log', 2]; b.do(['make', true]); assert.deepEqual(b.s[GRID], ['oak_log', 2]);
 });
 test('tools: speed, what you get, wearing out', () => {

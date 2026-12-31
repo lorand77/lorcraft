@@ -9,6 +9,7 @@ import { CHOICES, type WorldRules } from '../net/protocol.ts';
 import { nameOf, type Slot } from '../sim/items.ts';
 import { showSlot } from './bagWindow.ts';
 import { el } from './el.ts';
+import { tapped } from '../input/touch.ts';
 import { drawIcon } from './icons.ts';
 
 const icon = (id: number, size: number): HTMLCanvasElement => { const c = el('canvas'); drawIcon(c, id, size); return c; };
@@ -114,7 +115,7 @@ export class Ui {
       el('h3', { textContent: 'Save what you marked' }), this.boxText, this.nameBox, this.site, el('div', { className: 'two' }, this.saveButton, this.tryButton),
       el('h3', { textContent: 'Load' }), this.saved, el('label', {}, this.clear, ' Empty space in the design also clears the ground')));
 
-    this.bar.append(...Array.from({ length: 9 }, (_, i) => el('button', { className: 'slot', onclick: () => a.slot(i) })));
+    this.bar.append(...Array.from({ length: 9 }, (_, i) => tapped(el('button', { className: 'slot' }), () => a.slot(i))));
     this.bar.append(this.off); document.body.append(this.water, el('div', { id: 'cross' }), this.info, this.name, this.bar, this.hint, this.notes, this.start, this.blocks, this.designs, this.options, this.offline);
     for (const s of [this.blocks, this.designs]) s.addEventListener('mousedown', e => { if (e.target === s) a.play(); });
     this.show('start');
@@ -133,8 +134,9 @@ export class Ui {
     const slider = (label: string, key: 'far' | 'sharp' | 'mouse' | 'touch' | 'volume', min: number, max: number, step: number, say: (v: number) => string): HTMLElement => {
       const v = el('b'), i = el('input', { type: 'range', min: String(min), max: String(max), step: String(step) });
       i.oninput = () => { s[key] = +i.value; changed(); };
+      let was = s[key]; i.addEventListener('pointerdown', () => { was = s[key]; }); i.addEventListener('pointercancel', () => { s[key] = was; changed(); });      // the finger only wanted to scroll
       redraw.push(() => { i.value = String(s[key]); v.textContent = say(s[key]); });
-      return el('label', { className: 'set' }, el('span', { textContent: label }), i, v);
+      return el('label', { className: `set ${key}` }, el('span', { textContent: label }), i, v);
     };
     const check = (label: string, key: 'shadows' | 'hop' | 'tapPlaces'): HTMLElement => {
       const i = el('input', { type: 'checkbox' }); i.onchange = () => { s[key] = i.checked; changed(); }; redraw.push(() => { i.checked = s[key]; });
@@ -178,7 +180,7 @@ export class Ui {
   }
   private redrawSettings: () => void = () => {};
   show(s: Screen): void {
-    if (s === 'settings') this.redrawSettings();
+    if (s === 'settings') { this.redrawSettings(); if (this.a.phone() && history.state !== 'playing') history.pushState('playing', ''); }      // so that the phone's back button comes back here
     document.body.classList.toggle('touch', this.a.phone());
     this.screen = s;
     this.start.hidden = s !== 'start'; this.blocks.hidden = s !== 'blocks'; this.designs.hidden = s !== 'designs'; this.options.hidden = s !== 'settings'; for (const [k, e] of this.more) e.hidden = k !== s;

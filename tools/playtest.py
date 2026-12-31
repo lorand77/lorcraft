@@ -84,7 +84,7 @@ def play(page):
     # block picker
     kb.press("e"); wait(300); shot("2-blocks")
     page.keyboard.type("marble"); wait(120)
-    check("search finds marble", page.locator(".cell:visible").count() == 5, page.locator(".cell:visible").count())
+    check("search finds marble", page.locator(".cell:visible").count() == 6, page.locator(".cell:visible").count())
     page.locator(".cell:visible").first.click(); wait(300)
     check("picked block is in the hand", page.inner_text("#name") == "Marble", page.inner_text("#name"))
     check("mouse is back in the game", g("game.controls.locked"))

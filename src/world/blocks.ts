@@ -2,7 +2,7 @@
 // stairs face, whether a door is open, ...). Ids follow the order of the list below: only ever ADD AT THE END
 // once a real world is stored (milestone 3). Design files store names, not numbers, so they are always safe.
 
-export type Kind = 'cube' | 'log' | 'slab' | 'stairs' | 'fence' | 'gate' | 'door' | 'pane' | 'torch' | 'ladder' | 'liquid' | 'plant' | 'cactus' | 'bed' | 'furnace' | 'rail' | 'grave' | 'moss' | 'bell' | 'lantern' | 'sign' | 'trapdoor' | 'table' | 'chair' | 'wall' | 'lily' | 'carpet' | 'chain' | 'pot' | 'chest' | 'web' | 'sarcophagus' | 'plate' | 'lever' | 'slit' | 'spikes' | 'bowl' | 'pedestal' | 'jar' | 'button' | 'fire' | 'camp' | 'keg';
+export type Kind = 'cube' | 'log' | 'slab' | 'stairs' | 'fence' | 'gate' | 'door' | 'pane' | 'torch' | 'ladder' | 'liquid' | 'plant' | 'cactus' | 'bed' | 'furnace' | 'rail' | 'grave' | 'moss' | 'bell' | 'lantern' | 'sign' | 'trapdoor' | 'table' | 'chair' | 'wall' | 'lily' | 'carpet' | 'chain' | 'pot' | 'chest' | 'web' | 'sarcophagus' | 'plate' | 'lever' | 'slit' | 'spikes' | 'bowl' | 'pedestal' | 'jar' | 'button' | 'fire' | 'camp' | 'keg' | 'column';
 /** How a face's picture may be turned at random, so big surfaces show no grid. */
 export type Turn = 'all' | 'mirror' | 'none';
 export type Group = 'Nature' | 'Stone' | 'Wood' | 'Building' | 'Ores and metals' | 'Colours';
@@ -234,6 +234,11 @@ add('vault_stone', 'Vault stone', 'Building', 'cube', 'vault_stone');
 add('fire', 'Fire', 'Nature', 'fire', 'fire');                                     // drawn as crossing flames; how it spreads: sim/fire.ts
 add('campfire', 'Campfire', 'Building', 'camp', ['oak_log', 'oak_log', 'oak_log'], { parts: ['', '', '', '', 'coal_block'] });      // the last part is its embers
 add('powder_keg', 'Powder keg', 'Building', 'keg', ['barrel_top', 'powder_keg', 'barrel_top'], { parts: ['', 'white_cloth'] });      // and its fuse
+/** Round columns: foot and head come by themselves (shapes.ts). The first seven parts are the shaft, with the grooves of the pillars; all others are plain stone. */
+for (const [m, M] of [['stone', 'Stone'], ['limestone', 'Limestone'], ['marble', 'Marble'], ['sandstone', 'Sandstone']]) {
+  const plain = m === 'limestone' ? 'polished_limestone' : m === 'sandstone' ? 'sandstone_top' : m;
+  add(`${m}_column`, `${M} column`, 'Stone', 'column', [plain, m === 'sandstone' ? 'sandstone_top' : `${m}_pillar`, plain], { parts: [...Array<string>(7).fill(''), ...Array<string>(20).fill(plain)] });
+}
 
 /** Every kind of wood. */
 export const WOOD_IDS = ['oak', 'birch', 'spruce', 'maple'] as const;
@@ -284,7 +289,7 @@ export const PROPS: Record<Kind, [string, readonly string[]][]> = {
   ladder: [['wall', FACINGS]],
   sarcophagus: [FACE, ['part', ['foot', 'head']]],    // as a bed
   furnace: [FACE, ['lit', ['no', 'yes']]],            // facing: where its mouth points
-  chest: [FACE],                                      // facing: where its lock points
+  chest: [FACE, ['joins', ['no', 'left', 'right']]],  // facing: where its lock points; joins: on which side of it, seen from its front, the other half of a double chest is
   web: [], spikes: [], bowl: [], pedestal: [], jar: [],
   plate: [['pressed', ['no', 'yes']]],
   lever: [['wall', ['none', ...FACINGS]], ['on', ['no', 'yes']]],               // the side with the wall it is on
@@ -297,7 +302,7 @@ export const PROPS: Record<Kind, [string, readonly string[]][]> = {
   trapdoor: [FACE, ['half', ['bottom', 'top']], ['open', ['no', 'yes']]],      // facing: the side with the hinge
   chair: [FACE],                                      // facing: where you look when you sit on it
   carpet: [],
-  chain: [['axis', ['y', 'x', 'z']]],
+  chain: [['axis', ['y', 'x', 'z']]], column: [['axis', ['y', 'x', 'z']]],
   pot: [['holds', POTTED]],
   rail: [['shape', ['ns', 'ew', 'ne', 'se', 'sw', 'nw']], ['climb', ['no', ...FACINGS]]],      // climb: the side it goes up to, only ns and ew
 };
@@ -362,7 +367,7 @@ export function climbOf(cell: number): number { const up = prop(cell, 'climb'); 
 export function rotateCell(cell: number, q: number): number {
   q &= 3;
   const kind = defOf(cell).kind;
-  if (kind === 'log' || kind === 'chain') { const a = prop(cell, 'axis'); return q & 1 && a > 0 ? withProp(cell, 'axis', 3 - a) : cell; }
+  if (kind === 'log' || kind === 'chain' || kind === 'column') { const a = prop(cell, 'axis'); return q & 1 && a > 0 ? withProp(cell, 'axis', 3 - a) : cell; }
   if (kind === 'torch' || kind === 'lever' || kind === 'button') { const w = prop(cell, 'wall'); return w > 0 ? withProp(cell, 'wall', ((w - 1 + q) & 3) + 1) : cell; }
   if (kind === 'moss') { const o = prop(cell, 'on'); return o > 1 ? withProp(cell, 'on', 2 + ((o - 2 + q) & 3)) : cell; }
   if (kind === 'ladder') return withProp(cell, 'wall', (prop(cell, 'wall') + q) & 3);

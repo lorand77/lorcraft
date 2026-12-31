@@ -141,6 +141,25 @@ def play(browser, start_server, invite, watch):
             check("and spreads what it holds", hg(f"[36, 37, 40].every(i => game.life.bag.s[i]?.[1] === {k})"), hg("game.life.bag.s.slice(36, 46)"))
             f.tap(*mid(place(ph, 12))); f.tap(*mid(place(ph, 36)), 500); ph.wait_for_timeout(150); check("holding still takes half", hg("game.life.bag.s[45]?.[0]") == "wheat", hg("game.life.bag.s[45]")); ph.tap("#bag .close"); ph.wait_for_timeout(300)
 
+    # ---------- the phone: making things, and buttons while the thumb walks ----------
+    if not ONLY or "taps" in ONLY:
+      with part("taps"):
+            hand_over("oak_planks 20", "torch 3"); at = lambda sel: mid(ph.locator(sel)); tap = lambda loc: (f.tap(*mid(loc)), ph.wait_for_timeout(100)); hrun("game.select(8)")
+            i = find(hg, "oak_planks"); f.tap(*at("#touch .bag")); ph.wait_for_timeout(300); check("a tap opens the bag", ph.is_visible("#bag")); tap(place(ph, i)); ph.wait_for_timeout(400); tap(place(ph, 36)); tap(place(ph, 39)); tap(ph.locator("#bag .craft .result"))
+            check("a tap on the product puts it into the bag, though the hand is not empty", count(hg, "stick") == 4 and hg("game.life.bag.s[45]?.[0]") == "oak_planks", hg("game.life.bag.s.filter(s => s)")); check("and says so", "+4 Stick" in ph.inner_text("#bag .made") and "4 in your bag" in ph.inner_text("#bag .made"), ph.inner_text("#bag .made")); shot(ph, "19-phone-made")
+            [tap(place(ph, k)) for k in (36, 36, 39, 39)]; f.tap(*at("#bag .craft .result"), 600); ph.wait_for_timeout(200); check("a finger that stays makes all of it", count(hg, "stick") >= 12 and hg("game.life.bag.result") is None, [count(hg, "stick"), hg("game.life.bag.s.slice(36, 41)")]); ph.tap("#bag .close"); ph.wait_for_timeout(300)
+            cx, cy = at("#stick"); f.put(1, cx, cy); f.move(1, cx, cy - 40, 3); f.put(2, *mid(ph.locator("#bar .slot, .slot").nth(3))); f.lift(2); ph.wait_for_timeout(150); check("the hotbar answers while the thumb walks", hg("game.slot") == 3 and hg("game.touch.y") > .5, [hg("game.slot"), hg("game.touch.y")])
+            f.put(2, *at("#touch .bag")); f.lift(2); ph.wait_for_timeout(300); check("the bag too", ph.is_visible("#bag") and hg("game.touch.y") == 0); f.lift(1); ph.tap("#bag .close"); ph.wait_for_timeout(300)
+            f.put(1, cx, cy); f.move(1, cx, cy - 40, 3); check("and afterwards the stick still works", hg("game.touch.y") > .5); f.lift(1); ph.evaluate("document.fullscreenElement && document.exitFullscreen()"); ph.wait_for_timeout(300); ph.set_viewport_size({"width": 360, "height": 640}); f.tap(*at("#touch .bag")); ph.wait_for_timeout(300); ph.tap("#bag .recipesbutton"); ph.wait_for_timeout(200); shot(ph, "20-small-phone")
+            b = ph.locator("#bag .close").bounding_box(); check("on a small phone the bag's cross is on the glass", b["x"] + b["width"] <= 360, b); ph.tap("#bag .recipesbutton"); ph.tap("#bag .close"); ph.wait_for_timeout(200); ph.evaluate("document.fullscreenElement && document.exitFullscreen()"); ph.wait_for_timeout(300); ph.set_viewport_size({"width": 844, "height": 390}); ph.wait_for_timeout(300)
+            hrun("game.controls.pitch = -1.3"); f.put(1, 422, 150); huntil("game.touch.dig", 2); f.put(2, 600, 120); f.move(2, 640, 120); f.lift(2); ph.wait_for_timeout(80); check("a finger goes on digging when a second one is lifted", hg("!!game.touch.dig")); f.lift(1); ph.wait_for_timeout(80); check("and stops when it is lifted itself", hg("game.touch.dig") is None)
+            back = lambda: (hrun("setTimeout(() => history.back(), 0)"), ph.wait_for_timeout(500)); f.tap(*at("#touch .bag")); ph.wait_for_timeout(300); back(); check("the phone's back button closes the bag", hg("game.ui.screen") == "none", hg("game.ui.screen")); back(); check("and then opens the menu", hg("game.ui.screen") == "start", hg("game.ui.screen"))
+            ph.tap("button:text-is('Settings')"); ph.evaluate("document.fullscreenElement && document.exitFullscreen()"); ph.wait_for_timeout(300); ph.set_viewport_size({"width": 360, "height": 640}); ph.wait_for_timeout(200); x, y = mid(ph.locator(".set.volume input")); was = hg("game.settings.volume"); f.put(1, x + 90, y); f.move(1, x + 90, y - 180, 12); f.lift(1); ph.wait_for_timeout(300); check("scrolling over a slider changes nothing", hg("game.settings.volume") == was, [was, hg("game.settings.volume")])
+            ph.wait_for_timeout(300); x, y = mid(ph.locator(".set.volume input")); f.put(1, x, y); f.move(1, x - 90, y, 12); f.lift(1); check("but it can be moved", hg("game.settings.volume") < was, hg("game.settings.volume")); shot(ph, "21-settings-phone"); back(); check("back from the settings comes to the menu", hg("game.ui.screen") == "start"); ph.tap("button:text-is('Play')"); ph.wait_for_timeout(300)
+            f.put(1, *at("#touch .big")); ph.wait_for_timeout(100); up = hg("game.touch.up"); hrun("Object.defineProperty(document, 'hidden', { get: () => true, configurable: true }); document.dispatchEvent(new Event('visibilitychange')); delete document.hidden;"); check("everything is let go when another app comes to the front", up and not hg("game.touch.up")); f.lift(1)
+            ph.evaluate("document.fullscreenElement && document.exitFullscreen()"); ph.wait_for_timeout(300); ph.set_viewport_size({"width": 844, "height": 390}); ph.wait_for_timeout(300); f.tap(*at("#touch .bag")); ph.wait_for_timeout(300); ph.tap("#bag .recipesbutton"); ph.tap("#bag .find"); ph.keyboard.type("sword"); ph.wait_for_timeout(150); b = ph.locator("#bag .recipe").first.bounding_box(); check("searching, what is found shows above the keyboard", b["y"] + b["height"] < 180, b)
+            f.tap(*mid(ph.locator("#bag .recipe").first)); ph.wait_for_timeout(450); check("a tap on it shows how it is made", "sword" in ph.inner_text("#bag .how").lower() and ph.is_visible("#bag .craft"), ph.inner_text("#bag .how")); ph.tap("#bag .recipesbutton"); ph.tap("#bag .close"); ph.wait_for_timeout(300)
+
     # ---------- bread at a workbench, mending ----------
     if not ONLY or "mend" in ONLY:
       with part("mend"):
@@ -152,6 +171,29 @@ def play(browser, start_server, invite, watch):
                 stand(prun, pc, x, Z + 1, x, Z - 1); pc.mouse.click(640, 360, button="right"); pc.wait_for_timeout(200)
             worn = pg("game.life.held?.[2]"); say("/give iron_ingot 2"); pc.keyboard.press("e"); pc.wait_for_timeout(200); pc.locator("#bag .hot .place").nth(0).click(); place(pc, 36).click(); place(pc, find(pg, "iron_ingot")).click(); place(pc, 37).click(button="right"); pc.wait_for_timeout(150); shot(pc, "11-mending")
             check("a worn hoe and an iron ingot make a whole hoe", (worn or 0) > 0 and pg("game.life.bag.result?.[0] === 'iron_hoe' && !game.life.bag.result[2]"), [worn, pg("game.life.bag.s.slice(36, 40)"), pg("game.life.bag.result")]); pc.keyboard.press("e"); pc.wait_for_timeout(200); empty(prun, pc)
+
+    # ---------- a double chest ----------
+    if not ONLY or "chest" in ONLY:
+      with part("chest"):
+            say("/animal none"); empty(prun, pc); prun("game.life.things.clear()"); say("/give chest 4"); say("/give emerald 5"); hold("chest", 0); far = Z + 5
+            joins = lambda x: pg(f"(c => (c & 1023) === {ID['chest']} ? c >> 12 & 3 : -1)(game.world.get({x}, {Y} + 1, {far - 2}))")
+            for x in (X, X + 1):
+                stand(prun, pc, x, far, x, far - 2, -.4); pc.mouse.click(640, 360, button="right"); pc.wait_for_timeout(300)
+            check("two chests side by side become one", [joins(X), joins(X + 1)] == [2, 1], [joins(X), joins(X + 1)])
+            stand(prun, pc, X + 2, far, X + 2, far - 2); pc.keyboard.down("Shift"); pc.wait_for_timeout(250); pc.mouse.click(640, 360, button="right"); pc.wait_for_timeout(300); pc.keyboard.up("Shift"); pc.wait_for_timeout(200)
+            check("sneaking, one stays single", joins(X + 2) == 0, joins(X + 2)); stand(prun, pc, X + 1, far + 1, X + 1, far - 2, .4); pc.wait_for_timeout(600); shot(pc, "15-double-chest")
+            boxes = lambda page: page.locator("#bag .sides > div:first-child .places.nine .place:visible")
+            stand(prun, pc, X + 1, far, X + 1, far - 2, .3); pc.mouse.click(640, 360, button="right"); pc.wait_for_timeout(300); check("it opens with 54 places", pc.is_visible("#bag") and pc.inner_text("#bag h2") == "Double chest" and boxes(pc).count() == 54, [pc.inner_text("#bag h2"), boxes(pc).count()])
+            place(pc, find(pg, "emerald")).click(); boxes(pc).nth(53).click(); pc.wait_for_timeout(250); shot(pc, "16-double-chest-open"); check("the last place holds something", pg("game.life.bag.crate[53]?.[0]") == "emerald" and pg("!game.life.bag.s[45]"), pg("game.life.bag.crate[53]"))
+            stand(hrun, ph, X, far, X, far - 2, .3); at = hg(f"(() => {{ for (let sy = -.9; sy < .9; sy += .03) for (let sx = -.6; sx < .6; sx += .03) {{ const q = game.hitAt(sx, sy), px = (sx + 1) / 2 * innerWidth, py = (1 - sy) / 2 * innerHeight; if (q && q.x === {X} && q.y === {Y} + 1 && q.z === {far - 2} && document.elementFromPoint(px, py)?.tagName === 'CANVAS') return [px, py]; }} return null; }})()")
+            f.tap(*at) if at else None; ph.wait_for_timeout(500); check("the phone opens the other half and sees the same", ph.is_visible("#bag") and boxes(ph).count() == 54 and hg("game.life.bag.crate?.[53]?.[0]") == "emerald", [at, hg("game.life.bag.crate?.length")]); shot(ph, "17-double-chest-phone")
+            last = boxes(ph).nth(53); last.scroll_into_view_if_needed(); b = last.bounding_box(); check("its last row can be reached", b["y"] >= 0 and b["y"] + b["height"] <= 390, b); f.tap(*mid(last)); ph.wait_for_timeout(200); f.tap(*mid(place(ph, 9))); ph.wait_for_timeout(300)
+            check("taking it out by touch", count(hg, "emerald") == 5 and pg("game.life.bag.crate[53]") is None, [count(hg, "emerald"), pg("game.life.bag.crate[53]")]); ph.tap("#bag .close"); ph.wait_for_timeout(300)
+            pc.keyboard.press("e"); pc.wait_for_timeout(300); say("/give iron_axe"); hold("iron_axe", 1); stand(prun, pc, X, far, X, far - 2, .3); pc.mouse.down(); gone = puntil(f"game.world.get({X}, {Y} + 1, {far - 2}) === 0", 5); pc.mouse.up(); pc.wait_for_timeout(300)
+            check("breaking one half leaves a small chest", gone and joins(X + 1) == 0, [gone, joins(X + 1)]); stand(prun, pc, X + 1, far + 1, X + 1, far - 2, .4); shot(pc, "18-one-half-left"); empty(prun, pc)
+            for x in (X + 1, X + 2):
+                stand(prun, pc, x, far, x, far - 2, .3); pc.mouse.down(); puntil(f"game.world.get({x}, {Y} + 1, {far - 2}) === 0", 6); pc.mouse.up(); pc.wait_for_timeout(200)
+            empty(prun, pc); prun("game.select(0)")
 
     # ---------- animals push each other, and you ----------
     if not ONLY or "push" in ONLY:

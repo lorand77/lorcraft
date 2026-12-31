@@ -109,6 +109,18 @@ test('a barrel stores like a crate, and a flower goes into a pot and out again',
   await A.act('use', ...P); assert.equal(prop(world().get(...P), 'holds'), 0); assert.equal(A.count('red_flower'), 1); await A.act('put', ...P, 'red_flower'); assert.equal(A.count('red_flower'), 0); await gone(); assert.equal(A.count('red_flower'), 1); assert.equal(A.count('flower_pot'), 1);
   const S = life().bodies.get(1)!.bag.s; for (let i = 0; i < S.length; i++) if (['coin', 'barrel', 'chest', 'flower_pot', 'red_flower'].includes(S[i]?.[0] ?? '')) S[i] = null; life().bodies.get(1)!.dug = 0;       // the next tests want room in the hand's row, and the two seconds of room for digging
 });
+test('a double chest has 54 places; each half keeps its own things when the other is broken, and everybody sees the same', async () => {
+  const x = X + 4, z = Z - 3, open = (c: Client, dx: number): Promise<void> => c.move({ t: 'touch', x: x + dx, y: Y, z, slot: 0 }), S = life().bodies.get(1)!.bag.s, was = S.slice(); S.fill(null);
+  await A.give('chest', 2); await A.act('put', x, Y - 1, z, 'chest'); await open(A, 0); assert.equal(A.crate?.length, 27); await A.give('coin', 3); await A.op('quick', A.slot('coin'));      // Ann has the single one open when it grows
+  life().bodies.get(2)!.bag.add(['chest', 1]); await B.op('close'); A.got = []; await B.act('put', x + 1, Y - 1, z, 'chest'); assert.equal(prop(world().get(x, Y, z), 'joins'), 2); assert.equal(prop(world().get(x + 1, Y, z), 'joins'), 1);
+  await open(B, 1); assert.equal((await B.next('open')).name, 'Double chest'); assert.equal(B.crate?.length, 54); assert.deepEqual(B.crate![0], ['coin', 3], 'the left half first, whichever half one opens');
+  A.got = []; await B.op('click', CRATE, false); await B.op('click', CRATE + 53, false); await A.next('bag'); assert.equal(A.crate?.length, 27); assert.equal(A.crate![0], null, 'who still has the small one open sees it too');
+  await A.op('close'); await open(A, 0); assert.deepEqual(A.crate![53], ['coin', 3]); await A.give('emerald', 2); await A.op('quick', A.slot('emerald')); await new Promise(r => setTimeout(r, 30)); assert.deepEqual(B.crate![0], ['emerald', 2]); await A.op('click', CRATE + 54, false); assert.equal(A.bag[45], null, 'there is no 55th place');
+  A.got = []; B.got = []; life().bodies.get(1)!.dug = 0; await new Promise(r => setTimeout(r, 1200)); await A.act('dig', x, Y, z); if (world().get(x, Y, z) !== AIR) { await new Promise(r => setTimeout(r, 1200)); await A.act('dig', x, Y, z); }
+  assert.equal(world().get(x, Y, z), AIR); assert.equal(defOf(world().get(x + 1, Y, z)).name, 'chest'); assert.equal(prop(world().get(x + 1, Y, z), 'joins'), 0); await B.next('open', m => m.what === 'none');
+  await A.fetch(x, z); assert.deepEqual([A.count('emerald'), A.count('coin'), A.count('chest')], [2, 0, 2], 'only what was in this half, and one chest'); await open(B, 1); assert.equal(B.crate?.length, 27); assert.deepEqual(B.crate![26], ['coin', 3]); await B.op('close');
+  life().setThing(x + 1, Y, z, null); assert.equal(s.world.change([x + 1, Y, z, world().get(x + 1, Y, z), AIR], 0), null); life().bodies.get(1)!.bag.s.splice(0, was.length, ...was); life().bodies.get(1)!.dug = 0; await A.op('close');
+});
 test('the furnace: ore and coal in, metal out; iron and coal make steel; two people see the same', async () => {
   const into = async (c: Client, id: string, place: number): Promise<void> => { await c.op('click', c.slot(id), false); await c.op('click', CRATE + place, false); await c.op('close'); };
   await A.give('furnace'); await A.act('put', X, Y - 1, Z + 2, 'furnace'); await A.give('iron_ore', 3); await A.give('coal', 8); const f = { t: 'touch', x: X, y: Y, z: Z + 2, slot: 0 }, k = `${X},${Y},${Z + 2}`;

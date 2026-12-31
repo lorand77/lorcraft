@@ -144,7 +144,7 @@ export function meshPadded(cells: Uint16Array, light: Uint8Array, sx: number, sy
     const wx = sx * 16 + x, wy = sy * 16 + y, wz = sz * 16 + z;
     let shut = 0; if (STOPS[cell] === 15 && !OPAQUE[cell]) for (let d = 0; d < 6; d++) if (closed(boxes, d)) shut |= 1 << d;       // stairs and slabs: no light from behind these sides
     const slope = def.kind === 'liquid' && boxes[0][4] < 16; if (slope) corners(here, id);
-    const climb = def.kind === 'rail' ? climbOf(cell) : 0, logAxis = def.kind === 'log' ? cell >> 10 & 3 : 0;
+    const climb = def.kind === 'rail' ? climbOf(cell) : 0, logAxis = def.kind === 'log' || def.kind === 'column' ? cell >> 10 & 3 : 0;
     for (let i = 0; i < boxes.length; i++) for (let b = boxes[i], part = PARTS[id]?.[i] ?? -1, d = 0; d < 6; d++) {
       if (def.kind === 'rail' && d !== 2) continue;                       // flat: only its picture from above
       if (def.kind === 'lily' && d >> 1 !== 1) continue;                  // from above, and from under water
@@ -155,11 +155,12 @@ export function meshPadded(cells: Uint16Array, light: Uint8Array, sx: number, sy
         const c = pad[here + STEP[d]];
         if (OPAQUE[c]) continue;
         if (idOf(c) === id && (full ? !IS_LEAF[id] && !OPAQUE[cell] : def.kind === 'liquid')) continue;   // no walls inside glass, ice and water; but two slabs in one place show theirs beside a single one
-        if ((clear || def.kind === 'carpet') && idOf(c) === id) continue;
+        if ((clear || def.kind === 'carpet' || def.kind === 'chest') && idOf(c) === id) continue;      // chests: where the halves of a double one meet
+        if (def.kind === 'column' && c === cell && axis === [1, 0, 2][cell >> 10 & 3]) continue;      // the shaft goes on there
         if (id === WATER && idOf(c) === ICE) continue;                      // the ice shows its own side
         if (id === WATER && SOAKS[idOf(c)] && (idOf(pad[here + P * P]) === WATER || idOf(pad[here + STEP[d] + P * P]) === WATER)) continue;      // deep under water there is no air around stairs and chairs
       }
-      if (clear && between(boxes, b, d)) continue;
+      if ((clear || def.kind === 'column') && between(boxes, b, d)) continue;
       // corner darkening: blocks around the corner, in front of the face (or beside it for faces inside the block)
       const base = here + (flush ? STEP[d] : 0), u = axis === 0 ? 2 : 0, v = axis === 1 ? 2 : 1;   // the two axes along the face
       const su = u === 0 ? 1 : P, sv = v === 1 ? P * P : P;
@@ -189,7 +190,7 @@ export function meshPadded(cells: Uint16Array, light: Uint8Array, sx: number, sy
       if (def.kind === 'rail') { const s = cell >> 10 & 7; if (s > 1) { layer = CURVE; spin = s - 2; } else spin = s; }
       if (logAxis) {                                                    // lying logs: rings at the ends, bark along the trunk
         const la = logAxis === 1 ? 0 : 2;
-        layer = axis === la ? layers[0] : layers[1];
+        if (part < 0) layer = axis === la ? layers[0] : layers[1];
         if (axis !== la && !(axis === 1 && la === 2)) spin = 1;
       }
       const peeled = def.kind === 'log' && layer === layers[0] && isBare(cell);                 // the end of a log, without the ring of bark around it

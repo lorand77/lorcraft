@@ -50,6 +50,8 @@ export class BagWindow {
     this.bag = bag; this.phone = phone;
     this.turn.onclick = () => { this.open = !this.open; this.chosen = -1; this.explain(null); this.find.value = ''; if (this.open) this.sort(); this.show(true); };
     this.find.oninput = () => { this.sort(); this.show(true); }; this.find.onkeydown = e => { if (e.key === 'Enter') this.find.blur(); };
+    let later = 0; const finding = (on: boolean): void => { this.root.classList.toggle('finding', on); };       // the keyboard of a phone leaves little room: then only what was found shows
+    this.find.onfocus = () => { clearTimeout(later); if (phone()) finding(true); }; this.find.onblur = () => { later = window.setTimeout(() => finding(false), 250); };        // not at once: a finger may just be tapping something
     this.book.append(this.how, this.recipes); this.fillBook(move);
     this.move = move;
     const place = (i: number): HTMLElement => {
@@ -65,7 +67,7 @@ export class BagWindow {
     };
     addEventListener('pointermove', e => this.moved(e)); addEventListener('pointerup', e => this.dropped(e)); addEventListener('pointercancel', e => { if (this.drag?.id === e.pointerId) this.stop(); });
     for (let i = GRID; i < HAND; i++) this.grid.append(place(i));
-    for (let i = CRATE; i < CRATE + CRATE_SIZE; i++) this.crate.append(place(i));
+    for (let i = CRATE; i < CRATE + 2 * CRATE_SIZE; i++) this.crate.append(place(i));
     const at = (k: number, name: string): HTMLElement => { const b = place(CRATE + k); b.classList.add(name); return b; };
     this.oven.append(el('div', { className: 'fireplace' }, at(MELT, 'melt'), at(MIX, 'mix'), this.burning, at(FIRE, 'fuel'), el('div', { className: 'ready' }, this.done), at(READY, 'result')), this.state);
     const five = el('div', { className: 'places five' }); for (let k = 0; k <= WEAR; k++) {
@@ -74,9 +76,13 @@ export class BagWindow {
     this.suit.append(five, this.stops);
     const main = el('div', { className: 'places nine' }), bar = el('div', { className: 'places nine hot' });
     for (let i = 9; i < PLACES; i++) main.append(place(i)); for (let i = 0; i < 9; i++) bar.append(place(i));
-    this.result.onpointerdown = e => { e.preventDefault(); if (e.button === 0) move(['make', e.shiftKey || this.open]); };
+    this.result.onpointerdown = e => {                                      // on a phone nobody sees the hand: there it goes into the bag, and a finger that stays makes all of it
+      e.preventDefault(); if (e.button !== 0) return; const touch = e.pointerType === 'touch', all = e.shiftKey || this.open; this.make(all || (touch ? 'bag' : false));
+      clearTimeout(this.timer); if (touch && !all) this.timer = window.setTimeout(() => this.make(true), 380);
+    };
+    this.result.onpointerup = this.result.onpointercancel = () => clearTimeout(this.timer);
     this.toss.onclick = () => move(['throw', HAND, true]);
-    this.craft.append(this.grid, el('div', { className: 'arrow', textContent: '➜' }), this.result);
+    this.craft.append(this.grid, el('div', { className: 'arrow', textContent: '➜' }), this.result, this.made);
     this.root = el('div', { className: 'screen', id: 'bag' }, el('div', { className: 'panel' }, el('div', { className: 'head' }, this.title, this.tip, this.toss, this.find, this.turn, el('button', { className: 'close', textContent: '✕', title: 'Close', onclick: close })),
       el('div', { className: 'sides' }, el('div', {}, this.craft, this.oven, this.crate, this.suit), this.own, this.book)));
     this.own.append(main, bar);
@@ -89,6 +95,13 @@ export class BagWindow {
   private readonly at = new Map<Element, number>(); private drag: Drag | null = null; private timer = 0; private readonly move: (o: Op) => void;
   /** The place something was just taken from: a second click there gathers all of its kind. */
   private last = { i: -1, at: 0 };
+  /** What was just made and went into the bag: beside the golden place, for in the recipe book one doesn't see the bag. */
+  private readonly made = el('div', { className: 'made' }); private madeTimer = 0;
+  private make(how: boolean | 'bag'): void {
+    const b = this.bag(), r = b.result, count = (): number => b.s.reduce((n, s, i) => n + (r && s?.[0] === r[0] && (i < PLACES || i === OFF) ? s[1] : 0), 0); if (!r) return;
+    const had = count(), held = b.s[HAND]?.[1] ?? 0; this.move(['make', how]); const now = count(), more = now - had; if (!more && (b.s[HAND]?.[1] ?? 0) !== held) return;      // it is on the mouse
+    this.made.replaceChildren(...(more > 0 ? [el('b', { textContent: `+${more} ${labelOf(r)}` }), el('br'), `${now} in your bag`] : ['No room in your bag'])); clearTimeout(this.madeTimer); this.madeTimer = window.setTimeout(() => this.made.replaceChildren(), 2600);
+  }
   /** A simple click. On phones a tap in the grid puts down only one. */
   private click(i: number, right: boolean): void {
     const b = this.bag(), h = b.s[HAND], again = this.last.i === i && performance.now() - this.last.at < 350; this.last = { i: -1, at: 0 };
@@ -120,16 +133,16 @@ export class BagWindow {
   /** Which place the mouse is over (for throwing with Q). */
   get over(): number { for (const [i, b] of this.places) if (b.matches(':hover')) return i; return -1; }
   show(open: boolean): void {
-    if (!open) { clearTimeout(this.timer); this.drag = null; this.hand.hidden = true; return; }
+    if (!open) { this.made.replaceChildren(); clearTimeout(this.timer); this.drag = null; this.hand.hidden = true; return; }
     const b = this.shown, carry = this.drag?.what === 'carry' && this.drag.over.length > 1 ? b.get(this.drag.from) : null, h = b.s[HAND], size = this.phone() ? 32 : 40; this.hand.hidden = carry ? false : !h || this.phone();
     const oven = b.oven; this.title.textContent = oven ? 'Furnace' : b.crate ? this.called : b.wide ? 'Workbench' : 'Bag'; this.craft.hidden = !!b.crate; this.crate.hidden = !b.crate || oven; this.oven.hidden = !oven; this.grid.classList.toggle('two', !b.wide);
-    for (const [i, e] of this.places) { if (i < CRATE || b.crate) showSlot(e, b.get(i), size); }
+    for (const [i, e] of this.places) { if (i < CRATE || b.crate) showSlot(e, b.get(i), size); if (i >= CRATE + CRATE_SIZE) e.hidden = i >= CRATE + b.room; }
     this.suit.hidden = !!b.crate; const worn = wornOf(b), part = Math.round(stops(worn) * 100); this.stops.textContent = part ? `Armour: stops ${part} %` : 'Armour: none';
     for (const [i, e] of this.places) if (i >= WORN && i <= OFF) { e.classList.toggle('full', !!b.s[i]); if (!b.s[i]) e.title = i === OFF ? 'Second hand: shield, torches, food...' : `Here goes: ${PIECES[i - WORN].label}`; }
     this.turn.hidden = !!b.crate; this.turn.classList.toggle('on', this.open); const book = this.open && !b.crate; this.book.hidden = !book; this.own.hidden = book; this.find.hidden = !book; this.tip.hidden = book && this.phone();
     if (book) for (const { b: e, i } of this.entries) e.classList.toggle('can', b.can(i));
     const r = b.result; showSlot(this.result, r, size); showSlot(this.hand, carry ?? h, 40); this.toss.hidden = !h;
-    if (this.phone()) this.tip.textContent = h ? `In your hand: ${h[1]} ${nameOf(h)}. Tap a place.` : r ? nameOf(r) : '';
+    if (this.phone()) this.tip.textContent = h ? `In your hand: ${h[1]} ${nameOf(h)}. Tap a place.` : r ? `${nameOf(r)}. Tap it; hold: make all` : '';
   }
 
   // ---------- the furnace ----------
@@ -148,7 +161,7 @@ export class BagWindow {
   private fillBook(move: (o: Op) => void): void {
     RECIPES.forEach((r, i) => {
       const b = el('button', { className: 'recipe', title: labelOf(r.out) }), c = el('canvas'); drawItemIcon(c, r.out[0], 34); b.append(c); if (r.out[1] > 1) b.append(el('span', { className: 'n', textContent: String(r.out[1]) }));
-      b.onclick = () => { this.explain(i); if (this.bag().can(i)) move(['lay', i]); else this.show(true); };
+      b.onclick = () => { this.find.blur(); this.explain(i); if (this.bag().can(i)) move(['lay', i]); else this.show(true); };
       this.entries.push({ b, i });
     });
     const pictures = (l: HTMLElement, from: string[], out: string): void => { const one = (id: string): HTMLElement => { const c = el('canvas'); drawItemIcon(c, id, 26); c.title = labelOf([id, 1]); return c; }; l.append(...from.flatMap((id, i) => i ? ['+', one(id)] : [one(id)]), '➜', one(out)); };

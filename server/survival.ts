@@ -22,7 +22,7 @@ import { CAMP, FLAME, fuelOf, KEG } from '../src/world/burns.ts';
 import { boxesOf } from '../src/world/shapes.ts';
 import { fileToDesign, pasteEdits, type DesignFile } from '../src/world/design.ts';
 import { AIR, blockId, defOf, DX, DZ, idOf, isCrop, isFarmland, isFirm, lockOf, OPAQUE, POTTED, prop, RIPE, SIGNS, withProp } from '../src/world/blocks.ts';
-import { breakEdits, bucketEdits, BUCKETS, douseEdits, hoeEdits, lightEdits, peelEdits, placeEdits, useEdits } from '../src/world/placement.ts';
+import { breakEdits, bucketEdits, BUCKETS, douseEdits, hoeEdits, lightEdits, peelEdits, placeEdits, chestOther, useEdits } from '../src/world/placement.ts';
 import { GLOW, STOPS } from '../src/world/light.ts';
 import type { Hit } from '../src/world/raycast.ts';
 import type { Edit } from '../src/world/world.ts';
@@ -47,7 +47,7 @@ export interface Host {
 /** How a server starts; the rules of the world only count until whoever runs it chooses something else in the settings. */
 export interface Rules extends Partial<WorldRules> { /** Test commands in the chat, for whoever runs the server. */ test: boolean; /** Reads a saved design, for the test command /design. */ design?: (name: string) => DesignFile | null; /** This is a world for trying out one design (server/trial.ts): where everybody begins, and how it is put back as new. */ trial?: { start(): Place; again(how: string): string } }
 export type Thing = { k: 'crate'; s: Slot[] } | /** A vault chest: what is in it for each player (their number) who turned a key in it. */ { k: 'vault'; of: Record<number, Slot[]> } | ({ k: 'furnace' } & Oven) | { k: 'grave'; name: string; /** Their number; graves from before 31 December 2026 have none. */ by?: number; s: Stack[]; /** Their experience. */ xp?: number } | /** Somebody's own words on a sign. */ { k: 'sign'; l: string[] } | { k: 'bush'; t: number } | { k: 'reeds'; t: number } | /** A pressure plate that is down, a floor that is about to break, and one that will be whole again (server/traps.ts). */ { k: 'plate'; t: number } | { k: 'crumble'; t: number } | { k: 'mend'; t: number; cell: number } | /** What stands on a pedestal. */ { k: 'stand'; s: Slot[] } | /** What roasts on a campfire, and when each is done. */ { k: 'camp'; s: Slot[]; t: number[] } | /** A powder keg whose fuse burns: when it goes off, and who lit it (0: nobody). */ { k: 'keg'; t: number; by: number } | { k: 'crop'; t: number } | { k: 'field'; t: number; /** How often it was found dry. */ dry: number } | { k: 'sapling'; t: number; /** For tests: always this same tree. */ as?: number };
-export interface Body { /** Seconds they still burn, and until it hurts again. */ flames: number; sear: number; /** May others teleport to them? */ visits: boolean; /** When they last teleported. */ went: number; /** What is in the hand, what the arm does, and how the others last saw all of it; what is left of a blow after rounding. */ slot: number; does: Does; looks: string; rest: number; /** When the shield went up, and until when an axe keeps it down. */ up: number; down: number; /** What they have had before: traders sell them only that. */ known: Set<string>; /** What they sold today, and which day that is. */ sold: Map<string, number>; soldOn: number; /** What villages hold against this player (sim/trade.ts), and what they were last told about it. */ anger: Map<number, { v: number; at: number }>; mood: string; /** Nothing hurts them until then, and when they last shot. */ safe: number; shot: number; id: number; name: string; admin: boolean; bag: Bag; n: number; me: Health; bed: [number, number, number] | null; dug: number; ate: number; hits: number; heal: number; tired: number; moved: number; wet: number; burn: number; /** Seconds with the head in sand. */ buried: number; open: string | null; dirty: boolean; mobs: Map<number, number>; things: Map<number, number>; fires: Set<string>; talk: number; /** Told that the bag is full: when, and for which things on the ground. */ full: number; told: Set<number> }
+export interface Body { /** Seconds they still burn, and until it hurts again. */ flames: number; sear: number; /** May others teleport to them? */ visits: boolean; /** When they last teleported. */ went: number; /** What is in the hand, what the arm does, and how the others last saw all of it; what is left of a blow after rounding. */ slot: number; does: Does; looks: string; rest: number; /** When the shield went up, and until when an axe keeps it down. */ up: number; down: number; /** What they have had before: traders sell them only that. */ known: Set<string>; /** What they sold today, and which day that is. */ sold: Map<string, number>; soldOn: number; /** What villages hold against this player (sim/trade.ts), and what they were last told about it. */ anger: Map<number, { v: number; at: number }>; mood: string; /** Nothing hurts them until then, and when they last shot. */ safe: number; shot: number; id: number; name: string; admin: boolean; bag: Bag; n: number; me: Health; bed: [number, number, number] | null; dug: number; ate: number; hits: number; heal: number; tired: number; moved: number; wet: number; burn: number; /** Seconds with the head in sand. */ buried: number; open: string | null; /** The right half of the double chest that is open. */ also: string | null; dirty: boolean; mobs: Map<number, number>; things: Map<number, number>; fires: Set<string>; talk: number; /** Told that the bag is full: when, and for which things on the ground. */ full: number; told: Set<number> }
 interface Lying { /** It stands on this pedestal. */ on?: string; id: number; x: number; y: number; z: number; /** The height it fell from, and when. */ from: number; born: number; s: Stack; until: number; not: number; free: number; /** Goes up when water moves it. */ seen: number }
 
 /** What somebody wrote on a sign, as it goes there: so many lines, so many letters, nothing invisible. */
@@ -128,7 +128,7 @@ export class Survival {
     let b = this.bodies.get(id);
     if (!b) {
       const v = (life ? JSON.parse(life) : {}) as { me?: Health; bag?: unknown; bed?: [number, number, number] | null; anger?: [number, { v: number; at: number }][]; known?: string[]; sold?: [string, number][]; soldOn?: number; last?: number; visits?: boolean };
-      b = { visits: v.visits !== false, slot: 0, does: 0, looks: '', rest: 0, up: 0, down: 0, anger: new Map(v.anger ?? []), known: new Set(v.known ?? []), sold: new Map(v.sold ?? []), soldOn: v.soldOn ?? -1, mood: '', went: -99, safe: 0, shot: 0, id, name, admin, bag: Bag.from(v.bag), n: 0, me: { hp: FULL, food: FULL, air: 15, dead: null, xp: 0, ...v.me, asleep: false, hot: false }, bed: v.bed ?? null, dug: 0, ate: 0, hits: 0, heal: 0, tired: 0, moved: 0, wet: 0, burn: 0, flames: 0, sear: 0, buried: 0, open: null, dirty: !life, mobs: new Map(), things: new Map(), fires: new Set(), talk: 5, full: -99, told: new Set() };
+      b = { visits: v.visits !== false, slot: 0, does: 0, looks: '', rest: 0, up: 0, down: 0, anger: new Map(v.anger ?? []), known: new Set(v.known ?? []), sold: new Map(v.sold ?? []), soldOn: v.soldOn ?? -1, mood: '', went: -99, safe: 0, shot: 0, id, name, admin, bag: Bag.from(v.bag), n: 0, me: { hp: FULL, food: FULL, air: 15, dead: null, xp: 0, ...v.me, asleep: false, hot: false }, bed: v.bed ?? null, dug: 0, ate: 0, hits: 0, heal: 0, tired: 0, moved: 0, wet: 0, burn: 0, flames: 0, sear: 0, buried: 0, open: null, also: null, dirty: !life, mobs: new Map(), things: new Map(), fires: new Set(), talk: 5, full: -99, told: new Set() };
       this.bodies.set(id, b);
     }
     this.shut(b); this.carts.forget(id); b.n = 0; b.mobs.clear(); b.things.clear(); b.fires.clear(); b.safe = Math.max(b.safe, seconds() + SAFE_JOIN); const moods = this.fight.moods(b); b.mood = JSON.stringify(moods); if (learn(b.known, b.bag)) b.dirty = true;
@@ -137,7 +137,7 @@ export class Survival {
     return { rules: this.chosen, me: b.me, n: 0, s: b.bag.s, clock: this.time, said: this.said.slice(-8), gone: this.fight.gone, moods, goods: [...b.known], sold: [...this.today(b)], markets: [...this.markets].filter(q => q[1].size).map(([h, p]) => [h, [...p]]), few: [...this.few], visits: b.visits, signs: [...this.things].flatMap(([k, t]): Sign[] => { if (t.k !== 'sign') return []; const [x, y, z] = k.split(',').map(Number); return [[x, y, z, t.l]]; }) };
   }
   /** Puts away what was in the hand and closes the crate. */
-  private shut(b: Body): void { for (const s of b.bag.do(['close'])) this.toss(b, s); b.open = null; b.dirty = true; }
+  private shut(b: Body): void { for (const s of b.bag.do(['close'])) this.toss(b, s); b.open = b.also = null; b.dirty = true; }
   /** `save` is called while the player still counts. */
   leave(id: number, save: () => void): void { const b = this.bodies.get(id); if (b) { this.shut(b); this.carts.forget(id); save(); this.finders.set(id, { known: b.known, last: Date.now() }); this.bodies.delete(id); this.countSleepers(); } }
   /** The server stops: hands empty, crates closed. */
@@ -163,7 +163,7 @@ export class Survival {
     let k = Math.min(400, Math.floor((this.time - this.eased) / EASE)); if (k < 0) this.eased = this.time; if (k <= 0) return; this.eased += k * EASE; if (this.time - this.eased >= EASE) this.eased = this.time;
     const l = [...this.markets].filter(q => q[1].size); while (k--) for (const [, p] of l) ease(p); for (const [h, p] of l) { this.marketTo(h); if (!p.size) this.markets.delete(h); }
   }
-  bagTo(b: Body): void { b.dirty = true; if (learn(b.known, b.bag)) { this.host.send(b.id, { t: 'goods', l: [...b.known] }); this.count(); } this.host.send(b.id, { t: 'bag', n: b.n, s: b.bag.s, crate: b.bag.crate }); }
+  bagTo(b: Body): void { b.dirty = true; if (learn(b.known, b.bag)) { this.host.send(b.id, { t: 'goods', l: [...b.known] }); this.count(); } this.host.send(b.id, { t: 'bag', n: b.n, s: b.bag.s, crate: b.bag.second ? [...b.bag.crate!, ...b.bag.second] : b.bag.crate }); }
   private meTo(b: Body, hurt?: string): void { b.dirty = true; this.host.send(b.id, { t: 'me', me: b.me, hurt }); }
   /** Somebody learned something: points of experience, also parts of one. */
   earn(b: Body, points: number): void { const n = b.me.dead ? 0 : whole(points, Math.random); if (n > 0) { b.me.xp += n; this.meTo(b); } }
@@ -239,7 +239,7 @@ export class Survival {
       const t = digTime(cell, held) * 0.9, now = seconds(); b.dug = Math.max(b.dug, now - t - 2) + t;      // two seconds of room for a slow connection
       if (b.dug > now + 0.3) { b.dug -= t; why = 'Not so fast'; } else edits = breakEdits(w, h);
     } else if (m.what === 'use') edits = (idOf(cell) === BUTTON && prop(cell, 'on')) || idOf(cell) === SIGN ? [] : useEdits(w, h);
-    else { const id = held && itemOf(held[0])?.block; if (held && BUCKETS[held[0]]) edits = bucketEdits(w, h, held[0]); else if (held && itemOf(held[0])?.tool?.kind === 'hoe') edits = hoeEdits(w, h); else if (held && itemOf(held[0])?.tool?.kind === 'axe') edits = peelEdits(w, h); else if (held && itemOf(held[0])?.tool?.kind === 'shovel') edits = douseEdits(w, h); else if (held && itemOf(held[0])?.tool?.kind === 'lighter') { edits = lightEdits(w, h); const no = this.unlit(edits); if (no) { why = no; edits = []; } } else if (!id) why = 'You have none of these'; else edits = placeEdits(w, h, id, m.yaw, { x: 0, y: -999, z: 0, half: 0.3, tall: 1.8 }); }
+    else { const id = held && itemOf(held[0])?.block; if (held && BUCKETS[held[0]]) edits = bucketEdits(w, h, held[0]); else if (held && itemOf(held[0])?.tool?.kind === 'hoe') edits = hoeEdits(w, h); else if (held && itemOf(held[0])?.tool?.kind === 'axe') edits = peelEdits(w, h); else if (held && itemOf(held[0])?.tool?.kind === 'shovel') edits = douseEdits(w, h); else if (held && itemOf(held[0])?.tool?.kind === 'lighter') { edits = lightEdits(w, h); const no = this.unlit(edits); if (no) { why = no; edits = []; } } else if (!id) why = 'You have none of these'; else edits = placeEdits(w, h, id, m.yaw, { x: 0, y: -999, z: 0, half: 0.3, tall: 1.8 }, m.low === true); }
     const e = edits.flatMap(q => [q.x, q.y, q.z, q.from, q.to]);
     if (!e.length || e.join() !== m.e.join()) { this.host.refuse(b.id, m.seq, m.e, why); this.bagTo(b); return; }
     const bad = this.commit(b.id, m.seq, e); if (bad) { this.host.refuse(b.id, m.seq, m.e, bad); this.bagTo(b); return; }
@@ -250,7 +250,7 @@ export class Survival {
     if (m.what === 'put' && idOf(edits[0].to) === FARMLAND) { this.setThing(0, 0, 0, { k: 'field', t: this.time + 2, dry: 0 }, edits[0]); if (b.bag.wear(slot)) this.say(b, `Your ${labelOf(held!).toLowerCase()} broke`); this.bagTo(b); return; }
     if (m.what === 'put') { b.bag.take(slot); if (holds(idOf(edits[0].to))) this.setThing(x + nx, y + ny, z + nz, { k: 'crate', s: Array.from({ length: CRATE_SIZE }, () => null) }, edits[0]); else if (idOf(edits[0].to) === JAR) this.setThing(0, 0, 0, { k: 'crate', s: [] }, edits[0]); else if (SAPLINGS.has(idOf(edits[0].to))) this.setThing(0, 0, 0, { k: 'sapling', t: this.time + growTime() }, edits[0]); else if (idOf(edits[0].to) === REEDS) this.sprout(edits[0].x, edits[0].y, edits[0].z); else if (isCrop(edits[0].to)) this.setThing(0, 0, 0, { k: 'crop', t: this.time + cropTime(idOf(w.get(edits[0].x, edits[0].y - 1, edits[0].z)) === WET) }, edits[0]); this.bagTo(b); return; }
     this.earn(b, edits.reduce((n, q) => n + this.kept(q.x, q.y, q.z), 0) + (gives(cell, held) ? oreGives(defOf(cell).name, Math.random) : 0));
-    for (const q of edits) { for (const s of this.inside(q.x, q.y, q.z, q.from)) if (idOf(q.from) === GRAVE) this.give(b, s); else this.pop(q.x, q.y, q.z, s); for (const s of dropsOf(q.from, held, Math.random)) this.pop(q.x, q.y, q.z, s); }
+    for (const q of edits) { if (idOf(q.to) === idOf(q.from)) continue; for (const s of this.inside(q.x, q.y, q.z, q.from)) if (idOf(q.from) === GRAVE) this.give(b, s); else this.pop(q.x, q.y, q.z, s); for (const s of dropsOf(q.from, held, Math.random)) this.pop(q.x, q.y, q.z, s); }
     if (idOf(cell) === REEDS) this.sprout(x, y - 1, z);
     if (digTime(cell, null) > 0 && held && itemOf(held[0])?.tool && b.bag.wear(slot)) this.say(b, `Your ${labelOf(held).toLowerCase()} broke`);
     this.bagTo(b);
@@ -272,7 +272,7 @@ export class Survival {
     const k = key(x, y, z), id = idOf(cell), t = this.things.get(k) ?? (holds(id) || id === JAR ? { k: 'crate' as const, s: this.loot(x, y, z) } : null); if (!t || t.k === 'bush' || t.k === 'reeds') return [];
     this.setThing(x, y, z, null); if (t.k === 'stand' || t.k === 'camp') this.traps.show(k, null); if (t.k === 'plate') this.traps.release(k);
     if (t.k === 'furnace') this.host.tell({ t: 'fire', x, y, z, s: [], fuel: 0, left: 0 });
-    for (const o of this.bodies.values()) if (o.open === k) { o.open = null; o.bag.crate = null; this.host.send(o.id, { t: 'open', what: 'none' }); this.bagTo(o); }
+    for (const o of this.bodies.values()) if (o.open === k || o.also === k) { o.open = o.also = null; o.bag.crate = o.bag.second = null; this.host.send(o.id, { t: 'open', what: 'none' }); this.bagTo(o); }
     if (!('s' in t)) return [];
     return (t.s as Slot[]).filter(s => s !== null);
   }
@@ -300,32 +300,33 @@ export class Survival {
   /** What is in a crate or an arrow slit, also when nobody has opened it yet. */
   stock(x: number, y: number, z: number): Slot[] { let c = this.things.get(key(x, y, z)); if (c?.k !== 'crate') this.setThing(x, y, z, c = { k: 'crate', s: this.loot(x, y, z) }); return c.s; }
   /** It changed: it is saved, and whoever has it open sees it. */
-  touched(k: string): void { this.changed.add(k); for (const b of this.bodies.values()) if (b.open === k) this.bagTo(b); }
+  touched(k: string): void { this.changed.add(k); for (const b of this.bodies.values()) if (b.open === k || b.also === k) this.bagTo(b); }
   private op(b: Body, o: Parameters<Bag['do']>[0]): void {
-    const crate = b.open, oven = crate ? this.things.get(crate) : undefined, ready = oven?.k === 'furnace' ? oven.s[READY]?.[1] ?? 0 : 0; for (const s of b.bag.do(o)) this.toss(b, s, 2);
+    const crate = b.open, also = b.also, oven = crate ? this.things.get(crate) : undefined, ready = oven?.k === 'furnace' ? oven.s[READY]?.[1] ?? 0 : 0; for (const s of b.bag.do(o)) this.toss(b, s, 2);
     if (oven?.k === 'furnace' && oven.xp && (oven.s[READY]?.[1] ?? 0) < ready) { const n = oven.xp; delete oven.xp; this.earn(b, n); }
-    if (o[0] === 'close') b.open = null;
+    if (o[0] === 'close') b.open = b.also = null;
     this.bagTo(b);
     if (!crate) return;
-    this.changed.add(crate); const t = this.things.get(crate); if (t?.k === 'furnace') this.burn(crate, t);
-    for (const q of this.bodies.values()) if (q.open === crate && (q !== b || t?.k === 'furnace')) this.bagTo(q);
+    this.changed.add(crate); if (also) this.changed.add(also); const t = this.things.get(crate); if (t?.k === 'furnace') this.burn(crate, t);
+    for (const q of this.bodies.values()) if ([q.open, q.also].some(k => k !== null && (k === crate || k === also)) && (q !== b || t?.k === 'furnace')) this.bagTo(q);
   }
   private touch(b: Body, x: number, y: number, z: number, slot: number): void {
     if (!this.world.inside(x, y, z) || !this.near(b, x, y, z)) return;
     const cell = this.world.get(x, y, z), id = idOf(cell), k = key(x, y, z), t = this.things.get(k);
     if (id === BENCH) { b.bag.wide = true; this.host.send(b.id, { t: 'open', what: 'bench' }); }
     else if (holds(id)) {
-      b.bag.crate = this.stock(x, y, z); b.open = k; this.host.send(b.id, { t: 'open', what: 'crate', name: defOf(cell).label });
+      const o = chestOther(this.world, x, y, z), mine: [number, number, number] = [x, y, z], [left, right] = o && prop(cell, 'joins') === 1 ? [o, mine] : [mine, o];      // the left half always first: everybody sees the same
+      b.bag.crate = this.stock(...left); b.bag.second = right && this.stock(...right); b.open = key(...left); b.also = right && key(...right); this.host.send(b.id, { t: 'open', what: 'crate', name: right ? 'Double chest' : defOf(cell).label });
     } else if (lockOf(cell)) {                                               // a key opens it for whoever turns it, once and for good; everybody finds something else in it
       const need = lockOf(cell)!, v = t?.k === 'vault' ? t : { k: 'vault' as const, of: {} as Record<number, Slot[]> };
       if (!v.of[b.id]) {
         if (b.bag.s[slot]?.[0] !== need) { this.say(b, `This chest is locked. Hold a ${labelOf([need, 1]).toLowerCase()} to open it.`); return; }
         b.bag.take(slot); v.of[b.id] = this.loot(x, y, z, b.id); this.setThing(x, y, z, v); this.say(b, 'The key stays in the lock. What is in here is only for you.');
       }
-      b.bag.crate = v.of[b.id]; b.open = k; this.host.send(b.id, { t: 'open', what: 'crate', name: defOf(cell).label });
+      b.bag.crate = v.of[b.id]; b.bag.second = null; b.open = k; b.also = null; this.host.send(b.id, { t: 'open', what: 'crate', name: defOf(cell).label });
     } else if (id === FURNACE) {
       let o = t; if (o?.k !== 'furnace') this.setThing(x, y, z, o = { k: 'furnace', s: Array.from({ length: OVEN_SIZE }, () => null), fuel: 0, t: 0 });
-      b.bag.crate = o.s; b.open = k; this.host.send(b.id, { t: 'open', what: 'furnace', at: k });
+      b.bag.crate = o.s; b.bag.second = null; b.open = k; b.also = null; this.host.send(b.id, { t: 'open', what: 'furnace', at: k });
     }
     else if (id === BUSH) { const n = 2 + Math.floor(Math.random() * 2); if (this.commit(0, 0, [x, y, z, cell, BARE])) return; this.setThing(x, y, z, { k: 'bush', t: this.time + 600 + Math.random() * 300 }); this.give(b, ['berries', n]); }
     else if (id === GRAVE) { const no = this.closed(b, x, y, z); if (no) { this.say(b, no); return; } this.earn(b, this.kept(x, y, z)); this.commit(0, 0, [x, y, z, cell, AIR]); for (const s of this.inside(x, y, z, cell)) this.give(b, s); if (t?.k === 'grave') this.say(b, t.name === b.name ? 'You have your things back' : `You took what ${t.name} had`); }
@@ -720,7 +721,7 @@ export class Survival {
       for (const [k, t] of this.things) if (t.k === 'crop') { const [x, y, z] = k.split(',').map(Number), c = this.world.get(x, y, z); if (isCrop(c) && this.bright(x, y, z)) this.commit(0, 0, [x, y, z, c, withProp(c, 'age', RIPE)], false); }
       for (const t of this.things.values()) if (t.k === 'reeds' || t.k === 'field') t.t = 0; else if (t.k === 'sapling') { t.t = 0; if (Number(a) > 0) t.as = Math.floor(Number(a)); } }
     else if (what === 'design') this.build(b, a, Number(n) || 0);
-    else if (what === 'kit') { b.bag.s.fill(null); b.open = null; b.bag.crate = null; KIT.forEach(([i, id, q]) => { b.bag.s[i] = [id, q]; }); this.say(b, 'Everything you need is in your bag'); }
+    else if (what === 'kit') { b.bag.s.fill(null); b.open = b.also = null; b.bag.crate = b.bag.second = null; KIT.forEach(([i, id, q]) => { b.bag.s[i] = [id, q]; }); this.say(b, 'Everything you need is in your bag'); }
     else if (what === 'again') this.again(b.id, a);
     else { this.say(b, 'Test commands: /give iron_ingot 10, /time night, /time day, /heal, /hurt 5, /xp 20 (20 levels), /animal cow, /animal bear 10 (10 steps away), /animal wolf 4 (a pack), /village, /city, /ship, /treasure, /tomb, /castle, /grow, /design example-vault 3 (puts a saved design north of you, 3 deep in the ground), /kit (tools, weapons and armour instead of what you have)'); return; }
     this.bagTo(b);

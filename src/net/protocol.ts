@@ -8,7 +8,7 @@ import type { Mood } from '../sim/trade.ts';
 import type { DesignFile, Packed } from '../world/design.ts';
 
 /** Goes up when old browsers would no longer understand the server: they reload. */
-export const VERSION = 26;
+export const VERSION = 27;
 /** Most blocks one action may change (placing a big design). */
 export const MAX_EDIT = 20000;
 export const MAX_MESSAGE = 1 << 20;
@@ -23,7 +23,7 @@ export type ToServer =
   | { t: 'col'; cx: number; cz: number }
   | { t: 'at'; p: Place }
   /** Survival: dig, build or use (doors) at the place you aim at. e: what you think it changes, as in 'edit'. */
-  | { t: 'act'; seq: number; n: number; what: 'dig' | 'put' | 'use'; h: [x: number, y: number, z: number, nx: number, ny: number, nz: number]; fy: number; yaw: number; slot: number; e: number[] }
+  | { t: 'act'; seq: number; n: number; what: 'dig' | 'put' | 'use'; h: [x: number, y: number, z: number, nx: number, ny: number, nz: number]; fy: number; yaw: number; slot: number; e: number[]; /** Sneaking: a chest put down stays single. */ low?: boolean }
   /** A move in the bag. n: goes up by one with everything that changes the bag. */
   | { t: 'op'; n: number; op: Op }
   /** Use a crate, workbench, furnace, bed, bush or grave. */

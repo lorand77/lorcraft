@@ -1545,6 +1545,38 @@ M M M
 M M M
 ```
 
+**Stone column** (3): M = stone
+
+```
+M
+M
+M
+```
+
+**Limestone column** (3): M = limestone
+
+```
+M
+M
+M
+```
+
+**Marble column** (3): M = marble
+
+```
+M
+M
+M
+```
+
+**Sandstone column** (3): M = sandstone
+
+```
+M
+M
+M
+```
+
 **Cobweb** (4): W = white cloth
 
 ```

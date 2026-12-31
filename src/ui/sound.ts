@@ -4,7 +4,7 @@ export type Sound = 'dig' | 'tap' | 'put' | 'hit' | 'hurt' | 'death' | 'pick' | 
 /** Browsers allow sound only after a click or tap. */
 export function wakeSound(): void {
   try {
-    ctx ??= new AudioContext(); if (ctx.state === 'suspended') void ctx.resume();
+    ctx ??= new AudioContext(); if (ctx.state !== 'running') ctx.resume().catch(() => { /* the next tap tries again */ });      // iPhones call it 'interrupted' after a phone call
     if (!noise) { noise = ctx.createBuffer(1, ctx.sampleRate / 2, ctx.sampleRate); const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; }
   } catch { /* no sound here */ }
 }
