@@ -138,8 +138,10 @@ pm2 save
 pm2 startup      # prints a `sudo env PATH=... pm2 startup ... -u lorcraft --hp /home/lorcraft` line: run that as ubuntu
 systemctl is-enabled pm2-lorcraft     # "enabled", or the game won't come back after a reboot
 pm2 logs lorcraft --lines 20          # shows the invite code
-pm2 install pm2-logrotate && pm2 set pm2-logrotate:max_size 50M && pm2 set pm2-logrotate:retain 14 && pm2 set pm2-logrotate:compress true
 ```
+
+Logs: the newest 14 old files are kept. Ubuntu's logrotate does it for all five games: [lorgames-server](https://github.com/lorand77/lorgames-server), `logrotate.conf` and
+`docs/setup.md`. Don't install pm2-logrotate.
 
 ### The address
 
