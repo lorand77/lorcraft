@@ -21,11 +21,11 @@ export const RULES: Record<SiteKind, Rule> = {
   crater: { grid: 640, tries: 5, label: 'Meteorite crater', built: true },
   geode: { grid: 150, tries: 1, label: 'Geode', built: true },
   fossil: { grid: 100, tries: 1, label: 'Fossil', built: true },
-  vault: { grid: 600, tries: 4, label: 'Vault ruin (reserved)', built: false },
+  vault: { grid: 600, tries: 4, label: 'Vault ruin (reserved, behind vault stone)', built: false },
   tombs: { grid: 620, tries: 8, label: 'Tomb valley', built: true },
   ship: { grid: 400, tries: 14, label: 'Shipwreck', built: true },
   treasure: { grid: 300, tries: 10, label: 'Buried treasure', built: true },
-  ghost: { grid: 1100, tries: 24, label: 'Ghost town (reserved)', built: false },
+  ghost: { grid: 1100, tries: 24, label: 'Ghost town', built: true },
   castle: { grid: 2000, tries: 24, label: 'Abandoned castle', built: true },
   city: { grid: 2200, tries: 300, label: 'Lost city', built: true },
   // Room for ideas nobody has had yet (the owner, 2026-12-29). A new kind goes into one of these. Only add rules at the end: a rule's number is in its dice.

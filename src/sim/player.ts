@@ -15,6 +15,9 @@ export const TUNE = {
 };
 export interface Intent { forward: number; side: number; jump: boolean; down: boolean; sprint: boolean; yaw: number; /** Jump by itself against a block (phones). */ hop?: boolean }
 
+/** A horse under the player: then the body is that of the two together. half, tall: its size; step: how high it goes up without a jump; speed: blocks a second; eye: how high the rider looks. */
+export interface Mount { half: number; tall: number; step: number; speed: number; eye: number }
+
 type Solid = [number, number, number, number, number, number];
 
 export class Player {
@@ -23,6 +26,7 @@ export class Player {
   vx = 0; vy = 0; vz = 0;
   onGround = false; flying = false; sneaking = false; /** Behind a shield: slower. */ guarding = false; inWater = false; eyesInWater = false; onLadder = false; /** In a cobweb: hardly gets anywhere, and falls slowly. */ inWeb = false;
   /** Animals that stand where you are push you: blocks a second. */ shoveX = 0; shoveZ = 0;
+  /** What the player rides (sim/horse.ts). */ mount: Mount | null = null; /** Jump so many blocks high with the next step. */ leap = 0;
   /** Left-over height after walking up a step; the camera catches up smoothly. */
   lift = 0;
   private readonly solids: Solid[] = [];
@@ -32,7 +36,9 @@ export class Player {
   teleport(x: number, y: number, z: number): void {
     this.x = this.px = x; this.y = this.py = y; this.z = this.pz = z; this.vx = this.vy = this.vz = this.lift = 0;
   }
-  get eyeHeight(): number { return this.sneaking ? TUNE.sneakEye : TUNE.eye; }
+  get half(): number { return this.mount?.half ?? TUNE.half; }
+  get tall(): number { return this.mount?.tall ?? TUNE.tall; }
+  get eyeHeight(): number { return this.mount ? this.mount.eye : this.sneaking ? TUNE.sneakEye : TUNE.eye; }
 
   /** All solid boxes near the space between two corners. */
   private collect(x0: number, y0: number, z0: number, x1: number, y1: number, z1: number): Solid[] {
@@ -50,7 +56,7 @@ export class Player {
   /** How far the body at p can really move along one axis (0 x, 1 y, 2 z). */
   private clip(solids: Solid[], p: number[], axis: number, d: number): number {
     if (d === 0) return 0;
-    const h = TUNE.half, lo = [p[0] - h, p[1], p[2] - h], hi = [p[0] + h, p[1] + TUNE.tall, p[2] + h], e = 1e-7;
+    const h = this.half, lo = [p[0] - h, p[1], p[2] - h], hi = [p[0] + h, p[1] + this.tall, p[2] + h], e = 1e-7;
     const a = (axis + 1) % 3, b = (axis + 2) % 3;
     for (const s of solids) {
       if (hi[a] <= s[a] + e || lo[a] >= s[a + 3] - e || hi[b] <= s[b] + e || lo[b] >= s[b + 3] - e) continue;
@@ -69,28 +75,34 @@ export class Player {
     return p;
   }
   private bodyTouches(test: (cell: number) => boolean, y0: number, y1: number): boolean {
-    const h = TUNE.half - 0.01;
+    const h = this.half - 0.01;
     for (let x = Math.floor(this.x - h); x <= Math.floor(this.x + h); x++) for (let z = Math.floor(this.z - h); z <= Math.floor(this.z + h); z++)
       for (let y = Math.floor(this.y + y0); y <= Math.floor(this.y + y1); y++) if (test(this.world.get(x, y, z))) return true;
     return false;
   }
 
+  /** Is there room for the whole body here? */
+  fits(x: number, y: number, z: number): boolean {
+    const h = this.half - .001, t = this.tall; return !this.collect(x - h, y, z - h, x + h, y + t, z + h).some(s => x + h > s[0] && x - h < s[3] && y + t > s[1] && y + .001 < s[4] && z + h > s[2] && z - h < s[5]);
+  }
+
   step(i: Intent): void {
-    const T = TUNE, w = this.world;
+    const T = TUNE, w = this.world, M = this.mount, high = M?.step ?? T.step;
     this.px = this.x; this.py = this.y; this.pz = this.z;
     this.lift *= 0.75; if (this.lift < 0.001) this.lift = 0;
     const bx = Math.floor(this.x), bz = Math.floor(this.z), cell = (y: number): number => w.get(bx, Math.floor(y), bz);
     const liquidAt = (y: number): boolean => { const c = cell(y); if (defOf(c).kind !== 'liquid') return false; const l = prop(c, 'level'); return l === 0 || l === 8 || (y - Math.floor(y)) * 16 < LIQUID_HIGH[l]; };
-    this.inWater = liquidAt(this.y + 0.4);
+    this.inWater = liquidAt(this.y + (M ? 0.8 : 0.4)); if (M && this.inWater) i = { ...i, jump: true };                       // a horse swims, with its back out of the water
     this.eyesInWater = liquidAt(this.y + this.eyeHeight);
-    this.onLadder = !this.flying && this.bodyTouches(c => defOf(c).kind === 'ladder', 0, 1);
+    this.onLadder = !this.flying && !M && this.bodyTouches(c => defOf(c).kind === 'ladder', 0, 1);
     this.inWeb = !this.flying && this.bodyTouches(c => defOf(c).kind === 'web', 0, 1.7);
-    this.sneaking = i.down && !this.flying && !this.inWater;
+    this.sneaking = i.down && !this.flying && !this.inWater && !M;
 
     // Sideways speed the keys ask for.
     const n = Math.max(1, Math.hypot(i.forward, i.side)), f = i.forward / n, s = i.side / n;
-    const top = this.flying ? (i.sprint ? T.flyFast : T.fly) : this.sneaking ? T.sneak : this.guarding ? T.guard : (i.sprint && i.forward > 0 ? T.sprint : T.walk) * (this.inWater ? 0.55 : 1) * (this.inWeb ? T.web : 1);
-    const sin = Math.sin(i.yaw), cos = Math.cos(i.yaw), grip = this.flying ? T.flyGrip : this.onGround || this.inWater || this.onLadder ? T.groundGrip : T.airGrip;
+    const top = this.flying ? (i.sprint ? T.flyFast : T.fly) 
+      : M ? M.speed * (i.forward > 0 ? 1 : .35) * (this.inWater ? .4 : 1) * (this.inWeb ? T.web : 1) * (this.guarding ? .4 : 1) : this.sneaking ? T.sneak : this.guarding ? T.guard : (i.sprint && i.forward > 0 ? T.sprint : T.walk) * (this.inWater ? 0.55 : 1) * (this.inWeb ? T.web : 1);
+    const sin = Math.sin(i.yaw), cos = Math.cos(i.yaw), grip = this.flying ? T.flyGrip : M ? (this.onGround ? 5 : 1.5) : this.onGround || this.inWater || this.onLadder ? T.groundGrip : T.airGrip;
     const k = 1 - Math.exp(-grip * DT);
     const run = this.flying ? [0, 0] : current(w, bx, Math.floor(this.y + 0.1), bz), pushX = run[0] * DRIFT + this.shoveX, pushZ = run[1] * DRIFT + this.shoveZ;       // running water and lava take you along
     this.vx += ((sin * f + cos * s) * top + pushX - this.vx) * k;
@@ -100,14 +112,14 @@ export class Player {
     else if (this.inWater) this.vy = i.jump ? Math.min(this.vy + 22 * DT, T.swim * 1.4) : Math.max(this.vy < -4 ? this.vy * 0.85 : this.vy - 9 * DT, -T.swim);
     else if (this.onLadder) this.vy = i.jump || i.forward > 0 ? T.climb : i.down ? 0 : Math.max(this.vy - T.gravity * DT, -3);
     else {
-      if (i.jump && this.onGround) this.vy = T.jump * (this.inWeb ? 0.4 : 1);
+      if (M) { if (this.leap && this.onGround) this.vy = Math.sqrt(2 * T.gravity * this.leap) + T.gravity * DT / 2; this.leap = 0; } else if (i.jump && this.onGround) this.vy = T.jump * (this.inWeb ? 0.4 : 1);
       this.vy = Math.max(this.inWeb ? -1.2 : -60, this.vy - T.gravity * DT);
     }
 
     let dx = this.vx * DT, dz = this.vz * DT;
-    const dy = this.vy * DT, r = T.half, at = [this.x, this.y, this.z];
-    const solids = this.collect(this.x - r - Math.abs(dx), this.y - Math.abs(dy) - T.step, this.z - r - Math.abs(dz),
-      this.x + r + Math.abs(dx), this.y + T.tall + Math.abs(dy) + 1.1, this.z + r + Math.abs(dz));
+    const dy = this.vy * DT, r = this.half, at = [this.x, this.y, this.z];
+    const solids = this.collect(this.x - r - Math.abs(dx), this.y - Math.abs(dy) - high, this.z - r - Math.abs(dz),
+      this.x + r + Math.abs(dx), this.y + this.tall + Math.abs(dy) + 1.1, this.z + r + Math.abs(dz));
     const hasFloor = (x: number, z: number): boolean => this.clip(solids, [x, this.y, z], 1, -T.step) > -T.step;
     if (this.sneaking && this.onGround) {                                        // sneaking: don't step off an edge
       if (!hasFloor(this.x + dx, this.z)) { dx = 0; this.vx = 0; }
@@ -119,17 +131,17 @@ export class Player {
     const blocked = Math.abs(p[0] - at[0] - dx) > 1e-9 || Math.abs(p[2] - at[2] - dz) > 1e-9;
     let hop = false;
     if (blocked && (this.onGround || landed) && !this.flying) {                  // walk up stairs and slabs without jumping
-      const up = this.clip(solids, at, 1, T.step), q = this.slide(solids, [at[0], at[1] + up, at[2]], dx, 0, dz);
+      const up = this.clip(solids, at, 1, high), q = this.slide(solids, [at[0], at[1] + up, at[2]], dx, 0, dz);
       q[1] += this.clip(solids, q, 1, -up);
       if (Math.hypot(q[0] - at[0], q[2] - at[2]) > Math.hypot(p[0] - at[0], p[2] - at[2]) + 1e-6 && q[1] >= p[1] - 1e-6) {
         this.lift += q[1] - p[1]; this.py += q[1] - p[1];
         p = q;
-      } else if (i.hop && !this.inWater && !this.sneaking) {
-        const high = this.clip(solids, at, 1, 1.1), over = this.slide(solids, [at[0], at[1] + high, at[2]], dx, 0, dz);
-        if (high > 1.02 && Math.hypot(over[0] - at[0], over[2] - at[2]) > Math.hypot(p[0] - at[0], p[2] - at[2]) + 1e-3) hop = true;
+      } else if (i.hop && !this.inWater && !this.sneaking && !M) {
+        const free = this.clip(solids, at, 1, 1.1), over = this.slide(solids, [at[0], at[1] + free, at[2]], dx, 0, dz);
+        if (free > 1.02 && Math.hypot(over[0] - at[0], over[2] - at[2]) > Math.hypot(p[0] - at[0], p[2] - at[2]) + 1e-3) hop = true;
       }
     }
-    if (this.inWater && i.jump && blocked) this.vy = 6.5;                        // climb out at the shore
+    if (this.inWater && i.jump && blocked) this.vy = M ? 8.5 : 6.5;                        // climb out at the shore
     else if (Math.abs(p[1] - at[1] - dy) > 1e-9 && !(p[1] > at[1] && dy <= 0 && !landed)) this.vy = 0;
     if (Math.abs(p[0] - at[0] - dx) > 1e-9) this.vx = 0;
     if (Math.abs(p[2] - at[2] - dz) > 1e-9) this.vz = 0;

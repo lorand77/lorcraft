@@ -1,6 +1,6 @@
 // The few sounds of the plan: digging, building, hitting, being hurt, dying. Made here, no sound files.
 let ctx: AudioContext | null = null, noise: AudioBuffer | null = null;
-export type Sound = 'dig' | 'tap' | 'put' | 'hit' | 'hurt' | 'death' | 'pick' | 'eat' | 'break' | 'bell' | 'coin' | 'bow' | 'shield' | 'smash' | 'arrow' | 'throw' | 'load' | 'snip' | 'growl' | 'roar' | 'grunt' | 'smith' | 'crack' | 'sweep' | 'level' | 'light' | 'fuse' | 'boom' | 'rail';
+export type Sound = 'dig' | 'tap' | 'put' | 'hit' | 'hurt' | 'death' | 'pick' | 'eat' | 'break' | 'bell' | 'coin' | 'bow' | 'shield' | 'smash' | 'arrow' | 'throw' | 'load' | 'snip' | 'growl' | 'roar' | 'grunt' | 'smith' | 'crack' | 'sweep' | 'level' | 'light' | 'fuse' | 'boom' | 'rail' | 'neigh' | 'hoof';
 /** Browsers allow sound only after a click or tap. */
 export function wakeSound(): void {
   try {
@@ -32,6 +32,8 @@ export function play(s: Sound, volume: number, far = 0): void {
   else if (s === 'level') [523, 659, 880].forEach((f, i) => tone(f, f, .16, .28, 'sine', i * .09));
   else if (s === 'light') { hiss(3600, .5, .05); hiss(2600, .4, .07, .08); hiss(700, .3, .3, .14); } else if (s === 'fuse') for (let k = 0; k < 9; k++) hiss(4200, .22, .5, k * .42);
   else if (s === 'boom') { hiss(160, 2.4, .5); hiss(90, 2.2, .5, .12); hiss(420, 1, .35); tone(95, 28, 1, .9, 'sawtooth'); tone(60, 24, .9, 1.3, 'sine', .05); }
+  else if (s === 'neigh') { for (let k = 0; k < 9; k++) tone(980 - k * 62 + (k & 1 ? 110 : 0), 860 - k * 60, .16, .1, 'sawtooth', k * .075); hiss(1300, .3, .5, .05); hiss(700, .35, .25, .6); }
+  else if (s === 'hoof') { for (const w of [0, .06]) { hiss(260, .6, .07, w); tone(150, 80, .3, .07, 'triangle', w); } }
   else if (s === 'rail') { for (const w of [0, .07]) { hiss(1500, .22, .035, w); tone(170, 120, .16, .05, 'triangle', w); } }
   else if (s === 'coin') { tone(1900, 1860, 0.16, 0.12, 'sine'); tone(2540, 2500, 0.14, 0.22, 'sine', 0.06); }
   else if (s === 'pick') tone(520, 880, 0.18, 0.09, 'sine'); else if (s === 'eat') { hiss(1100, 0.4, 0.07); hiss(900, 0.4, 0.07, 0.13); hiss(1000, 0.35, 0.07, 0.26); } else if (s === 'break') { hiss(2200, 0.5, 0.12); tone(700, 200, 0.3, 0.15, 'square'); }

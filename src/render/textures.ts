@@ -771,6 +771,12 @@ function drawItems(T: Map<string, Img>): void {
     for (const m of [4, 11]) for (let y = -2; y < 2; y++) for (let x = -2; x < 2; x++) if (Math.hypot(x + .5, y + .5) < 2) put(i, m + x + 1, 13 + y, shade(iron, Math.hypot(x + .5, y + .5) < 1 ? 1.2 : .55));
     set('minecart', i);
   }
+  { // a saddle from the side: the seat, its flap, a strap and an iron stirrup; and a coil of rope
+    const l: Record<string, RGB> = { a: [186, 112, 62], b: [150, 84, 44], c: [112, 60, 32], d: [84, 44, 24], r: [168, 52, 44], s: [196, 200, 210], t: [140, 146, 158], x: [214, 178, 116], y: [180, 142, 84], z: [138, 104, 60] };
+    const draw = (rows: string[], n: string): void => { const i = blank(); rows.forEach((r, y) => [...r].forEach((q, x) => { if (q !== '.') put(i, x, y, l[q]); })); set(n, i); };
+    draw(['................', '..aa.........a..', '..aba.......aab.', '..abba.....aabb.', '..abbbaaaaaabbc.', '..cbbbbbbbbbbcc.', '..rcbbbbbbbbccr.', '..rrccbbbbbccrr.', '..rrrcabbbcdrrr.', '...rrcabbbcdrr..', '.....cabbbcd....', '.....ccbbccd....', '.......cd.......', '......ssst......', '......s..t......', '......tttt......'], 'saddle');
+    draw(['................', '.....xxxxxx.....', '...xxyyyyyyxx...', '..xyzz....zzyx..', '..xy..xxxx..yz..', '.xyz.xyyyyx.zyz.', '.xy.xyz..zyx.yz.', '.xy.xy....yz.yz.', '.xy.xyz..zyz.yz.', '.xyz.yyyyyz.zyz.', '..xy..zzzz..yz..', '..xyyz....zyyz..', '...yyyyyyyyyz...', '....zzzzzzzxyz..', '............xyz.', '.............yx.'], 'rope');
+  }
   { // shears, open: two broad blades on a pin, and round grips wound with leather
     const i = blank(), l: Record<string, RGB> = { a: [240, 243, 248], b: [204, 209, 217], c: [150, 156, 168], p: [92, 96, 106], h: [176, 106, 58], k: [122, 70, 38] };
     ['................', '........a.......', '........ab......', '........abc.....', '........abc.....', '........abc.....', '.......abbc.....', '...hh..abb..aaa.', '..h..h.bpbbbbbb.', '..h...hbbbcccc..', '..k..kk.hc......', '...kk...h.h.....', '.......h...h....', '.......k...k....', '........kkk.....', '................'].forEach((r, y) => [...r].forEach((q, x) => { if (q !== '.') put(i, x, y, l[q]); })); set('shears', i);

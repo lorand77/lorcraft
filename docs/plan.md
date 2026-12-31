@@ -48,6 +48,8 @@ reserved (design.md, "Reserved sites").
 | + ✅ | 31 Dec | **Experience** | Levels from ores, melting, animals and selling; the smith takes them with the coins (design.md, "Experience") | — |
 | + ✅ | 31 Dec | **Fire** | Flint and steel, campfires that roast, fire that spreads, powder kegs, two settings for the admin (design.md, "Fire") | — |
 | + ✅ | 31 Dec | **Minecarts**, more castles | Rails that go up and down hills, a cart to ride and push (design.md, "Minecarts") | — |
+| + ✅ | 31 Dec | **Ghost towns** (moved forward from 10: they change the land), a shell around the places of the vault ruins | Broken villages with one chest in the church; nobody can dig where the ruins will be (design.md, "Ghost towns") | — |
+| + ✅ | 31 Dec | **Horses** | Wild herds to tame, saddles, ropes, foals (design.md, "Horses and ropes") | — |
 | – | 2 Jan | Buffer | Bug fixes, whatever ran over | — |
 | 6 | 2–3 Jan | **Playtest** | A full survival session with all three, on PC and phone | 3–5 |
 
@@ -59,7 +61,6 @@ Milestone numbers are fixed names; the table is in the order of the dates.
 |---|---|---|
 | 7 | Market and claims: mining claims, prospecting; gold, silver and cupronickel coins and minting (farming and live prices are built) | 4–7 |
 | 9 | Vault ruins (the trial-chamber replacement, see "Vault ruins in detail"; their traps, locked chests and keys are built); legendary weapons; fuller combat | 5–8 |
-| 10 | Ghost towns (tombs, shipwrecks and buried treasure are built) | 1–2 |
 | 11 | Late extras: walking villagers (if wanted), hang glider, electricity (copper wire), polish, phone tuning (speed, battery, small screens) | 7–12 |
 | 12 | **Hell, last:** the way in, hell generation, layers, demon market towns, citadels, hell metal | 8–14 |
 
@@ -81,6 +82,6 @@ Measured so far: milestones 1 to 4 were planned for 24 to 31 December and were b
 
 ## Every milestone ends with
 
-- `npm test`, `npm run typecheck` and all ten play tests pass, and the pictures in `shots/` were looked at.
+- `npm test`, `npm run typecheck` and all fifteen play tests pass, and the pictures in `shots/` were looked at.
 - It works by touch, not only with a mouse, and from milestone 5 on a real phone has tried it.
 - The docs are up to date, and the owner has played it.

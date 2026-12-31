@@ -26,14 +26,14 @@ for (const w of WOOD_IDS) {
 shape(['stick', 4], ['P', 'P'], { P: '#planks' });
 shape(['workbench', 1], ['PP', 'PP'], { P: '#planks' });
 shape(['furnace', 1], ['CCC', 'C C', 'CCC'], { C: 'cobblestone' });
-shape(['chest', 1], ['PPP', 'P P', 'PPP'], { P: '#planks' }); shape(['crate', 1], ['PPP', 'PPP', 'PPP'], { P: '#planks' });
+shape(['chest', 1], ['PPP', 'P P', 'PPP'], { P: '#planks' }); shape(['crate', 1], ['P P', 'PPP', 'PPP'], { P: '#planks' });      // open on top
 shape(['barrel', 1], ['PSP', 'P P', 'PSP'], { P: '#planks', S: '#slabs' });
 shape(['torch', 4], ['o', '/'], { o: 'coal', '/': 'stick' });
 shape(['ladder', 3], ['/ /', '///', '/ /'], { '/': 'stick' });
 shape(['bed', 1], ['WWW', 'PPP'], { W: '#cloth', P: '#planks' });
 shape(['bookshelf', 1], ['PPP', 'LLL', 'PPP'], { P: '#planks', L: 'leather' });
 shape(['minecart', 1], ['I I', 'III'], { I: 'iron_ingot' }); shape(['rail', 16], ['I I', 'I/I', 'I I'], { I: 'iron_ingot', '/': 'stick' });
-shape(['bucket', 1], ['I I', ' I '], { I: 'iron_ingot' });
+shape(['rope', 2], ['CC ', 'CC ', '  C'], { C: '#cloth' }); shape(['bucket', 1], ['I I', ' I '], { I: 'iron_ingot' });
 shape(['bell', 1], [' / ', 'CCC', 'C C'], { C: 'copper_ingot', '/': 'stick' });
 shape(['lantern', 2], [' C ', 'GTG', ' C '], { C: 'copper_ingot', G: 'glass_pane', T: 'torch' });
 shape(['chain', 4], ['I', 'I'], { I: 'iron_ingot' }); shape(['flower_pot', 1], ['B B', ' B '], { B: 'bricks' });

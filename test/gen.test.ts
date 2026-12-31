@@ -9,8 +9,9 @@ import { RULES, type SiteKind } from '../src/gen/sites.ts';
 import { FARM_DESIGNS, inVillages, TRADE_STALLS, VILLAGE_DESIGNS, villagersOf } from '../src/gen/village.ts';
 import { inTomb, TOMB_DESIGNS, tombPlace } from '../src/gen/tombs.ts';
 import { CASTLE_DESIGNS, ruined } from '../src/gen/castle.ts';
+import { decay } from '../src/gen/ghost.ts';
 import { SHIP_DESIGNS, TREASURE_DESIGNS, wreck } from '../src/gen/wreck.ts';
-import { BLOCKS, blockId, defOf, DX, DZ, OPAQUE, prop, textToCell } from '../src/world/blocks.ts';
+import { AIR, BLOCKS, blockId, defOf, DX, DZ, OPAQUE, prop, textToCell } from '../src/world/blocks.ts';
 import { fileToDesign, rotateDesign, type Design } from '../src/world/design.ts';
 
 const sum = (cells: Uint16Array): number => { let h = 0; for (const c of cells) h = Math.imul(h ^ c, 16777619) + 1 | 0; return h >>> 0; };
@@ -335,4 +336,37 @@ test('a stall design named after a trade is used for that trade, "stall" for the
   const l = villagersOf(s, m.buildings).filter(v => v.trade), found: Record<string, number> = {}; assert.deepEqual(l.map(v => v.trade).sort(), ['builder', 'farmer', 'hunter', 'smith']); assert.equal(l[0].trade, 'smith');
   for (let cx = (s.x >> 4) - 1; cx <= (s.x >> 4) + 1; cx++) for (let cz = (s.z >> 4) - 1; cz <= (s.z >> 4) + 1; cz++) for (const c of m.column(cx, cz).cells) { const n = defOf(c).name; if (n === 'gold_block' || n === 'silver_block') found[n] = (found[n] ?? 0) + 1; }
   assert.deepEqual(found, { gold_block: 1, silver_block: 3 });
+});
+
+test('the places of the vault ruins are closed on every side by vault stone, and only there', () => {
+  const m = new WorldMaker(seedOf('lorcraft')), v = m.sites.spawn(), s = m.sites.closest('vault', v.x, v.z, 1500)!, b = s.box!, FIRM = blockId('vault_stone'); let n = 0, stones = 0;
+  for (let cx = (b[0] - 3) >> 4; cx <= (b[3] + 3) >> 4; cx++) for (let cz = (b[2] - 3) >> 4; cz <= (b[5] + 3) >> 4; cz++) {
+    const { cells } = m.column(cx, cz);
+    for (let i = 0; i < 256; i++) for (let y = b[1] - 3; y <= b[4] + 3; y++) {
+      const x = cx * 16 + (i & 15), z = cz * 16 + (i >> 4), out = Math.max(b[0] - x, x - b[3], b[1] - y, y - b[4], b[2] - z, z - b[5]), firm = (cells[i | (y - MIN_Y) << 8] & 1023) === FIRM;
+      if (out === 1) n++; if (firm) stones++; assert.equal(firm, out === 1, `${x} ${y} ${z}`);
+    }
+  }
+  assert.equal(n, 102 * 102 * 32 - 100 * 100 * 30); assert.equal(stones, n);
+});
+
+test('ghost towns: the houses of a village, broken: no light, no people, crates still there, a chest in the church, nothing hangs in the air', () => {
+  const read = (n: string): Design => fileToDesign(JSON.parse(readFileSync(new URL(`../designs/${n}.json`, import.meta.url), 'utf8'))), l = ['long-house', 'square-house', 'churchwithbell', 'well', 'smith', 'farmer', 'hunter', 'builder', 'wheatfarm', 'carrotfarm', 'potatofarm'].map(read);
+  const count = (d: Design, f: (name: string, kind: string) => boolean): number => d.cells.reduce((n, c) => n + (c !== AIR && f(defOf(c).name, defOf(c).kind) ? 1 : 0), 0); let fallen = 0;
+  for (const what of ['house', 'church'] as const) for (const d of l.filter(q => q.site === what)) for (let k = 0; k < 40; k++) {
+    const q = decay(d, 1000 + k * 77, what), solid = (n: string, kind: string): boolean => ['cube', 'log', 'stairs', 'slab'].includes(kind) && n !== 'grass'; assert.deepEqual(q, decay(d, 1000 + k * 77, what));
+    assert.equal(count(q, (_, kind) => kind === 'torch'), 0); assert.equal(count(q, n => n === 'crate'), count(d, n => n === 'crate')); const left = count(q, solid) / count(d, solid); assert.ok(left > .3 && left < 1, `${d.name} ${left}`); if (left < .75) fallen++;
+    if (what === 'church') { assert.equal(count(q, n => n === 'chest'), 1); assert.equal(count(q, n => n === 'bell'), 1); }
+    const layer = q.w * q.l, held = new Set<number>(), todo = Array.from({ length: layer }, (_, i) => i); for (let i; (i = todo.pop()) !== undefined;) { if (held.has(i) || (q.cells[i] === AIR && i >= layer)) continue; held.add(i); const x = i % q.w, z = Math.floor(i / q.w) % q.l; todo.push(...[x ? i - 1 : i, x < q.w - 1 ? i + 1 : i, z ? i - q.w : i, z < q.l - 1 ? i + q.w : i, i + layer < q.cells.length ? i + layer : i, i >= layer ? i - layer : i]); }
+    q.cells.forEach((c, i) => assert.ok(c === AIR || defOf(c).kind === 'web' || held.has(i), 'hangs in the air'));
+    for (let i = 0; i < q.cells.length; i++) if (defOf(q.cells[i]).kind === 'door') { const up = defOf(q.cells[i + layer] ?? 0).kind === 'door', down = defOf(q.cells[i - layer] ?? 0).kind === 'door'; assert.ok(up || down, 'half a door'); }
+  }
+  assert.ok(fallen > 15, `only ${fallen} fallen`);
+  let towns = 0;
+  for (const name of ['lorcraft', 'second', 'third']) {
+    const m = new WorldMaker(seedOf(name)); m.setHouses(l); const v = m.sites.spawn(), s = m.sites.closest('ghost', v.x, v.z, 5000); if (!s) continue; towns++;
+    const seen = new Map<string, number>(); for (let cx = (s.x - 46) >> 4; cx <= (s.x + 46) >> 4; cx++) for (let cz = (s.z - 46) >> 4; cz <= (s.z + 46) >> 4; cz++) for (const c of m.column(cx, cz).cells.subarray((s.y - MIN_Y) << 8, (s.y + 14 - MIN_Y) << 8)) if (c) { const n = defOf(c).name; seen.set(n, (seen.get(n) ?? 0) + 1); }
+    assert.equal(seen.get('chest'), 1, name); assert.equal(seen.get('torch'), undefined); assert.ok(seen.get('crate')! > 1 && seen.get('bell')! >= 1 && seen.get('ivy')! > 10, [...seen].join(' ')); assert.ok(m.sites.near('village', s.x - 190, s.z - 190, s.x + 190, s.z + 190).every(q => Math.hypot(q.x - s.x, q.z - s.z) >= 200));
+  }
+  assert.ok(towns >= 2);
 });

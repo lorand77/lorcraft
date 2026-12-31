@@ -9,6 +9,7 @@ import { drawTree, LEAF, LOG } from './trees.ts';
 import { BIG, CITY, CITY_DESIGNS, drawCity, inCity } from './city.ts';
 import { drawVillage, FARM_DESIGNS, forgetTurned, inVillages, noBuildings, TRADE_STALLS, VILLAGE_DESIGNS, type Buildings } from './village.ts';
 import { drawTomb, inTomb, planTombs, TOMBS, TOMB_DESIGNS, tombCell, type Tomb } from './tombs.ts';
+import { drawGhost, forgetGhosts } from './ghost.ts';
 import { CASTLE_DESIGNS, drawCastle, inCastle } from './castle.ts';
 import { drawShip, drawTreasure, inWreck, SHIP, SHIP_DESIGNS, TREASURE_DESIGNS } from './wreck.ts';
 
@@ -17,6 +18,7 @@ const GRASS = c('grass'), DIRT = c('dirt'), SAND = c('sand'), SANDSTONE = c('san
 const WATER = c('water'), LAVA = c('lava'), SCORCHED = c('scorched_earth'), CACTUS = c('cactus'), BUSH = c('dry_bush'), TALL = c('tall_grass'), FERN = c('fern'), BERRIES = c('berry_bush');
 const FLOWERS = [c('red_flower'), c('yellow_flower'), c('blue_flower'), c('white_flower'), c('orange_flower')], FOXGLOVE = c('pink_flower'), LAVENDER = c('purple_flower');
 const BROWN_CAP = c('brown_mushroom'), RED_CAP = c('red_mushroom'), REEDS = c('reeds'), LILY = c('water_lily'), IVY = [0, 1, 2, 3].map(q => withProp(c('ivy'), 'wall', q));
+const VAULT_STONE = c('vault_stone');
 const MOSS = [0, 1, 2, 3, 4, 5].map(on => withProp(c('glow_moss'), 'on', on)), WORMS = withProp(c('glow_worms'), 'on', 1);
 const REED_BANK = new Set([GRASS, DIRT, SAND, GRAVEL, CLAY]);
 const LAVA_TOP = -54;
@@ -59,7 +61,7 @@ export class WorldMaker {
   /** Saved designs for the villages (houses, churches, wells, stalls, fields), the lost cities (pyramids), wrecks, treasure, tombs and castles. */
   setHouses(d: Design[]): void {
     const fit = (site: string, n: number): Design[] => d.filter(q => q.site === site && q.w <= n && q.l <= n && q.h > 1);
-    this.buildings = { house: fit('house', 9), church: d.filter(q => q.site === 'church' && q.h > 1 && fitsSite('church', q.w, q.h, q.l)), well: fit('well', 5), stall: fit('stall', 3), farm: d.filter(q => FARM_DESIGNS.includes(q.name) && q.w <= 9 && q.l <= 9 && q.h > 1), pyramid: fit('city', BIG), ship: d.filter(q => q.site === 'shipwreck' && q.h > 1 && fitsSite('shipwreck', q.w, q.h, q.l)), treasure: fit('treasure', 3), tomb: d.filter(q => q.site === 'tomb' && q.h > 1 && fitsSite('tomb', q.w, q.h, q.l)), castle: d.filter(q => q.site === 'castle' && q.h > 1 && q.w <= 30 && q.l <= 30) }; forgetTurned(); this.valleys.clear();
+    this.buildings = { house: fit('house', 9), church: d.filter(q => q.site === 'church' && q.h > 1 && fitsSite('church', q.w, q.h, q.l)), well: fit('well', 5), stall: fit('stall', 3), farm: d.filter(q => FARM_DESIGNS.includes(q.name) && q.w <= 9 && q.l <= 9 && q.h > 1), pyramid: fit('city', BIG), ship: d.filter(q => q.site === 'shipwreck' && q.h > 1 && fitsSite('shipwreck', q.w, q.h, q.l)), treasure: fit('treasure', 3), tomb: d.filter(q => q.site === 'tomb' && q.h > 1 && fitsSite('tomb', q.w, q.h, q.l)), castle: d.filter(q => q.site === 'castle' && q.h > 1 && q.w <= 30 && q.l <= 30) }; forgetTurned(); forgetGhosts(); this.valleys.clear();
   }
 
   /** Sites that change the ground or keep trees away, near a rectangle. */
@@ -116,7 +118,7 @@ export class WorldMaker {
     if (y < SEA + 3 || y > 110 || b < PLAINS || b > DESERT || b === SNOW || this.entrance(x, z) > 0.25) return null;
     if (green) { if (b === DESERT) return null; const l = this.sites.mostly(x, z, 60); if (l.desert > 0.05 || l.woods < 0.3) return null; }
     for (const [a, d] of [[7, 0], [-7, 0], [0, 7], [0, -7]]) if (Math.abs(this.ground(x + a, z + d) - y) > 3) return null;
-    if (this.sites.openMine(x, z, 30) || this.sites.closest('village', x, z, 135) || this.sites.closest('city', x, z, 75) || this.sites.closest('castle', x, z, 60) || this.sites.closest('spare_big', x, z, 50) || this.sites.closest('spare_small', x, z, 35)) return null;
+    if (this.sites.openMine(x, z, 30) || this.sites.closest('village', x, z, 135) || this.sites.closest('city', x, z, 75) || this.sites.closest('castle', x, z, 60) || this.sites.closest('ghost', x, z, 80) || this.sites.closest('spare_big', x, z, 50) || this.sites.closest('spare_small', x, z, 35)) return null;
     let wet = 0; for (let k = 1; k < 40; k++) if (this.land.at(v.x + (x - v.x) * k / 40, v.z + (z - v.z) * k / 40, this.o).h < SEA + 1 && ++wet > 5) return null;
     const out: [number, number, number][] = [], made = new Map<string, Uint16Array>();
     for (const q of [0, 1, -1, 2, -2]) {
@@ -183,6 +185,11 @@ export class WorldMaker {
     this.plants(x0, z0, T, biome, shapers);
     for (const s of near('tombs', TOMBS)) for (const t of this.tombs(s)) drawTomb(pen, t, (x, z) => T(x - x0, z - z0));
     for (const s of shapers) if (s.kind === 'village') drawVillage(pen, s, this.buildings); else if (s.kind === 'city') drawCity(pen, s, this.buildings.pyramid); else if (s.kind === 'castle') drawCastle(pen, s, this.buildings.castle);
+      else if (s.kind === 'ghost') { const b = this.land.biome(this.land.at(s.x, s.z, o), s.x, s.z, 0); drawGhost(pen, s, this.buildings, b === DESERT ? null : b === TAIGA || b === SNOW ? 'spruce' : b === BIRCH ? 'birch' : 'oak'); }
+    // A shell of vault stone around the places kept for vault ruins: nobody gets in before the ruin is there, for in survival nobody can break it.
+    for (const { box: q } of this.sites.near('vault', x0 - 70, z0 - 70, x0 + 85, z0 + 85)) for (let x = Math.max(x0, q![0] - 1); x <= Math.min(x0 + 15, q![3] + 1); x++) for (let z = Math.max(z0, q![2] - 1); z <= Math.min(z0 + 15, q![5] + 1); z++) {
+      const wall = x < q![0] || x > q![3] || z < q![2] || z > q![5]; for (let y = q![1] - 1; y <= q![4] + 1; y += wall ? 1 : q![4] - q![1] + 2) pen.put(x, y, z, VAULT_STONE);
+    }
 
     let end = all.length;
     while (end > 256 && all[end - 1] === AIR) end--;

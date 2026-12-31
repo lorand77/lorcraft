@@ -3,12 +3,14 @@ import { HAIRS, SHIRTS, TROUSERS, usual, type Clothes, type RGB } from '../sim/c
 import { ARMOUR, plates, suitOf } from './armour.ts';
 import type { Mat4 } from './math.ts';
 
-export interface Person { x: number; y: number; z: number; yaw: number; pitch: number; stride: number; sneaking: boolean; light: number; name: string; /** What they chose to wear; without it their name decides. */ clothes?: Clothes; /** On a bench, on the ground asleep. */ sitting?: boolean; /** In a minecart, with the feet drawn in. */ cart?: boolean; lying?: boolean; /** Villagers: a straw hat, and where they look (compared with their body). */ hat?: boolean; look?: number; /** Just hit: red for a moment. */ hurt?: boolean;
+export interface Person { x: number; y: number; z: number; yaw: number; pitch: number; stride: number; sneaking: boolean; light: number; name: string; /** What they chose to wear; without it their name decides. */ clothes?: Clothes; /** On a bench, on the ground asleep. */ sitting?: boolean; /** In a minecart, with the feet drawn in. */ cart?: boolean; /** On a horse. */ horse?: boolean; lying?: boolean; /** Villagers: a straw hat, and where they look (compared with their body). */ hat?: boolean; look?: number; /** Just hit: red for a moment. */ hurt?: boolean;
   /** What is in the right hand; swing: a blow, from 0 to 1; draw: how far the arms are up with a bow or a crossbow, or a spear is raised; nock: how far its string is drawn, if there is an arrow on it; guard: how far a shield is up. worn: the armour on head, body, legs and feet ('' for none). */ held?: string; swing?: number; draw?: number; nock?: number; guard?: number; /** Running, 0 to 1: a spear is held level. */ run?: number; worn?: readonly string[]; /** A shield in the left hand, and how far that one is up. */ off?: string; offGuard?: number }
 /** An arrow, flying or stuck. */
 export interface Dart { x: number; y: number; z: number; yaw: number; pitch: number; light: number; /** Not an arrow but a spear, and of what. */ spear?: string }
 /** An animal (src/sim/animals.ts). */
-export interface Beast { kind: number; x: number; y: number; z: number; yaw: number; stride: number; light: number; hurt: boolean; seed: number; /** 1, or less for the young. */ size?: number; /** A sheep without its wool. */ bare?: boolean }
+export interface Beast { kind: number; x: number; y: number; z: number; yaw: number; stride: number; light: number; hurt: boolean; seed: number; /** 1, or less for the young. */ size?: number; /** A sheep without its wool. */ bare?: boolean; /** What kind of horse, and its saddle. */ horse?: { coat: number; saddle: boolean } }
+/** A rope that hangs between two places. */
+export interface Line { from: readonly number[]; to: readonly number[]; light: number }
 export const PEOPLE_VS = `#version 300 es
 layout(location = 0) in vec3 aP; uniform mat4 uMVP; uniform vec3 uAt, uLo, uSize; uniform vec2 uTurn, uBend; out vec3 vP; out vec3 vL;
 void main() {
@@ -76,11 +78,11 @@ export function drawPerson(gl: WebGL2RenderingContext, u: (n: string) => WebGLUn
   };
   const s = p.stride, [right, left] = arms(p), [helm, plate, shins, boots] = [0, 1, 2, 3].map(i => suitOf(p.worn?.[i]));
   for (const q of [-1, 1]) {
-    const arm = q > 0 ? right : left, leg = sit ? 1.45 : s * q * .8;
-    part(.74 - down, q * .12, leg, [-.1, p.cart ? -.4 : -.74 + down, -.1], [.2, p.cart ? .4 : .74 - down, .2], l.legs);
+    const arm = q > 0 ? right : left, leg = p.horse ? .22 : sit ? 1.45 : s * q * .8, apart = p.horse ? .37 : .12;
+    part(.74 - down, q * apart, leg, [-.1, p.cart ? -.4 : -.74 + down, -.1], [.2, p.cart ? .4 : .74 - down, .2], l.legs);
     part(1.34 - down, q * .31, arm, [-.075, -.26, -.09], [.15, .3, .18], l.shirt); part(1.34 - down, q * .31, arm, [-.065, -.62, -.08], [.13, .36, .16], l.skin);
-    if (shins && !p.cart) plates(shins, shins.leg, q, (lo, size, c, k) => part(.74 - down, q * .12, leg, lo, size, c, 0, k));
-    if (boots && !p.cart) plates(boots, boots.foot, q, (lo, size, c, k) => part(.74 - down, q * .12, leg, [lo[0], lo[1] + down, lo[2]], size, c, 0, k));
+    if (shins && !p.cart) plates(shins, shins.leg, q, (lo, size, c, k) => part(.74 - down, q * apart, leg, lo, size, c, 0, k));
+    if (boots && !p.cart) plates(boots, boots.foot, q, (lo, size, c, k) => part(.74 - down, q * apart, leg, [lo[0], lo[1] + down, lo[2]], size, c, 0, k));
     if (plate) { plates(plate, plate.shoulder, q, (lo, size, c, k) => part(1.34 - down, q * .31, arm, lo, size, c, 0, k)); plates(plate, plate.hips, q, (lo, size, c, k) => part(.74 - down, 0, 0, lo, size, c, 0, k)); }
   }
   part(.74 - down, 0, 0, [-.23, 0, -.125], [.46, .64, .25], l.shirt);
@@ -129,6 +131,12 @@ export function drawCart(gl: WebGL2RenderingContext, u: (n: string) => WebGLUnif
     for (const f of [-1, 1]) { part(0, 0, b, [q * .4 - .035, .18, f * .45 - .04], [.07, .5, .08], t(iron)); part(0, 0, b, [q * .32 - .04, 0, f * .27 - .11], [.08, .2, .22], t(dark)); part(0, 0, b, [q * .32 - .05, .07, f * .27 - .035], [.1, .07, .07], t(dim(iron, 1.3))); }
   }
 }
+export function drawRope(gl: WebGL2RenderingContext, u: (n: string) => WebGLUniformLocation | null, mvp: Mat4, sun: readonly number[], a: Line, box: () => void): void {
+  const [f, t] = [a.from, a.to], d = [0, 1, 2].map(i => t[i] - f[i]), flat = Math.hypot(d[0], d[2]), sag = Math.max(0, .7 - flat * .06), n = 10, yaw = Math.atan2(d[0], -d[2]), at = (k: number): number[] => { const q = k / n; return [f[0] + d[0] * q, f[1] + d[1] * q - sag * 4 * q * (1 - q), f[2] + d[2] * q]; };
+  for (let k = 0; k < n; k++) { const p = at(k), q = at(k + 1), w = Math.hypot(q[0] - p[0], q[2] - p[2]), l = Math.hypot(w, q[1] - p[1]); boxes(gl, u, mvp, sun, p[0], p[1], p[2], yaw, a.light, box)(0, 0, Math.atan2(q[1] - p[1], w), [-.022, -.022, -l - .01], [.044, .044, l + .02], k & 1 ? [.72, .58, .38] : [.62, .48, .3]); }
+}
+/** Coat, and mane with tail; the same order as COATS in src/sim/horse.ts. */
+const HORSES: [RGB, RGB][] = [[[.9, .88, .84], [.78, .75, .7]], [[.86, .72, .48], [.95, .9, .8]], [[.6, .31, .15], [.68, .4, .2]], [[.42, .26, .15], [.13, .1, .09]], [[.17, .15, .16], [.09, .08, .09]], [[.56, .56, .58], [.34, .34, .37]], [[.28, .18, .12], [.1, .08, .08]]];
 const COWS: [RGB, RGB][] = [[[.45, .29, .18], [.9, .87, .8]], [[.2, .18, .18], [.92, .92, .9]], [[.68, .45, .27], [.93, .88, .78]]];
 export function drawAnimal(gl: WebGL2RenderingContext, u: (n: string) => WebGLUniformLocation | null, mvp: Mat4, sun: readonly number[], a: Beast, box: () => void): void {
   const part = boxes(gl, u, mvp, sun, a.x, a.y, a.z, a.yaw, a.light, box, a.size), red = (c: RGB): RGB => a.hurt ? redder(c) : c, s = a.stride * .7, dark: RGB = [.13, .11, .12];
@@ -160,6 +168,19 @@ export function drawAnimal(gl: WebGL2RenderingContext, u: (n: string) => WebGLUn
     legs(.36, .12, .16, .32, bristle); part(.32, 0, 0, [-.25, 0, -.52], [.5, .5, 1], red(c)); part(.32, 0, 0, [-.27, .04, -.5], [.54, .52, .44], red(c)); part(.32, 0, 0, [-.05, .5, -.5], [.1, .13, .8], red(bristle));
     part(.58, .5, 0, [-.18, -.2, -.24], [.36, .38, .3], red(c)); part(.58, .5, 0, [-.11, -.19, -.48], [.22, .2, .26], red([c[0] * .85, c[1] * .85, c[2] * .85])); part(.58, .5, 0, [-.09, -.15, -.505], [.18, .13, .04], red([.72, .5, .44]));
     for (const q of [-1, 1]) { part(.58, .5, 0, [q * .13 - .025, -.16, -.44], [.05, .16, .05], tusk); part(.58, .5, 0, [q * .15 - .05, .15, -.1], [.1, .14, .05], red(bristle)); } eyes(.58, .5, .11, .04, -.255); part(.7, -.5, 0, [-.025, -.3, 0], [.05, .3, .04], red(bristle));
+  } else if (a.kind === 6) {                                                  // horse: long legs, an arched neck, mane and tail
+    const [c, m] = HORSES[a.horse?.coat ?? 3], hoof: RGB = [.2, .17, .15], socks = a.seed % 3 === 0, white: RGB = [.92, .9, .87], g = a.stride * .62, nod = a.stride * .05;
+    for (const q of [-1, 1]) for (const f of [-1, 1]) { const b = g * q * f, x = q * .18; part(.88, f * .47, b, [x - .085, -.44, -.09], [.17, .5, .18], red(c)); part(.88, f * .47, b, [x - .065, -.78, -.065], [.13, .36, .13], red(socks ? white : dim(c, .84))); part(.88, f * .47, b, [x - .08, -.88, -.09], [.16, .11, .17], hoof); }
+    part(.84, 0, 0, [-.27, 0, -.66], [.54, .52, 1.32], red(c)); part(.84, 0, 0, [-.23, -.05, -.42], [.46, .06, .84], red(dim(c, .88)));
+    const n = -.62 + nod; part(1.16, .52, n, [-.13, -.1, -.17], [.26, .74, .34], red(c)); part(1.16, .52, n, [-.045, .02, .15], [.09, .78, .09], red(m));             // neck, and the mane along it
+    const h = [1.69 - nod * .3, .97]; part(h[0], h[1], -.38, [-.125, -.13, -.2], [.25, .3, .3], red(c)); part(h[0], h[1], -.38, [-.1, -.12, -.5], [.2, .22, .34], red(dim(c, .95))); part(h[0], h[1], -.38, [-.105, -.125, -.55], [.21, .19, .08], red(dim(c, .62)));
+    if (a.seed % 2) part(h[0], h[1], -.38, [-.04, .1, -.49], [.08, .012, .3], red(white)); for (const q of [-1, 1]) { part(h[0], h[1], -.38, [q * .08 - .035, .16, -.02], [.07, .14, .05], red(c)); part(h[0], h[1], -.38, [q * .118 - .012, .02, -.16], [.024, .06, .07], dark); }
+    part(h[0], h[1], -.38, [-.05, .16, -.12], [.1, .07, .2], red(m)); part(1.32, -.62, -.24 - nod * 2, [-.07, -.72, 0], [.14, .78, .13], red(m));
+    if (a.horse?.saddle) {
+      const l: RGB = [.42, .23, .12], cloth: RGB = [.62, .16, .14]; part(1.36, 0, 0, [-.285, -.3, -.3], [.57, .31, .56], cloth); part(1.36, 0, 0, [-.22, 0, -.25], [.44, .06, .46], l); part(1.36, 0, 0, [-.17, .04, -.27], [.34, .08, .09], dim(l, 1.25)); part(1.36, 0, 0, [-.2, .04, .15], [.4, .12, .08], dim(l, 1.2)); part(.84, 0, 0, [-.28, -.06, -.04], [.56, .56, .08], dim(l, .75));
+      for (const q of [-1, 1]) { part(1.36, 0, 0, [q * .3 - .015, -.42, -.04], [.03, .44, .05], l); part(1.36, 0, 0, [q * .3 - .03, -.48, -.08], [.06, .05, .13], [.62, .63, .67]); }
+      part(h[0], h[1], -.38, [-.13, -.13, -.33], [.26, .25, .035], l); part(h[0], h[1], -.38, [-.132, .07, -.33], [.264, .035, .34], l);
+    }
   } else {
     const f: RGB = [[.94, .93, .9], [.62, .36, .2], [.93, .8, .55]][a.seed % 3] as unknown as RGB, leg: RGB = [.9, .65, .2];
     for (const q of [-1, 1]) part(.26, 0, s * q * 1.3, [q * .07 - .025, -.26, -.02], [.05, .26, .05], red(leg));

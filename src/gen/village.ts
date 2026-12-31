@@ -14,13 +14,14 @@ const ROOF = c('spruce_planks'), EDGE = c('spruce_slab'), COUNTER = c('oak_slab[
 const CLOTHS: Record<Trade, number> = { smith: c('red_cloth'), farmer: c('yellow_cloth'), hunter: c('green_cloth'), builder: c('blue_cloth') }, WHITE = c('white_cloth');
 
 /** Half the width of the square. */
-const SQUARE = 7;
+export const SQUARE = 7;
 /** Houses along the roads: where, and which side their door is on. */
 const PLOTS = [[-26, -8, 2], [-14, -8, 2], [14, -8, 2], [26, -8, 2], [-26, 8, 0], [-14, 8, 0], [14, 8, 0], [26, 8, 0], [-8, -21, 1], [8, -21, 3], [-8, 21, 1], [8, 21, 3]];
-const STALLS = [[-5, -5, 2], [5, -5, 2], [-5, 5, 0], [5, 5, 0]], BENCHES = [[0, -6, 0], [6, 0, 1], [-6, 0, 3]];
+const STALLS = [[-5, -5, 2], [5, -5, 2], [-5, 5, 0], [5, 5, 0]];
+export const BENCHES = [[0, -6, 0], [6, 0, 1], [-6, 0, 3]];
 
 /** The church stands at the end of the north road and looks down it to the well. This is its front row; from here it goes north. */
-const CHURCH = -27;
+export const CHURCH = -27;
 
 /** The kinds of saved designs a village is built from. */
 const VILLAGE_SITES = ['house', 'church', 'well', 'stall'];
@@ -40,9 +41,10 @@ function ownStall(l: Design[], of: Trade, q: { d: Design | null; pick: number })
   const own = l.findIndex(d => d.name === of || d.name === `stall-${of}`), any = l.filter(d => d.name === 'stall'); if (own >= 0) return { d: l[own], pick: own };
   const d = any[q.pick % Math.max(1, any.length)] ?? null; return { d, pick: d ? l.indexOf(d) : 0 };
 }
-interface Lot { d: Design | null; pick: number; x: number; z: number; front: number }
+export interface Lot { d: Design | null; pick: number; x: number; z: number; front: number }
 interface Plan { houses: Lot[]; farms: Lot[]; stalls: Lot[]; well: Lot; church: Lot | null }
-function plan(s: Site, b: Buildings): Plan {
+/** Where everything stands; a ghost town was built the same way (ghost.ts). */
+export function plan(s: Site, b: Buildings): Plan {
   const r = new Rng(s.seed), houses: Lot[] = [], farms: Lot[] = [], stalls: Lot[] = [];
   const choose = (l: Design[]): { d: Design | null; pick: number } => { const pick = r.int(Math.max(1, l.length)); return { d: l[pick] ?? null, pick }; };
   for (const [x, z, front] of PLOTS) { const luck = r.next(), q = choose(b.house); if (luck <= 0.8) houses.push({ ...q, x, z, front }); else farms.push({ d: null, pick: 0, x, z, front }); }
@@ -61,12 +63,12 @@ export const START_Z = 10;
 const turned = new Map<string, Design>();
 export const forgetTurned = (): void => turned.clear();
 /** A stall is open towards the square: there you see its trader, and nothing is in the way of a click. */
-function openSide(d: Design): number {
+export function openSide(d: Design): number {
   const a = d.w >> 1, b = d.l >> 1, free = (x: number, z: number): boolean => [0, 1].every(y => d.h > y && d.cells[x + z * d.w + y * d.w * d.l] === AIR);
   const l = [[a, 0], [d.w - 1, b], [a, d.l - 1], [0, b]].map(([x, z]) => free(x, z)); return l[2] || !l.includes(true) ? 2 : l.indexOf(true);
 }
 /** With nothing in the middle of its lowest layer a stall has no floor of its own: then it stands on the ground, not in it. */
-const lift = (d: Design): number => d.cells[(d.w >> 1) + (d.l >> 1) * d.w] === AIR ? 1 : 0;
+export const lift = (d: Design): number => d.cells[(d.w >> 1) + (d.l >> 1) * d.w] === AIR ? 1 : 0;
 function build(p: Pen, s: Site, kind: string, l: Lot, away: number): void {
   const turn = (l.front - (kind === 'stall' ? openSide(l.d!) : frontOf(l.d!, kind === 'farm' ? 'gate' : 'door'))) & 3, key = `${kind}|${l.pick}|${turn}`;
   let d = turned.get(key); if (!d) turned.set(key, d = rotateDesign(l.d!, turn));

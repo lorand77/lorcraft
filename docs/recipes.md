@@ -424,7 +424,7 @@ P P P
 **Crate**: P = any planks
 
 ```
-P P P
+P . P
 P P P
 P P P
 ```
@@ -473,6 +473,14 @@ I I I
 I . I
 I / I
 I . I
+```
+
+**Rope** (2): C = any cloth
+
+```
+C C .
+C C .
+. . C
 ```
 
 **Bucket**: I = iron ingot

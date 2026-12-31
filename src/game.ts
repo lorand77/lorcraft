@@ -15,6 +15,7 @@ import { forward, through } from './render/math.ts';
 import { shirtOf, type Person } from './render/people.ts';
 import { usual } from './sim/clothes.ts';
 import { Renderer, WorldView, type WireBox } from './render/renderer.ts';
+import { RIDER_EYE, SEAT } from './sim/horse.ts';
 import { DT, Player, TUNE, type Intent } from './sim/player.ts';
 import { isPhone, keepSettings, loadSettings, type Settings } from './settings.ts';
 import * as store from './store.ts';
@@ -35,7 +36,7 @@ const REACH = 6, REACH_FLYING = 12, REACH_DESIGN = 60;
 const FOV = 72 * Math.PI / 180;
 /** The telescope: so many times closer, and how many columns of 16 blocks it shows, on a PC and on a phone. */
 const CLOSER = 6, SCOPE = 32, SCOPE_PHONE = 24;
-const VISIT: SiteKind[] = ['tombs', 'village', 'mine', 'crater', 'geode', 'fossil', 'city', 'ship', 'treasure', 'castle'];           // what G shows
+const VISIT: SiteKind[] = ['tombs', 'village', 'mine', 'crater', 'geode', 'fossil', 'city', 'ship', 'treasure', 'castle', 'ghost'];           // what G shows
 interface Held { design: Design; view: WorldView; clear: boolean; up: number }
 
 /** How high the eyes of somebody in a minecart are above the rail. */
@@ -385,10 +386,10 @@ export class Game {
     n.place(this.stand);
     for (const o of n.others.values()) {
       if (!o.to || o.to[5] & 4) continue;                                    // dead: not there until they come back
-      const [x0, y0, z0, yaw, pitch, flags] = o.from ? n.where(o, t) : o.to, seat = this.life?.seat(o.id) ?? null, [x, y, z] = seat ?? [x0, y0, z0], d = Math.hypot(x - o.x, z - o.z);
+      const [x0, y0, z0, yaw, pitch, flags] = o.from ? n.where(o, t) : o.to, seat = this.life?.seat(o.id) ?? null, up = !seat && !!this.life?.horseOf(o.id), [x, y, z] = seat ?? [x0, up ? y0 + SEAT : y0, z0], d = Math.hypot(x - o.x, z - o.z);
       o.x = x; o.z = z; if (d < 3) o.walked += d;
       const speed = dt > 0 && d < 3 ? d / dt : 0; o.swing += (Math.min(1, speed / 4) * (flags & 1 ? .15 : 1) - o.swing) * Math.min(1, dt * 10); o.pace += (speed - o.pace) * Math.min(1, dt * 4);
-      if (Math.hypot(x - p.x, y - p.y, z - p.z) > .7) out.push({ x, y, z, yaw, pitch, sitting: !!seat, cart: !!seat, stride: seat ? 0 : Math.sin(o.walked * 2.3) * o.swing, sneaking: (flags & 2) > 0, light: this.lightAt(x, y + 1, z), name: o.name, clothes: n.clothes.get(o.name), lying: (flags & 8) > 0, run: Math.max(0, Math.min(1, (o.pace - 4.7) * 2)), hurt: this.life?.struck(o.id), ...this.life?.pose(o.id, dt) });
+      if (Math.hypot(x - p.x, y - p.y, z - p.z) > .7) out.push({ x, y, z, yaw, pitch, sitting: !!seat, cart: !!seat, horse: up, stride: seat || up ? 0 : Math.sin(o.walked * 2.3) * o.swing, sneaking: (flags & 2) > 0, light: this.lightAt(x, y + 1, z), name: o.name, clothes: n.clothes.get(o.name), lying: (flags & 8) > 0, run: Math.max(0, Math.min(1, (o.pace - 4.7) * 2)), hurt: this.life?.struck(o.id), ...this.life?.pose(o.id, dt) });
     }
     return out;
   }
@@ -406,7 +407,7 @@ export class Game {
     return this.biome;
   }
   // ---------- one picture ----------
-  readonly eyeAt = [0, 0, 0];
+  readonly eyeAt = [0, 0, 0]; /** Where the feet are drawn (on a horse: its feet). */ feet = [0, 0, 0];
   /** The field of view from top to bottom, wider when a phone is held upright. */
   private tall = FOV;
   /** Looking through the telescope the picture turns slower, as much as everything is closer. */
@@ -424,13 +425,13 @@ export class Game {
       : playing ? this.controls.intent() : { forward: 0, side: 0, jump: false, down: false, sprint: false, yaw: this.controls.yaw };
     if (this.life) i = this.life.intent(i);
     if (!this.world.ready(p.x, p.z)) this.rest = Math.min(this.rest, DT * 0.99);     // the land under you is still being made: wait
-    if (this.life?.carry(i, dt)) this.rest = 0;
+    const j = this.life ? this.life.ride(i, dt) : i; if (j) i = j; else this.rest = 0; if (this.life?.carry(i, dt)) this.rest = 0;
     while (this.rest >= DT) { p.step(i); this.life?.stepped(); this.rest -= DT; }
     const f = this.rest / DT, soft = 1 - Math.exp(-14 * dt);
-    this.eye += ((this.life?.riding ? SEATED : p.eyeHeight) - this.eye) * soft;
+    this.eye += ((this.life?.riding ? SEATED : this.life?.mounted ? RIDER_EYE : p.eyeHeight) - this.eye) * soft;
     const looking = this.life?.looking ?? false; this.fov += (FOV * (looking ? 1 / CLOSER : i.sprint && i.forward > 0 ? 1.08 : 1) - this.fov) * soft; this.controls.calm = this.calm; if (this.scope.hidden === looking) { this.scope.hidden = !looking; document.body.classList.toggle('looking', looking); }
     const x = p.px + (p.x - p.px) * f, y = p.py + (p.y - p.py) * f - p.lift + this.eye, z = p.pz + (p.z - p.pz) * f;
-    this.eyeAt[0] = x; this.eyeAt[1] = y; this.eyeAt[2] = z; this.tall = innerWidth >= innerHeight ? this.fov : Math.min(1.75, 2 * Math.atan(Math.tan(this.fov / 2) * Math.min(1.7, innerHeight / innerWidth)));
+    this.feet = [x, y - this.eye, z]; this.eyeAt[0] = x; this.eyeAt[1] = y; this.eyeAt[2] = z; this.tall = innerWidth >= innerHeight ? this.fov : Math.min(1.75, 2 * Math.atan(Math.tan(this.fov / 2) * Math.min(1.7, innerHeight / innerWidth)));
     this.hit = this.cast(forward(this.controls.yaw, this.controls.pitch));
     const L = this.life?.frame(t, dt, playing); this.chips.step(dt);
     if (playing && !this.life) this.act(dt);

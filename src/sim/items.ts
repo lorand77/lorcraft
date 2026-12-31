@@ -34,7 +34,7 @@ add('telescope', 'Telescope', { max: 1 });
 add('copper_key', 'Copper key', { max: 16 }); add('gold_key', 'Gold key', { max: 16 });
 add('bucket', 'Bucket', { max: 16 }); add('water_bucket', 'Bucket of water', { max: 1 }); add('lava_bucket', 'Bucket of lava', { max: 1 });
 add('flint', 'Flint'); add('flint_and_steel', 'Flint and steel', { max: 1, tool: { kind: 'lighter', tier: 0, speed: 1, uses: 64, damage: 1 } });
-add('minecart', 'Minecart', { max: 1 }); add('fur', 'Fur'); add('tusk', 'Boar tusk'); add('arrow', 'Arrow');
+add('minecart', 'Minecart', { max: 1 }); add('saddle', 'Saddle', { max: 1 }); add('rope', 'Rope'); add('fur', 'Fur'); add('tusk', 'Boar tusk'); add('arrow', 'Arrow');
 add('bow', 'Bow', { max: 1, tool: { kind: 'bow', tier: 0, speed: 1, uses: 220, damage: 1 } });
 /** Loading one makes it the other, with the arrow in it; the shot turns it back. So a loaded one stays loaded, whatever happens to it. */
 for (const [id, label] of [['crossbow', 'Crossbow'], [LOADED, 'Loaded crossbow']]) add(id, label, { max: 1, tool: { kind: 'crossbow', tier: 0, speed: 1, uses: 300, damage: 1 } });

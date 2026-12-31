@@ -43,6 +43,7 @@ export class Store {
     if (!this.all<{ name: string }>('PRAGMA table_info(players)').some(c => c.name === 'life')) this.db.exec('ALTER TABLE players ADD COLUMN life TEXT');
     if (!this.all<{ name: string }>('PRAGMA table_info(players)').some(c => c.name === 'look')) this.db.exec('ALTER TABLE players ADD COLUMN look TEXT');      // since 30 December 2026
     for (const c of ['young', 'rest', 'bare']) if (!this.all<{ name: string }>('PRAGMA table_info(animals)').some(q => q.name === c)) this.db.exec(`ALTER TABLE animals ADD COLUMN ${c} REAL NOT NULL DEFAULT 0`);      // since 29 December 2026: breeding, and since the 30th shearing
+    if (!this.all<{ name: string }>('PRAGMA table_info(animals)').some(q => q.name === 'more')) this.db.exec('ALTER TABLE animals ADD COLUMN more TEXT');      // since 31 December 2026: horses and ropes
   }
   private sql(text: string): StatementSync { let s = this.cache.get(text); if (!s) this.cache.set(text, s = this.db.prepare(text)); return s; }
   all<T>(text: string, ...v: (string | number | null)[]): T[] { return this.sql(text).all(...v) as T[]; }

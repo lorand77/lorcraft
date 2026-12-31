@@ -3,12 +3,13 @@ import type { Op } from '../sim/bag.ts';
 import type { Clothes } from '../sim/clothes.ts';
 import type { Flight } from '../sim/arrow.ts';
 import type { FireRule } from '../sim/fire.ts';
+import type { Tack } from '../sim/horse.ts';
 import type { Better, Slot } from '../sim/items.ts';
 import type { Mood } from '../sim/trade.ts';
 import type { DesignFile, Packed } from '../world/design.ts';
 
 /** Goes up when old browsers would no longer understand the server: they reload. */
-export const VERSION = 27;
+export const VERSION = 28;
 /** Most blocks one action may change (placing a big design). */
 export const MAX_EDIT = 20000;
 export const MAX_MESSAGE = 1 << 20;
@@ -53,6 +54,8 @@ export type ToServer =
   | { t: 'dress'; c: Clothes }
   /** Put a minecart on the rail at this place; sit down in one (0: get out); push on (1), brake (-1) or neither, and where you look. */
   | { t: 'cart'; n: number; x: number; y: number; z: number; slot: number } | { t: 'ride'; id: number } | { t: 'steer'; go: number; yaw: number }
+  /** Get on this horse (0: get off); take the saddle or the rope off an animal; tie those you lead to the fence at this place. */
+  | { t: 'mount'; id: number } | { t: 'untack'; n: number; id: number; what: 'saddle' | 'rope' } | { t: 'tie'; x: number; y: number; z: number }
   | { t: 'fall'; h: number }
   | { t: 'up' } | { t: 'respawn' } | { t: 'say'; text: string };
 
@@ -79,6 +82,9 @@ export const LINES = 4, LETTERS = 15;
 /** What you see somebody hold and wear. worn: head, body, legs, feet; off: in the second hand; '' for nothing. */
 export type Looks = [id: number, held: string, does: Does, worn: string[], off: string];
 
+/** What there is to know about a horse (sim/horse.ts), who sits on it (0: nobody), and where the rope around its neck leads: to a player, or to a fence. */
+export interface MobMore { horse?: Tack; rider?: number; rope?: number | [x: number, y: number, z: number] }
+
 export type Dressed = [name: string, c: Clothes];
 
 export type ToBrowser =
@@ -102,7 +108,7 @@ export type ToBrowser =
   | { t: 'clock'; at: number }
   | { t: 'sleep'; n: number; of: number }
   /** Animals near you that moved, and the ones that are gone. hurt: 1 just hit, 2 growls, 4 young, 8 looks for another one, 16 a sheep without its wool; added up. */
-  | { t: 'mobs'; l: [id: number, kind: number, x: number, y: number, z: number, yaw: number, hurt: number][]; gone: number[] }
+  | { t: 'mobs'; l: [id: number, kind: number, x: number, y: number, z: number, yaw: number, hurt: number, more?: MobMore][]; gone: number[] }
   /** Minecarts near you that changed (sim/cart.ts; the browser rolls them on by itself), and the ones that are gone. hit: 1 just now. */
   | { t: 'carts'; l: [id: number, x: number, y: number, z: number, s: number, v: number, rider: number, go: number, yaw: number, hit: number][]; gone: number[] }
   /** Sand and gravel in the air (sim/falling.ts): where they began to fall, and the ones that are down. */
@@ -121,6 +127,8 @@ export type ToBrowser =
   | { t: 'struck'; id: number }
   /** Somebody (id) hit while falling, or swept with a sword: for the eye and ear. at: where it hit. */
   | { t: 'blow'; id: number; how: 'jump' | 'sweep'; at: [number, number, number] }
+  /** A horse neighs. */
+  | { t: 'neigh'; at: [number, number, number] }
   /** A powder keg goes off here, or its fuse was lit. */
   | { t: 'boom'; at: [number, number, number]; fuse: boolean }
   /** Somebody's shield stopped a blow. down: an axe knocked it away, for so many seconds. */

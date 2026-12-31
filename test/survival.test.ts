@@ -19,7 +19,7 @@ import type { Hit } from '../src/world/raycast.ts';
 import type { World } from '../src/world/world.ts';
 
 const dir = mkdtempSync(join(tmpdir(), 'lorcraft-life-')), opt = { data: join(dir, 'data'), designs: join(dir, 'designs'), dist: join(dir, 'dist'), port: 0, host: '127.0.0.1', quiet: true, world: 'testland', mode: 'survival' as const, test: true };
-mkdirSync(opt.dist); writeFileSync(join(opt.dist, 'index.html'), 'x'); mkdirSync(opt.designs); for (const n of ['egyptian-tomb-2', 'biggercastle', 'ship']) copyFileSync(new URL(`../designs/${n}.json`, import.meta.url), join(opt.designs, `${n}.json`));
+mkdirSync(opt.dist); writeFileSync(join(opt.dist, 'index.html'), 'x'); mkdirSync(opt.designs); for (const n of ['egyptian-tomb-2', 'biggercastle', 'ship', 'churchwithbell', 'long-house', 'square-house', 'well']) copyFileSync(new URL(`../designs/${n}.json`, import.meta.url), join(opt.designs, `${n}.json`));
 let s: Running, base = '', ann = '', bob = '', A: Client, B: Client, X = 0, Y = 0, Z = 0;
 const join1 = async (name: string): Promise<string> => { const r = await fetch(`${base}/api/join`, { method: 'POST', body: JSON.stringify({ name, password: 'secret1', invite: s.invite }), headers: { 'content-type': 'application/json', origin: base } }); assert.equal(r.status, 200); return r.headers.get('set-cookie')!.split(';')[0]; };
 class Client {
@@ -203,7 +203,7 @@ test('two of two asleep: morning; and you come back at your bed', async () => {
 });
 test('chat reaches everybody, animals can be hit, a restart keeps everything', async () => {
   B.got = []; A.say({ t: 'say', text: ' Hello <b>\n you ' }); assert.equal((await B.next('said')).text, 'Hello <b>  you');
-  A.say({ t: 'at', p: life()['host'].place(1)! }); A.say({ t: 'say', text: '/animal chicken' }); const at = life()['host'].place(1)!, here = (l: number[]): boolean => l[1] === 2 && Math.hypot(l[2] - at[0], l[4] - at[2]) < 4.5, m = await A.next('mobs', q => q.l.some(here)), id = m.l.find(here)![0];
+  A.say({ t: 'at', p: life()['host'].place(1)! }); A.say({ t: 'say', text: '/animal chicken' }); const at = life()['host'].place(1)!, here = (l: [number, number, number, number, number, ...unknown[]]): boolean => l[1] === 2 && Math.hypot(l[2] - at[0], l[4] - at[2]) < 4.5, m = await A.next('mobs', q => q.l.some(here)), id = m.l.find(here)![0];
   life().bodies.get(1)!.bag.s[0] = ['iron_sword', 1]; A.say({ t: 'hit', what: 'animal', id, home: 0, slot: 0 }); await new Promise(r => setTimeout(r, 150)); assert.ok(!life().animals.all.has(id)); 
   await A.give('gold_ingot', 7); const time = life().time, animals = life().animals.all.size; await s.stop(); await boot(); A = await enter(ann, 0); assert.equal(A.count('gold_ingot'), 7); assert.ok(Math.abs(life().time - time) < 5); assert.ok(life().animals.all.size >= animals - 1); assert.equal(idOf(world().get(X, Y, Z + 2)), textToCell('furnace')); assert.deepEqual((life()['things'].get(`${X},${Y},${Z + 2}`) as { s: Slot[] }).s, [null, null, ['coal', 7], null]);
 });
@@ -224,6 +224,12 @@ test('castles have iron, arrows and now and then a worn weapon; the best of a sh
   const m = s.world.maker, v = m.sites.spawn(), a = m.sites.closest('castle', v.x, v.z, 9000)!, loot = (x: number, y: number, z: number): Slot[] => (life() as unknown as { loot(x: number, y: number, z: number): Slot[] }).loot(x, y, z).filter(q => q), all: Slot[] = []; for (let k = 0; k < 60; k++) all.push(...loot(a.x + k % 9 - 4, a.y + 1, a.z + Math.floor(k / 9)));
   for (const n of ['iron_ingot', 'arrow', 'coin', 'iron_sword']) assert.ok(all.some(q => q![0] === n), n); assert.ok(all.filter(q => itemOf(q![0])!.tool || itemOf(q![0])!.armour).every(q => q![2]! > 0 && q![2]! < usesOf(q![0])), 'worn, not broken'); assert.ok(!all.some(q => q![0] === 'apple'));
   const b = m.sites.closest('ship', v.x, v.z, 6000)!; let chests = 0; for (let x = b.x - 15; x <= b.x + 15; x++) for (let z = b.z - 15; z <= b.z + 15; z++) if (defOf(s.world.get(x, b.y + 1, z)).kind === 'chest') { chests++; assert.ok(loot(x, b.y + 1, z).some(q => q![0] === 'coin' && q![1] >= 8)); } assert.equal(chests, 2);
+});
+
+test('ghost towns: small things in the crates that stayed, the best in the one chest of the church', () => {
+  const m = s.world.maker, v = m.sites.spawn(), a = m.sites.closest('ghost', v.x, v.z, 6000)!, loot = (x: number, y: number, z: number): Slot[] => (life() as unknown as { loot(x: number, y: number, z: number): Slot[] }).loot(x, y, z).filter(q => q), found: Record<string, Slot[][]> = { crate: [], chest: [] };
+  for (let x = a.x - 34; x <= a.x + 34; x++) for (let z = a.z - 38; z <= a.z + 34; z++) for (let y = a.y; y < a.y + 12; y++) { const n = defOf(s.world.get(x, y, z)).name; found[n]?.push(loot(x, y, z)); }
+  assert.equal(found.chest.length, 1); assert.ok(found.chest[0].some(q => q![0] === 'coin' && q![1] >= 6)); assert.ok(found.crate.length > 3); assert.ok(new Set(found.crate.flat().map(q => q![0])).size > 4); assert.ok(!found.crate.flat().some(q => ['diamond', 'saddle', 'gold_ingot', 'torch'].includes(q![0])));
 });
 
 test('tombs: gold only in the chest and in what is hidden under the floor', () => {

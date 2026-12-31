@@ -17,7 +17,7 @@ export const PRICES: Record<string, { gives: number; asks: number; day?: number 
   diamond: { gives: 25, asks: 45 }, emerald: { gives: 30, asks: 55 },
   iron_pickaxe: { gives: 0, asks: 24 }, iron_axe: { gives: 0, asks: 24 }, steel_pickaxe: { gives: 0, asks: 36 },
   wheat_seeds: { gives: 0, asks: 1 }, wheat: { gives: 1, asks: 2, day: 8 }, carrot: { gives: 1, asks: 2, day: 8 }, potato: { gives: 1, asks: 2, day: 8 }, apple: { gives: 1, asks: 2, day: 8 },
-  bread: { gives: 2, asks: 5, day: 4 }, cooked_beef: { gives: 2, asks: 6, day: 4 }, cooked_pork: { gives: 2, asks: 6, day: 4 }, cooked_mutton: { gives: 2, asks: 5, day: 4 }, cooked_chicken: { gives: 2, asks: 5, day: 4 }, oak_sapling: { gives: 0, asks: 3 },
+  bread: { gives: 2, asks: 5, day: 4 }, cooked_beef: { gives: 2, asks: 6, day: 4 }, cooked_pork: { gives: 2, asks: 6, day: 4 }, cooked_mutton: { gives: 2, asks: 5, day: 4 }, cooked_chicken: { gives: 2, asks: 5, day: 4 }, oak_sapling: { gives: 0, asks: 3 }, saddle: { gives: 10, asks: 30 },      // nobody can make a saddle
   beef: { gives: 1, asks: 3, day: 4 }, pork: { gives: 1, asks: 3, day: 4 }, mutton: { gives: 1, asks: 3, day: 4 }, chicken: { gives: 1, asks: 3, day: 4 },
   fur: { gives: 4, asks: 9 }, tusk: { gives: 5, asks: 11 }, leather: { gives: 2, asks: 5, day: 8 }, feather: { gives: 1, asks: 3, day: 8 }, arrow: { gives: 0, asks: 2 }, bow: { gives: 0, asks: 14 }, crossbow: { gives: 0, asks: 30 }, sulphur: { gives: 2, asks: 5 },
   glass: { gives: 0, asks: 2 }, white_cloth: { gives: 1, asks: 4, day: 8 }, bricks: { gives: 0, asks: 3 }, roof_tiles: { gives: 0, asks: 3 }, marble: { gives: 0, asks: 4 }, obsidian: { gives: 0, asks: 12 },
@@ -25,13 +25,13 @@ export const PRICES: Record<string, { gives: number; asks: number; day?: number 
 };
 /** What anybody can buy, also who never had it: food, what fields and houses begin with, and arrows. Finding it is no feat, so it is not worth more either. */
 export const OPEN: ReadonlySet<string> = new Set(['wheat', 'bread', 'carrot', 'potato', 'apple', 'cooked_beef', 'cooked_pork', 'cooked_mutton', 'cooked_chicken', 'beef', 'pork', 'mutton', 'chicken', 'wheat_seeds', 'oak_sapling',
-  'arrow', 'glass', 'bricks', 'roof_tiles', 'white_cloth', 'lantern']);
+  'saddle', 'arrow', 'glass', 'bricks', 'roof_tiles', 'white_cloth', 'lantern']);
 /** May somebody who has had these things buy this one? */
 export const open = (id: string, known: ReadonlySet<string>): boolean => OPEN.has(id) || known.has(id);
 /** What each trade buys and sells, in the order of the window. At most twelve: they fit on a phone without scrolling. */
 export const STOCK: Record<Trade, readonly string[]> = {
   smith: ['copper_ingot', 'iron_ingot', 'nickel_ingot', 'steel_ingot', 'nickel_steel_ingot', 'silver_ingot', 'gold_ingot', 'diamond', 'emerald', 'iron_pickaxe', 'iron_axe', 'steel_pickaxe'],
-  farmer: ['wheat', 'bread', 'carrot', 'potato', 'apple', 'cooked_beef', 'cooked_pork', 'cooked_mutton', 'cooked_chicken', 'wheat_seeds', 'oak_sapling'],
+  farmer: ['wheat', 'bread', 'carrot', 'potato', 'apple', 'cooked_beef', 'cooked_pork', 'cooked_mutton', 'cooked_chicken', 'wheat_seeds', 'oak_sapling', 'saddle'],
   hunter: ['beef', 'pork', 'mutton', 'chicken', 'fur', 'tusk', 'leather', 'feather', 'arrow', 'bow', 'crossbow', 'sulphur'],
   builder: ['fossil', 'white_cloth', 'glass', 'bricks', 'roof_tiles', 'marble', 'obsidian', 'lantern', 'bell', 'sarcophagus'],
 };

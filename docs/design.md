@@ -136,7 +136,7 @@ feel like a phone game to them, and finding recipes by trying shapes is part of 
   throw, and let go to throw; a tap or left click stabs. It flies slower than an arrow, about 12 blocks far straight ahead, and hurts a little more than a
   stab. It is never lost: it sticks in a block, where whoever comes within two blocks takes it, or lies at the feet of whoever it hit; after a minute it falls to the ground.
   **Running stab** (the owner, 2026-12-30): after 0.8 seconds of running straight at somebody the spear goes down level, and a stab then hurts half as much again and
-  throws them further back. The server looks where you were in that time, so nobody can pretend; the next one needs a new run. Walking is not enough, and there are no horses.
+  throws them further back. The server looks where you were in that time, so nobody can pretend; the next one needs a new run. Walking is not enough; on a galloping horse it works too.
   Different from Minecraft: there you hold the button to charge and it hurts more the faster you are; here holding throws, as with the trident there. Nobody takes back a thrown one by
   magic, and anybody can pick it up.
 - **Crossbow** (2026-12-30): three sticks, an iron ingot and two pieces of cloth. Hold for 1.25 seconds and it loads itself with an arrow; then a click or one tap shoots
@@ -241,6 +241,27 @@ The owner chose the way Minecraft does it: **fire spreads** and can burn a fores
   put fire out.
 - Rules in `src/world/burns.ts` (what burns) and `src/sim/fire.ts` (spreading, explosions), tests in `test/fire.test.ts`.
 
+## Horses and ropes (the owner, 2026-12-31)
+
+| | Rule |
+|---|---|
+| Where | Wild herds of 2 to 5 on the plains, in about one of nine squares of 48 x 48 blocks. Seven colours, a herd mostly has one |
+| Each is different | 7 to 12 blocks a second (running on foot: 5.8), jumps 1.3 to 3.7 blocks high. Most are in the middle. You are told when you sit down |
+| Taming | Get on (click or tap). It bucks for 2 to 4 seconds and throws you off, or lets you stay. The chance begins at 0 to 20 in a hundred and grows by 10 with every try; an apple or a carrot gives 10, wheat 5 |
+| Saddle | Farmers sell it to everybody for about 30 coins; nobody can make one; some lie in the chests of ghost towns. Click a tame horse with it. Without one the horse goes where it wants |
+| Riding | Stick or W A S D. It walks up single blocks by itself. **Hold ▲ or Space and let go to jump**, longer is higher (full after 0.8 seconds). ▼ or Shift gets off |
+| Taking things off | Sneak and click with an empty hand: the saddle. A click on an animal with a rope: the rope |
+| Food | Apples, carrots and wheat heal it (24 health). Two tame ones that were fed a carrot have a foal: about like its parents, sometimes better than both, and tame. Grown up after 20 minutes |
+| Rope | Five pieces of cloth make two. Works on horses, cows, sheep and chickens: click one and it comes along; click a fence and it is tied there. Breaks at 12 blocks and then lies on the ground |
+
+- Falling hurts half as much, horse and rider alike. Riding makes nobody hungry. Weapons work from the saddle, also the running stab of the spear; nobody can hit the horse they sit on.
+- **Different from Minecraft:** a saddled horse stays where you left it; it swims (slowly) instead of throwing you off in deep water; you are told its speed and jump in numbers; it needs room for the rider's head too (2.4 blocks high, 1.2 wide);
+  no horse armour, no donkeys, mules or chests on a horse; carrots and apples do what golden ones do there; no saddle recipe.
+- **On a phone** a tap on a horse gets on; with a sword, an axe or a spear in the hand a tap hits it, as with every animal.
+- **How it works:** the rider's browser moves both with the body of `src/sim/player.ts` (`mount`: bigger, faster, steps of one block) and the server puts the horse where its rider is; wild ones and those without a saddle are moved by the
+  server, and the rider with them (`server/horses.ts`). What makes a horse special is in `src/sim/horse.ts`. Saddles and ropes are saved together with the bags. Tests in `test/horse.test.ts`.
+- Land is made at about 32 columns a second with the two workers of a phone on this machine; the fastest horse needs 13. On a phone more than about 2.5 times slower the horse stops now and then at the edge of the land until it is there. Not measured on a real phone.
+
 ## Minecarts (the owner, 2026-12-31)
 
 | | Rule |
@@ -336,7 +357,7 @@ Made before the real world begins, because a kept world remembers the houses it 
   small steps, which look like grooves. The foot and the head (a ring and a square slab) come by themselves where the column ends, so a single one is a small plinth or table.
   They stand or lie like a log. As with a fence, nothing hangs on their sides, no torch either. The square pillars stay. No new pictures. Nothing in the world uses them yet, only designs can.
 - **Mossy stone bricks** with stairs, slabs and a wall: stone bricks and tall grass.
-- **Chest:** 27 places like a crate, looks at whoever puts it down. Eight planks in a ring, as in Minecraft (the owner, 2026-12-31; before: seven planks, an iron and a copper ingot). A crate now takes nine planks, the whole grid; what it is for is still open. Only vault chests have a lock.
+- **Chest:** 27 places like a crate, looks at whoever puts it down. Eight planks in a ring, as in Minecraft (the owner, 2026-12-31; before: seven planks, an iron and a copper ingot). A crate takes eight planks too, laid open on top (one place empty in the middle of the top row); it holds the same as a chest and is the cheap look for storerooms. Only vault chests have a lock.
 - **Health and food as pictures** (the owner, 2026-12-31): ten hearts and ten foods above the hotbar, two points each, halves shown; food empties from its left, as in Minecraft. The level stands between them, experience
   is the thin line below. Our own pictures, drawn in `src/ui/signs.ts`. Hunger is a loaf of bread (the owner chose it on 31 December, out of five foods). Air is still a bar, armour a number in the bag.
 - **Making things on a phone** (the owner, 2026-12-31): a tap on the product makes one and puts it straight into the bag, and says how many you have now; a finger that stays makes all of it. With a mouse it goes onto the
@@ -456,7 +477,7 @@ Decided 2026-12-22 after scoring each structure on the players' wishes, how ofte
 | Buried treasure | **Built 2026-12-28:** a chest two blocks under a beach, marked by a small stone cairn. No maps. See "Shipwrecks and buried treasure" | built |
 | Shipwreck | **Merchant shipwrecks** with coins (no treasure maps), built 2026-12-28 | built |
 | Woodland mansion | **Abandoned castles**, built 2026-12-31. See "Abandoned castles" | built |
-| — | **Ghost towns:** the village generator without villagers, with damaged houses | 10 |
+| — | **Ghost towns**, built 2026-12-31: villages everybody left. See "Ghost towns" | built |
 | Fossils | **Fossils** that traders buy (1 coin a bone, since 2026-12-29) | 2 |
 | Geodes | **Geodes, crystal caves, meteorite craters** (craters are the nickel source) | 2 |
 | Ancient city | **Lost city** on the surface, taken back by the forest: **five pyramids**, a big one with the gold and silver and four around it (decided by the owner and built, 2026-12-28; before that: one underground city, above hell). See "The lost city" | built |
@@ -526,7 +547,7 @@ Size limits (each design must fit its site):
 |---|---|
 | Village house / shop | 9 × 9 × 10 (several per village) |
 | Village church | 9 × 13 × 20 (one in every village, at the end of the north road, its door towards the square; decided 2026-12-27) |
-| Vault ruin | 100 × 100 × 30, plus the entrance stairway (room to grow; whatever a design doesn't use is filled with stone) |
+| Vault ruin | 100 × 100 × 30, plus the entrance stairway (room to grow; whatever a design doesn't use is filled with stone). Since 2026-12-31 a shell of vault stone, one block thick, closes each place on all six sides, with normal rock and ore inside, so nobody digs there before the ruin is built (the owner); then the code puts the ruin inside and opens an entrance |
 | Egyptian tomb (one of 3–6 in a valley) | 15 × 25 × 10, cut into the cliff |
 | Merchant shipwreck | 10 × 30 × 12 |
 | Buried treasure | 3 × 3 × 4 (chest plus cairn) |
@@ -593,6 +614,17 @@ Moved forward from milestone 11 (the owner), so that they stand in the real worl
 - They are rare: about 0.1 per km². In three worlds the nearest was 1200, 2300 and 2400 blocks from the first village. Nobody begins the game within 60 blocks of one.
 - Simplified: one design; nobody lives there and nothing guards it.
 
+### Ghost towns (built 2026-12-31)
+
+Moved forward from milestone 10 (the owner), so that they stand in the real world from its first day. They use the places kept for them, about 0.4 per km².
+
+- **The plan and the designs of a village** (long house, square house, church, well, stalls, farms); the code makes them old (`src/gen/ghost.ts`), every one differently: nearly half of the houses have lost their roof,
+  most panes and half of the doors are gone, walls have holes, moss, cracks, ivy and cobwebs, fields are weeds, the roads are half grown over, trees stand between the houses, gravestones beside the church. No light anywhere, and nobody lives there.
+- What has lost its hold is gone, so nothing hangs in the air; the bell still hangs in its church.
+- **In the crates:** small things (coins, iron, copper, coal, cloth, leather, seeds). **One chest at the far end of the church** has the best: coins, silver, often gold, an emerald or a saddle, seldom a diamond.
+- None within 200 blocks of a village, and nobody begins the game within 80 of one. In the world "lorcraft" the nearest is at X 211, Z 301.
+- Simplified: nothing guards them; the houses are the same designs as in villages.
+
 ### Egyptian tombs (built 2026-12-30)
 
 - From the owner's design `egyptian-tomb`, in a changed copy, `egyptian-tomb-2` (15 × 24 × 8), by name (`TOMB_DESIGNS` in `src/gen/tombs.ts`). The copy has a door in the
@@ -654,7 +686,7 @@ What is needed when:
 |---|---|
 | Milestone 4 (Dec 30) | Village: 3–5 house types, a well, 2–3 market stalls, a market square; a bed, a bench |
 | Milestone 9 (after the break) | Vault ruin rooms: arrow corridor, pit room, collapsing bridge, lever puzzle, weight puzzle, storeroom, vault hall, entrance stairway |
-| Milestone 10 | Nothing: the tomb, the ship and the treasure are done, ghost towns use the village's houses |
+| Milestone 10 | Nothing: everything in it is built |
 | Milestone 11 | Nothing: the castle is done |
 | Milestone 12 | Demon market town buildings, citadel, the hell side of the well |
 

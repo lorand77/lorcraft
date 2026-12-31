@@ -1,6 +1,6 @@
 # TODO
 
-Fixes and wishes, numbered for good. Finishing one deletes it in the same commit; a new one takes the next free number (59).
+Fixes and wishes, numbered for good. Finishing one deletes it in the same commit; a new one takes the next free number (61).
 The milestones are in [docs/plan.md](docs/plan.md). **world** = changes the land, so it must be done by 2 January 2027 (the real world begins on the 3rd) or never.
 
 ## Before the real world
@@ -68,3 +68,6 @@ From the owner's testing on 27 December.
 57. **Steam engines** (the owner, 31 December): something that burns coal and boils water to move things. Ideas: a locomotive that pulls minecarts by itself, also uphill (the best first step, the rails are there); a pump or a hammer in one
     place; later a generator for electricity (milestone 11). To decide: which first, what it is made of, whether it needs water as well as coal.
 58. **Armour and the air under water as pictures too**, like the hearts and the bread (31 December: those two are done).
+59. Simplified in the ghost towns (31 December): nothing guards them; the houses are the same designs as in the villages (more house designs would help both; **world**).
+60. Simplified in horses (31 December): no horse armour, donkeys or chests on a horse; foals look like small horses; a horse in a narrow place may stand a little in a wall; others see no reins; anybody can ride, lead or
+    untie anybody's horse; steering wants a saddle, which nobody can make. Not tried on a real phone yet, above all whether slow ones make the land fast enough at a gallop.

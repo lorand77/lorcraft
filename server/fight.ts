@@ -10,6 +10,7 @@ import { standsAt } from '../src/sim/ground.ts';
 import { covers, DOWN, RAISE, shieldAt, SMALL } from '../src/sim/armour.ts';
 import { damageOf, itemOf, labelOf, lasts, levelOf, LOADED, wornStack, type Slot, type Stack } from '../src/sim/items.ts';
 import { ANGER, FORGET, moodOf, type Mood } from '../src/sim/trade.ts';
+import { RIDER_EYE, SEAT } from '../src/sim/horse.ts';
 import type { Animal } from './animals.ts';
 import type { Body, Survival } from './survival.ts';
 
@@ -97,7 +98,7 @@ export class Fight {
   /** A sword also hits what stands close to whoever it hit at (x, y, z): animals always, other players only when it was aimed at a player, villagers never. */
   private sweep(b: Body, held: Slot, p: Place, eye: readonly number[], x: number, y: number, z: number, beast: number, man: number, reach: number): void {
     const close = (u: number, v: number, w: number): boolean => Math.hypot(u - x, w - z) <= SWEEP.near && Math.abs(v - y) <= SWEEP.tall && Math.hypot(u - p[0], v - p[1], w - p[2]) <= reach && this.clear(eye, [u, v + .6, w]);
-    for (const a of [...this.l.animals.all.values()]) if (a.id !== beast && close(a.x, a.y, a.z)) this.hurtAnimal(a, p[0], p[2], SWEEP.hurt, b.id, 1, levelOf(held, 'loot'));
+    for (const a of [...this.l.animals.all.values()]) if (a.id !== beast && a.rider !== b.id && close(a.x, a.y, a.z)) this.hurtAnimal(a, p[0], p[2], SWEEP.hurt, b.id, 1, levelOf(held, 'loot'));
     if (man) for (const o of [...this.l.bodies.values()]) { const q = o === b || o.id === man || o.me.dead ? null : this.l.host.place(o.id); if (q && close(q[0], q[1], q[2]) && !this.banned(b, o, p, q)) this.harm(o, toPeople(SWEEP.hurt), `was killed by ${b.name}`, p[0], p[2], 4); }
   }
   hit(b: Body, m: Extract<ToServer, { t: 'hit' }>, slot: number): void {
@@ -106,7 +107,7 @@ export class Fight {
     let done = false, hurt = damageOf(held), hard = false, jump = false; const at = [0, 0, 0], sword = !!held && itemOf(held[0])?.tool?.kind === 'sword';
     const more = SMITH.hunt * levelOf(held, 'hunt'), push = levelOf(held, 'push');
     const run = (x: number, y: number, z: number): void => { at[0] = x; at[1] = y; at[2] = z; hard = this.charged(b, slot, p, x, z); jump = !hard && this.falls(b, p); hurt *= hard ? CHARGE.more : jump ? JUMP.more : 1; };
-    if (m.what === 'animal') { const a = this.l.animals.all.get(m.id); if (a && Math.hypot(a.x - p[0], a.y - p[1], a.z - p[2]) <= far) { done = true; run(a.x, a.y, a.z); this.hurtAnimal(a, p[0], p[2], Math.round(hurt + (ANIMALS[a.kind].fierce ? more : 0)), b.id, (hard ? 3 : 1) + SMITH.steps * push, levelOf(held, 'loot')); } }
+    if (m.what === 'animal') { const a = this.l.animals.all.get(m.id); if (a && a.rider !== b.id && Math.hypot(a.x - p[0], a.y - p[1], a.z - p[2]) <= far) { done = true; run(a.x, a.y, a.z); this.hurtAnimal(a, p[0], p[2], Math.round(hurt + (ANIMALS[a.kind].fierce ? more : 0)), b.id, (hard ? 3 : 1) + SMITH.steps * push, levelOf(held, 'loot')); } }
     else if (m.what === 'folk') { const v = this.near(p).find(q => q.home === m.home && q.n === m.id); if (v && Math.hypot(v.x - p[0], v.y - p[1], v.z - p[2]) <= far && this.clear(eye, [v.x, v.y + 1, v.z])) { done = true; run(v.x, v.y, v.z); this.hurtFolk(b, v, Math.round(hurt)); } }
     else {
       const o = this.l.bodies.get(m.id), q = o && this.l.host.place(o.id); if (!o || !q || o === b || o.me.dead || !isWeapon(held) || Math.hypot(q[0] - p[0], q[1] - p[1], q[2] - p[2]) > far) return;
@@ -153,7 +154,7 @@ export class Fight {
     if (!Array.isArray(m.d) || m.d.length !== 3 || !m.d.every(Number.isFinite) || !Number.isFinite(m.pull)) return false;
     const p = this.l.host.place(b.id), held = b.bag.s[slot], pull = Math.min(1, m.pull), now = seconds(), i = b.bag.find('arrow'), kind = held && itemOf(held[0])?.tool?.kind;
     const go = (hard: number, hurt: number, s: Slot, item?: string): void => {
-      const f = shootFrom(p![0], p![1] + (p![5] & 2 ? 1.42 : 1.62), p![2], m.d, hard), id = this.nextArrow++; b.shot = now;
+      const f = shootFrom(p![0], p![1] + (this.l.horses.of(b.id) ? RIDER_EYE : p![5] & 2 ? 1.42 : 1.62), p![2], m.d, hard), id = this.nextArrow++; b.shot = now;
       this.arrows.set(id, { id, by: b.id, f, t: 0, hurt, more: item === undefined ? 0 : SMITH.hunt * levelOf(held, 'hunt'), push: levelOf(held, 'push'), s, spear: item !== undefined }); this.around(f, { t: 'shot', id, f, item });
     };
     if (p && held && Math.abs(Math.hypot(...m.d) - 1) < .01) {
@@ -179,10 +180,10 @@ export class Fight {
       const q = arrowAt(a.f, a.t + dt * k / n), from = [a.f[0], a.f[2]] as const;
       if (!this.l.world.inside(Math.floor(q[0]), Math.floor(q[1]), Math.floor(q[2])) && q[1] < 200) { stop(q, false); return; }
       if (solidAt(this.l.world, ...q)) { stop(q, true); return; }
-      const e = beasts.find(o => inside(q, o.x, o.y, o.z, ...this.l.animals.body(o))); if (e) { stop(q, false); this.hurtAnimal(e, ...from, a.hurt + (ANIMALS[e.kind].fierce ? a.more : 0), a.by, 1 + SMITH.steps * a.push); return; }
+      const e = beasts.find(o => (!o.rider || o.rider !== a.by) && inside(q, o.x, o.y, o.z, ...this.l.animals.body(o))); if (e) { stop(q, false); this.hurtAnimal(e, ...from, a.hurt + (ANIMALS[e.kind].fierce ? a.more : 0), a.by, 1 + SMITH.steps * a.push); return; }
       const v = by && folk.find(o => inside(q, o.x, o.y, o.z, .3, o.sitting ? 1.5 : 1.8)); if (by && v) { stop(q, false); this.hurtFolk(by, v, a.hurt); return; }
       for (const o of this.l.bodies.values()) {
-        const p = this.l.host.place(o.id); if (!p || o.id === a.by || o.me.dead || !inside(q, p[0], p[1], p[2], .3, 1.8)) continue;
+        const p = this.l.host.place(o.id); if (!p || o.id === a.by || o.me.dead || !inside(q, p[0], p[1] + (this.l.horses.of(o.id) ? SEAT : 0), p[2], .3, 1.8)) continue;
         if (!a.by) { stop(q, false); if (o.safe < seconds()) this.harm(o, toPeople(a.hurt), 'was shot by a trap', ...from, 4); return; }
         stop(q, false); const no = by ? this.banned(by, o, this.l.host.place(by.id) ?? p, p) : 'gone'; if (no) { if (by) this.l.say(by, no); return; }
         by!.safe = 0; this.harm(o, toPeople(a.hurt + a.more), `was ${a.spear ? 'speared' : 'shot'} by ${by!.name}`, ...from, 4 + SMITH.push * a.push); return;
