@@ -69,7 +69,7 @@ A browser block-building game for three friends: TypeScript + Vite and our own W
 - What others see in somebody's hand and on their body (`looks`) comes from the server's own bag. Places in the bag: `src/sim/bag.ts` (46-49 is what you wear, 50 the second hand,
   which takes anything). Which hand does what: `hand` in `src/survival.ts`; the server takes place 50 only for putting, eating and feeding.
 - Saving (`write` in `server/survival.ts`): what it takes off a list goes into `taken`, so that `unwrite` can put it back when the save fails. Bags, crates and what lies on the ground are written together. `test/keeping.test.ts` watches this.
-- A thing in the bag is `[id, n, wear?, better?]` (`Stack` in `src/sim/items.ts`): wear and what the smith improved must come along whenever it moves: `slice(2)`, `wornStack`, never only `[id, n]`.
+- A thing in the bag is `[id, n, wear?, better?]` (`Stack` in `src/sim/items.ts`): wear and what the smith improved (`BETTER`: two bits for each kind, only add at the end) must come along whenever it moves: `slice(2)`, `wornStack`, never only `[id, n]`.
 - The words on a sign are a thing `sign` in `server/survival.ts`; `commit` removes them with the block.
 - Items are stored by name (`src/sim/items.ts`): never rename one once a real world is stored. After changing recipes: `npm run recipes`.
 - Change `src/net/protocol.ts` in a way old pages don't understand: raise `VERSION`.
@@ -93,7 +93,7 @@ npm run playtest:survival # survival: a PC and a phone, about a minute; pictures
 npm run playtest:water  # water, lava, buckets, recipe book, things on the ground, glow moss and glow-worms, a shipwreck, a treasure, a tomb, lilies, reeds and ivy; about two and a half minutes; pictures shots/f-*.png
 npm run playtest:metals # the furnace window, steel, traders, saplings, falling leaves and sand; about 50 s; pictures shots/m-*.png
 npm run playtest:fight  # bow, shield, armour, wolves, a bear, a boar, player against player, angry villagers, on a PC and a phone; about a minute and a half; pictures shots/k-*.png
-npm run playtest:weapons # spear (also thrown and running), crossbow, shears, a bare sheep, sulphur, on a PC and a phone; about a minute; pictures shots/x-*.png
+npm run playtest:weapons # spear (also thrown and running), jump hits, the sweep, crossbow, shears, a bare sheep, sulphur, on a PC and a phone; a bit more than a minute; pictures shots/x-*.png
 npm run playtest:vault  # plates, lever, arrow slit, vault chest and key, pedestal, spikes, a floor that breaks, the telescope, on a PC and a phone; a bit more than a minute; pictures shots/v-*.png
 npm run playtest:farm   # dragging in the bag, second hand, arrows, a field, mending, breeding, on a PC and a phone; about a minute; pictures shots/g-*.png; only parts: python3 tools/playtest_farm.py field phone
 npm run playtest:signs  # signs with words, walls, bare logs, iron door and button, the smith, graves and visitors, on a PC and a phone; about a minute; pictures shots/b-*.png

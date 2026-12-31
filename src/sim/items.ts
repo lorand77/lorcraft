@@ -85,17 +85,33 @@ export const labelOf = (s: Stack): string => ITEMS.get(s[0])?.label ?? s[0];
 export const BEST = 3;
 /** One level of an edge: so much more hurt, or so much faster digging; one level of lasting longer: so many more uses. */
 export const EDGE_HURT = 1, EDGE_SPEED = .2, LASTS = .3;
-export const edgeOf = (s: Slot): number => (s?.[3] ?? 0) & 3;
-export const lastOf = (s: Slot): number => (s?.[3] ?? 0) >> 2 & 3;
+/** What a smith can do, each to these tools. Two bits of one number hold the level of each, in this order: only add at the end. */
+export type Better = 'edge' | 'last' | 'shot' | 'quick' | 'push' | 'loot' | 'hunt';
+const FOR: Record<Better, ToolKind[] | null> = { edge: ['sword', 'spear', 'pickaxe', 'axe', 'shovel'], last: null, shot: ['bow', 'crossbow'], quick: ['bow', 'crossbow'], push: ['sword', 'spear', 'bow'], loot: ['sword'], hunt: ['sword', 'spear', 'axe'] };
+export const BETTER = Object.keys(FOR) as Better[];
+/** One thing can have only so many of them: one has to choose (the owner). */
+export const KINDS_AT_ONCE = 2;
+export const levelOf = (s: Slot, what: Better): number => (s?.[3] ?? 0) >> 2 * BETTER.indexOf(what) & 3;
+export const withLevel = (better: number, what: Better, n: number): number => { const k = 2 * BETTER.indexOf(what); return better & ~(3 << k) | n << k; };
+/** Is this something the smith can do to such a thing at all? */
+export const suits = (id: string, what: Better): boolean => { const i = ITEMS.get(id), l = FOR[what]; return !!i && (l ? !!i.tool && l.includes(i.tool.kind) : !!(i.tool ?? i.armour)?.uses); };
+/** What was done to it. */
+export const doneTo = (s: Slot): Better[] => s?.[3] ? BETTER.filter(w => levelOf(s, w)) : [];
+export const edgeOf = (s: Slot): number => levelOf(s, 'edge');
+export const lastOf = (s: Slot): number => levelOf(s, 'last');
 export const packed = (edge: number, last: number): number => edge | last << 2;
+/** The best of what was done to two of a kind: the higher level of each, but never more than two; then the highest stay, and among equals those of the first. */
+export function bestOf(a: Slot, b: Slot): number {
+  const top = (w: Better): number => Math.max(levelOf(a, w), levelOf(b, w)), l = BETTER.filter(w => top(w)).sort((v, w) => top(w) - top(v) || levelOf(a, w) - levelOf(a, v));
+  return l.slice(0, KINDS_AT_ONCE).reduce((n, w) => withLevel(n, w, top(w)), 0);
+}
 /** A worn thing with these improvements. Written as short as it can be, so that equal things look equal. */
 export const wornStack = (id: string, wear: number, better = 0): Stack => better ? [id, 1, wear, better] : wear ? [id, 1, wear] : [id, 1];
-/** Can this have an edge: does it stab, or dig? */
-export const hasEdge = (id: string): boolean => ['sword', 'spear', 'pickaxe', 'axe', 'shovel'].includes(ITEMS.get(id)?.tool?.kind ?? '');
 const stabs = (id: string): boolean => ['sword', 'spear'].includes(ITEMS.get(id)?.tool?.kind ?? '');
-const ROMAN = ['', ' I', ' II', ' III'];
+/** What each is called. */
+export const betterName = (id: string, what: Better): string => ({ edge: stabs(id) ? 'Sharper' : 'Faster', last: 'Lasts longer', shot: 'Stronger shot', quick: ITEMS.get(id)?.tool?.kind === 'bow' ? 'Quicker to draw' : 'Quicker to load', push: 'Harder push', loot: 'Good loot', hunt: 'Fighter\'s edge' })[what];
 /** Its name with everything a smith did to it. */
-export const nameOf = (s: Stack): string => labelOf(s) + (edgeOf(s) ? `, ${stabs(s[0]) ? 'sharper' : 'faster'}${ROMAN[edgeOf(s)]}` : '') + (lastOf(s) ? `, lasts longer${ROMAN[lastOf(s)]}` : '');
+export const nameOf = (s: Stack): string => labelOf(s) + doneTo(s).map(w => `, ${betterName(s[0], w).toLowerCase()} ${'I'.repeat(levelOf(s, w))}`).join('');
 
 // ---------- digging ----------
 /** How hard (seconds of work), the tool that helps, and the tool level without which nothing comes out (-1: by hand is fine). */
@@ -207,5 +223,5 @@ export function cleanStack(v: unknown): Slot {
   if (!Array.isArray(v) || typeof v[0] !== 'string') return null;
   const i = ITEMS.get(v[0]), n = Math.floor(Number(v[1])); if (!i || !(n > 0)) return null;
   if (!i.tool && !i.armour) return [i.id, Math.min(n, i.max)];
-  const wear = Math.max(0, Math.floor(Number(v[2]) || 0)), b = Number(v[3]), better = Number.isInteger(b) && b > 0 && b < 16 ? packed(hasEdge(i.id) ? b & 3 : 0, b >> 2) : 0; return better ? [i.id, 1, wear, better] : [i.id, 1, wear];
+  const wear = Math.max(0, Math.floor(Number(v[2]) || 0)), b = Number(v[3]), better = Number.isInteger(b) && b > 0 && b < 4 ** BETTER.length ? bestOf([i.id, 1, 0, BETTER.reduce((n, w) => suits(i.id, w) ? n : withLevel(n, w, 0), b)], null) : 0; return better ? [i.id, 1, wear, better] : [i.id, 1, wear];
 }

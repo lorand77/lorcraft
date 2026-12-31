@@ -1,12 +1,14 @@
 // The window at a trader's stall: sell things for coins, or buy them; the smith also makes tools and armour better. Big buttons, the same with a mouse and with fingers.
 import type { Bag } from '../sim/bag.ts';
-import { BEST, itemOf, labelOf, nameOf } from '../sim/items.ts';
-import { costs, levelOf, reaches, type Better } from '../sim/smithing.ts';
+import { BEST, BETTER, betterName, itemOf, KINDS_AT_ONCE, labelOf, levelOf, nameOf, suits, type Better } from '../sim/items.ts';
+import { costs, full, reaches } from '../sim/smithing.ts';
 import { buyable, has, open, PRICES, stock, STOCK, sum, trend, wanted, type Market, type Mood, type Trade } from '../sim/trade.ts';
 import { el } from './el.ts';
 import { showSlot } from './bagWindow.ts';
 import { drawItemIcon } from './icons.ts';
 
+/** What one level does, in a few words. */
+const DOES: Record<Better, string> = { edge: 'hurts 1 more', last: 'three tenths more use', shot: 'arrows hurt 1 more', quick: 'a seventh faster', push: 'throws them further back', loot: 'more often extra meat, fur and tusks', hunt: 'hurts wolves, bears, boars and players 2 more' };
 const picture = (id: string, size: number): HTMLElement => { const c = el('canvas'); drawItemIcon(c, id, size); return c; };
 interface Row { id: string; trend: HTMLElement; icon: HTMLElement; what: HTMLElement; have: HTMLElement; sell: HTMLButtonElement; buy: HTMLButtonElement }
 export class TradeWindow {
@@ -29,19 +31,19 @@ export class TradeWindow {
       el('div', { className: 'head' }, this.title, el('div', { className: 'purse' }, picture('coin', 26), this.coins), this.tab, el('div', { className: 'amounts' }, ...this.amounts.map(a => a[1])), el('button', { className: 'close', textContent: '✕', title: 'Close', onclick: close })), this.says, this.list, this.more, this.legend, this.forge));
     this.root.addEventListener('pointerdown', e => { if (e.target === this.root) close(); });
   }
-  // the smith's other business: what you carry, and for the chosen one two things he can do to it
+  // the smith's other business: what you carry, and for the chosen one everything they can do to it
   private readonly improve: (place: number, what: Better) => void; private forging = false; private chosen = -1; private readonly forge = el('div', { className: 'forge' });
   private readonly tab = el('button', { className: 'tab', onclick: () => { this.forging = !this.forging; this.show(); } });
   private forgeShown(): void {
-    const b = this.bag(), all = b.s.flatMap((s, i) => reaches(i) && (costs(s, 'edge', 0) || costs(s, 'last', 0) || s?.[3]) ? [i] : []); if (!all.includes(this.chosen)) this.chosen = all[0] ?? -1;
+    const b = this.bag(), all = b.s.flatMap((s, i) => reaches(i) && s && suits(s[0], 'last') ? [i] : []); if (!all.includes(this.chosen)) this.chosen = all[0] ?? -1;
     if (!all.length) { this.forge.replaceChildren(el('p', { textContent: 'You have nothing with you that could be made better: bring a tool, a weapon, a shield or armour.' })); return; }
-    const s = b.s[this.chosen]!, kind = itemOf(s[0])!.tool?.kind, sharp = kind === 'sword' || kind === 'spear', coins = has(b, 'coin');
-    const row = (what: Better, title: string, text: string): HTMLElement[] => {
-      const n = levelOf(s, what), c = costs(s, what, this.mood), e = el('button', { disabled: !c || c > coins, onclick: () => this.improve(this.chosen, what) }, ...(c ? [`Level ${n + 1}`, el('b', { textContent: `−${c}` }), picture('coin', 16)] : [n >= BEST ? 'As good as it gets' : 'Not possible']));
-      return [el('div', { className: 'what' }, el('b', { textContent: title }), el('span', { className: 'levels', textContent: '◆'.repeat(n) + '◇'.repeat(BEST - n) }), el('small', { textContent: text })), e];
+    const s = b.s[this.chosen]!, digs = ['pickaxe', 'axe', 'shovel'].includes(itemOf(s[0])!.tool?.kind ?? ''), coins = has(b, 'coin'), can = BETTER.filter(w => suits(s[0], w));
+    const row = (what: Better): HTMLElement[] => {
+      const n = levelOf(s, what), c = costs(s, what, this.mood), e = el('button', { disabled: !c || c > coins, onclick: () => this.improve(this.chosen, what) }, ...(c ? [`Level ${n + 1}`, el('b', { textContent: `−${c}` }), picture('coin', 16)] : [n >= BEST ? 'As good as it gets' : full(s, what) ? 'Has two already' : 'Not possible'])); e.dataset.what = what;
+      return [el('div', { className: 'what' }, el('b', { textContent: betterName(s[0], what) }), el('span', { className: 'levels', textContent: '◆'.repeat(n) + '◇'.repeat(BEST - n) }), el('small', { textContent: what === 'edge' && digs ? 'digs a fifth faster' : DOES[what] })), e];
     };
     this.forge.replaceChildren(el('div', { className: 'mine' }, ...all.map(i => { const e = el('button', { className: `place${i === this.chosen ? ' on' : ''}`, onclick: () => { this.chosen = i; this.show(); } }); showSlot(e, b.s[i], 36); return e; })), el('p', { textContent: nameOf(s) }),
-      el('div', { className: 'jobs' }, ...(costs([s[0], 1], 'edge', 0) ? row('edge', sharp ? 'Sharper' : 'Faster', sharp ? 'one more hurt with every level' : 'digs a fifth faster with every level') : []), ...row('last', 'Lasts longer', 'three tenths more use with every level')));
+      ...(can.length > KINDS_AT_ONCE ? [el('small', { className: 'choose', textContent: 'Choose well: one thing can have only two of these, and they stay.' })] : []), el('div', { className: 'jobs' }, ...can.flatMap(row)));
   }
   /** How many a button sells or buys now: what is chosen, or less if you have less. What isn't open to everybody is sold only to who had it before. */
   private count(id: string, sell: boolean): number { return !sell && !open(id, this.known()) ? 0 : Math.min(this.many, sell ? Math.min(has(this.bag(), id), wanted(id, this.sold())) : buyable(has(this.bag(), 'coin'), id, this.many, this.mood, this.market())); }

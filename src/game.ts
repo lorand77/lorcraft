@@ -8,7 +8,7 @@ import { RULES, type Site, type SiteKind } from './gen/sites.ts';
 import { Controls } from './input/controls.ts';
 import { Touch } from './input/touch.ts';
 import type { Net } from './net/net.ts';
-import { MAX_EDIT } from './net/protocol.ts';
+import { MAX_EDIT, type Place } from './net/protocol.ts';
 import { Chips } from './render/chips.ts';
 import { glowOf, HandLights } from './render/handLight.ts';
 import { forward, through } from './render/math.ts';
@@ -339,6 +339,8 @@ export class Game {
   }
   breakAt(h = this.hit): void { if (!h) return; const e = breakEdits(this.world, h); this.shatter(e); if (this.history.do(e)) this.changed(); }
   /** Pieces of what is about to go: call it while the blocks are still there. */
+  /** Where you are, as the server is told. */
+  get stand(): Place { const p = this.player; return [p.x, p.y, p.z, this.controls.yaw, this.controls.pitch, (p.flying ? 1 : 0) | (p.sneaking ? 2 : 0)]; }
   shatter(e: readonly Edit[]): void { for (const q of e.slice(0, 5)) if (idOf(q.from) !== idOf(q.to) && defOf(q.from).breakable) this.chips.burst(q.x, q.y, q.z, q.from, this.eyeAt); }
   placeAt(use = true, h = this.hit): void {
     if (!h) return;
@@ -373,7 +375,7 @@ export class Game {
   /** Everybody else, where they are right now; and tells the server where we are. */
   private people(t: number, dt: number): Person[] {
     const n = this.net, p = this.player, out: Person[] = []; if (!n) return out;
-    n.place([p.x, p.y, p.z, this.controls.yaw, this.controls.pitch, (p.flying ? 1 : 0) | (p.sneaking ? 2 : 0)]);
+    n.place(this.stand);
     for (const o of n.others.values()) {
       if (!o.to || o.to[5] & 4) continue;                                    // dead: not there until they come back
       const [x, y, z, yaw, pitch, flags] = o.from ? n.where(o, t) : o.to, d = Math.hypot(x - o.x, z - o.z);

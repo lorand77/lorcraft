@@ -37,6 +37,7 @@ interface Chip { x: number; y: number; z: number; vx: number; vy: number; vz: nu
 /** So many pieces at once, at most: then the oldest go. */
 export const MOST = 260;
 const FALL = 17, FAR = 28;
+const SPARKS = [[1, .86, .42], [1, .66, .22], [1, .95, .75]], PALE = [[.93, .95, 1], [.78, .83, .9]];
 const between = (a: number, b: number): number => a + Math.random() * (b - a);
 
 export class Chips {
@@ -64,6 +65,13 @@ export class Chips {
     const l = coloursOf(cell), b = this.boxes(x, y, z, cell); if (!l.length || !b.length) return; const q = b[Math.floor(Math.random() * b.length)];
     const p = [x, y, z].map((o, i) => o + (n[i] ? n[i] > 0 ? q[i + 3] / 16 + .04 : q[i] / 16 - .04 : between(q[i], q[i + 3]) / 16)), v = n.map(q => q * between(.6, 1.7) + between(-.7, .7));
     this.add(p[0], p[1], p[2], v[0], v[1] + between(.5, 1.6), v[2], between(.035, .075), between(.35, .7), l);
+  }
+  /** A jump hit throws sparks to all sides; a sweep draws a flat bow of them from one side to the other. from: who hit. */
+  sparks(how: 'jump' | 'sweep', at: readonly number[], from: readonly number[], eye: readonly number[]): void {
+    const [x, y, z] = at; if (Math.hypot(x - eye[0], y - eye[1], z - eye[2]) > FAR) return; const way = Math.atan2(x - from[0], z - from[2]);
+    if (how === 'jump') { for (let k = 0; k < 16; k++) { const a = k * .3927, v = between(1.6, 3.4); this.add(x, y + between(-.2, .3), z, Math.sin(a) * v, between(.6, 3), Math.cos(a) * v, between(.05, .1), between(.25, .5), SPARKS); } return; }
+    const far = Math.max(.9, Math.hypot(x - from[0], z - from[2]) - .35);
+    for (let k = 0; k < 22; k++) { const a = way + (k / 21 - .5) * 1.7; this.add(from[0] + Math.sin(a) * far, y + (k / 21 - .5) * .35, from[2] + Math.cos(a) * far, Math.cos(a) * 1.4, 1.5, -Math.sin(a) * 1.4, between(.05, .09), between(.18, .3), PALE); }
   }
   step(dt: number): void {
     const w = this.world; let n = 0;

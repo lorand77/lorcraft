@@ -236,10 +236,10 @@ export class Animals {
 
   /** It hurts itself. true: it is dead. */
   private ache(a: Animal, n: number): boolean { a.hp -= n; a.hurt = .4; a.seen++; a.saved = false; if (a.hp > 0) return false; this.remove(a); return true; }
-  /** Somebody at (x, z) hits it. by: who; hard: throws it further. true: it is dead. */
-  hit(a: Animal, x: number, z: number, damage: number, by = 0, hard = false): boolean {
+  /** Somebody at (x, z) hits it. by: who; steps: how far that throws it, half a block each. true: it is dead. */
+  hit(a: Animal, x: number, z: number, damage: number, by = 0, steps = 1): boolean {
     const k = ANIMALS[a.kind]; a.hp -= damage; a.saved = false; a.hurt = 0.4; a.seen++;
-    const yaw = a.yaw; a.yaw = Math.atan2(a.x - x, -(a.z - z)); for (let i = hard ? 3 : 1; i; i--) this.go(a, k, 5, .1); a.yaw = yaw;                                      // thrown back a little
+    const yaw = a.yaw; a.yaw = Math.atan2(a.x - x, -(a.z - z)); for (let i = steps; i; i--) this.go(a, k, 5, .1); a.yaw = yaw;                                      // thrown back a little
     if (k.fierce) {
       if (a.hp <= 0) { const pack = a.pack; this.remove(a); if (pack && pack.all.length * 2 <= pack.size) for (const q of pack.all) { q.does = 'flee'; q.left = 99; } return true; }
       if (a.does === 'calm' && by) { a.left = 0; this.anger(a, by); } else if (by) { a.after = by; a.since = 0; }

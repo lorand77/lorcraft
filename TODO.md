@@ -58,5 +58,5 @@ From the owner's testing on 27 December.
 44. Simplified in the telescope (30 December): no people or animals further than about 70 blocks; only in survival, not in the designer.
 45. **Flint and steel** (the owner, 31 December): a tool to make fire. Flint now and then from digging gravel, put together with a piece of steel. There is no fire yet, so first to
     decide: what it lights (campfire, wood, a powder keg), whether fire spreads and burns houses down, and whether the admin can switch that off. It never lights a gate to hell (design.md).
-47. Simplified in what came on 31 December: own words on signs only in survival, not in designs or on `--build` servers; bows don't shoot harder and armour doesn't stop more at the smith, they only last
-    longer; the smith never fails and never runs out; with "only its owner", the grave of somebody who never comes back stays shut until the rule is changed; no visitors within 48 blocks holds only while that player is in the game.
+47. Simplified in what came on 31 December: own words on signs only in survival, not in designs or on `--build` servers; armour doesn't stop more at the smith, it only lasts
+    longer; what a smith did can't be taken off again; the smith never fails and never runs out; with "only its owner", the grave of somebody who never comes back stays shut until the rule is changed; no visitors within 48 blocks holds only while that player is in the game.

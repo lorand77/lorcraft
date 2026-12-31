@@ -19,12 +19,12 @@ const KEYS: [string, string][] = [
   ['E', 'all blocks'], ['Z / Y', 'undo / redo'], ['C', 'mark a corner of your design'], ['R / T', 'move the side of the marked box you look at out / in'], ['X', 'remove the marks'], ['B', 'save and load designs'],
 ];
 const LIFE_KEYS: [string, string][] = [
-  ['W A S D', 'walk'], ['Space', 'jump, swim'], ['Shift', 'sneak'], ['W twice, or R', 'run'], ['Hold left click', 'dig, fight; with a spear, run first'], ['Hold right click', 'bow, crossbow (then click), throw a spear, shield'], ['F', 'into your other hand, and back'], ['Right click', 'build, open, use, eat, put on armour'],
+  ['W A S D', 'walk'], ['Space', 'jump, swim'], ['Shift', 'sneak'], ['W twice, or R', 'run'], ['Hold left click', 'dig, fight; with a spear, run first'], ['Hit while you fall', 'hurts half as much again'], ['Hold right click', 'bow, crossbow (then click), throw a spear, shield'], ['F', 'into your other hand, and back'], ['Right click', 'build, open, use, eat, put on armour'],
   ['E', 'bag and crafting'], ['1–9, wheel', 'choose from the hotbar'], ['Q', 'throw one away'], ['T or Enter', 'chat'], ['Middle click', 'hold the block you look at'], ['In the bag', 'right click: half, or just one'], ['Shift + click', 'move it over at once'], ['Drag', 'spread what you hold evenly'], ['Double click', 'take all of a kind'],
 ];
 const LIFE_TOUCH: [string, string][] = [
   ['Left thumb', 'walk; push all the way to run'], ['Drag', 'look around'], ['Hold your finger still', 'dig there; bow, crossbow (then tap), throw a spear'], ['Tap', 'build, open, use, hit, eat, put on armour, take a shield'], ['Shield button', 'hold it to block; slide to turn'],
-  ['▲', 'jump'], ['▼', 'sneak'], ['Bag', 'things and crafting: tap a thing, then a place'], ['In the bag', 'hold: take half'],
+  ['▲', 'jump; hit while you fall, that hurts more'], ['▼', 'sneak'], ['Bag', 'things and crafting: tap a thing, then a place'], ['In the bag', 'hold: take half'],
 ];
 const TOUCH_KEYS: [string, string][] = [
   ['Left thumb', 'walk; push all the way to run'], ['Drag', 'look around'], ['Tap', 'break that block, open doors'], ['Hold your finger still', 'place a block there'],

@@ -69,7 +69,7 @@ feel like a phone game to them, and finding recipes by trying shapes is part of 
 - **Mending** (2026-12-29), in any crafting grid: two worn things of one kind become one, with 5 % on top; or a worn one together with what it is made of,
   each piece brings back a quarter. Tools, armour, shields; a bow or a crossbow only with another one. Different from Minecraft: no anvil and no experience to pay with.
 - **Blocks of nine:** nine ingots, coal, emeralds or diamonds make a block, and the block gives nine back.
-- A recipe book (in the bag and at the workbench) shows every recipe and fills the grid with one tap, for new players and phones.
+- A recipe book (in the bag and at the workbench) shows every recipe and fills the grid with one tap; a search field (2026-12-31) finds things by name and by what they are made of, for new players and phones.
 
 ## Survival rules (milestone 4, chosen by Claude while building, the owner may change any of them)
 
@@ -121,6 +121,10 @@ feel like a phone game to them, and finding recipes by trying shapes is part of 
 
 - **By hand:** everything hurts animals and villagers, but only a sword, an axe or a spear hurts another player. With anything else you reach past them, building
   and digging. Not through walls. Who is hit is thrown back and turns red for a moment.
+- **Jump hit** (the owner, 2026-12-31): a blow while you fall, from a jump or an edge, hurts half as much again, with anything in the hand; sparks show it. Not in water, on a ladder or in a cobweb. The server
+  looks at where you were in the last moments, so nobody can pretend. As in Minecraft, except that running doesn't spoil it (easier with thumbs). It doesn't come on top of a running stab.
+- **Sweep** (the owner, 2026-12-31): a sword swung from the ground also does 2 to all animals within 1.7 blocks of the one it hit, and pushes them back; a pale bow shows it. Other players beside the target
+  are only hit when the blow was aimed at a player, and villagers never: in Minecraft it hits everybody.
 - **Bow:** three sticks and one leather; six arrows from a cobblestone, a stick and a feather. Hold (the right button, or a finger on the screen), let
   go to shoot. A ring shows how far it is drawn, 0.9 seconds for all of it; a weak pull flies less far and hurts less (1 to 8). Arrows fall in a
   curve; the server decides whom they hit (`src/sim/arrow.ts`). Since 2026-12-29 an arrow in a wall or in the ground stays for a minute, and whoever comes
@@ -172,13 +176,26 @@ feel like a phone game to them, and finding recipes by trying shapes is part of 
 
 Instead of enchanting: the smith in a village has a second page, "Make better", and improves the thing in your hand or bag **for coins**, in up to three steps each:
 
-| What | Each step | For |
-|---|---|---|
-| Sharper | digs 20 % faster, hits for 1 more | tools, swords, spears |
-| Lasts longer | wears out 30 % slower | the same, and bows, crossbows, shears, armour, shields |
+| What | Each step | For | In Minecraft |
+|---|---|---|---|
+| Sharper / Faster | hurts 1 more / digs 20 % faster | sword, spear / pickaxe, axe, shovel | Sharpness, Efficiency |
+| Lasts longer | 30 % more use | everything that wears | Unbreaking |
+| Stronger shot | arrows hurt 1 more | bow, crossbow | Power |
+| Quicker | draws or loads 15 % faster | bow, crossbow | Quick Charge |
+| Harder push | throws people 3 blocks a second harder, animals a block further | sword, spear, bow | Knockback, Punch |
+| Good loot | a quarter more chance that each kind of thing an animal leaves is one more | sword | Looting |
+| Fighter's edge | hurts wolves, bears, boars and players 2 more, nobody else | sword, spear, axe | (Smite) |
 
-The first step costs by material (wood 4 coins, stone 6, copper 10, iron 16, steel 28, nickel steel and diamond 45), the second twice, the third three times as much; half more in a village that
-is angry with you. Mending two things keeps the better of both, and diamond tips keep what was there. Improved things carry small marks in the bag. No levels, no luck, no books.
+**Only two kinds on one thing**, and they stay: one has to choose. Mending two things keeps the two best kinds of both, and diamond tips keep what was there. No levels, no luck, no books.
+
+The first step costs by material, the second twice, the third three times as much; good loot and fighter's edge cost half more, and so does everything in a village that is angry with you:
+
+| | Wood | Stone | Copper | Bow | Iron | Crossbow | Steel | Nickel steel, diamond | Diamond-tipped |
+|---|---|---|---|---|---|---|---|---|---|
+| First step | 4 | 6 | 10 | 14 | 16 | 20 | 28 | 45 | 60 |
+| All three | 24 | 36 | 60 | 84 | 96 | 120 | 168 | 270 | 360 |
+
+(Shears 10, leather armour 8.) Improved things carry small marks in the bag. The list is `BETTER` in `src/sim/items.ts`, two bits for each kind in the fourth number of a thing: only add at the end.
 Rules in `src/sim/smithing.ts`.
 
 ## Farming and breeding (built 2026-12-29, moved forward from milestone 7; numbers chosen by Claude, the owner may change any of them)

@@ -1,6 +1,6 @@
 // The recipes. A grid of 3 x 3 (2 x 2 without a workbench): the shape counts, not where in the grid it is.
 import { BLOCKS, COLOURS, WOOD_IDS } from '../world/blocks.ts';
-import { edgeOf, itemOf, lastOf, lasts, LOADED, packed, PIECES, SHIELDS, SUITS, TIERS, TOOLS, usesOf, wornStack, type Slot, type Stack } from './items.ts';
+import { bestOf, itemOf, lasts, LOADED, PIECES, SHIELDS, SUITS, TIERS, TOOLS, usesOf, wornStack, type Slot, type Stack } from './items.ts';
 
 export interface Recipe {
   /** Rows of letters, and what each letter stands for; or just a list, in any order. */
@@ -96,7 +96,7 @@ export const MEND = .25, BOTH = .05;
 /** Two worn ones of a kind become one, with the better of what a smith did to each; or a worn one gets better with pieces of what it is made of. Never uses up more than helps. */
 function mended(used: readonly Stack[]): Stack | null {
   const worn = used.filter(s => usesOf(s[0])), rest = used.filter(s => !usesOf(s[0])), id = worn[0]?.[0]; if (!id || id === LOADED) return null;
-  const [p, q] = worn, both = q && packed(Math.max(edgeOf(p), edgeOf(q)), Math.max(lastOf(p), lastOf(q))), better = both ?? p[3] ?? 0, out = (w: number): Stack => wornStack(id, w, better), all = lasts(out(0)), a = p[2] ?? 0;
+  const [p, q] = worn, both = q && bestOf(p, q), better = both ?? p[3] ?? 0, out = (w: number): Stack => wornStack(id, w, better), all = lasts(out(0)), a = p[2] ?? 0;
   if (worn.length === 2 && !rest.length && q[0] === id) { const b = q[2] ?? 0; return a || b ? out(all - Math.min(all, lasts(p) - a + lasts(q) - b + Math.floor(all * BOTH))) : null; }
   const from = mendedWith(id), one = Math.ceil(all * MEND); if (worn.length !== 1 || !rest.length || !from || !rest.every(s => is(s[0], from)) || a <= one * (rest.length - 1)) return null;
   return out(Math.max(0, a - one * rest.length));

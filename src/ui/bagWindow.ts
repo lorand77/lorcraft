@@ -3,7 +3,7 @@
 import { stops, wornOf } from '../sim/armour.ts';
 import { Bag, CRATE, CRATE_SIZE, GRID, HAND, OFF, PLACES, WEAR, WORN, type Op } from '../sim/bag.ts';
 import { GROUP_NAMES, groupOf, layout, RECIPES } from '../sim/craft.ts';
-import { ALLOYS, edgeOf, FIRE, FUEL, hasRoom, itemOf, labelOf, lastOf, lasts, MELT, melts, MIX, nameOf, PIECES, READY, SMELT, SMELT_SECONDS, type Slot } from '../sim/items.ts';
+import { ALLOYS, doneTo, FIRE, FUEL, hasRoom, itemOf, labelOf, lasts, levelOf, MELT, melts, MIX, nameOf, PIECES, READY, SMELT, SMELT_SECONDS, type Slot } from '../sim/items.ts';
 import { el } from './el.ts';
 import { drawItemIcon } from './icons.ts';
 
@@ -13,7 +13,7 @@ export function showSlot(b: HTMLElement, s: Slot, size: number): void {
   if (!s) { b.replaceChildren(); b.title = ''; return; }
   const c = el('canvas'); drawItemIcon(c, s[0], size); b.replaceChildren(c); b.title = nameOf(s);
   if (s[1] > 1) b.append(el('span', { className: 'n', textContent: String(s[1]) }));
-  if (s[3]) b.append(el('span', { className: 'better', textContent: '◆'.repeat(Math.max(edgeOf(s), lastOf(s))) }));
+  if (s[3]) b.append(el('span', { className: 'better', textContent: '◆'.repeat(Math.max(...doneTo(s).map(w => levelOf(s, w)))) }));
   const uses = lasts(s); if (uses && s[2]) { const w = el('i', { className: 'wear' }), left = 1 - s[2] / uses; w.style.width = `${Math.max(6, left * 84)}%`; w.style.background = `hsl(${left * 120} 75% 48%)`; b.append(w); }
 }
 /** Flames for the furnace window, drawn here: small dots, wide below and pointed above. */
@@ -43,11 +43,13 @@ export class BagWindow {
   // the recipe book
   private open = false; private chosen = -1; private readonly book = el('div', { className: 'book', hidden: true }); private readonly how = el('div', { className: 'how' }); private readonly recipes = el('div', { className: 'recipes' });
   private readonly turn = el('button', { className: 'recipesbutton', textContent: 'Recipes' }); private readonly own = el('div'); private readonly entries: { b: HTMLElement; i: number }[] = [];
+  private readonly find = el('input', { type: 'search', placeholder: 'Search', className: 'find', hidden: true });
   private readonly bag: () => Bag; private readonly phone: () => boolean;
 
   constructor(bag: () => Bag, move: (o: Op) => void, close: () => void, phone: () => boolean) {
     this.bag = bag; this.phone = phone;
-    this.turn.onclick = () => { this.open = !this.open; this.chosen = -1; this.explain(null); if (this.open) this.sort(); this.show(true); };
+    this.turn.onclick = () => { this.open = !this.open; this.chosen = -1; this.explain(null); this.find.value = ''; if (this.open) this.sort(); this.show(true); };
+    this.find.oninput = () => { this.sort(); this.show(true); }; this.find.onkeydown = e => { if (e.key === 'Enter') this.find.blur(); };
     this.book.append(this.how, this.recipes); this.fillBook(move);
     this.move = move;
     const place = (i: number): HTMLElement => {
@@ -75,7 +77,7 @@ export class BagWindow {
     this.result.onpointerdown = e => { e.preventDefault(); if (e.button === 0) move(['make', e.shiftKey || this.open]); };
     this.toss.onclick = () => move(['throw', HAND, true]);
     this.craft.append(this.grid, el('div', { className: 'arrow', textContent: '➜' }), this.result);
-    this.root = el('div', { className: 'screen', id: 'bag' }, el('div', { className: 'panel' }, el('div', { className: 'head' }, this.title, this.tip, this.toss, this.turn, el('button', { className: 'close', textContent: '✕', title: 'Close', onclick: close })),
+    this.root = el('div', { className: 'screen', id: 'bag' }, el('div', { className: 'panel' }, el('div', { className: 'head' }, this.title, this.tip, this.toss, this.find, this.turn, el('button', { className: 'close', textContent: '✕', title: 'Close', onclick: close })),
       el('div', { className: 'sides' }, el('div', {}, this.craft, this.oven, this.crate, this.suit), this.own, this.book)));
     this.own.append(main, bar);
     this.root.addEventListener('pointerdown', e => { if (e.target === this.root) { if (bag().s[HAND]) move(['throw', HAND, e.button !== 2]); else close(); } });
@@ -124,7 +126,7 @@ export class BagWindow {
     for (const [i, e] of this.places) { if (i < CRATE || b.crate) showSlot(e, b.get(i), size); }
     this.suit.hidden = !!b.crate; const worn = wornOf(b), part = Math.round(stops(worn) * 100); this.stops.textContent = part ? `Armour: stops ${part} %` : 'Armour: none';
     for (const [i, e] of this.places) if (i >= WORN && i <= OFF) { e.classList.toggle('full', !!b.s[i]); if (!b.s[i]) e.title = i === OFF ? 'Second hand: shield, torches, food...' : `Here goes: ${PIECES[i - WORN].label}`; }
-    this.turn.hidden = !!b.crate; this.turn.classList.toggle('on', this.open); const book = this.open && !b.crate; this.book.hidden = !book; this.own.hidden = book;
+    this.turn.hidden = !!b.crate; this.turn.classList.toggle('on', this.open); const book = this.open && !b.crate; this.book.hidden = !book; this.own.hidden = book; this.find.hidden = !book; this.tip.hidden = book && this.phone();
     if (book) for (const { b: e, i } of this.entries) e.classList.toggle('can', b.can(i));
     const r = b.result; showSlot(this.result, r, size); showSlot(this.hand, carry ?? h, 40); this.toss.hidden = !h;
     if (this.phone()) this.tip.textContent = h ? `In your hand: ${h[1]} ${nameOf(h)}. Tap a place.` : r ? nameOf(r) : '';
@@ -149,18 +151,24 @@ export class BagWindow {
       b.onclick = () => { this.explain(i); if (this.bag().can(i)) move(['lay', i]); else this.show(true); };
       this.entries.push({ b, i });
     });
-    const fire = el('div', { className: 'fires' });
     const pictures = (l: HTMLElement, from: string[], out: string): void => { const one = (id: string): HTMLElement => { const c = el('canvas'); drawItemIcon(c, id, 26); c.title = labelOf([id, 1]); return c; }; l.append(...from.flatMap((id, i) => i ? ['+', one(id)] : [one(id)]), '➜', one(out)); };
-    for (const a of ALLOYS) { const l = el('div', {}); pictures(l, a.of, a.out); fire.append(l); }
-    for (const [a, z] of Object.entries(SMELT)) { const l = el('div', {}); pictures(l, [a], z); fire.append(l); }
-    this.fires.append(el('h3', { textContent: 'In a furnace' }), el('p', { textContent: `Two things side by side make steel. Fuel: ${Object.entries(FUEL).filter(([id]) => ['coal', 'oak_log', 'oak_planks', 'stick'].includes(id)).map(([id, n]) => `${labelOf([id, 1]).toLowerCase().replace('oak ', '')} (for ${n})`).join(', ')}.` }), fire,
+    for (const a of ALLOYS) { const l = el('div', {}); l.dataset.names = [...a.of, a.out].map(id => labelOf([id, 1])).join(); pictures(l, a.of, a.out); this.melting.push(l); }
+    for (const [a, z] of Object.entries(SMELT)) { const l = el('div', {}); l.dataset.names = [a, z].map(id => labelOf([id, 1])).join(); pictures(l, [a], z); this.melting.push(l); }
+    this.fires.append(el('h3', { textContent: 'In a furnace' }), el('p', { textContent: `Two things side by side make steel. Fuel: ${Object.entries(FUEL).filter(([id]) => ['coal', 'oak_log', 'oak_planks', 'stick'].includes(id)).map(([id, n]) => `${labelOf([id, 1]).toLowerCase().replace('oak ', '')} (for ${n})`).join(', ')}.` }), this.furnace,
       el('h3', { textContent: 'Mending' }), el('p', { textContent: 'Lay two worn ones of the same kind together: they become one. Or a worn one with what it is made of (iron for iron, diamond for diamond tips): each piece brings back a quarter. A bow or crossbow only with another one.' }));
     this.explain(null);
   }
-  private readonly fires = el('div');
+  private readonly fires = el('div'); private readonly furnace = el('div', { className: 'fires' }); /** What melts into what: while one searches, those that fit stand elsewhere. */ private readonly melting: HTMLElement[] = [];
   private sort(): void {
     const rank = (i: number): number => { const id = RECIPES[i].out[0], k = FIRST.indexOf(id); return k >= 0 ? k : itemOf(id)?.tool ? 50 : itemOf(id)?.armour ? 60 : 99; }; this.entries.sort((a, z) => rank(a.i) - rank(z.i) || a.i - z.i);
-    const b = this.bag(), now = this.entries.filter(e => b.can(e.i)), rest = this.entries.filter(e => !now.includes(e)), part = (t: string, l: typeof now): HTMLElement[] => l.length ? [el('h3', { textContent: t }), el('div', { className: 'grid' }, ...l.map(e => e.b))] : [];
+    const q = this.find.value.trim().toLowerCase();
+    if (q) {                                                                   // first what is called so, then what is made with something called so
+      const says = (t: string): boolean => t.toLowerCase().includes(q), named = this.entries.filter(e => says(labelOf(RECIPES[e.i].out))), uses = this.entries.filter(e => !named.includes(e) && (layout(RECIPES[e.i], true) ?? []).some(p => p && (says(GROUP_NAMES[p] ?? '') || groupOf(p).some(id => says(labelOf([id, 1]))))));
+      const melted = this.melting.filter(d => says(d.dataset.names!));
+      const part = (t: string, l: HTMLElement[], className = 'grid'): HTMLElement[] => l.length ? [el('h3', { textContent: t }), el('div', { className }, ...l)] : [], all = [...part('By name', named.map(e => e.b)), ...part('Made with it', uses.map(e => e.b)), ...part('In a furnace', melted, 'fires')];
+      this.recipes.replaceChildren(...(all.length ? all : [el('p', { textContent: 'Nothing found.' })])); this.recipes.scrollTop = 0; return;
+    }
+    this.furnace.replaceChildren(...this.melting); const b = this.bag(), now = this.entries.filter(e => b.can(e.i)), rest = this.entries.filter(e => !now.includes(e)), part = (t: string, l: typeof now): HTMLElement[] => l.length ? [el('h3', { textContent: t }), el('div', { className: 'grid' }, ...l.map(e => e.b))] : [];
     this.recipes.replaceChildren(...part('You can make now', now), ...part(now.length ? 'Everything else' : 'Everything', rest), this.fires); this.recipes.scrollTop = 0;
   }
   /** Shows how one thing is made. */

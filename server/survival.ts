@@ -11,7 +11,7 @@ import { ANIMALS, WOLF } from '../src/sim/animals.ts';
 import { shieldAt, stops, through, wearArmour, wornOf } from '../src/sim/armour.ts';
 import { Bag, CRATE_SIZE, OFF, validOp } from '../src/sim/bag.ts';
 import { cleanStack, digTime, dropsOf, FIRE, FUEL, hasRoom, itemOf, labelOf, melts, OVEN_SIZE, READY, SMELT_SECONDS, type Oven, type Slot, type Stack, type ToolKind } from '../src/sim/items.ts';
-import { improve } from '../src/sim/smithing.ts';
+import { improve, isBetter } from '../src/sim/smithing.ts';
 import { ease, EASE, fewer, learn, OPEN, PRICES, trade, type Market } from '../src/sim/trade.ts';
 import { current, DRIFT } from '../src/sim/current.ts';
 import { Falling, isLoose } from '../src/sim/falling.ts';
@@ -174,7 +174,7 @@ export class Survival {
     else if (m.t === 'op') { if (!validOp(m.op)) return false; this.op(b, m.op); }
     else if (m.t === 'touch') { if (![m.x, m.y, m.z].every(Number.isInteger)) return false; this.touch(b, m.x, m.y, m.z, slot(m.slot)); this.bagTo(b); }
     else if (m.t === 'trade') { if (typeof m.what === 'string' && Number.isInteger(m.of)) { const v = this.fight.trader(b, REACH, m.who); if (v) { if (trade(b.bag, m.what, m.sell === true, m.of, this.fight.mood(b, v.home), b.known, v.trade!, this.today(b), this.market(v.home)) && m.sell) this.host.send(b.id, { t: 'sold', l: [...b.sold] }); this.marketTo(v.home); } } this.bagTo(b); }
-    else if (m.t === 'improve') { const v = this.fight.trader(b, REACH, m.who); if (v?.trade === 'smith' && (m.what === 'edge' || m.what === 'last')) improve(b.bag, m.place, m.what, this.fight.mood(b, v.home)); this.bagTo(b); }
+    else if (m.t === 'improve') { const v = this.fight.trader(b, REACH, m.who); if (v?.trade === 'smith' && isBetter(m.what)) improve(b.bag, m.place, m.what, this.fight.mood(b, v.home)); this.bagTo(b); }
     else if (m.t === 'sign') return this.letter(b, m);
     else if (m.t === 'eat') this.eat(b, hand(m.slot));
     else if (m.t === 'feed') this.feed(b, m.id, hand(m.slot));

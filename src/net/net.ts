@@ -141,9 +141,9 @@ export class Net {
     const k = `${cx},${cz}`; if (!this.changed.has(k)) return null;
     return new Promise(ok => { this.waiting.set(k, ok); this.say({ t: 'col', cx, cz }); });
   }
-  /** Where you are, at most 12 times a second and only when you moved. */
-  place(p: Place): void {
-    const now = performance.now(); if (now - this.sentWhen < 80) return;
+  /** Where you are, at most 12 times a second and only when you moved. now: before a blow, for the server looks whether you fall. */
+  place(p: Place, atOnce = false): void {
+    const now = performance.now(); if (!atOnce && now - this.sentWhen < 80) return;
     const q = p.map(v => Math.round(v * 1000) / 1000) as Place, s = q.join(); if (s === this.sentAt) return;
     this.sentWhen = now; this.sentAt = this.connected ? s : ''; this.say({ t: 'at', p: q });
   }

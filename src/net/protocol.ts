@@ -2,13 +2,12 @@
 import type { Op } from '../sim/bag.ts';
 import type { Clothes } from '../sim/clothes.ts';
 import type { Flight } from '../sim/arrow.ts';
-import type { Slot } from '../sim/items.ts';
-import type { Better } from '../sim/smithing.ts';
+import type { Better, Slot } from '../sim/items.ts';
 import type { Mood } from '../sim/trade.ts';
 import type { DesignFile, Packed } from '../world/design.ts';
 
 /** Goes up when old browsers would no longer understand the server: they reload. */
-export const VERSION = 22;
+export const VERSION = 23;
 /** Most blocks one action may change (placing a big design). */
 export const MAX_EDIT = 20000;
 export const MAX_MESSAGE = 1 << 20;
@@ -114,6 +113,8 @@ export type ToBrowser =
   | { t: 'push'; v: [number, number, number] }
   /** Somebody else was hurt: they turn red for a moment. */
   | { t: 'struck'; id: number }
+  /** Somebody (id) hit while falling, or swept with a sword: for the eye and ear. at: where it hit. */
+  | { t: 'blow'; id: number; how: 'jump' | 'sweep'; at: [number, number, number] }
   /** Somebody's shield stopped a blow. down: an axe knocked it away, for so many seconds. */
   | { t: 'blocked'; id: number; down?: number }
   /** All dead villagers, and one who was just hit. */

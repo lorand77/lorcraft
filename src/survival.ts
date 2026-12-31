@@ -8,15 +8,15 @@ import { shirtOf, type Beast, type Dart, type Person } from './render/people.ts'
 import type { Extras, Lying } from './render/renderer.ts';
 import { READS } from './render/words.ts';
 import { ANIMALS, BEAR, BOAR, SHEEP, SMALL, WOLF } from './sim/animals.ts';
-import { arrowAt, arrowWay, CHARGE, DRAW, isWeapon, LEAST, LOAD, RAISED, reachOf, restOf, solidAt, TOSS, type Flight } from './sim/arrow.ts';
+import { arrowAt, arrowWay, CHARGE, DRAW, drawTime, isWeapon, LEAST, reachOf, restOf, solidAt, TOSS, type Flight } from './sim/arrow.ts';
 import { standsAt } from './sim/ground.ts';
 import { isShield, RAISE, shieldAt, stops, wornOf } from './sim/armour.ts';
 import { Bag, CRATE, HAND, OFF, PLACES, type Op } from './sim/bag.ts';
 import { talk } from './sim/talk.ts';
-import { improve, type Better } from './sim/smithing.ts';
+import { improve } from './sim/smithing.ts';
 import { STOCK, trade, usual, type Market, type Mood, type Trade } from './sim/trade.ts';
 import { fallen, isLoose, stopsAt, type Grain } from './sim/falling.ts';
-import { digTime, FIRE, gives, itemOf, labelOf, LOADED, MELT, MIX, READY, type Slot, type Stack } from './sim/items.ts';
+import { digTime, FIRE, gives, itemOf, labelOf, LOADED, MELT, MIX, READY, type Better, type Slot, type Stack } from './sim/items.ts';
 import type { Intent } from './sim/player.ts';
 import { TUNE } from './sim/player.ts';
 import { BagWindow, showSlot } from './ui/bagWindow.ts';
@@ -58,7 +58,6 @@ function reachBox(e: Ray, d: Ray, x: number, y: number, z: number, half: number,
 }
 
 type Shooter = 'bow' | 'crossbow' | 'spear';
-const PULLS: Record<Shooter, number> = { bow: DRAW, crossbow: LOAD, spear: RAISED };
 const shotBy = (s: Slot): Shooter | null => { const k = s && itemOf(s[0])?.tool?.kind; return k === 'bow' || k === 'crossbow' || k === 'spear' ? k : null; };
 
 export class Life {
@@ -175,6 +174,7 @@ export class Life {
     }
     else if (m.t === 'push') { const p = this.g.player; p.vx += m.v[0]; p.vz += m.v[2]; if (!p.inWater) p.vy = Math.max(p.vy, m.v[1]); p.onGround = false; }
     else if (m.t === 'struck') { this.hurtAt.set(m.id, performance.now()); const o = this.g.net!.others.get(m.id)?.to; if (o) this.sound('hit', o[0], o[1], o[2]); }
+    else if (m.t === 'blow') { const p = this.g.player, from = m.id === this.g.net!.world.you ? [p.x, p.y, p.z] : this.g.net!.others.get(m.id)?.to; if (from) { this.g.chips.sparks(m.how, m.at, from, this.g.eyeAt); this.sound(m.how === 'jump' ? 'crack' : 'sweep', ...m.at); } }
     else if (m.t === 'blocked') { if (m.down && m.id === this.g.net!.world.you) this.knocked(m.down); const o = this.g.net!.others.get(m.id)?.to; const s = m.down ? 'smash' : 'shield'; if (o) this.sound(s, o[0], o[1], o[2]); else this.sound(s); }
     else if (m.t === 'looks') for (const [id, held, does, worn, off] of m.l) { const o = this.looks.get(id); this.looks.set(id, { held, does, worn, off, swing: o?.swing ?? 1, draw: o?.draw ?? 0, nock: o?.nock ?? 0, guard: o?.guard ?? 0 }); }
     else if (m.t === 'rules') { this.rules = m.rules; this.g.ui.rulesChanged(); this.health(); }
@@ -233,7 +233,7 @@ export class Life {
   menuKey(code: string, e: KeyboardEvent): boolean {
     const s = this.g.ui.screen;
     if (s === 'bag') {
-      const o = this.window.over;
+      const o = this.window.over; if (e.target instanceof HTMLInputElement) { if (code === 'Escape') { e.preventDefault(); this.g.back(); } return true; }      // searching in the recipe book: letters are only letters
       if (code === 'Escape' || code === 'KeyE') { e.preventDefault(); this.g.back(); } else if (code === 'KeyQ' && o >= 0 && this.bag.get(o)) this.op(['throw', o, false]);
       else if (code === 'KeyF' && o >= 0 && o < PLACES && !this.bag.s[HAND]) this.swap(o);
       else if (/^Digit[1-9]$/.test(code) && o >= 0 && !this.bag.s[HAND]) { this.op(['click', o, false]); this.op(['click', +code[5] - 1, false]); if (this.bag.s[HAND]) this.op(['click', o, false]); }
@@ -281,7 +281,7 @@ export class Life {
     return { hit: mob || man || who ? null : hit, mob, man, who };
   }
   private wave(): void { if (this.swing >= 1) this.swing = 0; }
-  private blow(what: 'animal' | 'player' | 'folk', id: number, home = 0): void { this.at = ''; this.rest = restOf(this.held); this.swing = 0; if (this.ran >= CHARGE.run) this.sound('throw'); this.ran = 0; if (what === 'animal') this.sound('hit'); this.g.net!.say({ t: 'hit', what, id, home, slot: this.g.slot }); }
+  private blow(what: 'animal' | 'player' | 'folk', id: number, home = 0): void { this.at = ''; this.rest = restOf(this.held); this.swing = 0; if (this.ran >= CHARGE.run) this.sound('throw'); this.ran = 0; if (what === 'animal') this.sound('hit'); this.g.net!.place(this.g.stand, true); this.g.net!.say({ t: 'hit', what, id, home, slot: this.g.slot }); }
   /** Left button or finger held down: dig, or hit whoever is there. */
   private strike(a: Aim, dt: number, first: boolean): number | null {
     if (a.mob) { if (this.rest <= 0) this.blow('animal', a.mob); return null; }
@@ -363,14 +363,14 @@ export class Life {
     const [, , ...worn] = this.held!; this.n++; this.bag.s[this.g.slot] = ['crossbow', 1, ...worn] as Stack; this.g.net!.say({ t: 'shoot', n: this.n, slot: this.g.slot, pull: 1, d: [d[0], d[1], d[2]] }); this.kick = 1; this.redraw();
   }
   /** How far the bow is drawn, the crossbow loaded or the spear raised, 0 to 1. */
-  private get drawn(): number { return Math.min(1, this.pull / PULLS[this.shoots ?? 'bow']); }
+  private get drawn(): number { return Math.min(1, this.pull / drawTime(this.held)); }
   /** The bow and the spear: hold to draw or raise, let go to shoot. The crossbow: hold until it is loaded, then it stays so. on: held down now; d: where it points. Returns how far it is. */
   private draw(on: boolean, d: Ray, dt: number): number | null {
     const how = this.shoots!, id = this.held![0]; if (this.pull && this.pulls !== id) this.pull = 0; this.pulls = id;
     if (on) {
       if (id === LOADED) return null;
       if (how !== 'spear' && this.bag.find('arrow') < 0) { this.note('You have no arrows'); this.pull = 0; return null; }
-      this.pull += dt; this.way = d; if (how !== 'crossbow' || this.pull < LOAD) return this.drawn;
+      this.pull += dt; this.way = d; if (how !== 'crossbow' || this.pull < drawTime(this.held)) return this.drawn;
       this.pull = 0; this.stays = true; this.n++; this.bag.take(this.bag.find('arrow')); this.bag.s[this.g.slot] = [LOADED, 1, ...this.held!.slice(2)] as Stack;
       this.g.net!.say({ t: 'load', n: this.n, slot: this.g.slot }); this.sound('load'); this.redraw(); return null;
     }

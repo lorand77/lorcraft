@@ -1,5 +1,6 @@
 // Arrows and thrown spears, and what a hit does to people. The server decides what an arrow hits; the browser only draws the same path.
-import { damageOf, itemOf, type Slot } from './items.ts';
+import { damageOf, itemOf, levelOf, type Slot } from './items.ts';
+import { defOf } from '../world/blocks.ts';
 import type { Cells } from '../world/placement.ts';
 import { solidBoxesOf } from '../world/shapes.ts';
 
@@ -9,6 +10,11 @@ export const DRAW = 0.9, LEAST = 0.2;
 export const LOAD = 1.25, BOLT = 1.35;
 /** Seconds until a spear is raised to be thrown as far as it goes; less than TOSS of that does not throw it. It flies slower than an arrow. */
 export const RAISED = 0.7, TOSS = 0.4, HEAVY = 0.5;
+/** What each level of the smith's work does: arrows hurt so much more; drawing and loading go so much faster; people are thrown so much harder (blocks a second) and animals so many steps further;
+ *  so much more hurt to dangerous animals and to players. (More loot: sim/animals.ts.) */
+export const SMITH = { shot: 1, quick: .15, push: 3, steps: 2, hunt: 2 };
+/** Seconds until this very bow is drawn, this crossbow loaded, this spear raised. */
+export const drawTime = (s: Slot): number => { const k = s && itemOf(s[0])?.tool?.kind; return (k === 'crossbow' ? LOAD : k === 'spear' ? RAISED : DRAW) / (1 + SMITH.quick * levelOf(s, 'quick')); };
 const FALL = 14;
 /** Where it started and how fast, in blocks a second. */
 export type Flight = [x: number, y: number, z: number, vx: number, vy: number, vz: number];
@@ -27,7 +33,8 @@ export function solidAt(w: Pick<Cells, 'get'>, x: number, y: number, z: number):
   }
   return false;
 }
-export const arrowHurt = (pull: number): number => Math.round(1 + 7 * pull);
+/** What an arrow does to an animal. s: what shot it. */
+export const arrowHurt = (pull: number, s: Slot = null): number => Math.round(1 + 7 * pull + SMITH.shot * levelOf(s, 'shot') * Math.min(1, pull));
 
 /** Only these hurt people: so that nobody hits a friend by accident with a block or a bare hand. */
 export const isWeapon = (s: Slot): boolean => { const k = s && itemOf(s[0])?.tool?.kind; return k === 'sword' || k === 'axe' || k === 'spear'; };
@@ -37,6 +44,17 @@ export const reachOf = (s: Slot): number => s && itemOf(s[0])?.tool?.kind === 's
 export const restOf = (s: Slot): number => s && itemOf(s[0])?.tool?.kind === 'spear' ? .6 : .42;
 /** The running stab: so many seconds of running towards somebody (blocks a second: more than walking, less than running), then a stab with a spear hurts `more` and throws them back harder. */
 export const CHARGE = { run: .8, speed: 5, more: 1.5 };
+/** The jump hit: a blow with anything while you fall, at least `fell` blocks already, hurts `more`. */
+export const JUMP = { more: 1.5, fell: .1 };
+/** The sweep: a blow with a sword from the ground also does `hurt` to the others within `near` blocks of whoever it hit. */
+export const SWEEP = { hurt: 2, near: 1.7, tall: 1.3 };
+/** Is there something under these feet? */
+export function standsOn(w: Pick<Cells, 'get'>, x: number, y: number, z: number): boolean { return [[0, 0], [.28, .28], [.28, -.28], [-.28, .28], [-.28, -.28]].some(([a, b]) => solidAt(w, x + a, y - .1, z + b)); }
+/** Does somebody at (x, y, z) fall, who was as high as `top` a moment ago? Not in water, on a ladder or in a cobweb. */
+export function fallsAt(w: Pick<Cells, 'get'>, x: number, y: number, z: number, top: number): boolean {
+  if (top - y < JUMP.fell || standsOn(w, x, y, z)) return false;
+  return [y + .1, y + 1].every(u => { const k = defOf(w.get(Math.floor(x), Math.floor(u), Math.floor(z))).kind; return k !== 'liquid' && k !== 'ladder' && k !== 'web'; });
+}
 /** What a thrown spear does: a little more than a stab with it. */
 export const throwHurt = (s: Slot, pull: number): number => Math.round((damageOf(s) + 2) * Math.min(1, pull + .1));
 /** People hurt each other less than they hurt animals, also without armour (sim/armour.ts takes away more). */

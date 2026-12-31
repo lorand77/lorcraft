@@ -19,4 +19,5 @@ export const LOVE = 30, PAUSE = 300, GROW = 1200;
 export const WOOL = 600;
 /** How big the young are, and how many of a kind may stand around one place before nobody feeds more. */
 export const SMALL = .55, CROWD = 30;
-export const animalDrops = (kind: number, chance: () => number): Stack[] => ANIMALS[kind].drops.map(([id, a, b]): Stack => [id, a + Math.floor(chance() * (b - a + 1))]).filter(s => s[1] > 0);
+/** What it leaves. loot: the level of a smith's work on the sword: each kind of thing has a chance of a quarter more for every level to be one more. */
+export const animalDrops = (kind: number, chance: () => number, loot = 0): Stack[] => ANIMALS[kind].drops.map(([id, a, b]): Stack => [id, a + Math.floor(chance() * (b - a + 1)) + (loot && chance() < loot * .25 ? 1 : 0)]).filter(s => s[1] > 0);
