@@ -5,6 +5,7 @@ import { MAX_Y, MIN_Y } from '../src/gen/land.ts';
 import { isClothes } from '../src/sim/clothes.ts';
 import { MAX_EDIT, VERSION, type Dressed, type Edited, type Mode, type Place, type ToBrowser, type ToServer } from '../src/net/protocol.ts';
 import { idOf } from '../src/world/blocks.ts';
+import { Trouble } from './health.ts';
 import type { PlayerRow, Store } from './store.ts';
 import { Survival, type Rules } from './survival.ts';
 import { HALF, type ServerWorld } from './world.ts';
@@ -23,6 +24,8 @@ export class Live {
   private readonly players = new Map<number, Player>();
   private readonly world: ServerWorld; private readonly store: Store; private readonly timers: NodeJS.Timeout[];
 
+  /** For /api/health: do saving and the game itself keep failing? */
+  readonly saving = new Trouble(); readonly ticking = new Trouble();
   /** null: everybody builds freely. */
   readonly life: Survival | null;
 
@@ -34,12 +37,12 @@ export class Live {
       place: id => this.players.get(id)?.at ?? null, move: (id, q, why) => { const p = this.players.get(id); if (p) this.put(p, q, why); },
     }, rules) : null;
     let last = performance.now();
-    this.timers = [setInterval(() => { const now = performance.now(), dt = Math.min(1, (now - last) / 1000); last = now; try { this.life?.tick(dt); } catch (e) { console.error(e); } }, 100), setInterval(() => this.tellPlaces(), 100), setInterval(() => this.heartbeat(), 5000)];
+    this.timers = [setInterval(() => { const now = performance.now(), dt = Math.min(1, (now - last) / 1000); last = now; try { this.life?.tick(dt); } catch (e) { this.ticking.failed(); console.error(e); } }, 100), setInterval(() => this.tellPlaces(), 100), setInterval(() => this.heartbeat(), 5000)];
   }
   get online(): number { return this.players.size; }
   /** Writes blocks, bags and animals, all together. */
   save(all = false): void { const l = this.life; let wrote = false;
-    try { this.world.save(l && (l.due() || all) ? () => { wrote = true; l.write(all); } : null); } catch (e) { if (wrote) l!.unwrite(); throw e; } }
+    try { this.world.save(l && (l.due() || all) ? () => { wrote = true; l.write(all); } : null); } catch (e) { this.saving.failed(); if (wrote) l!.unwrite(); throw e; } }
   private send(p: Player, m: ToBrowser): void { if (p.ws.readyState === WebSocket.OPEN) p.ws.send(JSON.stringify(m)); }
   private tell(m: ToBrowser, not?: Player): void { const s = JSON.stringify(m); for (const p of this.players.values()) if (p !== not && p.ws.readyState === WebSocket.OPEN) p.ws.send(s); }
   private list(): [number, string][] { return [...this.players.values()].map(p => [p.id, p.name]); }
@@ -138,5 +141,6 @@ export class Live {
     for (const p of [...this.players.values()]) { if (!p.alive) p.ws.terminate(); else { p.alive = false; p.ws.ping(); } this.savePlace(p); }
   }
   private savePlace(p: Player): void { if (!p.saved && p.at) try { this.store.run('UPDATE players SET at = ? WHERE id = ?', JSON.stringify(p.at), p.id); p.saved = true; } catch (e) { console.error(e); } }      // later again
-  stop(): void { for (const t of this.timers) clearInterval(t); this.stopped = true; this.life?.closeAll(); this.save(true); for (const p of this.players.values()) { this.savePlace(p); p.ws.close(1012, 'the server restarts'); } }
+  stop(): void { for (const t of this.timers) clearInterval(t); this.stopped = true;
+    try { this.life?.closeAll(); this.save(true); } finally { for (const p of this.players.values()) { this.savePlace(p); p.ws.close(1012, 'the server restarts'); } } }
 }

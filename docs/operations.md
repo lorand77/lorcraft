@@ -102,6 +102,23 @@ pm2 start lorcraft
 
 Everything since that copy is lost, for everybody. From B2: `rclone copy b2:lorcraft-backups/lorcraft-backup-DATE ~/backups/lorcraft-backup-DATE`.
 
+## Monitoring
+
+`/api/health` answers `{"ok":true}` when the game runs, the database reads, more than 10 % of the disk is free, and neither saving nor the game itself has
+been failing for 20 seconds. Otherwise 503, with the reason in `pm2 logs lorcraft` (`health.failed`):
+
+| Reason | What it means, what to do |
+|---|---|
+| `save_failing` | What players build is only in memory. **Don't restart yet:** the server gets only one more try when it stops (all together, and if that fails the blocks alone), and what it can't save then is lost. Ask everybody to stop building, look at the error after "Saving failed" in the log and put its cause right (a full disk: `df -h /`). It tries again by itself; restart only when `curl localhost:3004/api/health` says `{"ok":true}` again |
+| `game_stalled` | Animals, night, hunger or fights fail at every step. The error is in the log. The world is still saved, so a restart is safe, and going back to the last good version too |
+| `disk_low` | `df -h /`, then `sudo du -xh / \| sort -h \| tail -30`. All the games share this disk |
+| `error` | The database can't be read; the error is in the same line. "Backups and going back" |
+
+- Better Stack monitor alert: the game, Caddy or the machine is down, or one of these. Start with `pm2 list` and `pm2 logs lorcraft --lines 100`.
+- Heartbeat alert: the nightly backup failed or didn't run; see `~/backups/backup.log`.
+
+While nobody plays there is nothing to save, so a broken save only shows once somebody does.
+
 ## Something is wrong
 
 | | |

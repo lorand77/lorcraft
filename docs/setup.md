@@ -125,7 +125,7 @@ LORCRAFT_WORLD=test1
 
 The name decides the land, so the test world gets its own: the real one then has land nobody has seen.
 
-Try it: `npm start`; in a second terminal `curl localhost:3004/api/health` answers `{"ok":true,"players":0}`; Ctrl+C. **This first start already begins a
+Try it: `npm start`; in a second terminal `curl localhost:3004/api/health` answers `{"ok":true}`; Ctrl+C. **This first start already begins a
 world** in `data/online` (see operations.md, "Starting the real world"). Port 3004 must stay **closed** in the EC2 firewall.
 
 ### Run it under pm2
@@ -159,6 +159,8 @@ lorcraft.lorand77.dev {
 mobile data: join, walk, dig, "Add to Home Screen" (from there it opens in full screen, on an iPhone the only way); then two players at once.
 
 ### Monitoring
+
+What the address checks, and what to do when it fails: [operations.md](operations.md), "Monitoring".
 
 A Better Stack monitor on `https://lorcraft.lorand77.dev/api/health`, every 3 minutes, and a daily heartbeat for the nightly backup (its address
 stays out of the repo).

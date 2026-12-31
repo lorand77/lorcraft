@@ -1,12 +1,13 @@
 // Nothing gets lost or doubled: what was found on 30 December 2026 with 330 rounds of random play and a full disk.
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, test } from 'node:test';
-import type { WebSocket } from 'ws';
+import { WebSocket } from 'ws';
 import { Live } from '../server/live.ts';
+import { startServer } from '../server/server.ts';
 import { Store, type PlayerRow } from '../server/store.ts';
 import type { Body } from '../server/survival.ts';
 import { WHOLE } from '../server/traps.ts';
@@ -78,4 +79,17 @@ test('an old message does not wake whoever just lay down; free building: a refus
     b.bag.s.fill(null); for (let i = 0; i < 36; i++) b.bag.s[i] = ['stone', 64]; b.bag.s[HAND] = ['diamond', 7]; const f = r.come(true); assert.ok([...r.life.ground.values()].some(t => t.s[0] === 'diamond' && t.s[1] === 7));
     const k: [number, number, number] = [r.x + 2, r.y, r.z]; r.world.change([...k, r.world.get(...k), textToCell('crate')], 1); r.life.setThing(...k, { k: 'crate', s: [['diamond', 9]] }); const from = r.world.get(...k); f.say({ t: 'edit', seq: 2, e: [...k, from, AIR, r.x + 3, r.y, r.z, 5, AIR] }); assert.equal(f.got.at(-1)!.t, 'no'); assert.ok(r.life.things.has(k.join())); f.say({ t: 'edit', seq: 3, e: [...k, from, AIR] }); assert.ok(!r.life.things.has(k.join()));
   } finally { r.live.stop(); r.store.close(); }
+});
+test('stopping while bags or animals cannot be saved: the blocks are kept, and everybody is told', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'lorcraft-stop-')), data = join(dir, 'data'), shout = console.error, log: string[] = [];
+  const s = await startServer({ data, designs: join(dir, 'designs'), dist: join(dir, 'dist'), port: 0, host: '127.0.0.1', quiet: true, world: 'testland', mode: 'survival' }), base = `http://127.0.0.1:${s.port}`;
+  try {
+    const r = await fetch(`${base}/api/join`, { method: 'POST', body: JSON.stringify({ name: 'Ann', password: 'secret1', invite: s.invite }), headers: { 'content-type': 'application/json', origin: base } });
+    const ws = new WebSocket(`${base.replace('http', 'ws')}/live`, { headers: { cookie: r.headers.get('set-cookie')!.split(';')[0], origin: base } }), closed = new Promise<number>(ok => ws.on('close', ok)); await new Promise(ok => ws.on('message', ok));
+    console.error = (...a: unknown[]) => { log.push(a.map(String).join(' ')); }; s.live.life!.write = () => { throw new Error('a bug'); };
+    const [x, , z] = s.world.maker.start(1); assert.equal(s.world.change([x, 100, z, s.world.get(x, 100, z), textToCell('stone')], 1), null);
+    await s.stop(); assert.equal(await closed, 1012, 'the page knows that it should come back'); assert.ok(log.some(l => /^Saving failed.*a bug/.test(l)));
+    assert.equal(readdirSync(join(data, 'backups')).length, 1, 'and copied');
+    const again = new Store(data); try { assert.equal(again.one<{ n: number }>('SELECT count(*) AS n FROM sections')!.n, 1); assert.equal(again.one<{ n: number }>('SELECT count(*) AS n FROM log')!.n, 1); } finally { again.close(); }
+  } finally { console.error = shout; rmSync(dir, { recursive: true, force: true }); }
 });

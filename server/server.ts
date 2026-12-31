@@ -10,6 +10,7 @@ import { CITY_DESIGNS } from '../src/gen/city.ts';
 import { inWorld, WORLD_DESIGNS } from '../src/gen/generate.ts';
 import { fileToDesign, type DesignFile } from '../src/world/design.ts';
 import { Accounts, Limiter, Refused } from './accounts.ts';
+import { unwell } from './health.ts';
 import { Live } from './live.ts';
 import { Store, type PlayerRow } from './store.ts';
 import { ServerWorld } from './world.ts';
@@ -53,11 +54,14 @@ export async function startServer(o: Options): Promise<Running> {
 
   const api = async (path: string, req: IncomingMessage, res: ServerResponse): Promise<void> => {
     const send = (code: number, v: unknown, more: Record<string, string> = {}): void => { res.writeHead(code, { 'content-type': 'application/json', 'cache-control': 'no-store', ...more }); res.end(JSON.stringify(v)); };
+    if (req.method === 'GET' && path === '/health') {
+      const why = unwell(store, live, o.data); if (why) console.error(`${new Date().toISOString()} ERROR health.failed ${why}`);
+      return send(why ? 503 : 200, { ok: !why });
+    }
     const me = accounts.who(cookie(req)), about = (p: PlayerRow | null): unknown => p && { name: p.name, admin: p.admin === 1 };
     const keep = (t: string, age: number): Record<string, string> => ({ 'set-cookie': `${COOKIE}=${t}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${age}${secure(req) ? '; Secure' : ''}` });
     if (req.method === 'GET') {
       if (path === '/hello') return send(200, { online: true, me: about(me) });
-      if (path === '/health') return send(200, { ok: true, players: live.online });
       if (!me) return send(401, { error: 'Log in first.' });
       if (path === '/designs') return send(200, designNames().flatMap(n => { try { const d = readDesign(n); return [{ name: n, site: d.site, size: d.size, by: d.by }]; } catch { return []; } }));
       if (path.startsWith('/designs/') && NAME.test(path.slice(9)) && existsSync(join(o.designs, `${path.slice(9)}.json`))) return send(200, readDesign(path.slice(9)));
@@ -122,7 +126,8 @@ export async function startServer(o: Options): Promise<Running> {
   const port = (server.address() as AddressInfo).port;
   return { port, invite, store, world, live, stop: async () => {
     for (const t of timers) clearInterval(t);
-    live.stop(); guard('Saving', () => world.save())(); guard('Backup', () => { store.backup(); })();
+    guard('Saving', () => live.stop())(); guard('Saving', () => world.save())();                     // if bags or animals can't be saved, at least the blocks
+    guard('Backup', () => { store.backup(); })();
     sockets.close(); await new Promise<void>(ok => { server.close(() => ok()); setTimeout(() => server.closeAllConnections(), 300); });
     store.close();
   } };
