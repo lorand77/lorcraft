@@ -34,7 +34,7 @@ A browser block-building game for three friends: TypeScript + Vite and our own W
 - Only erasable TypeScript (no enum, no constructor parameter properties); imports name the real `.ts` file.
 - Block ids follow the list in `src/world/blocks.ts`. Once a real world is stored, only add at the end.
 - `boxesOf` in `src/world/shapes.ts` is for walking and aiming, `drawnBoxes` is what is seen (finer for chain and pot). Coloured glass is drawn in the see-through pass, with water.
-- Marble is one picture of 4 x 4 blocks; the mesher takes the piece for each place (`MARBLE`). For another such stone do the same, but count the pictures: 13 are left.
+- Marble is one picture of 4 x 4 blocks; the mesher takes the piece for each place (`MARBLE`). For another such stone do the same, but count the pictures: 11 are left.
 - Shiny blocks are made with `polished` or `ore` in `src/render/textures.ts`; in a shader never ask for `dFdx`/`fwidth` inside an `if`.
 - What stores like a crate goes into `holds` in `server/survival.ts` (crate, barrel, chest, arrow slit).
 - Textures are drawn by `src/render/textures.ts` (style E). No image from Minecraft, ever. Two piles, one for blocks and one for
@@ -56,6 +56,7 @@ A browser block-building game for three friends: TypeScript + Vite and our own W
 - Sand, gravel and leaves (`src/sim/falling.ts`) go the same way: `commit` wakes them. Sand in the air is no block but a `Grain`; the browser is told where it began and draws the same
   fall (`fallen`). It is saved together with the blocks, or a crash would lose or double it. Leaves put down by hand have state `placed`; a design's or the
   world's own have not.
+- Fire (`src/sim/fire.ts`, `blaze` and `gone` in `server/survival.ts`): `commit` wakes flames; blocks that fire or powder take go through `gone`, or what was in them is lost. What burns: `src/world/burns.ts`; a new block of wood in the group Wood burns by itself, one that keeps things must not.
 - Traps (`server/traps.ts`) have no wires: a plate, lever or button works on what is near (`DOOR_FAR` in `src/world/placement.ts`, `SLIT_FAR`). What stands on a pedestal is a `Lying` with `on`:
   everything that moves, picks up or saves things on the ground must skip it.
 - "Try it" (`server/trial.ts`) is the real `Survival` on flat ground in a process of its own, with its data in `/tmp`; it never writes to `designs/` or `data/`. A new test command gets a button in `trialRows` (`src/ui/ui.ts`) if it helps there.
@@ -98,6 +99,7 @@ npm run playtest:weapons # spear (also thrown and running), jump hits, the sweep
 npm run playtest:vault  # plates, lever, arrow slit, vault chest and key, pedestal, spikes, a floor that breaks, the telescope, on a PC and a phone; a bit more than a minute; pictures shots/v-*.png
 npm run playtest:farm   # dragging in the bag, second hand, arrows, a field, mending, breeding, on a PC and a phone; about a minute; pictures shots/g-*.png; only parts: python3 tools/playtest_farm.py field phone
 npm run playtest:signs  # signs with words, walls, bare logs, iron door and button, the smith, graves and visitors, on a PC and a phone; about a minute; pictures shots/b-*.png
+npm run playtest:fire   # campfire, a fire that spreads, burning, powder kegs, their settings, on a PC and a phone; about a minute; pictures shots/h-*.png
 npm run playtest:try    # "Try it" in the designer: the example vault in survival, on a PC and a phone; about half a minute; pictures shots/t-*.png
 npm run load -- 3 20    # processor, memory and data for 3 simulated players, 20 s, temporary data
 npm run map -- NAME 4000  # a world from above and a cut through it, in shots/ (for judging the generator; never in the game)
@@ -110,7 +112,7 @@ npm run password -- NAME NEW  # for a player who forgot theirs
 scripts/backup.sh     # only on the live server: the nightly copy to B2 (tools/backup.ts makes it)
 ```
 
-`npm test`, `npm run typecheck` and all twelve play tests pass before anything is called done. Look at the pictures.
+`npm test`, `npm run typecheck` and all thirteen play tests pass before anything is called done. Look at the pictures.
 At most two play tests at once: with three, clicks time out and tests fail for no reason (tried 2026-12-26). Start them a few seconds
 apart: Vite refuses two builds at the same moment.
 Run the play test in its own scope: `systemd-run --user --scope -q -p MemoryMax=2500M -p MemorySwapMax=0 nice -n 10 npm run playtest`. The VM has
@@ -123,7 +125,7 @@ In survival the server puts you back after a jump of more than about 40 blocks: 
 
 ```
 src/world/    blocks.ts (list, states), shapes.ts (boxes of stairs, fences...), world.ts (sections, undo),
-              light.ts (daylight and lamps), raycast.ts (aiming), placement.ts (break, place, open), design.ts (design files, turning, pasting)
+              light.ts (daylight and lamps), raycast.ts (aiming), placement.ts (break, place, open, light), burns.ts (what burns), design.ts (design files, turning, pasting)
 src/gen/      noise.ts, land.ts (heights, climate, biomes), sites.ts (where structures go, also later ones, the first village),
               trees.ts (their shapes, also from saplings), structures.ts (mines, geodes, craters, fossils), village.ts (villages, stalls, farms and who lives there), city.ts (the lost city: pyramids and ruins), wreck.ts (shipwrecks, buried treasure), castle.ts (castles, made old), tombs.ts (Egyptian tombs in desert cliffs), generate.ts (makes one 16x16 column; `start`: where players begin)
 src/sim/      player.ts (walk, jump, swim, climb, fly; 60 steps a second), items.ts (items, tools, digging, furnace, alloys), craft.ts (recipes),
@@ -131,7 +133,7 @@ src/sim/      player.ts (walk, jump, swim, climb, fly; 60 steps a second), items
               bag.ts (every move in the bag), animals.ts (kinds, what they eat, and what makes some of them dangerous),
               smithing.ts (what the smith improves, and the price), learn.ts (experience: what gives it, levels),
               arrow.ts (how arrows fly, what weapons do to people), armour.ts (what armour and shields stop, how armour wears), clothes.ts (colours of shirt, trousers and hair),
-              flow.ts (running water and lava), current.ts (what running water takes along), falling.ts (sand, gravel, leaves without a tree)
+              flow.ts (running water and lava), current.ts (what running water takes along), falling.ts (sand, gravel, leaves without a tree), fire.ts (how fire spreads, what a powder keg breaks)
 src/render/   textures.ts, mesher.ts (visible faces per 16x16x16 section), renderer.ts (WebGL2), math.ts
               people.ts (players, villagers, animals), armour.ts (what each suit looks like), itemMesh.ts (things in the hand and on the ground), words.ts (writing on signs), sky.ts (day and night), chips.ts (cracks and flying pieces), handLight.ts (the light of a torch in the hand)
 src/input/    controls.ts (keyboard, mouse), touch.ts (phones)

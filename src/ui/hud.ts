@@ -8,7 +8,7 @@ export class Hud {
   private readonly input = el('input', { maxLength: 200, placeholder: 'Say something', autocomplete: 'off' });
   private readonly log = el('div', { id: 'log' }); private readonly bars = el('div', { id: 'bars' }); private readonly hp = el('i'); private readonly food = el('i'); private readonly air = el('i');
   private readonly hpText = el('span'); private readonly foodText = el('span'); private readonly xp = el('i'); private readonly xpText = el('span'); private readonly airBar: HTMLElement;
-  private readonly red = el('div', { id: 'red' }); private readonly ring = el('div', { id: 'ring', hidden: true }); private readonly sleep = el('div', { id: 'sleep', hidden: true }); private readonly why = el('p');
+  private readonly red = el('div', { id: 'red' }); private readonly flames = el('div', { id: 'flames', hidden: true }); private readonly ring = el('div', { id: 'ring', hidden: true }); private readonly sleep = el('div', { id: 'sleep', hidden: true }); private readonly why = el('p');
 
   constructor(say: (text: string) => void, back: () => void, respawn: () => void) {
     const bar = (cls: string, fill: HTMLElement, text: HTMLElement | string): HTMLElement => el('div', { className: `bar ${cls}` }, fill, text);
@@ -19,11 +19,12 @@ export class Hud {
     this.chat = el('div', { className: 'screen', id: 'chat' }, el('form', { onsubmit: e => { e.preventDefault(); send(); } }, this.input, el('button', { type: 'button', textContent: 'Send', className: 'main', onclick: send })));
     this.chat.addEventListener('pointerdown', e => { if (e.target === this.chat) back(); });
     this.dead = el('div', { className: 'screen', id: 'dead' }, el('div', { className: 'panel' }, el('h1', { textContent: 'You died' }), this.why, el('div', { className: 'row' }, el('button', { className: 'main big', textContent: 'Go on', onclick: respawn }))));
-    document.body.append(this.red, this.bars, this.log, this.ring, this.sleep);
+    document.body.append(this.red, this.flames, this.bars, this.log, this.ring, this.sleep);
   }
   focusChat(): void { this.input.focus(); }
   health(m: Health, name: string, grave: boolean): void {
     this.hp.style.width = `${m.hp / FULL * 100}%`; this.food.style.width = `${m.food / FULL * 100}%`; this.air.style.width = `${m.air / 15 * 100}%`;
+    this.flames.hidden = !m.hot || !!m.dead;
     this.xp.style.width = `${partAt(m.xp) * 100}%`; this.xpText.textContent = `Level ${levelAt(m.xp)}`;
     this.hpText.textContent = `Health ${m.hp}`; this.foodText.textContent = `Food ${m.food}`; this.airBar.hidden = m.air >= 15; this.bars.classList.toggle('low', m.hp <= 5);
     this.why.textContent = m.dead ? `${name} ${m.dead}. ${grave ? 'Your things and your experience wait in a grave where you died.' : 'You keep your things.'}` : '';

@@ -37,6 +37,7 @@ interface Chip { x: number; y: number; z: number; vx: number; vy: number; vz: nu
 /** So many pieces at once, at most: then the oldest go. */
 export const MOST = 260;
 const FALL = 17, FAR = 28;
+const SMOKE = [[.42, .41, .4], [.3, .29, .29], [.58, .56, .54]];
 const SPARKS = [[1, .86, .42], [1, .66, .22], [1, .95, .75]], PALE = [[.93, .95, 1], [.78, .83, .9]];
 const between = (a: number, b: number): number => a + Math.random() * (b - a);
 
@@ -72,6 +73,11 @@ export class Chips {
     if (how === 'jump') { for (let k = 0; k < 16; k++) { const a = k * .3927, v = between(1.6, 3.4); this.add(x, y + between(-.2, .3), z, Math.sin(a) * v, between(.6, 3), Math.cos(a) * v, between(.05, .1), between(.25, .5), SPARKS); } return; }
     const far = Math.max(.9, Math.hypot(x - from[0], z - from[2]) - .35);
     for (let k = 0; k < 22; k++) { const a = way + (k / 21 - .5) * 1.7; this.add(from[0] + Math.sin(a) * far, y + (k / 21 - .5) * .35, from[2] + Math.cos(a) * far, Math.cos(a) * 1.4, 1.5, -Math.sin(a) * 1.4, between(.05, .09), between(.18, .3), PALE); }
+  }
+  /** A powder keg goes off: fire and smoke to all sides. */
+  bang(at: readonly number[], eye: readonly number[]): void {
+    const [x, y, z] = at; if (Math.hypot(x - eye[0], y - eye[1], z - eye[2]) > FAR * 2) return;
+    for (let k = 0; k < 90; k++) { const a = between(0, 6.283), u = between(-.5, 1), v = between(2, 11), s = Math.sqrt(1 - Math.min(1, u * u)), smoke = k % 3 === 0; this.add(x, y, z, Math.sin(a) * s * v, u * v + 2, Math.cos(a) * s * v, smoke ? between(.2, .42) : between(.08, .2), between(.4, 1.3), smoke ? SMOKE : SPARKS); }
   }
   step(dt: number): void {
     const w = this.world; let n = 0;

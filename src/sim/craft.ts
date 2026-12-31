@@ -8,9 +8,9 @@ export interface Recipe {
   out: Stack;
 }
 /** #name = any of these. */
-const GROUPS: Record<string, string[]> = { '#planks': WOOD_IDS.map(w => `${w}_planks`), '#cloth': BLOCKS.filter(b => b.name.endsWith('_cloth')).map(b => b.name), '#slabs': WOOD_IDS.map(w => `${w}_slab`) };
+const GROUPS: Record<string, string[]> = { '#planks': WOOD_IDS.map(w => `${w}_planks`), '#cloth': BLOCKS.filter(b => b.name.endsWith('_cloth')).map(b => b.name), '#slabs': WOOD_IDS.map(w => `${w}_slab`), '#logs': WOOD_IDS.flatMap(w => [`${w}_log`, `bare_${w}_log`]) };
 /** What such a group is called. */
-export const GROUP_NAMES: Record<string, string> = { '#planks': 'planks', '#cloth': 'cloth', '#slabs': 'wooden slab' };
+export const GROUP_NAMES: Record<string, string> = { '#planks': 'planks', '#cloth': 'cloth', '#slabs': 'wooden slab', '#logs': 'log' };
 export const groupOf = (want: string): string[] => GROUPS[want] ?? [want];
 export const is = (id: string | undefined, want: string): boolean => id !== undefined && (GROUPS[want]?.includes(id) ?? id === want);
 
@@ -57,6 +57,7 @@ for (const m of ['copper', 'iron', 'gold', 'silver', 'nickel', 'steel', 'nickel_
 for (const m of ['coal', 'emerald', 'diamond']) { shape([`${m}_block`, 1], ['MMM', 'MMM', 'MMM'], { M: m }); mix([m, 9], `${m}_block`); }
 shape(['bow', 1], ['/ ', 'L/', '/ '], { '/': 'stick', L: 'leather' }); shape(['arrow', 6], ['S', '/', 'F'], { S: 'cobblestone', '/': 'stick', F: 'feather' });
 shape(['crossbow', 1], ['/I/', 'C/C', ' / '], { '/': 'stick', I: 'iron_ingot', C: '#cloth' }); shape(['shears', 1], [' I', 'I '], { I: 'iron_ingot' });
+mix(['flint_and_steel', 1], 'flint', 'steel_ingot'); shape(['campfire', 1], [' / ', '/C/', 'LLL'], { '/': 'stick', C: 'coal', L: '#logs' }); shape(['powder_keg', 1], ['PSP', 'SCS', 'PSP'], { P: '#planks', S: 'sulphur', C: 'coal' });
 shape(['bread', 1], ['WWW'], { W: 'wheat' }); shape(['hay_bale', 1], ['WWW', 'WWW', 'WWW'], { W: 'wheat' }); mix(['wheat', 9], 'hay_bale');
 // building
 const four = (out: Stack, from: string): void => shape(out, ['MM', 'MM'], { M: from });
@@ -88,7 +89,7 @@ for (const c of COLOURS) {                                                    //
 }
 
 // ---------- mending ----------
-const MENDS = new Map<string, string>([...TIERS.flatMap(t => TOOLS.map((k): [string, string] => [`${t.id}_${k}`, t.from])), ...SUITS.flatMap(s => PIECES.map((p): [string, string] => [`${s.id}_${p.id}`, s.from])), ...SHIELDS.map((s): [string, string] => [s.id, s.from]), ['shears', 'iron_ingot']]);
+const MENDS = new Map<string, string>([...TIERS.flatMap(t => TOOLS.map((k): [string, string] => [`${t.id}_${k}`, t.from])), ...SUITS.flatMap(s => PIECES.map((p): [string, string] => [`${s.id}_${p.id}`, s.from])), ...SHIELDS.map((s): [string, string] => [s.id, s.from]), ['shears', 'iron_ingot'], ['flint_and_steel', 'steel_ingot']]);
 /** What a worn thing is mended with ('#planks': any planks), or null (a bow or a crossbow: only with another one). */
 export const mendedWith = (id: string): string | null => MENDS.get(id) ?? null;
 /** The part of all its uses that one piece of its material brings back, and what two worn ones together get on top. */

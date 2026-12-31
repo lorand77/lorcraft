@@ -90,7 +90,7 @@ export class Ui {
 
     const groups = new Map<Group, HTMLElement>();
     for (const b of BLOCKS) {
-      if (b.name === 'air' || !b.breakable) continue;
+      if (b.name === 'air' || !b.breakable || b.kind === 'fire') continue;
       let g = groups.get(b.group); if (!g) groups.set(b.group, g = el('div', { className: 'grid' }));
       const cell = el('button', { className: 'cell', title: b.label, onclick: () => a.choose(b.id) }, icon(b.id, 44));
       cell.dataset.label = b.label.toLowerCase(); g.append(cell);
@@ -146,7 +146,9 @@ export class Ui {
       pvp: { '': ['Fighting between players', ''], on: ['Everywhere', 'Players can hurt each other everywhere.'], villages: ['Not in villages', 'Players can hurt each other, but not in villages.'], off: ['Nowhere', 'Players can\'t hurt each other.'] },
       death: { '': ['When you die', ''], grave: ['Things in a grave', 'Your things and your experience wait in a grave where you died.'], keep: ['Keep everything', 'You keep all your things and your experience.'] },
       graves: { '': ['Opening graves', ''], all: ['Everybody', 'Every player can open every grave.'], owner: ['Only their owner', 'Nobody can open the grave of another player.'] },
-      tp: { '': ['Teleporting', ''], off: ['Off', 'Nobody can teleport.'], players: ['To players', 'Type /tp and a name in the chat to go to another player.'], anywhere: ['Anywhere', 'Type in the chat: /tp and a name, /tp bed, or /tp X Z.'] } };
+      tp: { '': ['Teleporting', ''], off: ['Off', 'Nobody can teleport.'], players: ['To players', 'Type /tp and a name in the chat to go to another player.'], anywhere: ['Anywhere', 'Type in the chat: /tp and a name, /tp bed, or /tp X Z.'] },
+      fire: { '': ['Fire', ''], on: ['Burns everywhere', 'Fire spreads over wood, leaves, cloth and grass, and can burn houses and villages down for good.'], villages: ['Not in villages', 'Fire spreads, but nothing burns in villages.'], still: ['Doesn\'t spread', 'A fire only burns what is right beside it.'], off: ['No fire', 'Nobody can make fire, and what burns goes out. Campfires still work.'] },
+      kegs: { '': ['Powder kegs', ''], on: ['Everywhere', 'Powder kegs break blocks everywhere.'], villages: ['Not in villages', 'Powder kegs break blocks, but not in villages. They hurt people everywhere.'], off: ['Off', 'Nobody can light a powder keg.'] } };
     if (r) {
       world.push(el('h2', { textContent: 'Rules of this world' }), el('p', { textContent: r.mine ? 'Only you can change them.' : 'Whoever runs the server chooses them.' }));
       for (const what of Object.keys(CHOICES) as (keyof WorldRules)[]) {

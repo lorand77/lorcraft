@@ -218,6 +218,29 @@ The first step costs by material, the second twice, the third three times as muc
 (Shears 10, leather armour 8.) Improved things carry small marks in the bag. The list is `BETTER` in `src/sim/items.ts`, two bits for each kind in the fourth number of a thing: only add at the end.
 Rules in `src/sim/smithing.ts`.
 
+## Fire, campfires and powder kegs (the owner, 2026-12-31)
+
+The owner chose the way Minecraft does it: **fire spreads** and can burn a forest or a wooden house down for good.
+
+| Thing | Made of | What it does |
+|---|---|---|
+| Flint | gravel, one time in ten instead of the gravel | — |
+| Flint and steel | flint, steel ingot | 64 uses. Lights campfires and kegs, and makes a fire on anything solid or beside anything that burns |
+| Campfire | 3 sticks, coal, 3 logs of any kind | Light 15. Roasts up to four pieces of food, 15 seconds each. Hurts who stands in it. A shovel puts it out |
+| Powder keg | 4 sulphur, 4 planks, coal | Four seconds after it is lit it blows a hole and hurts everybody near |
+
+- **What burns:** logs, planks and all that is made of them, leaves, cloth, carpets, hay, thatch, bookshelves, coal blocks, ivy, grass, flowers and bushes. **Never** crates, barrels, chests, beds, signs and
+  doors, so nobody loses what is in them; nor crops and saplings. What burned leaves nothing.
+- **How far:** measured on the real land: a fire in a meadow takes a few flowers and goes out; in a forest it takes 600 to 1800 blocks and gets 20 to 35 blocks far, then goes out by itself after 7 to 14 minutes.
+  At most 300 flames at once, and only within 96 blocks of a living player; elsewhere fire stands still.
+- **Putting it out:** hit the flame, build in its place, or water. **People** in fire lose 1 a second and burn 6 seconds longer; water ends it. Animals flee from it.
+- **Kegs** are also lit by fire, by other kegs, and by a plate, lever or button within 2 blocks: a trap. Vault stone, vault chests, graves and obsidian stay whole; what is in a crate falls out. Every other
+  block that breaks drops, as with TNT. The rule about players fighting holds for kegs too.
+- **Settings for whoever runs the server:** fire *burns everywhere* (at first), *not in villages*, *doesn't spread*, *no fire*; powder kegs *everywhere*, *not in villages* (at first), *off*.
+- **Different from Minecraft:** a campfire has to be lit; the keg stands still (TNT falls and can be thrown), and breaking it in time puts it out; doors and trapdoors don't burn; lava lights nothing; there is no rain to
+  put fire out.
+- Rules in `src/world/burns.ts` (what burns) and `src/sim/fire.ts` (spreading, explosions), tests in `test/fire.test.ts`.
+
 ## Farming and breeding (built 2026-12-29, moved forward from milestone 7; numbers chosen by Claude, the owner may change any of them)
 
 - **Fields:** a hoe turns grass, dirt or path into farmland. Water within four blocks makes it dark and wet; dry and with nothing on it, it becomes dirt again
@@ -701,7 +724,7 @@ until after the break. Realistic animals, no monsters, so the overworld stays re
 ## Metals and economy
 
 - **Ores (final, 2026-12-30):** coal, copper, iron, gold, emerald, diamond, silver, aluminium, nickel, and since 2026-12-30 sulphur. No platinum.
-  **Sulphur** (the owner: the middle amount) is there so that gunpowder or a summoning altar can come later: explored land never gets a new ore. About 13 in a chunk, in
+  **Sulphur** (the owner: the middle amount) is for powder kegs (see "Fire"), and for a summoning altar later: explored land never gets a new ore. About 13 in a chunk, in
   lumps of three to seven, only below height 20; a stone pickaxe or better gets one sulphur out of each. Until then it can only be sold to a hunter.
   Amounts raised 2026-12-25 after the owner's test (too few): about four times as much, in lumps instead of thin strings;
   in a cave you now see ore about 91% of the time, before 47% (`npm run ores` measures it).

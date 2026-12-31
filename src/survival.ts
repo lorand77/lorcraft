@@ -28,7 +28,7 @@ import type { Label } from './ui/labels.ts';
 import { play, type Sound } from './ui/sound.ts';
 import { glowOf } from './render/handLight.ts';
 import { byHand, defOf, idOf, isCrop, isFirm, lockOf, prop } from './world/blocks.ts';
-import { breakEdits, bucketEdits, BUCKETS, bucketSees, hoeEdits, peelEdits, placeEdits, placeSees, useEdits } from './world/placement.ts';
+import { breakEdits, bucketEdits, BUCKETS, bucketSees, douseEdits, hoeEdits, lightEdits, peelEdits, placeEdits, placeSees, useEdits } from './world/placement.ts';
 import type { Hit } from './world/raycast.ts';
 import { boxesOf, drawnBoxes } from './world/shapes.ts';
 import type { Edit } from './world/world.ts';
@@ -44,7 +44,7 @@ export const REACH = 5;
 const EAT = 1.1, SWING = 0.28;
 /** Blocks that do something when you use them; the server knows what. */
 const ease = (x: number): number => x * x * (3 - 2 * x);
-const USABLE = new Set(['crate', 'barrel', 'chest', 'workbench', 'furnace', 'bed', 'berry_bush', 'grave', 'arrow_slit', 'pedestal', 'copper_vault_chest', 'gold_vault_chest']);
+const USABLE = new Set(['crate', 'barrel', 'chest', 'workbench', 'furnace', 'bed', 'berry_bush', 'grave', 'arrow_slit', 'pedestal', 'copper_vault_chest', 'gold_vault_chest', 'campfire']);
 const WAYS = ['north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west'];
 /** So long (ms) villagers talk about what happened. */
 const NEWS = 900_000;
@@ -177,6 +177,7 @@ export class Life {
     else if (m.t === 'push') { const p = this.g.player; p.vx += m.v[0]; p.vz += m.v[2]; if (!p.inWater) p.vy = Math.max(p.vy, m.v[1]); p.onGround = false; }
     else if (m.t === 'struck') { this.hurtAt.set(m.id, performance.now()); const o = this.g.net!.others.get(m.id)?.to; if (o) this.sound('hit', o[0], o[1], o[2]); }
     else if (m.t === 'blow') { const p = this.g.player, from = m.id === this.g.net!.world.you ? [p.x, p.y, p.z] : this.g.net!.others.get(m.id)?.to; if (from) { this.g.chips.sparks(m.how, m.at, from, this.g.eyeAt); this.sound(m.how === 'jump' ? 'crack' : 'sweep', ...m.at); } }
+    else if (m.t === 'boom') { if (!m.fuse) this.g.chips.bang(m.at, this.g.eyeAt); this.sound(m.fuse ? 'fuse' : 'boom', ...m.at); }
     else if (m.t === 'blocked') { if (m.down && m.id === this.g.net!.world.you) this.knocked(m.down); const o = this.g.net!.others.get(m.id)?.to; const s = m.down ? 'smash' : 'shield'; if (o) this.sound(s, o[0], o[1], o[2]); else this.sound(s); }
     else if (m.t === 'looks') for (const [id, held, does, worn, off] of m.l) { const o = this.looks.get(id); this.looks.set(id, { held, does, worn, off, swing: o?.swing ?? 1, draw: o?.draw ?? 0, nock: o?.nock ?? 0, guard: o?.guard ?? 0 }); }
     else if (m.t === 'rules') { this.rules = m.rules; this.g.ui.rulesChanged(); this.health(); }
@@ -264,7 +265,7 @@ export class Life {
     return i.block !== undefined || s[0] in BUCKETS || !!i.armour || !!shotBy(s) || i.tool?.kind === 'shield' || (!!a.hit && this.shapes(s, a.hit).length > 0) || (!!i.food && this.hungry);
   }
   /** What a hoe makes of earth, or an axe of a log. */
-  private shapes(s: Slot, h: Hit): Edit[] { const k = s && itemOf(s[0])?.tool?.kind; return k === 'hoe' ? hoeEdits(this.g.world, h) : k === 'axe' ? peelEdits(this.g.world, h) : []; }
+  private shapes(s: Slot, h: Hit): Edit[] { const k = s && itemOf(s[0])?.tool?.kind; return k === 'hoe' ? hoeEdits(this.g.world, h) : k === 'axe' ? peelEdits(this.g.world, h) : k === 'shovel' ? douseEdits(this.g.world, h) : k === 'lighter' ? lightEdits(this.g.world, h) : []; }
   /** Is this what the animal eats that you look at, or shears and a sheep with wool? */
   private feeds(s: Slot, a: Aim): boolean { const m = this.mobs.get(a.mob); return !!m && !!s && (ANIMALS[m.kind].eats === s[0] || (s[0] === 'shears' && m.kind === SHEEP && !m.young && !m.bare)); }
   /** Which hand the right button uses: the right one, or the second one (its place in the bag) when the first has nothing to do. */
@@ -320,6 +321,13 @@ export class Life {
     if (held?.[0] === 'telescope' && finger && first && !this.answers(a)) { this.note('Hold your finger still to look through the telescope'); return; }
     if (isShield(held) && !this.answers(a)) { if (finger && first) { this.swap(g.slot); this.note('The shield is in your other hand. Hold its button to block.'); } return; }
     const sees = item?.block ? placeSees(item.block) : null, h = sees ? g.cast(d, sees) : a.man ? g.cast(d) : a.hit;
+    if (h && item?.tool?.kind === 'lighter') {
+      if (!first) return; const e = lightEdits(g.world, h), keg = e.length > 0 && defOf(e[0].to).kind === 'keg', camp = e.length > 0 && defOf(e[0].to).kind === 'camp', r = this.rules;
+      if (!e.length) { if (!this.answers(a) || defOf(h.cell).kind === 'camp') { this.wave(); this.note(prop(h.cell, 'lit') ? 'It burns already' : 'Nothing here catches fire'); return; } }
+      else if (keg ? r.kegs === 'off' : !camp && r.fire === 'off') { this.note(keg ? 'Powder kegs are switched off in this world' : 'Fire is switched off in this world'); return; }
+      else { this.swing = 0; this.act('put', h, e, slot); this.sound('light'); if (keg) this.note('Run!'); return; }
+    }
+    if (h && item?.tool?.kind === 'shovel') { const e = first ? douseEdits(g.world, h) : []; if (e.length) { this.swing = 0; this.act('put', h, e, slot); this.sound('dig'); return; } }
     if (h && !g.player.sneaking) {
       if (defOf(h.cell).kind === 'sign') { if (first) { this.wave(); this.letter(h.x, h.y, h.z); } return; }
       const e = useEdits(g.world, h); if (defOf(h.cell).kind === 'button' && prop(h.cell, 'on')) return;         // it comes out by itself; building freely, a second click does it

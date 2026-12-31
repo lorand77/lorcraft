@@ -48,7 +48,7 @@ const MARBLE = Array.from({ length: WIDE * WIDE }, (_, k) => layerOf(k ? `marble
 const WEB = [[0, 0, 16, 16], [16, 16, 0, 0], [0, 16, 16, 0], [16, 0, 0, 16]];
 const BED_FOOT = layerOf('bed_foot'), BED_END = layerOf('bed_end');
 const PARTS = BLOCKS.map(b => b.parts?.map(t => t ? layerOf(t) : -1)), SIGN_LAYERS = SIGNS.map(s => layerOf(`sign_${s}`)), SIGN_WOOD = layerOf('oak_planks');
-const GLOWS = BLOCKS.map(b => b.name === 'lava' || b.name === 'torch' || b.name === 'lantern' || b.name === 'fire_bowl' || b.name === 'amethyst_crystal' || b.kind === 'moss' ? 1 : 0);
+const GLOWS = BLOCKS.map(b => b.name === 'lava' || b.name === 'torch' || b.name === 'lantern' || b.name === 'fire_bowl' || b.name === 'fire' || b.name === 'amethyst_crystal' || b.kind === 'moss' ? 1 : 0);
 /** The crossing pictures of a plant: x and z where they begin and end, both ways round. */
 const CROSS = [[2, 2, 14, 14], [14, 14, 2, 2], [2, 14, 14, 2], [14, 2, 2, 14]];
 /** Crops stand in rows: two and two pictures that cross like a #. */
@@ -58,6 +58,8 @@ const AGES = new Map(CROPS.map(n => [blockId(n), [0, 0, 1, 1, 2, 2, 2, 3].map(s 
 const IS_LEAF = BLOCKS.map(b => b.name.endsWith('_leaves'));
 // Ice is drawn solid: see-through faces are not sorted within a section, and its dark underside showed through the top.
 const IS_BLEND = BLOCKS.map(b => b.name === 'water' || /_glass(_pane)?$/.test(b.name));
+/** Flames, wider than a plant; and the embers of a campfire that burns. */
+const FLAMES = [[1, 1, 15, 15], [15, 15, 1, 1], [1, 15, 15, 1], [15, 1, 1, 15]], BURNING = layerOf('fire'), EMBERS = layerOf('fire_bowl');
 /** What stands in a flower pot, smaller. */
 const POT_CROSS = [[3, 3, 13, 13], [13, 13, 3, 3], [3, 13, 13, 3], [13, 3, 3, 13]], IN_POT = POTTED.map(n => n === 'none' ? 0 : layerOf(n));
 /** Things that don't fill their cell and are no wall of a tank: under water nobody sees the water end at them. */
@@ -126,6 +128,12 @@ export function meshPadded(cells: Uint16Array, light: Uint8Array, sx: number, sy
         solid.push((x * 16 + q | (y * 16 + 16 - v) << 9 | (z * 16 + r) << 18 | 2 << 27 | 3 << 30) >>> 0, (b | u << 10 | v << 15) >>> 0);
       if (defOf(cell).kind === 'plant' || defOf(cell).kind === 'web') continue;                       // worms and moss also lie flat: only threads and stalks stand out like this
     }
+    if (defOf(cell).kind === 'fire' || ((defOf(cell).kind === 'camp' || defOf(cell).kind === 'keg') && cell >> 10 & 1)) {      // flames: how high they begin, how high they are, and how thick
+      const k = defOf(cell).kind, low = k === 'fire' ? 0 : k === 'camp' ? 3 : 14, tall = k === 'fire' ? 16 : k === 'camp' ? 15 : 7, thick = k === 'keg' ? .4 : k === 'camp' ? .75 : 1, e = BURNING | 1 << 20;
+      for (const [x0, z0, x1, z1] of FLAMES) for (const [q, r, u, v] of [[x0, z0, 0, 16], [x1, z1, 16, 16], [x1, z1, 16, 0], [x0, z0, 0, 0]])
+        solid.push((x * 16 + Math.round(8 + (q - 8) * thick) | (y * 16 + low + (v ? 0 : tall)) << 9 | (z * 16 + Math.round(8 + (r - 8) * thick)) << 18 | 2 << 27 | 3 << 30) >>> 0, (e | u << 10 | v << 15) >>> 0);
+      if (k === 'fire') continue;
+    }
     const id = idOf(cell), def = defOf(cell), out = IS_BLEND[id] ? blend : solid, layers = LAYER[id];
     if (def.kind === 'pot' && cell >> 10) {
       const l = lit[here], e = IN_POT[cell >> 10 & 15] | (l >> 4) << 22 | (l & 15) << 27;
@@ -157,7 +165,7 @@ export function meshPadded(cells: Uint16Array, light: Uint8Array, sx: number, sy
       const su = u === 0 ? 1 : P, sv = v === 1 ? P * P : P;
       const h = hash(wx, wy, wz, d), turn = def.turn === 'all' || (axis === 1 && def.turn === 'mirror') ? h & 3 : 0, mirror = def.turn !== 'none' && (h & 4) !== 0;
       let layer = axis === 1 ? (d === 2 ? layers[0] : layers[2]) : layers[1], spin = 0, shine = GLOWS[id];
-      if (part >= 0) { layer = part; shine = 0; }
+      if (part >= 0) { layer = part; shine = 0; if (def.kind === 'camp' && cell >> 10 & 1) { layer = EMBERS; shine = 1; } }
       else if (def.kind === 'sign') layer = d === [5, 0, 4, 1][cell >> 10 & 3] ? SIGN_LAYERS[cell >> 13 & 7] : SIGN_WOOD;     // the picture only in front
       if (def.kind === 'door' && axis !== 1 && cell >> 12 & 1) layer = layers[0];              // the half with the window
       let flip = mirror;

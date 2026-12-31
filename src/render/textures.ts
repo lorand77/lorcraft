@@ -591,6 +591,13 @@ function drawRuins(T: Map<string, Img>): void {
       const s: RGB = [52, 57, 72], q = new Rng('vault stone'); T.set('vault_stone', each(blank(), (x, y) => {
         const a = (x + y) & 7, b = (x - y) & 7; if (!a && !b) return shade(plate, 1.7); if (!a || !b) return shade(plate, 1.12 * q.between(.95, 1.05));
         return shade(s, (a === 1 || b === 7 ? .62 : 1) * q.between(.9, 1.1)); })); }
+    { // flames: three tongues, white-yellow inside, red at the tips; and a keg with a red band and a flame painted on it
+      const q = new Rng('flames'), tall = [3, 5, 8, 11, 13, 11, 8, 9, 12, 15, 13, 9, 7, 9, 6, 3], L: RGB[] = [[255, 244, 188], [255, 208, 84], [247, 142, 40], [214, 72, 26]]; const img = blank();
+      for (let x = 0; x < 16; x++) for (let y = 0; y < tall[x]; y++) { const k = y / tall[x] + Math.abs(((x + 4) % 6) - 2.5) * .09 + q.between(-.1, .1); if (y > tall[x] - 3 && q.next() < .25) continue; put(img, x, 15 - y, L[k < .3 ? 0 : k < .56 ? 1 : k < .84 ? 2 : 3]); }
+      T.set('fire', img);
+      const wood: RGB = [128, 88, 54], red: RGB = [176, 44, 34], p = new Rng('keg'), sign = ['...#....', '...##...', '.#.##...', '.####.#.', '.######.', '..####..'];
+      T.set('powder_keg', each(blank(), (x, y) => { if (y >= 4 && y <= 11) { const s = sign[y - 5]?.[x - 4]; return s === '#' ? shade([250, 214, 120], p.between(.95, 1.05)) : shade(red, (y === 4 || y === 11 ? .7 : 1) * p.between(.94, 1.06)); } return shade(wood, (x % 4 === 3 ? .64 : x % 4 === 0 ? 1.12 : 1) * p.between(.93, 1.06)); }));
+    }
     steel('vault_chest_top', null, true); steel('vault_chest_side', null); steel('copper_vault_chest_front', [206, 116, 74]); steel('gold_vault_chest_front', [240, 196, 66]);
     { const q = new Rng('fire bowl'), n = soft(q, 5); T.set('fire_bowl', each(blank(), (x, y) => { const k = n(x, y) + (15 - y) * .012; return k > .62 ? [255, 236, 150] : k > .46 ? [252, 188, 66] : k > .3 ? [240, 126, 36] : [196, 66, 26]; })); }
     { // the jar: burnt clay with a painted band, dark inside
@@ -751,6 +758,12 @@ function drawItems(T: Map<string, Img>): void {
   }
   { // sulphur: a heap of pale yellow crystals
     const i = blank(); for (const [x0, y0, w, h] of [[4, 8, 4, 5], [8, 5, 4, 8], [6, 3, 3, 6], [11, 9, 3, 4]]) for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (!(y === 0 && (x === 0 || x === w - 1) && w > 3)) put(i, x0 + x, y0 + y, shade([222, 218, 92], y === 0 ? 1.3 : x === 0 ? 1.12 : x === w - 1 ? .7 : .94)); set('sulphur', i);
+  }
+  { // a flint: a dark chipped stone with bright edges; and with a bow of steel to strike it on
+    const l: Record<string, RGB> = { a: [150, 152, 160], b: [92, 94, 104], c: [58, 60, 70], d: [38, 40, 48], s: [222, 226, 234], t: [158, 164, 176], y: [255, 214, 96] };
+    const draw = (rows: string[], n: string): void => { const i = blank(); rows.forEach((r, y) => [...r].forEach((q, x) => { if (q !== '.') put(i, x, y, l[q]); })); set(n, i); };
+    draw(['................', '................', '........aa......', '.......abba.....', '......abbcba....', '.....abbccbb....', '.....abccccb....', '....abbccdcc....', '....abccddc.....', '...abbccddc.....', '...abcccdc......', '...bbccddc......', '....bccdd.......', '.....ddd........', '................', '................'], 'flint');
+    draw(['................', '..ssssssss......', '.ssttttttss.....', '.st......tt.....', '.st.............', '.st......y......', '.st....y........', '.st......aa.....', '.sst..y.abba....', '..ttt..abbcba...', '.......abccbb...', '......abbccdc...', '......abccddc...', '.......bccdd....', '........ddd.....', '................'], 'flint_and_steel');
   }
   { // shears, open: two broad blades on a pin, and round grips wound with leather
     const i = blank(), l: Record<string, RGB> = { a: [240, 243, 248], b: [204, 209, 217], c: [150, 156, 168], p: [92, 96, 106], h: [176, 106, 58], k: [122, 70, 38] };

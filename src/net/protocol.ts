@@ -2,12 +2,13 @@
 import type { Op } from '../sim/bag.ts';
 import type { Clothes } from '../sim/clothes.ts';
 import type { Flight } from '../sim/arrow.ts';
+import type { FireRule } from '../sim/fire.ts';
 import type { Better, Slot } from '../sim/items.ts';
 import type { Mood } from '../sim/trade.ts';
 import type { DesignFile, Packed } from '../world/design.ts';
 
 /** Goes up when old browsers would no longer understand the server: they reload. */
-export const VERSION = 24;
+export const VERSION = 25;
 /** Most blocks one action may change (placing a big design). */
 export const MAX_EDIT = 20000;
 export const MAX_MESSAGE = 1 << 20;
@@ -58,13 +59,14 @@ export type Does = 0 | 1 | 2 | 3;
 /** Where players may hurt each other: everywhere, not in villages, or nowhere. */
 export type Pvp = 'on' | 'villages' | 'off';
 /** What whoever runs the server can choose in the settings, and what there is to choose from. pvp: where players may hurt each other; death: do your
- *  things wait in a grave when you die, or do you keep them; graves: who may open one; tp: who may use /tp, to go to other players or anywhere. */
-export interface WorldRules { pvp: Pvp; death: 'grave' | 'keep'; graves: 'all' | 'owner'; tp: 'off' | 'players' | 'anywhere' }
-export const CHOICES: { readonly [K in keyof WorldRules]: readonly WorldRules[K][] } = { pvp: ['on', 'villages', 'off'], death: ['grave', 'keep'], graves: ['all', 'owner'], tp: ['off', 'players', 'anywhere'] };
+ *  things wait in a grave when you die, or do you keep them; graves: who may open one; tp: who may use /tp, to go to other players or anywhere;
+ *  fire: where it burns and spreads (sim/fire.ts); kegs: where powder kegs tear blocks apart. */
+export interface WorldRules { pvp: Pvp; death: 'grave' | 'keep'; graves: 'all' | 'owner'; tp: 'off' | 'players' | 'anywhere'; fire: FireRule; kegs: 'on' | 'villages' | 'off' }
+export const CHOICES: { readonly [K in keyof WorldRules]: readonly WorldRules[K][] } = { pvp: ['on', 'villages', 'off'], death: ['grave', 'keep'], graves: ['all', 'owner'], tp: ['off', 'players', 'anywhere'], fire: ['on', 'villages', 'still', 'off'], kegs: ['on', 'villages', 'off'] };
 /** Seconds in a day, and the part of it that is day. It begins at sunrise. */
 export const DAY_SECONDS = 1200, DAY_PART = 0.62;
 export const isNight = (clock: number): boolean => clock % DAY_SECONDS > DAY_SECONDS * (DAY_PART - 0.02);
-export interface Health { hp: number; food: number; air: number; dead: string | null; asleep: boolean; /** Points of experience (sim/learn.ts). */ xp: number }
+export interface Health { hp: number; food: number; air: number; dead: string | null; asleep: boolean; /** Points of experience (sim/learn.ts). */ xp: number; /** On fire. */ hot: boolean }
 export const FULL = 20;
 /** What a new or returning player needs to know in survival. */
 export interface Survival { me: Health; n: number; s: Slot[]; clock: number; said: [name: string, text: string][];  /** Villagers who are dead (home/number), and villages that are angry with you. */ gone: string[]; /** What you have had before (sim/trade.ts). */ goods: string[]; sold: [what: string, n: number][]; markets: [home: number, l: [what: string, p: number][]][]; few: [what: string, more: number][]; moods: [home: number, mood: Mood][]; rules: WorldRules; /** May others teleport to you? */ visits: boolean; signs: Sign[] }
@@ -115,6 +117,8 @@ export type ToBrowser =
   | { t: 'struck'; id: number }
   /** Somebody (id) hit while falling, or swept with a sword: for the eye and ear. at: where it hit. */
   | { t: 'blow'; id: number; how: 'jump' | 'sweep'; at: [number, number, number] }
+  /** A powder keg goes off here, or its fuse was lit. */
+  | { t: 'boom'; at: [number, number, number]; fuse: boolean }
   /** Somebody's shield stopped a blow. down: an axe knocked it away, for so many seconds. */
   | { t: 'blocked'; id: number; down?: number }
   /** All dead villagers, and one who was just hit. */

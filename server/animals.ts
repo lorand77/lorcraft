@@ -1,6 +1,7 @@
 // Cows, sheep and chickens, and the ones that bite: wolves, bears and boars. Herds, bears and boars appear the first time
 // somebody comes near, and stay: every one is saved. Wolves come in the night and are gone in the morning.
 // Only animals near a player move.
+import { FLAME } from '../src/world/burns.ts';
 import { ANIMALS, BEAR, BOAR, CROWD, GROW, LOVE, PAUSE, SHEEP, SMALL, WOLF, WOOL, type AnimalKind } from '../src/sim/animals.ts';
 import { solidAt } from '../src/sim/arrow.ts';
 import { current, DRIFT } from '../src/sim/current.ts';
@@ -192,7 +193,7 @@ export class Animals {
       if (under > a.y) { a.y = under; a.seen++; }
       const fell = a.fell; a.fell = 0;
       if (fell > 3.5 && defOf(on(0)).kind !== 'liquid' && a.kind !== CHICKEN && this.ache(a, Math.floor((fell - 2.5) * (idOf(w.get(Math.floor(a.x), Math.floor(a.y - .01), Math.floor(a.z))) === HAY ? .2 : 1)))) { this.onFall(a); continue; }                 // chickens flutter
-      a.hot -= dt; if (idOf(on(0)) === LAVA && a.hot <= 0) { a.hot = .5; a.flee = 2; if (this.ache(a, 4)) continue; }                     // nothing is left of it
+      a.hot -= dt; if (idOf(on(0)) === FLAME && a.hot <= 0) { a.hot = .5; a.flee = 2; if (this.ache(a, 1)) continue; } if (idOf(on(0)) === LAVA && a.hot <= 0) { a.hot = .5; a.flee = 2; if (this.ache(a, 4)) continue; }                     // nothing is left of it
       if (wet) { const [x, z] = current(w, Math.floor(a.x), Math.floor(a.y), Math.floor(a.z)); if (x || z) this.nudge(a, x * DRIFT * dt, z * DRIFT * dt); }
       if (k.fierce && this.hunt(a, k, dt, players, night)) continue;
       a.flee -= dt; a.wait -= dt; if (this.tame(a, k, dt, players)) continue;

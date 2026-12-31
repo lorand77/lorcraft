@@ -1242,6 +1242,22 @@ C / C
 . / .
 ```
 
+**Campfire**: / = stick, C = coal, L = any log
+
+```
+. / .
+/ C /
+L L L
+```
+
+**Powder keg**: P = any planks, S = sulphur, C = coal
+
+```
+P S P
+S C S
+P S P
+```
+
 **Bread**: W = wheat
 
 ```
@@ -1786,6 +1802,7 @@ Up to 4 things also in the bag.
 - **Coal** (9): coal block
 - **Emerald** (9): emerald block
 - **Diamond** (9): diamond block
+- **Flint and steel**: flint + steel ingot
 - **Wheat** (9): hay bale
 - **Mossy cobblestone**: cobblestone + tall grass
 - **Mossy stone bricks**: stone bricks + tall grass

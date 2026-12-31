@@ -25,6 +25,7 @@
     "playtest:fight": "python3 tools/playtest_fight.py",
     "playtest:weapons": "python3 tools/playtest_weapons.py",
     "playtest:vault": "python3 tools/playtest_vault.py",
+    "playtest:fire": "python3 tools/playtest_fire.py",
     "playtest:signs": "python3 tools/playtest_signs.py",
     "playtest:try": "python3 tools/playtest_try.py",
     "map": "node tools/worldMap.ts",

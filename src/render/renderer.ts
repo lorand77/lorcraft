@@ -36,7 +36,7 @@ const BLOCK_FS = `#version 300 es
 precision highp float; precision mediump sampler2DArray;
 in highp vec3 vTex; in vec4 vLight; in vec3 vPos; in highp vec3 vSh; flat in vec3 vN;
 uniform highp sampler2D uSunMap; uniform float uShadowOn;
-uniform sampler2DArray uTex; uniform vec3 uFog; uniform float uFogEnd; uniform float uAlpha; uniform vec4 uTint; uniform vec3 uDay, uSunColor, uLeast; uniform float uRun, uWater;
+uniform sampler2DArray uTex; uniform vec3 uFog; uniform float uFogEnd; uniform float uAlpha; uniform vec4 uTint; uniform vec3 uDay, uSunColor, uLeast; uniform float uRun, uWater, uFire, uFlicker;
 uniform vec3 uSun, uEye; uniform highp uvec4 uShiny[2]; uniform float uShine;                       // which pictures are polished metal (a bit each), and from where one looks
 out vec4 o;
 float curve(float x) { float c = x / (4.0 - 3.0 * x); return mix(c, 1.0 - pow(1.0 - c, 4.0), 0.55); }        // how bright a light level looks
@@ -84,6 +84,7 @@ void main() {
   vec2 px = vTex.xy * 16.0, seam = floor(px + 0.5), w = clamp(fwidth(px), 0.0001, 1.0);
   vec2 uv = (seam + clamp((px - seam) / w, -0.5, 0.5)) / 16.0;
   if (uRun > 0.0 && abs(vN.y) < 0.5 && abs(vTex.z - uWater) < 0.5) uv.y = fract(uv.y - floor(uRun * 16.0) / 16.0);           // the sides of water run down
+  if (abs(vTex.z - uFire) < 0.5) { float up = floor(uv.y * 16.0); uv.x = clamp(uv.x + floor(sin(up * 1.1 + uFlicker) * (1.0 - uv.y) * 2.2 + 0.5) / 16.0, 0.0, 0.999); uv.y = min(uv.y + floor(1.5 + 1.5 * sin(uFlicker * 0.7 + floor(uv.x * 4.0) * 2.0)) / 16.0 * (1.0 - uv.y), 0.999); }      // flames sway, and rise and fall
   vec4 t = textureGrad(uTex, vec3(uv, vTex.z), dFdx(vTex.xy), dFdy(vTex.xy));
   if (t.a < 0.5) discard;
   float shade = 0.50 + 0.10 * (vN.y * 0.5 + 0.5) + (abs(vN.x) > 0.5 ? 0.05 : 0.0);
@@ -361,7 +362,7 @@ export class Renderer {
 
     gl.enable(gl.DEPTH_TEST); gl.enable(gl.CULL_FACE); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
     const B = this.block;
-    gl.useProgram(B.p); gl.uniformMatrix4fv(B.u('uMVP'), false, mvp); gl.uniform3fv(B.u('uSun'), SUN); gl.uniform3fv(B.u('uFog'), haze); if (this.under) gl.uniform3f(B.u('uLeast'), .56 * lit, .64 * lit, .68 * lit); else gl.uniform3f(B.u('uLeast'), .06, .06, .06); gl.uniform3fv(B.u('uDay'), L.day); gl.uniform3fv(B.u('uSunColor'), L.sunColor);
+    gl.useProgram(B.p); gl.uniformMatrix4fv(B.u('uMVP'), false, mvp); gl.uniform3fv(B.u('uSun'), SUN); gl.uniform1f(B.u('uFire'), layerOf('fire')); gl.uniform1f(B.u('uFlicker'), performance.now() / 110 % 6283.185); gl.uniform3fv(B.u('uFog'), haze); if (this.under) gl.uniform3f(B.u('uLeast'), .56 * lit, .64 * lit, .68 * lit); else gl.uniform3f(B.u('uLeast'), .06, .06, .06); gl.uniform3fv(B.u('uDay'), L.day); gl.uniform3fv(B.u('uSunColor'), L.sunColor);
     gl.uniform1f(B.u('uFogEnd'), far); gl.uniform1f(B.u('uAlpha'), 1); gl.uniform4f(B.u('uTint'), 0, 0, 0, 0);
     gl.uniform4uiv(B.u('uShiny'), this.shiny); gl.uniform1f(B.u('uShine'), 1); gl.uniform3f(B.u('uEye'), 0, 0, 0);
     gl.uniform1i(B.u('uSunMap'), 1); gl.uniform1f(B.u('uShadowOn'), shadows ? 1 : 0); gl.uniformMatrix4fv(B.u('uShadow'), false, this.sunMatrix);

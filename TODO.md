@@ -22,7 +22,7 @@ From the owner's testing on 27 December.
 22. Other things that were simplified: no smoke, sparks or drops of water anywhere (only broken blocks throw pieces); others see those pieces, but not the cracks before; eating shows only a progress bar;
     sounds are a few made by the code, nearly the same for every block; villagers never move from their place.
 23. Sitting on chairs and benches. Now only villagers sit.
-25. Blocks still missing: chimney smoke, double crate, campfire, anvil, a pumpkin and a lamp made of it, paintings. 
+25. Blocks still missing: chimney smoke, double crate, anvil, a pumpkin and a lamp made of it, paintings. 
 28. Simplified in milestone 5: traders never run out of coins; everything in a furnace takes four seconds; no smoke. A sapling becomes a whole tree at once, without steps in between, needs no
     light, and its leaves may grow into a room with an open side.
 29. Simplified in falling things (28 December): only sand and gravel fall, and only they smother; sand the
@@ -45,18 +45,16 @@ From the owner's testing on 27 December.
     beds, pots and graves stay in the air; villagers don't drift in running water; a sapling can grow around somebody.
 39. Simplified in the blocks for tombs and ruins (29 December): the lid of a chest doesn't move, and two chests don't become a big one; a sarcophagus can't be
     opened; cobwebs are made of cloth, for there is no thread, and don't slow down animals or arrows.
-40. Simplified in the new weapons and sulphur (30 December): sulphur is good for nothing yet but selling (gunpowder or an altar could use it); a thrown spear
+40. Simplified in the new weapons and sulphur (30 December): a thrown spear
     only comes back when somebody walks to it; spear, crossbow and shears don't work from the second hand; no arrows with effects; shorn wool
     is always white, and sheep needn't eat for it to grow. Not built from the list of weapons: fishing rod, war hammer, longbow and duelling sword
-    (with the vault ruins), flintlock gun, powder keg.
+    (with the vault ruins), flintlock gun.
 41. Simplified in the Egyptian tombs (30 December): one design, so all are the same inside (a second design would help; **world**); no pit trap; nothing guards them. The way
     in is always open.
 42. Simplified in the traps (30 December): plates and levers work only by nearness, no wires; the traps do nothing while designing (only with "Try it"); vault chests and keys only come with `/give` until
     there are vault ruins (milestone 9); one key works in every chest of its colour; the lid doesn't move, and others don't see that you opened one; spikes hurt people only.
 43. Simplified in the living prices (30 December): no news about prices, no list of all villages; wheat, bread, leather and the like don't get cheaper.
 44. Simplified in the telescope (30 December): no people or animals further than about 70 blocks; only in survival, not in the designer.
-45. **Flint and steel** (the owner, 31 December): a tool to make fire. Flint now and then from digging gravel, put together with a piece of steel. There is no fire yet, so first to
-    decide: what it lights (campfire, wood, a powder keg), whether fire spreads and burns houses down, and whether the admin can switch that off. It never lights a gate to hell (design.md).
 47. Simplified in what came on 31 December: own words on signs only in survival, not in designs or on `--build` servers; armour doesn't stop more at the smith, it only lasts
     longer; what a smith did can't be taken off again; the smith never fails and never runs out; with "only its owner", the grave of somebody who never comes back stays shut until the rule is changed; no visitors within 48 blocks holds only while that player is in the game.
 49. **More animals in caves and in the sea** (the owner, 31 December). Ideas, all real animals as everywhere here: in caves bats (harmless), big spiders and snakes that bite, a cave bear asleep in the deep;
@@ -66,3 +64,5 @@ From the owner's testing on 27 December.
 52. **Minecarts** (the owner, 31 December): a cart to ride on the rails, which lie in the mines already and can be made. To decide: pushing it, going downhill by itself, a cart with a crate in it.
 53. **Round marble columns** (the owner, 31 December): a shaft that looks round, with a foot and a head, also of stone and limestone. Today's pillars are square, a whole block wide.
 54. Simplified in experience (31 December): no balls of light, only a number and a sound; digging stone, farming, building and exploring teach nothing; only the smith takes levels.
+55. Simplified in fire (31 December): lava lights nothing; no rain puts it out; things lying in it don't burn; nobody sees others burning; no crackling and no smoke; it stands still far from everybody.
+    A keg stands still while its fuse burns, instead of falling. No arrows that burn.

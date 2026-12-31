@@ -7,7 +7,7 @@ import { has, pay, type Mood } from './trade.ts';
 
 /** The first level of a thing of this material; the second costs twice, the third three times as much. */
 const COST: Record<string, number> = { wooden: 4, stone: 6, leather: 8, copper: 10, iron: 16, roman: 16, steel: 28, nickel_steel: 45, diamond: 45, tipped: 60 };
-const OTHERS: Record<string, number> = { bow: 14, crossbow: 20, loaded_crossbow: 20, shears: 10 };
+const OTHERS: Record<string, number> = { bow: 14, crossbow: 20, loaded_crossbow: 20, shears: 10, flint_and_steel: 8 };
 const MATERIALS = [...TIERS, ...SUITS, ...SHIELDS.map(s => ({ id: s.id.replace('_shield', '') }))].map(t => t.id).sort((a, b) => b.length - a.length);
 const costOf = (id: string): number => OTHERS[id] ?? COST[MATERIALS.find(m => id.startsWith(`${m}_`)) ?? ''] ?? 0;
 /** These cost half as much again: they only help who fights. */

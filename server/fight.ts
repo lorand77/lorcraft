@@ -1,4 +1,5 @@
 // Fighting, decided by the server: hits, arrows, players against players, and villagers, whose village remembers it.
+import { bangs, POWER } from '../src/sim/fire.ts';
 import { beastGives } from '../src/sim/learn.ts';
 import { villagersOf, type Villager } from '../src/gen/village.ts';
 import type { Site } from '../src/gen/sites.ts';
@@ -120,6 +121,16 @@ export class Fight {
     if (held && itemOf(held[0])?.tool) { if (b.bag.wear(slot)) this.l.say(b, `Your ${labelOf(held).toLowerCase()} broke`); this.l.bagTo(b); }
   }
   private hurtAnimal(a: Animal, x: number, z: number, n: number, by: number, steps = 1, loot = 0): void { if (!this.l.animals.hit(a, x, z, n, by, steps)) return; this.left(a, loot); const b = this.l.bodies.get(by); if (b && !this.l.animals.isYoung(a)) this.l.earn(b, beastGives(a.kind, Math.random)); }
+  /** A powder keg goes off: everybody near it is hurt and thrown back, less with every step and behind every wall. by: who lit it (0: nobody). */
+  bang(x: number, y: number, z: number, by: number): void {
+    const b = this.l.bodies.get(by), mine = b && this.l.host.place(by), hurt = (u: number, v: number, w: number, tall: number): number => bangs(Math.hypot(u - x, v + tall / 2 - y, w - z) / (POWER * 2), [.1, .5, .95].filter(q => this.clear([x, y, z], [u, v + tall * q, w])).length / 3);
+    for (const o of [...this.l.bodies.values()]) {
+      const p = this.l.host.place(o.id), n = p && !o.me.dead ? hurt(p[0], p[1], p[2], 1.8) : 0; if (!p || !n || o.safe > seconds() || (b && mine && o !== b && this.banned(b, o, mine, p))) continue;
+      this.harm(o, n, b && o !== b ? `was blown up by ${b.name}` : 'was blown up', x, z, Math.min(14, 3 + n * .5));
+    }
+    for (const a of [...this.l.animals.all.values()]) { const n = hurt(a.x, a.y, a.z, .9); if (n) this.hurtAnimal(a, x, z, n, by, 3); }
+    if (b) for (const v of this.near([x, y, z])) { const n = hurt(v.x, v.y, v.z, 1.8); if (n) this.hurtFolk(b, v, n); }
+  }
   /** What a dead animal leaves behind. */
   left(a: Animal, loot = 0): void {
     if (!this.l.animals.isYoung(a)) for (const s of animalDrops(a.kind, Math.random, loot)) if (!(a.bare && s[0] === 'white_cloth')) this.l.drop(a.x + (Math.random() - .5) * .6, a.y + 0.3, a.z + (Math.random() - .5) * .6, s, 0, 0.4);

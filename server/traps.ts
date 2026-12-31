@@ -1,6 +1,8 @@
 // The traps of the vault ruins, decided by the server: pressure plates, arrow slits, floors that break, and pedestals.
 // There are no wires: a plate, a button or a lever works on whatever is near it (placement.ts: DOOR_FAR, here: SLIT_FAR).
 import { dropsOf, itemOf, type Slot, type Stack } from '../src/sim/items.ts';
+import { FUSE } from '../src/sim/fire.ts';
+import { KEG } from '../src/world/burns.ts';
 import { AIR, blockId, crumbles, defOf, DX, DZ, idOf, prop, withProp } from '../src/world/blocks.ts';
 import { breakEdits, DOOR_FAR, swings } from '../src/world/placement.ts';
 import type { Edit } from '../src/world/world.ts';
@@ -62,11 +64,11 @@ export class Traps {
   }
 
   // ---------- arrow slits ----------
-  /** Every slit near this place that still has an arrow shoots. */
+  /** Every slit near this place that still has an arrow shoots, and every powder keg catches fire. */
   fire(x: number, y: number, z: number): void {
     const w = this.l.world, now = this.l.time, R = SLIT_FAR;
     for (let a = x - R; a <= x + R; a++) for (let b = y - R; b <= y + R; b++) for (let c = z - R; c <= z + R; c++) {
-      const cell = w.get(a, b, c); if (idOf(cell) !== SLIT) continue; const k = `${a},${b},${c}`; if (now - (this.shot.get(k) ?? -9) < RELOAD) continue;
+      const cell = w.get(a, b, c); if (idOf(cell) === KEG && Math.max(Math.abs(a - x), Math.abs(b - y), Math.abs(c - z)) <= DOOR_FAR) this.l.ignite(a, b, c, 0, FUSE); if (idOf(cell) !== SLIT) continue; const k = `${a},${b},${c}`; if (now - (this.shot.get(k) ?? -9) < RELOAD) continue;
       const s = this.l.stock(a, b, c), i = s.findIndex(q => q?.[0] === 'arrow'); if (i < 0) continue;
       const q = s[i]!; s[i] = q[1] > 1 ? [q[0], q[1] - 1] : null; this.shot.set(k, now); this.l.touched(k);
       const f = prop(cell, 'facing'); this.l.fight.trap(a + .5 + DX[f] * .65, b + .55, c + .5 + DZ[f] * .65, [DX[f], .03, DZ[f]]);

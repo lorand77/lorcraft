@@ -2,7 +2,7 @@
 // stairs face, whether a door is open, ...). Ids follow the order of the list below: only ever ADD AT THE END
 // once a real world is stored (milestone 3). Design files store names, not numbers, so they are always safe.
 
-export type Kind = 'cube' | 'log' | 'slab' | 'stairs' | 'fence' | 'gate' | 'door' | 'pane' | 'torch' | 'ladder' | 'liquid' | 'plant' | 'cactus' | 'bed' | 'furnace' | 'rail' | 'grave' | 'moss' | 'bell' | 'lantern' | 'sign' | 'trapdoor' | 'table' | 'chair' | 'wall' | 'lily' | 'carpet' | 'chain' | 'pot' | 'chest' | 'web' | 'sarcophagus' | 'plate' | 'lever' | 'slit' | 'spikes' | 'bowl' | 'pedestal' | 'jar' | 'button';
+export type Kind = 'cube' | 'log' | 'slab' | 'stairs' | 'fence' | 'gate' | 'door' | 'pane' | 'torch' | 'ladder' | 'liquid' | 'plant' | 'cactus' | 'bed' | 'furnace' | 'rail' | 'grave' | 'moss' | 'bell' | 'lantern' | 'sign' | 'trapdoor' | 'table' | 'chair' | 'wall' | 'lily' | 'carpet' | 'chain' | 'pot' | 'chest' | 'web' | 'sarcophagus' | 'plate' | 'lever' | 'slit' | 'spikes' | 'bowl' | 'pedestal' | 'jar' | 'button' | 'fire' | 'camp' | 'keg';
 /** How a face's picture may be turned at random, so big surfaces show no grid. */
 export type Turn = 'all' | 'mirror' | 'none';
 export type Group = 'Nature' | 'Stone' | 'Wood' | 'Building' | 'Ores and metals' | 'Colours';
@@ -231,6 +231,9 @@ add('button', 'Button', 'Building', 'button', 'polished_limestone');            
 for (const w of ['oak', 'birch', 'spruce', 'maple']) add(`bare_${w}_log`, `Bare ${w} log`, 'Wood', 'log', [`${w}_log_top`, `bare_${w}_log`, `${w}_log_top`]);
 /** In the designer one can take it away like any other, but in survival nobody can break it (`isFirm`): for a shell around the rooms of a vault ruin. */
 add('vault_stone', 'Vault stone', 'Building', 'cube', 'vault_stone');
+add('fire', 'Fire', 'Nature', 'fire', 'fire');                                     // drawn as crossing flames; how it spreads: sim/fire.ts
+add('campfire', 'Campfire', 'Building', 'camp', ['oak_log', 'oak_log', 'oak_log'], { parts: ['', '', '', '', 'coal_block'] });      // the last part is its embers
+add('powder_keg', 'Powder keg', 'Building', 'keg', ['barrel_top', 'powder_keg', 'barrel_top'], { parts: ['', 'white_cloth'] });      // and its fuse
 
 /** Every kind of wood. */
 export const WOOD_IDS = ['oak', 'birch', 'spruce', 'maple'] as const;
@@ -286,6 +289,7 @@ export const PROPS: Record<Kind, [string, readonly string[]][]> = {
   plate: [['pressed', ['no', 'yes']]],
   lever: [['wall', ['none', ...FACINGS]], ['on', ['no', 'yes']]],               // the side with the wall it is on
   button: [['wall', ['none', ...FACINGS]], ['on', ['no', 'yes']]],
+  fire: [], camp: [['lit', ['no', 'yes']]], keg: [['lit', ['no', 'yes']]],
   slit: [FACE],                                       // facing: where it shoots
   bell: [FACE, ['hang', ['floor', 'ceiling']], ['swung', ['no', 'yes']]],      // swung changes with every ring, so everybody hears of it
   lantern: [['hang', ['floor', 'ceiling']]],

@@ -188,3 +188,6 @@ body.touch #sign { padding-top: 4px; } body.touch #sign .panel { margin-top: 0; 
 /* levels of experience: a small violet diamond before the number */
 b.xp { color: #c9a8ff; } b.xp::before { content: '◆'; font-size: .7em; margin-right: 3px; vertical-align: .1em; } .purse .xp { margin-left: 8px; } .purse .xp[hidden] { display: none; } .jobs button b.xp { margin-left: 4px; } .jobs button b.short { color: #ff8d80; }
 .jobs .rare { display: inline-flex; align-items: center; gap: 3px; margin-left: 8px; font-size: 13px; color: var(--muted, #b9bcc4); }
+/* you are on fire */
+#flames { position: fixed; inset: 45% 0 0 0; pointer-events: none; background: linear-gradient(transparent, rgba(255, 150, 40, .42) 60%, rgba(214, 60, 16, .72)); animation: flames .35s steps(3) infinite alternate; transform-origin: bottom; } body:not(.playing) #flames { display: none; }
+@keyframes flames { from { transform: scaleY(.82); opacity: .75; } to { transform: scaleY(1.05); opacity: 1; } }

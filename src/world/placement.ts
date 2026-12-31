@@ -1,5 +1,6 @@
 // What breaking, placing and using do to the blocks. Every function returns the edits; the caller applies them.
 import { AIR, BARE_LOG, blockId, byHand, defOf, DX, DZ, idOf, isCrop, isFarmland, makeCell, OPAQUE, POTTED, prop, SIGNS, withProp, WOOD_IDS } from './blocks.ts';
+import { FLAME, fuelOf } from './burns.ts';
 import type { Hit } from './raycast.ts';
 import { solidBoxesOf } from './shapes.ts';
 import type { Edit } from './world.ts';
@@ -17,7 +18,7 @@ const SAPLINGS = new Set(WOOD_IDS.map(w => blockId(`${w}_sapling`))), SOIL = new
 const edit = (w: Cells, x: number, y: number, z: number, to: number): Edit => ({ x, y, z, from: w.get(x, y, z), to });
 /** The compass side the player looks towards: 0 north, 1 east, 2 south, 3 west. */
 export const facingOf = (yaw: number): number => ((Math.round(yaw / (Math.PI / 2)) % 4) + 4) % 4;
-const free = (w: Cells, x: number, y: number, z: number): boolean => { const c = w.get(x, y, z); return c === AIR || defOf(c).kind === 'liquid' || (defOf(c).kind === 'plant' && !stays(c)) || defOf(c).kind === 'moss'; };
+const free = (w: Cells, x: number, y: number, z: number): boolean => { const c = w.get(x, y, z); return c === AIR || defOf(c).kind === 'liquid' || (defOf(c).kind === 'plant' && !stays(c)) || defOf(c).kind === 'moss' || c === FLAME; };
 /** All the reeds that stand on this place. */
 function reedsOn(w: Cells, x: number, y: number, z: number, out: Edit[]): void { for (let u = y + 1; idOf(w.get(x, u, z)) === REEDS; u++) out.push(edit(w, x, u, z, AIR)); }
 
@@ -135,6 +136,16 @@ function reedEdits(w: Cells, h: Hit): Edit[] {
 export function hoeEdits(w: Cells, h: Hit): Edit[] { return h.ny !== -1 && HOED.has(idOf(h.cell)) && w.inside(h.x, h.y + 1, h.z) && w.get(h.x, h.y + 1, h.z) === AIR ? [edit(w, h.x, h.y, h.z, FARMLAND)] : []; }
 /** An axe takes the bark off a log. */
 export function peelEdits(w: Cells, h: Hit): Edit[] { const to = BARE_LOG.get(idOf(h.cell)); return to === undefined ? [] : [edit(w, h.x, h.y, h.z, withProp(makeCell(to), 'axis', prop(h.cell, 'axis')))]; }
+/** Could a flame stand here: on something solid, or beside something that burns? */
+export const kindles = (w: Cells, x: number, y: number, z: number): boolean => OPAQUE[w.get(x, y - 1, z)] === 1 || fuelOf(w.get(x, y - 1, z)) || fuelOf(w.get(x, y + 1, z)) || [0, 1, 2, 3].some(q => fuelOf(w.get(x + DX[q], y, z + DZ[q])));
+/** Flint and steel lights a campfire or a powder keg, or makes a fire on the side you aim at; grass and flowers burn where they stand. */
+export function lightEdits(w: Cells, h: Hit): Edit[] {
+  const d = defOf(h.cell); if (d.kind === 'camp' || d.kind === 'keg') return prop(h.cell, 'lit') ? [] : [edit(w, h.x, h.y, h.z, withProp(h.cell, 'lit', 1))];
+  if (d.kind === 'plant' && fuelOf(h.cell)) return kindles(w, h.x, h.y, h.z) ? [edit(w, h.x, h.y, h.z, FLAME)] : [];
+  const x = h.x + h.nx, y = h.y + h.ny, z = h.z + h.nz; return w.inside(x, y, z) && w.get(x, y, z) === AIR && kindles(w, x, y, z) ? [edit(w, x, y, z, FLAME)] : [];
+}
+/** A shovel of earth puts a campfire out. */
+export const douseEdits = (w: Cells, h: Hit): Edit[] => defOf(h.cell).kind === 'camp' && prop(h.cell, 'lit') ? [edit(w, h.x, h.y, h.z, withProp(h.cell, 'lit', 0))] : [];
 /** Seeds go on farmland, whichever side of it you aim at. */
 function sowEdits(w: Cells, h: Hit, id: number): Edit[] { return isFarmland(h.cell) && w.inside(h.x, h.y + 1, h.z) && w.get(h.x, h.y + 1, h.z) === AIR ? [edit(w, h.x, h.y + 1, h.z, id)] : []; }
 

@@ -11,7 +11,7 @@ const OBSIDIAN = blockId('obsidian'), COBBLE = blockId('cobblestone'), STONE = b
 const STEP: Record<number, number> = { [WATER]: 1, [LAVA]: 2 }, LOOK: Record<number, number> = { [WATER]: 4, [LAVA]: 2 };
 /** Water washes these away; reeds hold it back. */
 const REEDS = blockId('reeds');
-const washes = (c: number): boolean => { const k = defOf(c).kind; return (k === 'plant' && idOf(c) !== REEDS) || k === 'lily' || k === 'torch' || k === 'rail' || k === 'moss' || k === 'web' || k === 'lever' || k === 'button' || k === 'plate'; };
+const washes = (c: number): boolean => { const k = defOf(c).kind; return (k === 'plant' && idOf(c) !== REEDS) || k === 'lily' || k === 'torch' || k === 'rail' || k === 'moss' || k === 'web' || k === 'lever' || k === 'button' || k === 'plate' || k === 'fire'; };
 /** Can this liquid be here? (Empty, washed away, or already there.) */
 const passes = (c: number, id: number): boolean => c === AIR || idOf(c) === id || washes(c);
 const levelOf = (c: number): number => prop(c, 'level');

@@ -1,11 +1,11 @@
 // Everything you can carry: every block, and tools, metals, food... Used by the server (which decides) and the browser.
 // Items are stored by name, so this list may change freely; only renaming needs care once the real world exists.
-import { BLOCKS, blockId, defOf, idOf, isCrop, isFarmland, POTTED, prop, RIPE, WOOD_IDS } from '../world/blocks.ts';
+import { BLOCKS, blockId, defOf, idOf, isCrop, isFarmland, isFirm, POTTED, prop, RIPE, WOOD_IDS } from '../world/blocks.ts';
 
 /** Name, how many, and for tools and armour how worn they are, and what a smith made better (two levels in one number, see `packed`). */
 export type Stack = [id: string, n: number, wear?: number, better?: number];
 export type Slot = Stack | null;
-export type ToolKind = 'pickaxe' | 'axe' | 'shovel' | 'sword' | 'hoe' | 'bow' | 'shield' | 'spear' | 'crossbow' | 'shears';
+export type ToolKind = 'pickaxe' | 'axe' | 'shovel' | 'sword' | 'hoe' | 'bow' | 'shield' | 'spear' | 'crossbow' | 'shears' | 'lighter';
 export interface Item {
   id: string; label: string; max: number;
   /** Its picture. Blocks have none: they are drawn as a block. */
@@ -20,7 +20,7 @@ export interface Item {
 }
 export const LOADED = 'loaded_crossbow';
 const ITEMS = new Map<string, Item>();
-const NOT_CARRIED = new Set(['air', 'water', 'lava', 'deep_rock', 'bare_bush', 'grave', 'farmland', 'wet_farmland', 'wheat_crop', 'carrot_crop', 'potato_crop']);
+const NOT_CARRIED = new Set(['air', 'water', 'lava', 'deep_rock', 'bare_bush', 'grave', 'farmland', 'wet_farmland', 'wheat_crop', 'carrot_crop', 'potato_crop', 'fire']);
 for (const b of BLOCKS) if (!NOT_CARRIED.has(b.name)) ITEMS.set(b.name, { id: b.name, label: b.label, max: b.kind === 'bed' ? 1 : 64, block: b.id });
 const add = (id: string, label: string, more: Partial<Item> = {}): void => { ITEMS.set(id, { id, label, max: 64, tex: `item_${id}`, ...more }); };
 
@@ -33,6 +33,7 @@ add('telescope', 'Telescope', { max: 1 });
 /** Nobody can make keys: they only lie in ruins. One opens one vault chest once, for whoever turns it. */
 add('copper_key', 'Copper key', { max: 16 }); add('gold_key', 'Gold key', { max: 16 });
 add('bucket', 'Bucket', { max: 16 }); add('water_bucket', 'Bucket of water', { max: 1 }); add('lava_bucket', 'Bucket of lava', { max: 1 });
+add('flint', 'Flint'); add('flint_and_steel', 'Flint and steel', { max: 1, tool: { kind: 'lighter', tier: 0, speed: 1, uses: 64, damage: 1 } });
 add('fur', 'Fur'); add('tusk', 'Boar tusk'); add('arrow', 'Arrow');
 add('bow', 'Bow', { max: 1, tool: { kind: 'bow', tier: 0, speed: 1, uses: 220, damage: 1 } });
 /** Loading one makes it the other, with the arrow in it; the shot turns it back. So a loaded one stays loaded, whatever happens to it. */
@@ -121,7 +122,7 @@ const HARD: Hard[] = BLOCKS.map(b => {
   if (n.endsWith('_vault_chest') || n === 'vault_stone') return h(25, 'pickaxe', 5);               // building freely only: in survival nobody can break it (server/survival.ts)
   if (n === 'crumbling_planks') return h(0.5, 'axe'); if (n === 'crumbling_stone') return h(0.5, 'pickaxe', 0);
   if (b.kind === 'plate' || b.kind === 'lever' || b.kind === 'button') return h(0.4, 'pickaxe'); if (b.kind === 'spikes' || b.kind === 'bowl') return h(2, 'pickaxe', 0);
-  if (b.kind === 'jar') return h(0);
+  if (b.kind === 'jar' || b.kind === 'fire') return h(0); if (b.kind === 'camp') return h(1.4, 'axe'); if (b.kind === 'keg') return h(0.5, 'axe');
   if (b.kind === 'plant' || b.kind === 'torch' || b.kind === 'moss' || b.kind === 'lily' || b.kind === 'pot') return h(0);
   if (/^(dirt|sand|gravel|clay|snow|grass|path|scorched_earth|farmland|wet_farmland)$/.test(n)) return h(0.5, 'shovel');
   if (n.endsWith('_leaves') || n === 'thatch' || n === 'ivy') return h(0.25, 'axe');
@@ -146,6 +147,11 @@ const HARD: Hard[] = BLOCKS.map(b => {
   if (n.startsWith('plaster')) return h(0.8, 'pickaxe');
   return h(1.5, 'pickaxe', 0);                                              // stone and everything made of it
 });
+/** How well something stands an explosion: stone 6, wood 2, earth .5; water swallows it, and some things nothing breaks. */
+export function tough(cell: number): number {
+  const d = defOf(cell), h = HARD[idOf(cell)]; if (!d.breakable || isFirm(cell) || d.kind === 'grave' || d.name === 'obsidian') return Infinity;
+  return d.kind === 'liquid' ? 100 : h.tool === 'pickaxe' ? 6 : h.hard >= 1 ? 2 : Math.min(h.hard, .5);
+}
 /** What shears cut fast. */
 const CUT: boolean[] = BLOCKS.map(b => b.name.endsWith('_leaves') || b.name.endsWith('_cloth') || b.name === 'ivy' || b.kind === 'web' || b.kind === 'carpet');
 const helps = (cell: number, k: ToolKind): boolean => k === HARD[idOf(cell)].tool || (k === 'shears' && CUT[idOf(cell)]);
@@ -159,6 +165,8 @@ export function digTime(cell: number, held: Slot): number {
 }
 /** How often tall grass hides a seed. */
 const SEEDS = .125;
+/** How often gravel hides a flint. */
+const FLINT = .1;
 /** What comes out of a broken block. chance: a random number from 0 to 1. */
 export function dropsOf(cell: number, held: Slot, chance: () => number): Stack[] {
   const d = defOf(cell), n = d.name;
@@ -176,6 +184,7 @@ export function dropsOf(cell: number, held: Slot, chance: () => number): Stack[]
     if (n === 'wheat_crop') return ripe ? [['wheat', 1], ['wheat_seeds', many(1, 3)]] : [['wheat_seeds', 1]];
     return [[n.slice(0, -5), ripe ? many(2, 5) : 1]];
   }
+  if (n === 'gravel' && chance() < FLINT) return [['flint', 1]];
   if (n === 'coal_ore') return [['coal', 1 + Math.floor(chance() * 2)]];
   if (n === 'emerald_ore' || n === 'diamond_ore' || n === 'sulphur_ore') return [[n.slice(0, -4), 1]];
   if (d.kind === 'pot') { const i = prop(cell, 'holds'); return i ? [[n, 1], [POTTED[i], 1]] : [[n, 1]]; }

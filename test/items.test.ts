@@ -8,7 +8,7 @@ import { defOf, prop } from '../src/world/blocks.ts';
 import { breakEdits, placeEdits } from '../src/world/placement.ts';
 import { blockId, flat, put, textToCell } from './helpers.ts';
 
-const one = (want: string): string => want === '#planks' ? 'birch_planks' : want === '#cloth' ? 'white_cloth' : want === '#slabs' ? 'birch_slab' : want;
+const one = (want: string): string => want === '#planks' ? 'birch_planks' : want === '#cloth' ? 'white_cloth' : want === '#slabs' ? 'birch_slab' : want === '#logs' ? 'birch_log' : want;
 const gridOf = (r: (typeof RECIPES)[number], at = 0): Slot[] => { const g: Slot[] = Array(9).fill(null); if (r.any) r.any.forEach((q, i) => { g[i] = [one(q), 1]; }); else r.rows!.forEach((row, y) => [...row].forEach((c, x) => { if (c !== ' ') g[y * 3 + x + at] = [one(r.key![c]), 1]; })); return g; };
 
 test('every recipe works, makes something real, and hides no other', () => {
