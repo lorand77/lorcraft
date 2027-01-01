@@ -211,3 +211,5 @@ body.touch .set input[type=range] { touch-action: pan-y; } body.touch .set.mouse
 @media (orientation: portrait) { body.touch.survival.playing #notes, body.touch.survival.playing #hint:not([hidden]) ~ #notes { top: auto; bottom: calc(246px + env(safe-area-inset-bottom)); } }
 /* searching with the keyboard open */
 #bag.finding .sides > div:first-child, #bag.finding .how { display: none; } body.touch #bag.finding .recipes { height: min(420px, calc(100dvh - 76px)); }
+#players .people { display: grid; grid-template-columns: auto 1fr auto; gap: 8px 14px; align-items: center; } #players .people b { overflow-wrap: anywhere; } #players .people span { color: var(--dim); font-size: 14px; } #players button { width: auto; margin: 0; } #players button.danger { background: #8c2f26; color: #fff; }
+#players .row { justify-content: flex-start; margin: 4px 0 10px; } #players .row input#invite { width: 8.5em; letter-spacing: .12em; font-family: monospace; } #players p.bad { color: #ff9a8c; }

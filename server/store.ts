@@ -4,7 +4,7 @@ import { existsSync, mkdirSync, readdirSync, renameSync, rmSync } from 'node:fs'
 import { join } from 'node:path';
 import { DatabaseSync, type StatementSync } from 'node:sqlite';
 
-export interface PlayerRow { id: number; name: string; key: string; pass: string; admin: number; at: string | null; life: string | null; /** The clothes they chose (src/sim/clothes.ts), or null. */ look: string | null }
+export interface PlayerRow { id: number; name: string; key: string; pass: string; admin: number; at: string | null; life: string | null; /** The clothes they chose (src/sim/clothes.ts), or null. */ look: string | null; /** 1: may not come back until whoever runs the server lets them (since 1 January 2027). */ banned: number }
 
 /** The game had another name until 27 December 2026: a world saved before that gets the new file name, once. Its land stays the
     same (the seed is in the file). This can go when no such world is left. */
@@ -42,6 +42,7 @@ export class Store {
       CREATE TABLE IF NOT EXISTS chat (time INTEGER NOT NULL, name TEXT NOT NULL, text TEXT NOT NULL) STRICT;`);
     if (!this.all<{ name: string }>('PRAGMA table_info(players)').some(c => c.name === 'life')) this.db.exec('ALTER TABLE players ADD COLUMN life TEXT');
     if (!this.all<{ name: string }>('PRAGMA table_info(players)').some(c => c.name === 'look')) this.db.exec('ALTER TABLE players ADD COLUMN look TEXT');      // since 30 December 2026
+    if (!this.all<{ name: string }>('PRAGMA table_info(players)').some(c => c.name === 'banned')) this.db.exec('ALTER TABLE players ADD COLUMN banned INTEGER NOT NULL DEFAULT 0');      // since 1 January 2027
     for (const c of ['young', 'rest', 'bare']) if (!this.all<{ name: string }>('PRAGMA table_info(animals)').some(q => q.name === c)) this.db.exec(`ALTER TABLE animals ADD COLUMN ${c} REAL NOT NULL DEFAULT 0`);      // since 29 December 2026: breeding, and since the 30th shearing
     if (!this.all<{ name: string }>('PRAGMA table_info(animals)').some(q => q.name === 'more')) this.db.exec('ALTER TABLE animals ADD COLUMN more TEXT');      // since 31 December 2026: horses and ropes
   }

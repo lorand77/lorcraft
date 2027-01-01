@@ -1,4 +1,5 @@
 // Talks to the server: the design store (tools/designStore.ts) while designing, the game server (server/) when playing online.
+import type { People } from './net/protocol.ts';
 import type { DesignFile, WorldFile } from './world/design.ts';
 
 export interface Me { name: string; admin: boolean }
@@ -20,6 +21,11 @@ export async function account(what: 'login' | 'join' | 'logout', data: Record<st
   const r = await fetch(`api/${what}`, { method: 'POST', body: JSON.stringify(data), headers: { 'content-type': 'application/json' } }).catch(() => { throw new Error('No connection to the server.'); });
   if (!r.ok) throw new Error(await problem(r));
   return (await r.json() as { me: Me }).me;
+}
+/** Only for whoever runs the server: who has an account, and the code for joining. Every change answers with the new list. */
+export async function people(change?: { ban: number; on: boolean } | 'invite'): Promise<People> {
+  const r = await fetch(change === undefined ? 'api/players' : change === 'invite' ? 'api/invite' : 'api/ban', change === undefined ? { cache: 'no-store' } : { method: 'POST', body: JSON.stringify(change === 'invite' ? {} : { id: change.ban, on: change.on }), headers: { 'content-type': 'application/json' } }).catch(() => { throw new Error('No connection to the server.'); });
+  if (!r.ok) throw new Error(await problem(r)); return await r.json() as People;
 }
 let version = '0';
 async function ask(path: string, data?: unknown): Promise<Response> {

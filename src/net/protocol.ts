@@ -62,6 +62,10 @@ export type ToServer =
   | { t: 'fall'; h: number }
   | { t: 'up' } | { t: 'respawn' } | { t: 'say'; text: string };
 
+/** GET /api/players, only for whoever runs the server: the code for joining, and everybody who has an account. */
+export interface People { invite: string; players: { id: number; name: string; admin: boolean; banned: boolean; /** Playing right now. */ here: boolean }[] }
+/** The connection was closed because this player was banned. */
+export const BANNED = 4004;
 export type Mode = 'survival' | 'build';
 export type Does = 0 | 1 | 2 | 3;
 /** Where players may hurt each other: everywhere, not in villages, or nowhere. */

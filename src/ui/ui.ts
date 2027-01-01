@@ -3,6 +3,7 @@ import { BLOCKS, defOf, type Group } from '../world/blocks.ts';
 import { fitsSite, SITES } from '../world/design.ts';
 import { fileName, type DesignInfo } from '../store.ts';
 import type { Clothes } from '../sim/clothes.ts';
+import { playersPanel } from './players.ts';
 import { wardrobe } from './wardrobe.ts';
 import { PRESETS, presetOf, type Preset, type Settings } from '../settings.ts';
 import { CHOICES, type WorldRules } from '../net/protocol.ts';
@@ -44,6 +45,8 @@ export interface UiActions {
   clothes: { name: string; now(): Clothes; choose(c: Clothes): void } | null;
   /** The rules of the world, online in survival. mine: may you change them? */
   rules: { /** May others teleport to you? */ visits(on?: boolean): boolean; mine: boolean; now(): WorldRules; choose(what: keyof WorldRules, to: string): void } | null;
+  /** Do you run this server? Then you see who plays here, and the code for joining. */
+  runs: boolean;
   /** Opens a saved design in a survival world of its own. null: not from here. */
   tryOut: ((name: string) => void) | null;
   /** This is such a world. */
@@ -160,6 +163,7 @@ export class Ui {
     }
     if (r) { const i = el('input', { type: 'checkbox' }); i.onchange = () => { r.visits(i.checked); }; redraw.push(() => { i.checked = r.visits(); }); mine.push(el('h3', { textContent: 'Visitors' }), el('label', { className: 'set check', id: 'visits' }, i, ' Other players may teleport to me'), el('p', { textContent: 'It only counts when teleporting is on in this world.' })); }
     const c = this.a.clothes, closet = c && wardrobe(c.now, c.choose); if (closet) redraw.push(closet.show);
+    const crowd = this.a.runs ? playersPanel() : null; if (crowd) this.onSettings = crowd.show;
     const times = (v: number): string => `${Math.round(v * 100)} %`;
     const e = el('div', { className: 'screen', id: 'settings' }, el('div', { className: 'panel' }, el('h2', { textContent: 'Settings' }),
       el('h3', { textContent: 'Graphics' }), el('div', { className: 'row' }, ...presets), slider('View distance', 'far', 4, 20, 1, v => `${v * 16} blocks`), slider('Sharpness', 'sharp', .5, 3, .25, times), check('Sun shadows', 'shadows'),
@@ -167,7 +171,7 @@ export class Ui {
       el('h3', { textContent: 'Sound' }), slider('Volume', 'volume', 0, 1, .05, times),
       el('h3', { textContent: 'Controls' }), slider('Mouse speed', 'mouse', .2, 3, .1, times), slider('Finger speed', 'touch', .2, 3, .1, times), check('Phone: jump up blocks by itself', 'hop'), ...(this.a.survival ? [] : [check('Phone: a tap places, holding breaks', 'tapPlaces')]),
       ...(closet ? [el('h3', { textContent: 'Your clothes' }), closet.root, el('p', { textContent: 'The others see them at once. Your name in the chat gets the colour of your shirt.' })] : []),
-      ...mine, ...world, el('div', { className: 'row' }, el('button', { className: 'main big', textContent: 'Done', onclick: () => this.show('start') }))));
+      ...mine, ...(crowd ? [crowd.root] : []), ...world, el('div', { className: 'row' }, el('button', { className: 'main big', textContent: 'Done', onclick: () => this.show('start') }))));
     this.redrawSettings = () => { for (const f of redraw) f(); };
     return e;
   }
@@ -179,8 +183,9 @@ export class Ui {
     return el('div', { id: 'trial' }, ...rows.flatMap(([label, l]) => [el('b', { textContent: label }), el('div', { className: 'row' }, ...l)]));
   }
   private redrawSettings: () => void = () => {};
+  private onSettings: () => void = () => {};
   show(s: Screen): void {
-    if (s === 'settings') { this.redrawSettings(); if (this.a.phone() && history.state !== 'playing') history.pushState('playing', ''); }      // so that the phone's back button comes back here
+    if (s === 'settings') { this.redrawSettings(); this.onSettings(); if (this.a.phone() && history.state !== 'playing') history.pushState('playing', ''); }      // so that the phone's back button comes back here
     document.body.classList.toggle('touch', this.a.phone());
     this.screen = s;
     this.start.hidden = s !== 'start'; this.blocks.hidden = s !== 'blocks'; this.designs.hidden = s !== 'designs'; this.options.hidden = s !== 'settings'; for (const [k, e] of this.more) e.hidden = k !== s;

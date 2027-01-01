@@ -4,6 +4,8 @@ import { usual, type Clothes } from '../sim/clothes.ts';
 import { el } from './el.ts';
 import { wardrobe } from './wardrobe.ts';
 
+/** Why this page was thrown out (net.ts), once. */
+const reason = (): string | null => { try { const w = sessionStorage.getItem('lorcraft-why'); sessionStorage.removeItem('lorcraft-why'); return w; } catch { return null; } };
 export function login(): Promise<Me> {
   return new Promise(ok => {
     let fresh = false;
@@ -12,7 +14,8 @@ export function login(): Promise<Me> {
     const invite = el('input', { placeholder: 'Invite code (from a friend)', maxLength: 20, autocomplete: 'off', spellcheck: false, autocapitalize: 'characters', hidden: true });
     let clothes: Clothes | null = null;                                       // until somebody chooses, the name decides
     const closet = wardrobe(() => clothes ?? usual(name.value.trim()), c => { clothes = c; }); closet.root.hidden = true; name.addEventListener('input', closet.show);
-    const text = el('p', { textContent: 'Log in to play.' }), go = el('button', { textContent: 'Log in', className: 'main big' }), other = el('button', { type: 'button', textContent: 'I am new here' });
+    const text = el('p', { textContent: 'Log in to play.' }), why = reason(), go = el('button', { textContent: 'Log in', className: 'main big' }), other = el('button', { type: 'button', textContent: 'I am new here' });
+    if (why) { text.textContent = why; text.className = 'bad'; }
     other.onclick = () => {
       fresh = !fresh; invite.hidden = closet.root.hidden = !fresh; closet.show(); pass.autocomplete = fresh ? 'new-password' : 'current-password'; text.className = '';
       go.textContent = fresh ? 'Join' : 'Log in'; other.textContent = fresh ? 'I already have a name' : 'I am new here';

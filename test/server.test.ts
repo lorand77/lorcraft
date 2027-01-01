@@ -116,3 +116,29 @@ test('after a restart everything is still there', async () => {
   const c = new Client(bob, '?epoch=old&rev=3'), w = await c.next('welcome'); assert.equal(w.at![0], X + 3); assert.deepEqual(w.columns, [X >> 4, Z >> 4]);
   const talk = Array.from({ length: 900 }, () => c.say({ t: 'at', p: [X, Y, Z, 0, 0, 0] })); assert.equal(talk.length, 900); assert.equal(await c.end(), 4003);
 });
+test('banning: out at once, not back in, nothing lost; and a new code for joining', async () => {
+  const list = async (cookie: string): Promise<{ status: number; v: any }> => call('/api/players', undefined, cookie), ban = (id: unknown, on: unknown, cookie = ann): ReturnType<typeof call> => call('/api/ban', { id, on }, cookie);
+  for (const c of ['', bob]) { const status = c ? 403 : 401; assert.equal((await list(c)).status, status); assert.equal((await ban(1, true, c)).status, status); assert.equal((await call('/api/invite', {}, c)).status, status); }
+  assert.equal((await call('/api/ban', { id: 2, on: true }, ann, 'http://evil.example')).status, 403);
+  const old = s.invite, l = (await list(ann)).v, [me, zoe] = l.players; assert.equal(l.invite, old); assert.deepEqual(l.players.map((p: any) => [p.name, p.admin, p.banned]), [['Ann', true, false], ['Zoë', false, false]]); assert.ok(!JSON.stringify(l).includes('pass'));
+  assert.match((await ban(me.id, true)).v.error, /can't be banned/); for (const [id, on] of [[99, true], ['2', true], [zoe.id, 1]]) assert.match((await ban(id, on)).v.error, /no such player/); assert.equal(s.invite, old);
+
+  const a = new Client(ann); await a.next('welcome'); const b = new Client(bob), at = (await b.next('welcome')).at; assert.equal((await list(ann)).v.players[1].here, true); while (!(await a.next('in')).name.startsWith('Zo')) { /* somebody from before */ }
+  const after = (await ban(zoe.id, true)).v; b.say({ t: 'edit', seq: 5, e: [X, Y, Z, plank, stone] }); assert.deepEqual([after.players[1].banned, after.players[1].here], [true, false]); assert.equal((await a.next('out')).id, zoe.id); assert.equal(await b.end(), 4004);
+  assert.equal(s.world.get(X, Y, Z), plank, 'what they still send no longer counts');
+  assert.equal(await new Client(bob).end() > 0, true); assert.equal((await call('/api/hello', undefined, bob)).v.me, null); assert.equal((await call('/api/designs', undefined, bob)).status, 401);
+  assert.match((await call('/api/login', { name: 'zoë', password: 'secret2' })).v.error, /banned/); assert.match((await call('/api/login', { name: 'zoë', password: 'nope' })).v.error, /Wrong/, 'strangers don\'t hear of it');
+  assert.notEqual(after.invite, old); assert.equal(after.invite, s.invite); assert.match((await call('/api/join', { name: 'Zoe2', password: 'secret2', invite: old })).v.error, /invite/, 'they know the old code');
+
+  await s.stop(); await boot(); assert.equal(s.invite, after.invite); assert.match((await call('/api/login', { name: 'zoë', password: 'secret2' })).v.error, /banned/, 'also after a restart');
+  assert.equal((await ban(zoe.id, false)).v.players[1].banned, false); assert.equal(s.invite, after.invite, 'letting somebody back in needs no new code');
+  assert.equal((await call('/api/hello', undefined, bob)).v.me, null, 'the old login is gone'); bob = (await call('/api/login', { name: 'zoë', password: 'secret2' })).cookie;
+  const c = new Client(bob); assert.deepEqual((await c.next('welcome')).at, at, 'where they were'); c.ws.close();
+  const fresh = (await call('/api/invite', {}, ann)).v.invite; assert.match(fresh, /^[A-HJ-NP-Z2-9]{8}$/); assert.notEqual(fresh, after.invite); assert.match((await call('/api/join', { name: 'Cleo', password: 'secret3', invite: after.invite })).v.error, /invite/);
+  assert.equal((await call('/api/join', { name: 'Cleo', password: 'secret3', invite: fresh })).v.me.name, 'Cleo'); assert.equal((await call('/api/hello', undefined, ann)).v.me.name, 'Ann');
+});
+test('a world from before there was banning opens, and nobody in it is banned', async () => {
+  const data = join(dir, 'older'), one = await startServer({ ...opt, data }), b = `http://127.0.0.1:${one.port}`, join1 = await fetch(`${b}/api/join`, { method: 'POST', body: JSON.stringify({ name: 'Old', password: 'secret1', invite: one.invite }), headers: { 'content-type': 'application/json', origin: b } }); assert.equal(join1.status, 200);
+  one.store.db.exec('ALTER TABLE players DROP COLUMN banned'); await one.stop(); const two = await startServer({ ...opt, data });
+  assert.deepEqual(two.store.all('SELECT name, banned FROM players').map(p => ({ ...p as object })), [{ name: 'Old', banned: 0 }]); await two.stop();
+});

@@ -47,6 +47,9 @@ Memory, swap, updating Node and pm2, rebooting the machine: LorSpeed's `docs/ope
 
 - **A new player** opens the address, "I am new here", chooses a name and a password and types the **invite code** (needed once).
   At most 6 new accounts an hour from one internet address. A login lasts 60 days. After 10 wrong passwords: 15 minutes' wait.
+- **A new code for joining, or banning somebody:** the admin does it in the game, Settings, "Players" (also on a phone). The old code stops working at once; who has
+  an account never needs one again. A banned player is out at once and can't log in, but their things, their place and what they built stay, and "Let back in" undoes it. A ban also makes
+  a new code, because they know the old one. The log only shows the code of the last start. After going back to an older backup, its code and its bans count again.
 - **The first player to join is the admin** (may replace anybody's design, use test commands on a `--test` server).
 - **Forgotten password:** `npm run password -- NAME NEWPASSWORD`. Works while the server runs. A password typed like this stays in the
   shell's history, so give a simple one for the moment.

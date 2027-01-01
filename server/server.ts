@@ -1,15 +1,14 @@
 // The game server: the page itself, accounts, saved designs, and the live connection. Behind Caddy on the real machine.
-import { randomInt } from 'node:crypto';
 import { createReadStream, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { extname, join, resolve, sep } from 'node:path';
 import { WebSocketServer } from 'ws';
-import { MAX_MESSAGE, type Mode, type Pvp } from '../src/net/protocol.ts';
+import { MAX_MESSAGE, type Mode, type People, type Pvp } from '../src/net/protocol.ts';
 import { CITY_DESIGNS } from '../src/gen/city.ts';
 import { inWorld, WORLD_DESIGNS } from '../src/gen/generate.ts';
 import { fileToDesign, type DesignFile } from '../src/world/design.ts';
-import { Accounts, Limiter, Refused } from './accounts.ts';
+import { Accounts, draw, Limiter, Refused } from './accounts.ts';
 import { Build, unwell } from './health.ts';
 import { Live } from './live.ts';
 import { checkLand } from './sameLand.ts';
@@ -44,7 +43,6 @@ export async function startServer(o: Options): Promise<Running> {
   mkdirSync(o.data, { recursive: true });
   const say = (s: string): void => { if (!o.quiet) console.log(s); };
   const store = new Store(o.data);
-  const L = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', draw = (n: number): string => Array.from({ length: n }, () => L[randomInt(L.length)]).join('');
   let invite = store.meta('invite'); if (!invite) store.setMeta('invite', invite = draw(8));
   const readDesign = (n: string): DesignFile & { by?: string } => JSON.parse(readFileSync(join(o.designs, `${n}.json`), 'utf8')) as DesignFile;
   const designNames = (): string[] => existsSync(o.designs) ? readdirSync(o.designs).filter(f => f.endsWith('.json') && NAME.test(f.slice(0, -5))).map(f => f.slice(0, -5)).sort() : [];
@@ -60,6 +58,8 @@ export async function startServer(o: Options): Promise<Running> {
   if (lacks.length) say(`WARNING: this world ${fresh ? 'begins' : 'began'} without ${lacks.join(', ')}, so they will never appear in it${CITY_DESIGNS.some(n => lacks.includes(n)) ? ' (a lost city without pyramids)' : ''}. Only a new world can have them: see "Trying a new world" in docs/operations.md.`);
 
   const build = new Build(o.dist);
+  /** What whoever runs the server sees of the others. */
+  const people = (): People => ({ invite: accounts.invite, players: accounts.players().map(p => ({ ...p, here: live.here(p.id) })) });
   const api = async (path: string, req: IncomingMessage, res: ServerResponse): Promise<void> => {
     const send = (code: number, v: unknown, more: Record<string, string> = {}): void => { res.writeHead(code, { 'content-type': 'application/json', 'cache-control': 'no-store', ...more }); res.end(JSON.stringify(v)); };
     if (req.method === 'GET' && path === '/health') {
@@ -71,6 +71,7 @@ export async function startServer(o: Options): Promise<Running> {
     if (req.method === 'GET') {
       if (path === '/hello') return send(200, { online: true, me: about(me) });
       if (!me) return send(401, { error: 'Log in first.' });
+      if (path === '/players') return me.admin ? send(200, people()) : send(403, { error: 'Only for whoever runs the server.' });
       if (path === '/designs') return send(200, designNames().flatMap(n => { try { const d = readDesign(n); return [{ name: n, site: d.site, size: d.size, by: d.by }]; } catch { return []; } }));
       if (path.startsWith('/designs/') && NAME.test(path.slice(9)) && existsSync(join(o.designs, `${path.slice(9)}.json`))) return send(200, readDesign(path.slice(9)));
       return send(404, { error: 'Not found.' });
@@ -82,6 +83,11 @@ export async function startServer(o: Options): Promise<Running> {
     }
     if (req.method === 'POST' && path === '/logout') { accounts.shut(cookie(req)); return send(200, {}, keep('', 0)); }
     if (!me) return send(401, { error: 'Log in first.' });
+    if (req.method === 'POST' && (path === '/ban' || path === '/invite')) {
+      if (!me.admin) return send(403, { error: 'Only for whoever runs the server.' });
+      const b = await body(req, 1024); if (path === '/invite') accounts.newInvite(); else { accounts.ban(b.id, b.on); if (b.on) live.ban(b.id as number); }
+      return send(200, people());
+    }
     if (req.method === 'PUT' && path.startsWith('/designs/') && NAME.test(path.slice(9))) {
       const n = path.slice(9), file = join(o.designs, `${n}.json`), b = await body(req, 2 << 20) as unknown as DesignFile;
       if (saves.blocked(me.key)) throw new Refused('You saved a lot just now. Wait a few minutes.');
@@ -132,7 +138,7 @@ export async function startServer(o: Options): Promise<Running> {
     setInterval(() => { accounts.failures.sweep(); accounts.joins.sweep(); saves.sweep(); }, 60e3)];
   await new Promise<void>((ok, no) => { server.once('error', no); server.listen(o.port, o.host, ok); });
   const port = (server.address() as AddressInfo).port;
-  return { port, invite, store, world, live, stop: async () => {
+  return { port, get invite() { return accounts.invite; }, store, world, live, stop: async () => {
     for (const t of timers) clearInterval(t);
     guard('Saving', () => live.stop())(); guard('Saving', () => world.save())();                     // if bags or animals can't be saved, at least the blocks
     guard('Backup', () => { store.backup(); })();

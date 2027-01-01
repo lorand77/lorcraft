@@ -3,7 +3,7 @@ import { randomBytes } from 'node:crypto';
 import { WebSocket } from 'ws';
 import { MAX_Y, MIN_Y } from '../src/gen/land.ts';
 import { isClothes } from '../src/sim/clothes.ts';
-import { MAX_EDIT, VERSION, type Dressed, type Edited, type Mode, type Place, type ToBrowser, type ToServer } from '../src/net/protocol.ts';
+import { BANNED, MAX_EDIT, VERSION, type Dressed, type Edited, type Mode, type Place, type ToBrowser, type ToServer } from '../src/net/protocol.ts';
 import { idOf } from '../src/world/blocks.ts';
 import { Trouble } from './health.ts';
 import type { PlayerRow, Store } from './store.ts';
@@ -65,8 +65,12 @@ export class Live {
     ws.on('pong', () => { p.alive = true; });
     ws.on('error', () => ws.terminate());
     ws.on('message', (d, binary) => { try { if (binary) throw new Nonsense('binary'); this.hear(p, JSON.parse(d.toString()) as ToServer); } catch (e) { if (!(e instanceof Nonsense || e instanceof SyntaxError)) console.error(e); ws.close(4002, 'nonsense'); } });
-    ws.on('close', () => { if (this.stopped) return; this.savePlace(p); if (this.players.get(p.id) === p) { try { this.life?.leave(p.id, () => this.save(true)); } catch (e) { console.error(e); } this.players.delete(p.id); this.tell({ t: 'out', id: p.id }); } });
+    ws.on('close', () => { if (this.stopped) return; this.out(p); });
   }
+  private out(p: Player): void { this.savePlace(p); if (this.players.get(p.id) === p) { try { this.life?.leave(p.id, () => this.save(true)); } catch (e) { console.error(e); } this.players.delete(p.id); this.tell({ t: 'out', id: p.id }); } }
+  here(id: number): boolean { return this.players.has(id); }
+  /** Out of the game at once, not when their browser agrees: until then it could go on sending. */
+  ban(id: number): void { const p = this.players.get(id); if (p) { this.out(p); p.ws.close(BANNED, 'banned'); } }
 
   private hear(p: Player, m: ToServer): void {
     const now = Date.now(), dt = (now - p.refilled) / 1000; p.refilled = now; p.alive = true;

@@ -461,6 +461,15 @@ the rock, where it would look like iron ore.
 - Like Minecraft's spyglass in the hand; that one needs an amethyst and shows nothing beyond the usual view distance.
 - Simplified: people and animals further than about 70 blocks are not drawn, so it shows land and buildings only. It is there only in survival.
 
+## Banning, and the code for joining (the owner, 2027-01-01)
+
+In the settings, "Players", only for whoever runs the server: the code with "Copy" and "New code", and everybody who has an account, with "Ban" (a second tap confirms) or "Let back in".
+
+- **A ban** throws them out at once on every device; their login ends and they can't log in again. Bag, place, buildings and experience stay for when they are let back in.
+- **A ban also makes a new code**: with the old one they could simply join under another name. Letting somebody back in doesn't.
+- **Different from Minecraft:** buttons instead of `/ban` and `/pardon`, because typing is slow on a phone; no reason is given, and no internet addresses are blocked (phones change theirs often,
+  and others may share one). Throwing somebody out for a moment (`/kick`) and closing the door for everybody new were offered and left out.
+
 ## Where players start (the owner, 2026-12-27)
 
 About **200 blocks from the first village**, so that finding it is the first adventure: everybody next to each other, on dry, open, fairly

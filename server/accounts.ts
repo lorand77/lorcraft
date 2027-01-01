@@ -1,5 +1,5 @@
 // Names and passwords. Same rules as LorChess and LorCiv, but with Node's own scrypt instead of the argon2 package.
-import { createHash, randomBytes, scrypt, timingSafeEqual } from 'node:crypto';
+import { createHash, randomBytes, randomInt, scrypt, timingSafeEqual } from 'node:crypto';
 import { isClothes } from '../src/sim/clothes.ts';
 import type { PlayerRow, Store } from './store.ts';
 
@@ -9,6 +9,11 @@ const tokenHash = (t: string): string => createHash('sha256').update(t).digest('
 /** Two names are the same if they only differ in capitals. */
 export const nameKey = (n: string): string => n.normalize('NFKC').toLowerCase();
 export class Refused extends Error {}
+const L = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+/** That many letters by lot, none that look alike. */
+export const draw = (n: number): string => Array.from({ length: n }, () => L[randomInt(L.length)]).join('');
+/** One line in the list of players that whoever runs the server sees. */
+export interface Listed { id: number; name: string; admin: boolean; banned: boolean }
 
 /** Counts events per key in the last `ms` milliseconds. */
 export class Limiter {
@@ -22,10 +27,15 @@ export class Limiter {
 }
 
 export class Accounts {
-  private readonly store: Store; private readonly invite: string;
+  private readonly store: Store; private code: string;
   readonly failures = new Limiter(10, 15 * 60e3); readonly joins = new Limiter(6, 60 * 60e3);
   private hashing = 0;
-  constructor(store: Store, invite: string) { this.store = store; this.invite = invite; }
+  constructor(store: Store, invite: string) { this.store = store; this.code = invite; }
+  /** What a new player has to know. */
+  get invite(): string { return this.code; }
+  /** Another code: the old one stops working at once. Who has an account never needs it again. */
+  newInvite(): void { const c = draw(8); this.store.setMeta('invite', c); this.code = c; }
+  private knows(invite: unknown): boolean { return timingSafeEqual(Buffer.from(tokenHash(String(invite ?? '').trim().toUpperCase())), Buffer.from(tokenHash(this.code))); }
 
   /** Working out a password takes a tenth of a second on purpose; never let strangers start many at once. */
   private async slow<T>(f: () => Promise<T>): Promise<T> {
@@ -38,12 +48,12 @@ export class Accounts {
   }
   async join(name: unknown, pass: unknown, invite: unknown, ip: string, clothes?: unknown): Promise<PlayerRow> {
     if (this.joins.blocked(ip) || this.failures.blocked(ip)) throw new Refused('Too many tries. Wait a while.');
-    const a = Buffer.from(tokenHash(String(invite ?? '').trim().toUpperCase())), b = Buffer.from(tokenHash(this.invite));
-    if (!timingSafeEqual(a, b)) { this.failures.hit(ip); throw new Refused('That invite code is not right.'); }
+    if (!this.knows(invite)) { this.failures.hit(ip); throw new Refused('That invite code is not right.'); }
     this.check(name, pass);
     if (this.store.one('SELECT id FROM players WHERE key = ?', nameKey(name))) throw new Refused('That name is taken.');
     this.joins.hit(ip);
     const salt = randomBytes(16), hash = await this.slow(() => hashPass(pass as string, salt));
+    if (!this.knows(invite)) throw new Refused('That invite code is not right.');              // there was a new one just now
     const first = !this.store.one('SELECT id FROM players LIMIT 1');                           // whoever joins first runs the server
     try { this.store.run('INSERT INTO players (name, key, pass, admin, created, look) VALUES (?, ?, ?, ?, ?, ?)', name.normalize('NFC'), nameKey(name), `${salt.toString('hex')}:${hash.toString('hex')}`, first ? 1 : 0, Date.now(), isClothes(clothes) ? JSON.stringify(clothes) : null); }
     catch { throw new Refused('That name is taken.'); }
@@ -57,7 +67,17 @@ export class Accounts {
     const p = this.store.one<PlayerRow>('SELECT * FROM players WHERE key = ?', nameKey(name)), [salt, hash] = (p?.pass ?? `${'00'.repeat(16)}:${'00'.repeat(32)}`).split(':');
     const got = await this.slow(() => hashPass(pass, Buffer.from(salt, 'hex')));               // also for unknown names: takes the same time
     if (!timingSafeEqual(got, Buffer.from(hash, 'hex')) || !p) { this.failures.hit(ip); this.failures.hit(who); throw wrong; }
+    if (this.store.one('SELECT id FROM players WHERE id = ? AND banned = 1', p.id)) throw new Refused('You are banned from this world.');       // only who knows the password hears it
     return p;
+  }
+  players(): Listed[] { return this.store.all<{ id: number; name: string; admin: number; banned: number }>('SELECT id, name, admin, banned FROM players ORDER BY admin DESC, banned, name COLLATE NOCASE').map(p => ({ id: p.id, name: p.name, admin: p.admin === 1, banned: p.banned === 1 })); }
+  /** Their things, their place and what they built stay as they are. They know the invite code, so there is a new one. */
+  ban(id: unknown, on: unknown): void {
+    const p = typeof id === 'number' ? this.store.one<PlayerRow>('SELECT * FROM players WHERE id = ?', id) : undefined; if (!p || typeof on !== 'boolean') throw new Refused('There is no such player.');
+    if (p.admin) throw new Refused('Whoever runs the server can\'t be banned.');
+    if (on === (p.banned === 1)) return;
+    this.store.together(() => { this.store.run('UPDATE players SET banned = ? WHERE id = ?', on ? 1 : 0, p.id); if (on) this.store.run('DELETE FROM sessions WHERE player = ?', p.id); });
+    if (on) this.newInvite();
   }
   /** A new password, by whoever runs the server (npm run password -- NAME NEW). */
   async setPassword(name: string, pass: string): Promise<void> {
@@ -75,7 +95,7 @@ export class Accounts {
   }
   who(token: string | undefined): PlayerRow | null {
     if (!token) return null;
-    return this.store.one<PlayerRow>('SELECT p.* FROM sessions s JOIN players p ON p.id = s.player WHERE s.token = ? AND s.expires > ?', tokenHash(token), Date.now()) ?? null;
+    return this.store.one<PlayerRow>('SELECT p.* FROM sessions s JOIN players p ON p.id = s.player WHERE s.token = ? AND s.expires > ? AND p.banned = 0', tokenHash(token), Date.now()) ?? null;
   }
   shut(token: string | undefined): void { if (token) this.store.run('DELETE FROM sessions WHERE token = ?', tokenHash(token)); }
   static readonly seconds = DAYS * 86400;

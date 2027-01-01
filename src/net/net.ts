@@ -1,7 +1,8 @@
 // The browser's side of the live connection. Your own changes show at once; the server says yes or no a moment later.
 // If the connection is lost it comes back by itself, and everything you missed or built meanwhile is made up for.
 import type { Clothes } from '../sim/clothes.ts';
-import { VERSION, type ColumnData, type Edited, type Place, type ToBrowser, type ToServer } from './protocol.ts';
+import { hello } from '../store.ts';
+import { BANNED, VERSION, type ColumnData, type Edited, type Place, type ToBrowser, type ToServer } from './protocol.ts';
 import type { Edit } from '../world/world.ts';
 
 type Welcome = Extract<ToBrowser, { t: 'welcome' }>;
@@ -62,7 +63,9 @@ export class Net {
     if (ws !== this.ws) return;
     const was = this.connected; this.connected = false; this.ws = null; ws.onmessage = null; ws.close(); this.refuse();
     if (code === 4001) { this.ended = true; this.on.note('You opened LorCraft somewhere else. This one has stopped.', true); this.on.state(false); return; }
+    if (code === BANNED) { this.ended = true; try { sessionStorage.setItem('lorcraft-why', 'You are banned from this world.'); } catch { /* private window */ } location.reload(); return; }
     if (was) this.on.state(false);
+    else if (this.world && !this.extra) void hello().then(h => { if (h && !h.me && !this.connected) location.reload(); });      // the server is there, but it doesn't know us any more: log in again
     if (this.world) this.again(Math.min(8000, 500 * 2 ** this.tries++));
   }
   private timer = 0;

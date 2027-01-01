@@ -193,6 +193,17 @@ def play(browser, start_server, invite, watch):
         pc.wait_for_timeout(100)
     check("after a server restart the page comes back by itself", ok, f"{time.time() - t:.1f} s"); puntil(SETTLED, 15)
     check("and all blocks are there, and you stand where you stood", pg(f"[[-5],[-6],[-7]].every(([a]) => game.world.get({sx} + a, {fy + 1}, {sz - 5}) !== 0) && game.world.get({door[0]}, {door[1]}, {door[2]}) !== 0 && Math.abs(game.player.y - {fy + 1}) < 1"), pg("[game.player.x, game.player.y, game.player.z]"))
+
+    # whoever runs the server, now on a phone: a new code for joining, and banning Bob
+    ap = watch(browser.new_context(**{**phone_look, "viewport": {"width": 390, "height": 844}}).new_page()); ag, arun, auntil = tools(ap); ap.goto(URL); ap.wait_for_selector("#login"); ap.fill("input[name=username]", "Ann"); ap.fill("input[name=password]", "building"); ap.tap("button:text-is('Log in')"); ap.wait_for_selector(ready, state="attached", timeout=15000)
+    ap.tap("button:text-is('Settings')"); ap.wait_for_selector("#players .people b"); code = lambda: ap.input_value("#invite"); people = lambda: ap.inner_text("#players .people").split("\n"); check("she sees the code and everybody", code() == invite and "Ann" in people() and "Bob" in people() and "playing now" in people(), [people()])
+    button = ap.locator("button:text-is('New code')"); button.scroll_into_view_if_needed(); button.tap(); ap.wait_for_selector("#players p:has-text('no longer works')"); second = code(); check("another code", second != invite and len(second) == 8); ap.locator("#players").screenshot(path=SHOTS / "o-15-players.png"); ap.screenshot(path=SHOTS / "o-16-players-phone.png")
+    hrun("window.old = true"); ap.tap("#players button:text-is('Ban')"); ap.wait_for_timeout(200); ap.screenshot(path=SHOTS / "o-17-really.png"); check("one tap only asks", "playing now" in people() and not ph.is_visible("#login"), people())
+    ap.tap("button:text-is('Really ban Bob?')"); ph.wait_for_selector("#login", timeout=8000); ph.wait_for_timeout(300); check("Bob is out, and is told why", "banned" in ph.inner_text("#login .bad"), ph.inner_text("#login p")); ph.screenshot(path=SHOTS / "o-18-banned.png")
+    ap.wait_for_selector("button:text-is('Let back in')"); check("she sees it, and there is a new code", "banned" in people() and code() not in (invite, second), people()); ap.screenshot(path=SHOTS / "o-19-after.png")
+    enter = lambda: (ph.fill("input[name=username]", "Bob"), ph.fill("input[name=password]", "phone-pass"), ph.tap("button:text-is('Log in')")); enter(); ph.wait_for_timeout(900); check("he can't log in", ph.is_visible("#login") and "banned" in ph.inner_text("#login .bad"))
+    ap.tap("button:text-is('Let back in')"); ap.wait_for_selector("#players button:text-is('Ban')"); enter(); ph.wait_for_selector(ready, state="attached", timeout=15000); check("let back in, he plays again", hg("game.net.connected") and not ph.is_visible("#login"))
+    ph.tap("button:text-is('Settings')"); ph.wait_for_timeout(200); check("Bob has no such list", ph.locator("#players").count() == 0)
     return pc, ph
 
 
