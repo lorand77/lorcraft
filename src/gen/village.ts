@@ -48,6 +48,8 @@ export function plan(s: Site, b: Buildings): Plan {
   const r = new Rng(s.seed), houses: Lot[] = [], farms: Lot[] = [], stalls: Lot[] = [];
   const choose = (l: Design[]): { d: Design | null; pick: number } => { const pick = r.int(Math.max(1, l.length)); return { d: l[pick] ?? null, pick }; };
   for (const [x, z, front] of PLOTS) { const luck = r.next(), q = choose(b.house); if (luck <= 0.8) houses.push({ ...q, x, z, front }); else farms.push({ d: null, pick: 0, x, z, front }); }
+  // Every village has a field (the owner, 1 January 2027): one in fourteen had a house on every plot, so one of them gives way. Its own dice: nothing else moves.
+  if (!farms.length && b.farm.length) { const [l] = houses.splice(new Rng(hash(s.seed, 80)).int(houses.length), 1); farms.push({ ...l, d: null, pick: 0 }); }
   const first = new Rng(hash(s.seed, 79)).int(Math.max(1, b.farm.length)); farms.forEach((l, i) => { l.pick = (first + i) % Math.max(1, b.farm.length); l.d = b.farm[l.pick] ?? null; });      // its own dice: farms move nothing else; one crop after the other
   for (const [x, z, front] of STALLS) { const luck = r.next(), q = choose(b.stall); if (luck <= 0.75 || stalls.length < 1) stalls.push({ ...q, ...ownStall(b.stall, tradeOf(s.seed, stalls.length), q), x, z, front }); }
   const well = { ...choose(b.well), x: 0, z: 0, front: 2 };

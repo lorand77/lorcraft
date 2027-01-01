@@ -61,6 +61,10 @@ const IS_LEAF = BLOCKS.map(b => b.name.endsWith('_leaves'));
 const IS_BLEND = BLOCKS.map(b => b.name === 'water' || /_glass(_pane)?$/.test(b.name));
 /** Flames, wider than a plant; and the embers of a campfire that burns. */
 const FLAMES = [[1, 1, 15, 15], [15, 15, 1, 1], [1, 15, 15, 1], [15, 1, 1, 15]], BURNING = layerOf('fire'), EMBERS = layerOf('fire_bowl');
+/** A fire on the ground: four leaning sheets around the block and two across it. Each: where its foot begins and ends, where its head does (x, z), and how high it is. */
+const BLAZE: readonly (readonly number[])[] = [[0, 3, 16, 3, 0, 7, 16, 7, 15], [16, 13, 0, 13, 16, 9, 0, 9, 16], [3, 16, 3, 0, 7, 16, 7, 0, 16], [13, 0, 13, 16, 9, 0, 9, 16, 14], [1, 1, 15, 15, 1, 1, 15, 15, 13], [15, 1, 1, 15, 15, 1, 1, 15, 13]];
+/** And up the walls beside it: which way the wall is, and the sheet before it. */
+const UP_WALL: readonly (readonly [number, number, readonly number[]])[] = [[0, -1, [0, 1, 16, 1, 0, 1, 16, 1, 16]], [0, 1, [16, 15, 0, 15, 16, 15, 0, 15, 16]], [-1, 0, [1, 16, 1, 0, 1, 16, 1, 0, 16]], [1, 0, [15, 0, 15, 16, 15, 0, 15, 16, 16]]];
 /** What stands in a flower pot, smaller. */
 const POT_CROSS = [[3, 3, 13, 13], [13, 13, 3, 3], [3, 13, 13, 3], [13, 3, 3, 13]], IN_POT = POTTED.map(n => n === 'none' ? 0 : layerOf(n));
 /** Things that don't fill their cell and are no wall of a tank: under water nobody sees the water end at them. */
@@ -150,10 +154,14 @@ export function meshPadded(cells: Uint16Array, light: Uint8Array, sx: number, sy
       if (defOf(cell).kind === 'plant' || defOf(cell).kind === 'web') continue;                       // worms and moss also lie flat: only threads and stalks stand out like this
     }
     if (defOf(cell).kind === 'fire' || ((defOf(cell).kind === 'camp' || defOf(cell).kind === 'keg') && cell >> 10 & 1)) {      // flames: how high they begin, how high they are, and how thick
-      const k = defOf(cell).kind, low = k === 'fire' ? 0 : k === 'camp' ? 3 : 14, tall = k === 'fire' ? 16 : k === 'camp' ? 15 : 7, thick = k === 'keg' ? .4 : k === 'camp' ? .75 : 1, e = BURNING | 1 << 20;
+      const k = defOf(cell).kind, low = k === 'fire' ? 0 : k === 'camp' ? 3 : 14, tall = k === 'fire' ? 16 : k === 'camp' ? 15 : 7, thick = k === 'keg' ? .4 : k === 'camp' ? .75 : 1, own = (x * 37 + z * 91 + y * 13) % 97, e = (BURNING | 1 << 20 | own << 21) >>> 0;      // every flame has a number of its own, so that no two look alike
+      if (k === 'fire') {
+        const l = UP_WALL.filter(([a, b]) => OPAQUE[near(a, 0, b)]).map(q => q[2]); if (OPAQUE[near(0, -1, 0)] || !l.length) l.push(...BLAZE);
+        l.forEach(([a0, c0, a1, c1, A0, C0, A1, C1, hi], i) => { const b = (BURNING | 1 << 20 | (own + i * 17) % 97 << 21) >>> 0; for (const back of [0, 1]) { const f = [[a0, 0, c0, 0, 16], [a1, 0, c1, 16, 16], [A1, hi, C1, 16, 0], [A0, hi, C0, 0, 0]]; if (back) f.reverse(); for (const [q, v, r, u, w] of f) solid.push((x * 16 + q | (y * 16 + v) << 9 | (z * 16 + r) << 18 | 2 << 27 | 3 << 30) >>> 0, (b | u << 10 | w << 15) >>> 0); } });
+        continue;
+      }
       for (const [x0, z0, x1, z1] of FLAMES) for (const [q, r, u, v] of [[x0, z0, 0, 16], [x1, z1, 16, 16], [x1, z1, 16, 0], [x0, z0, 0, 0]])
         solid.push((x * 16 + Math.round(8 + (q - 8) * thick) | (y * 16 + low + (v ? 0 : tall)) << 9 | (z * 16 + Math.round(8 + (r - 8) * thick)) << 18 | 2 << 27 | 3 << 30) >>> 0, (e | u << 10 | v << 15) >>> 0);
-      if (k === 'fire') continue;
     }
     const id = idOf(cell), def = defOf(cell), out = IS_BLEND[id] ? blend : solid, layers = LAYER[id];
     if (def.kind === 'pot' && cell >> 10) {

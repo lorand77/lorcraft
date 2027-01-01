@@ -2,10 +2,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { ANIMALS, GROW, HORSE } from '../src/sim/animals.ts';
-import { COATS, foalOf, HOP, jumpOf, leapOf, MOST, RIDER_EYE, speedOf, steers, wildHorse, WIND_UP, type Tack } from '../src/sim/horse.ts';
+import { COATS, foalOf, HOP, jumpOf, leapOf, liftOf, MOST, neckOf, RIDER_EYE, speedOf, steers, wildHorse, WIND_UP, type Tack } from '../src/sim/horse.ts';
 import { DT, Player, type Intent } from '../src/sim/player.ts';
 import { has, OPEN, PRICES, STOCK } from '../src/sim/trade.ts';
-import { RECIPES } from '../src/sim/craft.ts';
+import { crafted } from '../src/sim/craft.ts';
 import type { Animal } from '../server/animals.ts';
 import { AIR, textToCell } from '../src/world/blocks.ts';
 import type { World } from '../src/world/world.ts';
@@ -79,5 +79,23 @@ test('two tame ones have a foal, and everything comes back after a restart', () 
 });
 test('wild herds live on the plains, and farmers sell saddles to everybody', () => {
   const a = arena({ village: true }), A = a.life.animals, v = a.world.maker.sites.spawn(); A.all.clear(); for (let k = 0; k < 900; k++) A.populate(v.x + (k % 30 - 15) * 60, v.z + (Math.floor(k / 30) - 15) * 60, 5); const l = [...A.all.values()].filter(h => h.kind === HORSE);
-  assert.ok(l.length > 12 && l.length < A.all.size / 4, `${l.length} of ${A.all.size}`); assert.ok(l.every(h => h.tack && !h.tack.tame)); assert.ok(STOCK.farmer.includes('saddle') && OPEN.has('saddle') && PRICES.saddle.asks > PRICES.saddle.gives); assert.ok(!RECIPES.some(r => r.out[0] === 'saddle'));
+  assert.ok(l.length > 12 && l.length < A.all.size / 4, `${l.length} of ${A.all.size}`); assert.ok(l.every(h => h.tack && !h.tack.tame)); assert.ok(STOCK.farmer.includes('saddle') && OPEN.has('saddle') && PRICES.saddle.asks > PRICES.saddle.gives); const L: [string, number] = ['leather', 1]; assert.deepEqual(crafted([null, L, null, L, ['iron_ingot', 1], L, null, null, null]), ['saddle', 1]);
+});
+test('a horse lifts its head when a wall is in front of it, and only then', () => {
+  const w = flat(), N = 0, E = Math.PI / 2; assert.equal(liftOf(w, 5.5, 64, 5.5, N), 0);
+  for (let x = 2; x < 9; x++) for (let y = 64; y < 68; y++) put(w, x, y, 3, 'stone');                                                         // its south side is at z = 4
+  const at = (z: number, yaw = N): number => liftOf(w, 5.5, 64, z, yaw); assert.equal(at(4.61), 1, 'against the wall'); assert.equal(at(5.7), 0, 'the head just fits'); assert.equal(at(4.61, E), 0, 'along the wall'); assert.equal(at(4.61, Math.PI), 0, 'its back to the wall');
+  let last = 1; for (let z = 4.61; z < 6; z += .05) { const l = at(z); assert.ok(l <= last, 'less and less'); last = l; } assert.ok(at(5.1) > 0 && at(5.1) < 1, `${at(5.1)}`);
+  const up = neckOf(1), on = neckOf(0), low = neckOf(0, 1); assert.ok(up.front < on.front - .4 && up.up > on.up && low.up < on.up - .15);
+  const f = flat(); for (let x = 2; x < 9; x++) { put(f, x, 64, 3, 'oak_fence'); } assert.equal(liftOf(f, 5.5, 64, 4.61, N), 0, 'it looks over a fence'); put(f, 5, 65, 3, 'tall_grass'); put(f, 5, 65, 2, 'water'); assert.equal(liftOf(f, 5.5, 64, 4.61, N), 0, 'plants and water are no walls');
+});
+test('animals step aside for villagers, a horse with its whole length', () => {
+  const clear = (q: Animal, v: { x: number; z: number }, back: number, front: number): number => { const sx = Math.sin(q.yaw), sz = -Math.cos(q.yaw), dx = v.x - q.x, dz = v.z - q.z, t = Math.max(-back, Math.min(front, dx * sx + dz * sz)); return Math.hypot(dx - sx * t, dz - sz * t); };
+  for (const [ox, oz] of [[0, 0], [0, .8], [0, -1.2], [.3, -.7], [-.2, .3]]) {                                                               // in it, at its rump, at its head
+    const a = arena(), v = { x: a.X + 10.5, y: a.Y, z: a.Z + 10.5 }; a.life.fight.folkAt = () => [v] as never; const h = horse(a, 10.5 - ox, 10.5 - oz); h.yaw = 0; a.run(4);
+    assert.ok(clear(h, v, .45, 1.25) > .58, `${ox} ${oz}: ${clear(h, v, .45, 1.25)}`); assert.ok(Math.hypot(h.x - v.x, h.z - v.z) < 2.5, 'not further than it must');
+  }
+  const a = arena(), v = { x: a.X + 10.5, y: a.Y, z: a.Z + 10.5 }; a.life.fight.folkAt = () => [v] as never; for (let x = 8; x <= 13; x++) a.world.change([a.X + x, a.Y, a.Z + 12, 0, textToCell('stone')], 0);
+  const cow = a.life.animals.add(0, a.X + 10.5, a.Y, a.Z + 11.3); cow.yaw = Math.PI / 2; a.run(6, () => { cow.wait = 99; cow.walking = false; }); assert.ok(clear(cow, v, .3, .7) > .6 && cow.z < a.Z + 12, 'also between a villager and a wall');
+  const b = arena({ village: true }), s = b.world.maker.sites.spawn(), l = b.life.fight.folkAt([[s.x, s.y, s.z], [s.x + 3, s.y, s.z]]); assert.ok(l.length > 2); assert.equal(new Set(l.map(q => q.n)).size, l.length, 'everybody once');
 });

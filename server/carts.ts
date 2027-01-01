@@ -7,18 +7,18 @@ import type { Body, Survival } from './survival.ts';
 
 /** How far away carts are shown, roll, and can be reached; how much a cart takes before it comes off the rails. */
 const SEE = 72, ROLL = 96, REACH = 6, WHOLE = 2.6;
-interface Rolling extends Cart { /** Goes up when the browsers should hear of it. */ seen: number; knocks: number; /** When it was last hit. */ hitAt: number; /** Seconds the rider is said to be somewhere else. */ lost: number }
+interface Rolling extends Cart { /** Goes up when the browsers should hear of it. */ seen: number; knocks: number; /** When it was last hit. */ hitAt: number; /** Seconds the rider is said to be somewhere else. */ lost: number; /** When somebody got out. */ outAt: number }
 const r = (v: number): number => Math.round(v * 1000) / 1000;
 
 export class Carts {
   readonly all = new Map<number, Rolling>(); private next = 1; private readonly l: Survival; private readonly shown = new Map<number, Map<number, number>>();
   constructor(l: Survival) { this.l = l; }
-  add(x: number, y: number, z: number, s = .5, v = 0): Rolling { const c: Rolling = { id: this.next++, x, y, z, s, v, rider: 0, go: 0, yaw: 0, seen: 1, knocks: 0, hitAt: -9, lost: 0 }; this.all.set(c.id, c); return c; }
+  add(x: number, y: number, z: number, s = .5, v = 0): Rolling { const c: Rolling = { id: this.next++, x, y, z, s, v, rider: 0, go: 0, yaw: 0, seen: 1, knocks: 0, hitAt: -9, lost: 0, outAt: -9 }; this.all.set(c.id, c); return c; }
   /** The cart somebody sits in. */
   of(id: number): Rolling | null { for (const c of this.all.values()) if (c.rider === id) return c; return null; }
   private at(c: Cart): [number, number, number] { return isRail(this.l.world.get(c.x, c.y, c.z)) ? cartPose(this.l.world, c).at : [c.x + .5, c.y + .1, c.z + .5]; }
   private reach(b: Body, c: Cart): boolean { const p = this.l.host.place(b.id), q = this.at(c); return !!p && Math.hypot(p[0] - q[0], p[1] + 1 - q[1], p[2] - q[2]) < REACH; }
-  leave(id: number): void { const c = this.of(id); if (c) { c.rider = c.go = 0; c.seen++; } }
+  leave(id: number): void { const c = this.of(id); if (c) { c.rider = c.go = 0; c.outAt = this.l.time; c.seen++; } }
   /** A browser that knows nothing yet. */
   forget(id: number): void { this.leave(id); this.shown.delete(id); }
 
@@ -52,7 +52,7 @@ export class Carts {
         else { const far = Math.hypot(o.p[0] - q[0], o.p[1] - q[1], o.p[2] - q[2]); c.lost = far > 7 ? c.lost + dt : 0; if (far > 24 || c.lost > 2) this.leave(c.rider); }      // teleported away
       }
       c.knocks = Math.max(0, c.knocks - dt * .25); const was = c.v, rail = w.get(c.x, c.y, c.z); if (!isRail(rail)) { this.off(c); continue; }
-      if (!c.rider) for (const { b, p } of l) {                                  // whoever walks into an empty one pushes it
+      if (!c.rider && this.l.time - c.outAt > 1) for (const { b, p } of l) {     // whoever walks into an empty one pushes it, but not by getting out
         if (b.me.dead || b.me.asleep || this.of(b.id)) continue; const q = cartPose(w, c), dx = q.at[0] - p[0], dz = q.at[2] - p[2]; if (Math.hypot(dx, dz) > CART.half + .27 || Math.abs(p[1] - q.at[1]) > 1.1) continue;
         const to = dx * q.way[0] + dz * q.way[2] < 0 ? -1 : 1; if (c.v * to < 2.5) c.v = 2.5 * to;
       }

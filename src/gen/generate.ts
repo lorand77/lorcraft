@@ -22,7 +22,7 @@ const VAULT_STONE = c('vault_stone'), SEAGRASS = c('seagrass'), KELP = c('kelp')
 const HIVE = [0, 1, 2, 3].map(q => withProp(withProp(c('beehive'), 'facing', q), 'honey', 1));
 const MOSS = [0, 1, 2, 3, 4, 5].map(on => withProp(c('glow_moss'), 'on', on)), WORMS = withProp(c('glow_worms'), 'on', 1);
 const REED_BANK = new Set([GRASS, DIRT, SAND, GRAVEL, CLAY]);
-const LAVA_TOP = -54;
+const LAVA_TOP = -54, WEB = c('cobweb');
 
 /** Ore: veins per column, blocks per vein, lowest and highest level (most in the middle between them), only in mountains?
  *  Judge changes with `npm run ores`: how much is there, and how much do you see in caves? */
@@ -36,6 +36,8 @@ for (const r of [STONE, GRANITE, LIMESTONE, BASALT, SANDSTONE]) IS_ROCK[r] = 1;
 
 /** Places per column where moss is tried; most of them are solid rock. Judge with pictures. */
 const MOSS_TRIES = 100;
+/** In how many columns spiders look for a cave to spin their webs in. */
+const NESTS = 0.1;
 /** Below this level nobody looks for loose pieces (loose()). */
 const LOOSE = 48;
 /** Caves stay under this level: away from water, and under the ground unless there is an entrance (door > 0). */
@@ -178,7 +180,7 @@ export class WorldMaker {
     for (const s of near('fossil', 24)) drawFossil(pen, s);
     for (const s of near('geode', 13)) drawGeode(pen, s);
     for (const s of near('mine', 58)) drawMine(pen, s, Math.floor(this.height(s.x, s.z, this.shapers(s.x, s.z, s.x, s.z))));
-    this.moss(cx, cz, T);
+    this.moss(cx, cz, T); this.nest(cx, cz, T);
     for (const s of shapers) if (s.kind === 'crater') drawMeteorite(pen, s, Math.floor(this.height(s.x, s.z, [s])));
     for (const s of near('ship', SHIP)) drawShip(pen, s, this.buildings.ship);
     for (const s of near('treasure', 3)) drawTreasure(pen, s, this.buildings.treasure, this.ground(s.x, s.z));
@@ -334,6 +336,24 @@ export class WorldMaker {
         const rock = [all[idx(a, b - 1, d)], AIR, d > 0 ? all[idx(a, b, d - 1)] : AIR, a < 15 ? all[idx(a + 1, b, d)] : AIR, d < 15 ? all[idx(a, b, d + 1)] : AIR, a > 0 ? all[idx(a - 1, b, d)] : AIR];
         const first = Math.floor(luck * 100) % 6; for (let q = 0; q < 6; q++) { const on = (first + q) % 6; if (OPAQUE[rock[on]]) { all[idx(a, b, d)] = MOSS[on]; break; } }
       }
+    }
+  }
+
+  /** May there be a spiders' nest in this column? Only if it has a cave or a mine; where the cobwebs are, there it is (server/animals.ts). */
+  nestIn(cx: number, cz: number): boolean { return chanceAt(this.seed + 117, cx, 0, cz) < NESTS; }
+  /** A nest: cobwebs along the floor, the walls and above all in the corners of a cave, with a way through. */
+  private nest(cx: number, cz: number, T: (x: number, z: number) => number): void {
+    if (!this.nestIn(cx, cz)) return; const r = new Rng(hash(this.seed + 118, cx, 0, cz)), webs: number[] = [];
+    for (let n = 0; n < 300; n++) {
+      const x = 4 + r.int(8), z = 4 + r.int(8), y = MIN_Y + 14 + r.int(110); if (y > T(x, z) - 10 || all[idx(x, y, z)] !== AIR || all[idx(x, y + 1, z)] !== AIR || !IS_ROCK[all[idx(x, y - 1, z)] & 1023]) continue;
+      webs.length = 0; const s = hash(this.seed + 119, cx * 16 + x, y, cz * 16 + z);
+      for (let b = y - 1; b <= y + 3; b++) for (let d = z - 4; d <= z + 4; d++) for (let a = x - 4; a <= x + 4; a++) {
+        if (a < 0 || d < 0 || a > 15 || d > 15 || (a - x) * (a - x) + (d - z) * (d - z) > 17 || b > T(a, d) - 8 || all[idx(a, b, d)] !== AIR) continue;
+        const walls = (a > 0 ? OPAQUE[all[idx(a - 1, b, d)]] : 0) + (a < 15 ? OPAQUE[all[idx(a + 1, b, d)]] : 0) + (d > 0 ? OPAQUE[all[idx(a, b, d - 1)]] : 0) + (d < 15 ? OPAQUE[all[idx(a, b, d + 1)]] : 0), on = OPAQUE[all[idx(a, b - 1, d)]] + OPAQUE[all[idx(a, b + 1, d)]];
+        if (walls && chanceAt(s, a, b, d) < (walls + on > 1 ? 0.5 : 0.14)) webs.push(idx(a, b, d));
+      }
+      if (webs.length < 5) continue;
+      for (const i of webs) all[i] = WEB; return;
     }
   }
 

@@ -34,7 +34,7 @@ add('telescope', 'Telescope', { max: 1 });
 add('copper_key', 'Copper key', { max: 16 }); add('gold_key', 'Gold key', { max: 16 });
 add('bucket', 'Bucket', { max: 16 }); add('water_bucket', 'Bucket of water', { max: 1 }); add('lava_bucket', 'Bucket of lava', { max: 1 });
 add('flint', 'Flint'); add('flint_and_steel', 'Flint and steel', { max: 1, tool: { kind: 'lighter', tier: 0, speed: 1, uses: 64, damage: 1 } });
-add('minecart', 'Minecart', { max: 1 }); add('boat', 'Boat', { max: 1 }); add('saddle', 'Saddle', { max: 1 }); add('rope', 'Rope'); add('fur', 'Fur'); add('tusk', 'Boar tusk'); add('arrow', 'Arrow');
+add('minecart', 'Minecart', { max: 1 }); add('boat', 'Boat', { max: 1 }); add('saddle', 'Saddle', { max: 1 }); add('rope', 'Rope'); add('fur', 'Fur'); add('tusk', 'Boar tusk'); add('arrow', 'Arrow'); add('silk', 'Spider silk'); add('shark_tooth', 'Shark tooth');
 add('bow', 'Bow', { max: 1, tool: { kind: 'bow', tier: 0, speed: 1, uses: 220, damage: 1 } });
 /** Loading one makes it the other, with the arrow in it; the shot turns it back. So a loaded one stays loaded, whatever happens to it. */
 for (const [id, label] of [['crossbow', 'Crossbow'], [LOADED, 'Loaded crossbow']]) add(id, label, { max: 1, tool: { kind: 'crossbow', tier: 0, speed: 1, uses: 300, damage: 1 } });
@@ -44,7 +44,7 @@ add('apple', 'Apple', { food: 4 }); add('berries', 'Berries', { food: 2 }); add(
 add('wheat_seeds', 'Wheat seeds', { block: blockId('wheat_crop') }); add('wheat', 'Wheat'); add('bread', 'Bread', { food: 5 });
 add('honey', 'Honey', { food: 4 }); add('pumpkin_pie', 'Pumpkin pie', { food: 9 });
 add('carrot', 'Carrot', { food: 3, block: blockId('carrot_crop') }); add('potato', 'Potato', { food: 1, block: blockId('potato_crop') }); add('baked_potato', 'Baked potato', { food: 5 });
-for (const [m, L, raw, cooked] of [['beef', 'Beef', 3, 9], ['mutton', 'Mutton', 2, 7], ['chicken', 'Chicken', 2, 6], ['pork', 'Boar meat', 3, 9]] as const) { add(m, `Raw ${L.toLowerCase()}`, { food: raw }); add(`cooked_${m}`, L, { food: cooked }); }
+for (const [m, L, raw, cooked] of [['beef', 'Beef', 3, 9], ['mutton', 'Mutton', 2, 7], ['chicken', 'Chicken', 2, 6], ['pork', 'Boar meat', 3, 9], ['fish', 'Fish', 2, 6]] as const) { add(m, `Raw ${L.toLowerCase()}`, { food: raw }); add(`cooked_${m}`, L, { food: cooked }); }
 
 /** Wood, stone, copper, iron, steel, then diamond (needs no furnace) and nickel steel, about equal; at the top nickel steel with diamond tips.
  *  from: what they are made of, and mended with. */
@@ -205,7 +205,7 @@ export const damageOf = (held: Slot): number => ((held && ITEMS.get(held[0])?.to
 export const SMELT: Record<string, string> = {
   copper_ore: 'copper_ingot', iron_ore: 'iron_ingot', gold_ore: 'gold_ingot', silver_ore: 'silver_ingot', nickel_ore: 'nickel_ingot',
   sand: 'glass', cobblestone: 'stone', clay: 'bricks', stone_bricks: 'cracked_stone_bricks', limestone: 'marble',
-  beef: 'cooked_beef', mutton: 'cooked_mutton', chicken: 'cooked_chicken', pork: 'cooked_pork', brown_mushroom: 'cooked_mushroom', potato: 'baked_potato',
+  beef: 'cooked_beef', mutton: 'cooked_mutton', chicken: 'cooked_chicken', pork: 'cooked_pork', fish: 'cooked_fish', brown_mushroom: 'cooked_mushroom', potato: 'baked_potato',
 };
 /** How many things one piece of fuel melts or cooks. */
 export const FUEL: Record<string, number> = { coal: 8, coal_block: 80, stick: 1, boat: 6 };

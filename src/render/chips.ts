@@ -2,7 +2,7 @@
 // nothing of it, and nothing here touches the graphics card (renderer.ts draws it), so the tests can run it.
 import { Rng } from '../gen/noise.ts';
 import { solidAt } from '../sim/arrow.ts';
-import { defOf } from '../world/blocks.ts';
+import { defOf, prop } from '../world/blocks.ts';
 import { drawnBoxes } from '../world/shapes.ts';
 import type { World } from '../world/world.ts';
 import { textureImage, TS } from './textures.ts';
@@ -33,7 +33,7 @@ export function coloursOf(cell: number): number[][] {
   return l;
 }
 
-interface Chip { x: number; y: number; z: number; vx: number; vy: number; vz: number; size: number; left: number; turn: number; spin: number; light: number; c: number[] }
+interface Chip { x: number; y: number; z: number; vx: number; vy: number; vz: number; size: number; left: number; turn: number; spin: number; light: number; c: number[]; /** It rises instead of falling: 1 a spark, which glows; 2 smoke. */ up?: 1 | 2 }
 /** So many pieces at once, at most: then the oldest go. */
 export const MOST = 260;
 const FALL = 17, FAR = 28;
@@ -79,14 +79,27 @@ export class Chips {
     const [x, y, z] = at; if (Math.hypot(x - eye[0], y - eye[1], z - eye[2]) > FAR * 2) return;
     for (let k = 0; k < 90; k++) { const a = between(0, 6.283), u = between(-.5, 1), v = between(2, 11), s = Math.sqrt(1 - Math.min(1, u * u)), smoke = k % 3 === 0; this.add(x, y, z, Math.sin(a) * s * v, u * v + 2, Math.cos(a) * s * v, smoke ? between(.2, .42) : between(.08, .2), between(.4, 1.3), smoke ? SMOKE : SPARKS); }
   }
+  /** How far away the nearest fire is, as far as it was looked for lately; for its crackling. */ fire = Infinity;
+  private looked = 0;
+  /** Sparks and smoke of whatever burns near the eye. It doesn't know where the fires are: it looks at some places around by chance, often enough to find each a few times a second. */
+  smolder(eye: readonly number[], dt: number): void {
+    this.fire += dt * 12; this.looked = Math.min(900, this.looked + dt * 42000);
+    for (; this.looked >= 1; this.looked--) {
+      const x = Math.floor(eye[0] + between(-12, 13)), y = Math.floor(eye[1] + between(-8, 9)), z = Math.floor(eye[2] + between(-12, 13)), c = this.world.get(x, y, z); if (!c) continue;
+      const k = defOf(c).kind; if (k !== 'fire' && !(k === 'camp' && prop(c, 'lit'))) continue; this.fire = Math.min(this.fire, Math.hypot(x + .5 - eye[0], y + .5 - eye[1], z + .5 - eye[2])); if (this.all.length > MOST * .6) continue;
+      const camp = k === 'camp', wide = camp ? .28 : .1;
+      if (Math.random() < (camp ? .35 : .8)) { this.add(x + between(wide, 1 - wide), y + between(.3, .9), z + between(wide, 1 - wide), between(-.3, .3), between(1, 2.3), between(-.3, .3), between(.025, .05), between(.5, 1.2), SPARKS); const q = this.all.at(-1)!; q.up = 1; q.light = 1; }
+      if (Math.random() < (camp ? .6 : .55)) { this.add(x + between(.25, .75), y + between(.8, 1.1), z + between(.25, .75), between(-.12, .12), between(.6, 1.1), between(-.12, .12), between(.05, .12), camp ? between(2, 3.6) : between(1.1, 2.2), SMOKE); this.all.at(-1)!.up = 2; }
+    }
+  }
   step(dt: number): void {
     const w = this.world; let n = 0;
     for (const c of this.all) {
       c.left -= dt; if (c.left <= 0) continue;
-      c.vy -= FALL * dt; const x = c.x + c.vx * dt, y = c.y + c.vy * dt, z = c.z + c.vz * dt, half = c.size / 2;
+      if (!c.up) c.vy -= FALL * dt; const x = c.x + c.vx * dt, y = c.y + c.vy * dt, z = c.z + c.vz * dt, half = c.size / 2;
       if (solidAt(w, x, c.y, c.z)) c.vx *= -.2; else c.x = x; if (solidAt(w, c.x, c.y, z)) c.vz *= -.2; else c.z = z;
       if (solidAt(w, c.x, y - half, c.z)) { const slow = Math.exp(-9 * dt); c.vy = 0; c.vx *= slow; c.vz *= slow; c.spin *= slow; } else c.y = y;
-      c.turn += c.spin * dt; c.light = Math.max(this.light(c.x, c.y, c.z), c.light - dt); this.all[n++] = c;
+      c.turn += c.spin * dt; c.light = c.up === 1 ? 1 : Math.max(this.light(c.x, c.y, c.z), c.light - dt); this.all[n++] = c;
     }
     this.all.length = n;
   }

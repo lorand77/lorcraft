@@ -16,7 +16,7 @@ command without `git pull`; later `git checkout main`.
 **Before a deploy that changes `src/gen/` once the real world exists: stop.** The land must never change (`npm test` checks the fingerprints).
 
 `git pull` does not touch the server's own designs, and a world keeps the houses it began with. New village and pyramid designs need both: copy them
-(`cp designs/{long-house,square-house,churchwithbell,well,maya-pyramid,ship,treasure,egyptian-tomb-2,smith,farmer,hunter,builder,wheatfarm,carrotfarm,potatofarm}.json data/designs/`) and begin a new world ("Starting the real world"; a test world with `--test`).
+(`cp designs/{long-house,square-house,churchwithbell,well,maya-pyramid,ship,treasure,egyptian-tomb-2,biggercastle,smith,farmer,hunter,builder,wheatfarm,carrotfarm,potatofarm}.json data/designs/`) and begin a new world ("Starting the real world"; a test world with `--test`).
 
 ## pm2
 
@@ -45,7 +45,7 @@ On 3 January 2027, once, and only after the list in [plan.md](plan.md) ("3 Janua
 pm2 delete lorcraft                              # saves and stops. Not `pm2 stop`: pm2 remembers `--test` and would start with it again
 mv data/online data/online-test-$(date +%F)      # keeps the test world; the next start makes a new, empty one
 sed -i '/^LORCRAFT_WORLD=/d' .env                 # no name: the server draws a secret one, and nobody can draw a map of the world
-ls data/designs                                  # long-house, square-house, churchwithbell, well, maya-pyramid, ship, treasure, egyptian-tomb-2, the stalls smith, farmer, hunter and builder, and the fields wheatfarm, carrotfarm and potatofarm must be there; the log warns if one is missing
+ls data/designs                                  # long-house, square-house, churchwithbell, well, maya-pyramid, ship, treasure, egyptian-tomb-2, biggercastle, the stalls smith, farmer, hunter and builder, and the fields wheatfarm, carrotfarm and potatofarm must be there; the log warns if one is missing
 pm2 start node --name lorcraft --kill-timeout 10000 -- --env-file-if-exists=.env server/main.ts      # without --test
 pm2 save                                         # or a reboot brings back the old command with --test
 pm2 logs lorcraft --lines 20                     # a NEW invite code and "a world with a secret name"; no "TEST COMMANDS ON"
@@ -59,7 +59,7 @@ When the old one may go. As `lorcraft`, in `~/lorcraft`, after the new code is o
 
 ```sh
 git pull && npm ci --ignore-scripts && npm run build
-cp designs/{long-house,square-house,churchwithbell,well,maya-pyramid,ship,treasure,egyptian-tomb-2,smith,farmer,hunter,builder,wheatfarm,carrotfarm,potatofarm}.json data/designs/     # a world gets its houses at its first start, and never again
+cp designs/{long-house,square-house,churchwithbell,well,maya-pyramid,ship,treasure,egyptian-tomb-2,biggercastle,smith,farmer,hunter,builder,wheatfarm,carrotfarm,potatofarm}.json data/designs/     # a world gets its houses at its first start, and never again
 sed -i 's/^LORCRAFT_WORLD=.*/LORCRAFT_WORLD=test2/' .env                                    # other land
 pm2 stop lorcraft                                                                            # saves first; `stop` keeps --test
 mv data/online data/online-old-$(date +%F)                                                   # out of the way, not yet deleted
@@ -84,7 +84,7 @@ Without those two words in front, the old world is back.
 ## Test commands
 
 Only when the server was started with `--test`, and only for the admin, in the chat: `/give iron_ingot 10`, `/time night`, `/time day`, `/heal`, `/hurt 5`, `/xp 20` (makes you level 20),
-`/animal cow`, `/animal bear 10` (ten blocks away), `/animal wolf 4` (a pack of four; by day they run away), `/animal none` (sends away all within 60 blocks), `/village` (takes everybody to the first village), `/city` (to the nearest lost city), `/ship` (into the water beside the nearest shipwreck), `/treasure` (beside the nearest buried treasure), `/tomb` (before the door of an Egyptian tomb), `/castle` (to the nearest abandoned castle), `/ghost` (to the nearest ghost town), `/horse` (a tame one with a saddle; `/horse 10 10` the fastest and highest jumper), `/grow` (every sapling becomes a tree; `/grow 1` always the same one), `/design example-vault 3` (puts a saved design north of you, 3 blocks deep in the ground, its traps working). Never in the real world.
+`/animal cow`, `/animal bear 10` (ten blocks away), `/animal wolf 4` (a pack of four; by day they run away), `/animal spider`, `/animal bat`, `/animal fish`, `/animal shark 20` (20 blocks away; fish and sharks only when you are in the water), `/animal none` (sends away all within 60 blocks), `/village` (takes everybody to the first village), `/city` (to the nearest lost city), `/ship` (into the water beside the nearest shipwreck), `/treasure` (beside the nearest buried treasure), `/tomb` (before the door of an Egyptian tomb), `/castle` (to the nearest abandoned castle), `/ghost` (to the nearest ghost town), `/nest` (into the cave of the nearest spider nest), `/horse` (a tame one with a saddle; `/horse 10 10` the fastest and highest jumper), `/grow` (every sapling becomes a tree; `/grow 1` always the same one), `/design example-vault 3` (puts a saved design north of you, 3 blocks deep in the ground, its traps working). Never in the real world.
 
 `/tp NAME` is no test command: everybody has it once the admin allows it (Settings, "Teleporting").
 

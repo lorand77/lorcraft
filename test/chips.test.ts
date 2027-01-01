@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { Chips, coloursOf, crackPixels, MOST } from '../src/render/chips.ts';
-import { BLOCKS, makeCell, textToCell } from '../src/world/blocks.ts';
+import { blockId, BLOCKS, makeCell, textToCell } from '../src/world/blocks.ts';
 import { World } from '../src/world/world.ts';
 
 test('cracks begin in the middle of every side, grow the whole time and leave most of the picture free', () => {
@@ -25,3 +25,8 @@ test('pieces have the colours of their block, fall to the ground, lie there and 
 });
 
 test('every block has colours for its pieces', () => { for (const b of BLOCKS) if (b.id && b.kind !== 'liquid') assert.ok(coloursOf(makeCell(b.id)).length > 5, b.name); });
+test('fires near the eye throw sparks that glow and rise, and smoke; far ones and cold campfires nothing', () => {
+  const w = new World(64, 0, 64), c = new Chips(w, () => .5); for (let k = 0; k < 9; k++) w.set(3 + k % 3, 10, 3 + Math.floor(k / 3) * 2, blockId('fire')); for (let k = 0; k < 120; k++) { c.smolder([5, 11, 8], 1 / 60); c.step(1 / 60); }
+  const up = c.all.filter(q => q.up === 1), smoke = c.all.filter(q => q.up === 2); assert.ok(up.length > 2 && smoke.length > 1 && c.all.length < MOST, `${up.length} ${smoke.length}`); assert.ok(up.every(q => q.light === 1 && q.vy > 0)); assert.ok(smoke.every(q => q.size < .15)); assert.ok(c.fire < 7, `${c.fire}`);
+  const d = new Chips(w, () => .5); for (let k = 0; k < 60; k++) d.smolder([28, 11, 28], 1 / 60); assert.equal(d.all.length, 0); assert.ok(d.fire > 14); for (let k = 0; k < 9; k++) w.set(3 + k % 3, 10, 3 + Math.floor(k / 3) * 2, blockId('campfire')); for (let k = 0; k < 60; k++) d.smolder([5, 11, 8], 1 / 60); assert.equal(d.all.length, 0, 'not lit');
+});

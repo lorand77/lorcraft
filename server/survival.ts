@@ -62,7 +62,7 @@ const REACH = 8, SEE = 72;
 const PICK = 2;
 /** Blocks that keep things: a crate, a barrel, a chest, or an arrow slit. */
 const holds = (id: number): boolean => id === CRATE || id === BARREL || id === CHEST || id === SLIT;
-const CRATE = blockId('crate'), BARREL = blockId('barrel'), CHEST = blockId('chest'), POT = blockId('flower_pot'), BENCH = blockId('workbench'), FURNACE = blockId('furnace'), BED = blockId('bed'), SIGN = blockId('sign'), BUSH = blockId('berry_bush'), BARE = blockId('bare_bush'), GRAVE = blockId('grave'), CACTUS = blockId('cactus'), REEDS = blockId('reeds'), DIRT = blockId('dirt'), FARMLAND = blockId('farmland'), WET = blockId('wet_farmland');
+const CRATE = blockId('crate'), BARREL = blockId('barrel'), CHEST = blockId('chest'), POT = blockId('flower_pot'), BENCH = blockId('workbench'), FURNACE = blockId('furnace'), COBWEB = blockId('cobweb'), BED = blockId('bed'), SIGN = blockId('sign'), BUSH = blockId('berry_bush'), BARE = blockId('bare_bush'), GRAVE = blockId('grave'), CACTUS = blockId('cactus'), REEDS = blockId('reeds'), DIRT = blockId('dirt'), FARMLAND = blockId('farmland'), WET = blockId('wet_farmland');
 /** Hay takes away four fifths of a fall. */
 const HAY = blockId('hay_bale'), SOFT = .2;
 /** A hive is full again after 10 to 15 minutes, if flowers stand within so many blocks; how much the bees hurt, and how far below it smoke of a campfire keeps them calm. */
@@ -659,6 +659,19 @@ export class Survival {
     if (d.site === 'vault') { this.seal([...this.vaults.more, [...o, o[0] + d.w - 1, o[1] + d.h - 1, o[2] + d.l - 1]]); this.store.setMeta('sealed', JSON.stringify(this.vaults.more)); }
     this.host.move(b.id, [p[0], p[1], p[2], 0, 0, 0], ''); this.say(b, `${name}: ${d.w} wide, ${d.l} long. The way in is in front of you.`);
   }
+  /** Somewhere to stand in the cave of the nearest spider nest, some way from its webs, and the way to look. */
+  private nearNest(x: number, z: number): [number, number, number, number] | null {
+    const w = this.world, m = w.maker, cx = x >> 4, cz = z >> 4, l: [number, number][] = []; for (let a = -24; a <= 24; a++) for (let c = -24; c <= 24; c++) if (m.nestIn(cx + a, cz + c)) l.push([a, c]);
+    for (const [a, c] of l.sort((p, q) => Math.hypot(...p) - Math.hypot(...q)).slice(0, 30)) {
+      const X = (cx + a) * 16, Z = (cz + c) * 16, webs: [number, number, number][] = []; for (let y = MIN_Y + 8; y < 70; y++) for (let e = 0; e < 16; e++) for (let d = 0; d < 16; d++) if (idOf(w.get(X + d, y, Z + e)) === COBWEB && y < m.ground(X + d, Z + e) - 6) webs.push([X + d, y, Z + e]); if (webs.length < 5) continue;
+      const [wx, wy, wz] = webs[webs.length >> 1], seen = new Set<string>(), todo: [number, number, number][] = [[wx, wy, wz]];
+      for (let i = 0; i < todo.length && i < 6000; i++) {
+        const [u, v, t] = todo[i], far = Math.hypot(u - wx, v - wy, t - wz); if (far > 12.5 && far < 20 && w.get(u, v, t) === AIR && w.get(u, v + 1, t) === AIR && OPAQUE[w.get(u, v - 1, t)]) return [u, v, t, Math.atan2(wx - u, -(wz - t))];
+        for (const [d, e, f] of [[1, 0, 0], [-1, 0, 0], [0, 0, 1], [0, 0, -1], [0, 1, 0], [0, -1, 0]]) { const q: [number, number, number] = [u + d, v + e, t + f], k = q.join(), cell = w.get(...q); if (seen.has(k) || Math.abs(q[0] - wx) > 20 || Math.abs(q[2] - wz) > 20 || (cell !== AIR && idOf(cell) !== COBWEB)) continue; seen.add(k); todo.push(q); }
+      }
+    }
+    return null;
+  }
   /** Trying out one design: everything back as new, also for somebody who builds freely there. */
   /** From now on these places are sealed like a vault ruin. */
   seal(l: Box[]): void { this.vaults.more = l; this.host.tell({ t: 'sealed', l }); }
@@ -739,11 +752,15 @@ export class Survival {
     else if (what === 'heal') { b.me.hp = b.me.food = FULL; b.me.air = 15; this.meTo(b); } else if (what === 'hurt') this.hurt(b, Number(a) || 1, 'tested the pain');
     else if (what === 'animal' && a === 'none') { const p = this.host.place(b.id); for (const q of [...this.animals.all.values()]) if (p && Math.hypot(q.x - p[0], q.z - p[2]) < 60) this.animals.remove(q); }       // so that none walks into a test
     else if (what === 'horse') { const p = this.host.place(b.id); if (p) { const h = this.animals.add(HORSE, p[0] + Math.sin(p[3]) * 3, p[1] + .5, p[2] - Math.cos(p[3]) * 3); Object.assign(h.tack!, { tame: true, saddle: true, trust: 100 }, a ? { quick: Math.max(0, Math.min(MOST, Number(a) || 0)), leap: Math.max(0, Math.min(MOST, Number(n) || 0)) } : {}); } }
-    else if (what === 'animal') { const p = this.host.place(b.id), k = ANIMALS.findIndex(q => q.name.toLowerCase() === a); if (p && k === WOLF && Number(n) > 1) this.animals.packAt(Math.floor(p[0] + Math.sin(p[3]) * 14), Math.floor(p[2] - Math.cos(p[3]) * 14), Math.min(6, Number(n))); else if (p && k >= 0) { const d = Math.max(3, Math.min(30, Number(n) || 3)); this.animals.add(k, p[0] + Math.sin(p[3]) * d, p[1] + 0.5, p[2] - Math.cos(p[3]) * d); } }
+    else if (what === 'animal') { const p = this.host.place(b.id), k = ANIMALS.findIndex(q => q.name.toLowerCase() === a); if (p && k === WOLF && Number(n) > 1) this.animals.packAt(Math.floor(p[0] + Math.sin(p[3]) * 14), Math.floor(p[2] - Math.cos(p[3]) * 14), Math.min(6, Number(n))); else if (p && k >= 0) { const d = Math.max(3, Math.min(30, Number(n) || 3)); if (ANIMALS[k].lives === 'water') { if (!this.animals.inWater(k, p[0], p[2], d)) this.say(b, 'There is no water near here'); } else this.animals.add(k, p[0] + Math.sin(p[3]) * d, p[1] + 0.5, p[2] - Math.cos(p[3]) * d); } }
     else if (what === 'village' || what === 'city') { if (what === 'city' && !this.world.maker.buildings.pyramid.length) this.say(b, 'This world began before the pyramid design was there, so its cities have only ruins. A new world has pyramids.', true); const m = this.world.maker, v = m.sites.spawn(), s = what === 'city' ? m.sites.closest('city', v.x, v.z, 6000) ?? v : v, far = what === 'city' ? 19 : START_Z; let k = 0; for (const q of this.bodies.values()) { const x = s.x + [0, 1, -1, 2, -2][k++ % 5]; this.host.move(q.id, [x + 0.5, m.ground(x, s.z + far) + 1, s.z + far + 0.5, 0, 0, 0], ''); } }      // everybody
     else if (what === 'ship' || what === 'treasure' || what === 'castle' || what === 'ghost') {
       const m = this.world.maker, v = m.sites.spawn(), s = m.sites.closest(what, v.x, v.z, 6000); if (!m.buildings[what === 'ghost' ? 'house' : what].length) this.say(b, `This world began before the ${what} design was there. A new world has it.`, true);
       let k = 0; if (s) for (const q of this.bodies.values()) { const x = s.x + [0, 1, -1, 2, -2][k++ % 5], z = s.z + (what === 'ship' ? 17 : what === 'castle' ? 20 : what === 'ghost' ? 12 : 5); this.host.move(q.id, [x + 0.5, Math.max(SEA + 0.5, m.ground(x, z) + 1), z + 0.5, 0, 0, 0], ''); }
+    }
+    else if (what === 'nest') {
+      const p = this.host.place(b.id), at = p && this.nearNest(Math.floor(p[0]), Math.floor(p[2])); if (!at) { this.say(b, 'No spider nest near here', true); return; }
+      for (const q of this.bodies.values()) this.host.move(q.id, [at[0] + .5, at[1], at[2] + .5, at[3], 0, 0], '');
     }
     else if (what === 'tomb') {
       const m = this.world.maker, v = m.sites.spawn(), l = m.sites.near('tombs', v.x - 6000, v.z - 6000, v.x + 6000, v.z + 6000).sort((p, q) => Math.hypot(p.x - v.x, p.z - v.z) - Math.hypot(q.x - v.x, q.z - v.z)); let t: Tomb | undefined; for (const s of l) if ((t = m.tombs(s)[0])) break;
@@ -757,7 +774,7 @@ export class Survival {
     else if (what === 'design') this.build(b, a, Number(n) || 0);
     else if (what === 'kit') { b.bag.s.fill(null); b.open = b.also = null; b.bag.crate = b.bag.second = null; KIT.forEach(([i, id, q]) => { b.bag.s[i] = [id, q]; }); this.say(b, 'Everything you need is in your bag'); }
     else if (what === 'again') this.again(b.id, a);
-    else { this.say(b, 'Test commands: /give iron_ingot 10, /time night, /time day, /heal, /hurt 5, /xp 20 (20 levels), /animal cow, /animal bear 10 (10 steps away), /animal wolf 4 (a pack), /horse (tame, with a saddle), /village, /city, /ship, /treasure, /tomb, /castle, /ghost, /grow, /design example-vault 3 (puts a saved design north of you, 3 deep in the ground), /kit (tools, weapons and armour instead of what you have)'); return; }
+    else { this.say(b, 'Test commands: /give iron_ingot 10, /time night, /time day, /heal, /hurt 5, /xp 20 (20 levels), /animal cow, /animal bear 10 (10 steps away), /animal wolf 4 (a pack), /animal spider, /animal bat, /animal fish, /animal shark 20 (in the water), /horse (tame, with a saddle), /village, /city, /ship, /treasure, /tomb, /castle, /ghost, /nest (spiders), /grow, /design example-vault 3 (puts a saved design north of you, 3 deep in the ground), /kit (tools, weapons and armour instead of what you have)'); return; }
     this.bagTo(b);
   }
 
@@ -768,8 +785,10 @@ export class Survival {
     const now = seconds(), idle = now - this.went; this.went = now; if (idle > 5) for (const t of this.ground.values()) t.until += idle;      // while nobody plays, nothing on the ground gets older
     const n = this.ticks++; this.time += dt;
     const places = [...this.bodies.keys()].map(id => this.host.place(id)).filter(p => p !== null);
-    const prey = [...this.bodies.values()].flatMap((b): Prey[] => { const p = this.host.place(b.id); return p ? [{ id: b.id, x: p[0], y: p[1], z: p[2], ok: !b.me.dead && b.safe < now, sneaks: (p[5] & 2) > 0, holds: [b.bag.s[b.slot]?.[0] ?? '', b.bag.s[OFF]?.[0] ?? ''] }] : []; });
+    const prey = [...this.bodies.values()].flatMap((b): Prey[] => { const p = this.host.place(b.id); return p ? [{ id: b.id, x: p[0], y: p[1], z: p[2], ok: !b.me.dead && b.safe < now, sneaks: (p[5] & 2) > 0, wet: !this.boats.of(b.id) && [.4, -.5].some(u => isWater(this.world.get(Math.floor(p[0]), Math.floor(p[1] + u), Math.floor(p[2])))), holds: [b.bag.s[b.slot]?.[0] ?? '', b.bag.s[OFF]?.[0] ?? ''] }] : []; });
+    if (n % 10 === 0) this.animals.folk = this.fight.folkAt(places);
     this.animals.time = this.time; this.horses.tick(dt); this.animals.tick(dt, prey, isNight(this.time)); for (const id of this.animals.born.splice(0)) { const b = this.bodies.get(id); if (b) this.earn(b, youngGives(Math.random)); } this.fight.tick(dt, n);
+    if (n % 10 === 7) for (const p of prey) this.animals.stir(p);
     if (n % 100 === 50 && isNight(this.time) && prey.length) { const p = prey[Math.floor(Math.random() * prey.length)]; if (p.ok && Math.random() < WOLVES) this.animals.prowl(p); }
     for (const b of [...this.bodies.values()]) { b.talk = Math.min(5, b.talk + dt); this.body(b, dt, now); }
     this.showLooks();
@@ -777,7 +796,7 @@ export class Survival {
     if (n % 2 === 0) this.run(WATER); if (n % 10 === 0) this.run(LAVA);
     if (n % 5 === 2) this.blaze();
     this.sand(dt); this.drift(dt); this.carts.tick(dt, n); this.boats.tick(dt, n); if (n % 5 === 0) this.fall(this.falling.rot(this.time));
-    if (n % 3 === 0) for (const a of this.animals.all.values()) this.traps.step(a.x, a.y, a.z, false);
+    if (n % 3 === 0) for (const a of this.animals.all.values()) if (!ANIMALS[a.kind].lives) this.traps.step(a.x, a.y, a.z, false);
     if (n % 5 === 0) for (const [k, t] of this.things) {
       if (t.k === 'furnace' && t.t && this.time >= t.t) {
         while (t.t && this.time >= t.t) { this.melt(t); t.t = this.works(t) ? t.t + SMELT_SECONDS : 0; }                             // more than one after a night was slept away

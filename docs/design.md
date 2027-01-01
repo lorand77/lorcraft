@@ -93,7 +93,7 @@ feel like a phone game to them, and finding recipes by trying shapes is part of 
 - **They fall on people too** (2026-12-30, before that they waited above them): with the head in sand or gravel it is dark and you lose 1 health every half second,
   whatever you wear. You can walk out, or dig the block your head is in. Animals climb out on top. Only sand and gravel smother, no other block.
 - **Running water takes along** (2026-12-30) players, animals and things that lie in it, at 1.3 blocks a second, and things also down a waterfall.
-- **Animals push** (2026-12-30) each other apart and you a little; they make way when you walk into them, never through a wall or fence.
+- **Animals push** (2026-12-30) each other apart and you a little; they make way when you walk into them, never through a wall or fence. For villagers too (1 January 2027: horses stood in them), with their whole length; you can still ride through a villager.
   They don't push each other over an edge; you can push one over it. Unlike in Minecraft
   players don't push each other, and villagers stand still.
 - **Crates** hold 27 stacks and can be opened by several people at once. Crates in mines and villages have something in them.
@@ -237,6 +237,8 @@ The owner chose the way Minecraft does it: **fire spreads** and can burn a fores
 - **Kegs** are also lit by fire, by other kegs, and by a plate, lever or button within 2 blocks: a trap. Vault stone, vault chests, graves and obsidian stay whole; what is in a crate falls out. Every other
   block that breaks drops, as with TNT. The rule about players fighting holds for kegs too.
 - **Settings for whoever runs the server:** fire *burns everywhere* (at first), *not in villages*, *doesn't spread*, *no fire*; powder kegs *everywhere*, *not in villages* (at first), *off*.
+- **How it looks** (1 January 2027, the owner chose C of the options): the flames are drawn by the shader, so they move all the time and no two do the same; they stand around the burning block and up the wall beside them, throw sparks that glow
+  and rise, and a little smoke. Campfires too. Within about 14 blocks you hear it crackle. The flames are `flame()` in `src/render/renderer.ts`, sparks and smoke `smolder` in `src/render/chips.ts`, which only looks near the eye.
 - **Different from Minecraft:** a campfire has to be lit; the keg stands still (TNT falls and can be thrown), and breaking it in time puts it out; doors and trapdoors don't burn; lava lights nothing; there is no rain to
   put fire out.
 - Rules in `src/world/burns.ts` (what burns) and `src/sim/fire.ts` (spreading, explosions), tests in `test/fire.test.ts`.
@@ -248,15 +250,17 @@ The owner chose the way Minecraft does it: **fire spreads** and can burn a fores
 | Where | Wild herds of 2 to 5 on the plains, in about one of nine squares of 48 x 48 blocks. Seven colours, a herd mostly has one |
 | Each is different | 7 to 12 blocks a second (running on foot: 5.8), jumps 1.3 to 3.7 blocks high. Most are in the middle. You are told when you sit down |
 | Taming | Get on (click or tap). It bucks for 2 to 4 seconds and throws you off, or lets you stay. The chance begins at 0 to 20 in a hundred and grows by 10 with every try; an apple or a carrot gives 10, wheat 5 |
-| Saddle | Farmers sell it to everybody for about 30 coins; nobody can make one; some lie in the chests of ghost towns. Click a tame horse with it. Without one the horse goes where it wants |
+| Saddle | 3 leather and an iron ingot, as in new versions of Minecraft (1 January 2027). Farmers also sell it, for about 24 coins, and some lie in the chests of ghost towns. Click a tame horse with it. Without one the horse goes where it wants |
 | Riding | Stick or W A S D. It walks up single blocks by itself. **Hold ▲ or Space and let go to jump**, longer is higher (full after 0.8 seconds). ▼ or Shift gets off |
 | Taking things off | Sneak and click with an empty hand: the saddle. A click on an animal with a rope: the rope |
 | Food | Apples, carrots and wheat heal it (24 health). Two tame ones that were fed a carrot have a foal: about like its parents, sometimes better than both, and tame. Grown up after 20 minutes |
 | Rope | Five pieces of cloth make two. Works on horses, cows, sheep and chickens: click one and it comes along; click a fence and it is tied there. Breaks at 12 blocks and then lies on the ground |
 
 - Falling hurts half as much, horse and rider alike. Riding makes nobody hungry. Weapons work from the saddle, also the running stab of the spear; nobody can hit the horse they sit on.
+- **Its head** (1 January 2027): with something in front of it a horse lifts its head and draws in its chin, so that it is in no wall (`liftOf`, only a picture; in Minecraft the head goes into the wall). The horse you ride holds its neck low, and with a
+  weapon in the hand you see through it: it stood right where one aims.
 - **Different from Minecraft:** a saddled horse stays where you left it; it swims (slowly) instead of throwing you off in deep water; you are told its speed and jump in numbers; it needs room for the rider's head too (2.4 blocks high, 1.2 wide);
-  no horse armour, no donkeys, mules or chests on a horse; carrots and apples do what golden ones do there; no saddle recipe.
+  no horse armour, no donkeys, mules or chests on a horse; carrots and apples do what golden ones do there.
 - **On a phone** a tap on a horse gets on; with a sword, an axe or a spear in the hand a tap hits it, as with every animal.
 - **How it works:** the rider's browser moves both with the body of `src/sim/player.ts` (`mount`: bigger, faster, steps of one block) and the server puts the horse where its rider is; wild ones and those without a saddle are moved by the
   server, and the rider with them (`server/horses.ts`). What makes a horse special is in `src/sim/horse.ts`. Saddles and ropes are saved together with the bags. Tests in `test/horse.test.ts`.
@@ -274,7 +278,7 @@ The owner chose the way Minecraft does it: **fire spreads** and can burn a fores
 
 - **Rails go up and down hills** by themselves when one lies a block higher than the next (state `climb`, one more than the old rails had, so all old ones keep their meaning). Curves are always level. The rails in old mines work too.
 - **Different from Minecraft:** pushing is much stronger, because there is no powered rail (there W hardly moves a cart, and uphill needs powered rails, gold and redstone); the view turns with the cart in curves, so that nobody has to steer
-  the view on a phone; at the end of the line a cart stops instead of running onto the ground; it doesn't push animals or players; no carts with a crate, furnace or hopper; animals don't ride.
+  the view on a phone; at the end of the line a cart stops in the middle of the last rail (1 January 2027: before, half of it stood in the wall behind) instead of running onto the ground; who gets out doesn't push it away; it doesn't push animals or players; no carts with a crate, furnace or hopper; animals don't ride.
 - Two rails that cross: a cart stops there. Carts stand still when nobody is within 96 blocks.
 - How they roll is one file for both sides, `src/sim/cart.ts`: the server decides (`server/carts.ts`) and speaks twice a second, the browser rolls them on in between with the same rules, so a ride is smooth. Tests in `test/cart.test.ts`.
 
@@ -299,7 +303,7 @@ The owner chose the way Minecraft does it: **fire spreads** and can burn a fores
   after a few minutes, under a block at once.
 - **Crops:** wheat, carrots and potatoes, in eight steps, about 20 minutes on wet farmland (a day) and twice as long on dry. They need the open sky (glass is fine)
   or a lamp close by. They also grow while nobody is near.
-- **Where they come from:** the farms in most villages, and tall grass gives wheat seeds one time in eight. Carrots, potatoes, seeds and bread are also in the crates of village houses.
+- **Where they come from:** the farms in every village, and tall grass gives wheat seeds one time in eight. Carrots, potatoes, seeds and bread are also in the crates of village houses.
 - **Harvest:** ripe wheat gives one wheat and 1 to 3 seeds, ripe carrots and potatoes 2 to 5; unripe ones only give back what was sown. Three wheat make a bread.
   Potatoes are baked in the furnace.
 - **Breeding:** cows and sheep eat wheat, chickens eat wheat seeds. They run after whoever holds that. Two that were fed go to each other (a heart shows above them)
@@ -701,7 +705,7 @@ still have to build towers to put it up there) and marking the air itself (hard 
 `src/gen/village.ts`). Everything else in `designs/` stays out of the world, also what players save online. The market stalls are
 the owner's `smith`, `farmer`, `hunter` and `builder` since 2026-12-30 (at most 3 × 3 × 5; before that simple ones made by code). A stall opens towards the square, because there nothing
 is in the way of a click on its trader. One without a floor stands on the ground: the code sees that by the empty middle of its lowest layer. Any other new design for villages must be added to the list, before the real world begins.
-**Farms** (the owner, 2026-12-30: `wheatfarm`, `carrotfarm`, `potatofarm`, site "something else", at most 9 × 9): on the plots along the roads where no house stands, 2 to 3 in most villages (one in 14 has
+**Farms** (the owner, 2026-12-30: `wheatfarm`, `carrotfarm`, `potatofarm`, site "something else", at most 9 × 9): on the plots along the roads where no house stands, 1 to 3 in every village (since 1 January 2027; where there was no room, a house gives way) (one in 14 has
 no free plot). The gate looks to the road, with a short path to it, and one crop follows the other, so a village with three has all three. Everything is ripe, and taking it angers nobody. Not
 chosen: always all three at the edge of the village, or a house less where there is no free plot.
 **No cave mouths in villages** (2026-12-30): in 45 of 56 villages looked at, a cave opened between the houses, and some houses hung over it. Now caves stay five blocks below villages and
@@ -817,6 +821,24 @@ until after the break. Realistic animals, no monsters, so the overworld stays re
 - None within 110 blocks of a village or 80 of where players begin, and no wolves where lamps burn. Sneaking halves how far they notice you. Walls keep them out.
 - Hunters buy and sell fur (4 / 9) and tusks (5 / 11), builders fossil bones (1 / 2): "Coin and prices".
 - Three wolves cost somebody with a sword about half of their health; five can kill.
+
+## In caves and in the sea (the owner, 2027-01-01)
+
+Real animals only, as everywhere in the overworld. They come near players and are gone when nobody is there, and are never saved.
+
+| | Health | Bite (of 20) | Where | What it does | Leaves |
+|---|---|---|---|---|---|
+| Big spider | 14 | 2 | At **nests**: cobwebs in caves, about one on every 56 x 56 blocks of land | Notices you from 11 blocks (sneaking: half), runs at you, climbs over walls. Never follows into the daylight | 1 or 2 silk |
+| Bat | 4 | none | In caves, asleep under the ceiling | Flies about when you come near, then hangs itself up again | Nothing |
+| Fish | 2 | none | In shoals of 3 to 6, in the sea and wherever water is deep enough | Darts away from a swimmer for a moment: then it can be caught, two blows by hand or one with a sword | The fish |
+| Shark | 28 | 4 | Alone, in water at least 9 deep; near shipwrecks four times as often | Circles for some seconds, comes in, bites, swims off, comes back. Flees when badly hurt. Nobody on land or in a boat is bitten | 1 to 3 fish, 1 or 2 teeth |
+
+- **Ending a nest:** put a lamp or torch beside it or tear the webs down, and no spider comes back. Dead ones come back after ten minutes at the earliest. After a shark is killed there is none for ten minutes either.
+- **Fish** fills 2, cooked 6, in a furnace or on a campfire. **Silk:** three with three sticks make a bow, four make white cloth. **Shark teeth:** builders buy them (7) and sell them (15).
+- **Different from Minecraft:** spiders live at nests, not in every dark place, don't come out at night, and there are none with poison; no fishing rod, fish are caught by hand or with a weapon; all fish taste the same; Minecraft has no sharks; bats
+  there are harmless too.
+- Nests are made with the land (`nestIn` and `nest` in `src/gen/generate.ts`), so they must be in before the real world begins. The animals are in `src/sim/animals.ts` (`lives` says water or air) and `server/animals.ts` (`stir` brings them,
+  `swim`, `stalk`, `flutter` and `climb` move them). Tests in `test/wild.test.ts` and `npm run playtest:wild`.
 
 ## Metals and economy
 

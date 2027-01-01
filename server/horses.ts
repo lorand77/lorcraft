@@ -43,7 +43,7 @@ export class Horses {
   gets(b: Body, a: Animal, slot: number): boolean {
     const id = b.bag.s[slot]?.[0], k = ANIMALS[a.kind], t = a.tack, name = k.name.toLowerCase(), A = this.l.animals; if (!id || !this.reach(b, a)) return false;
     if (id === 'rope') {
-      if (a.rope) this.untack(b, a.id, 'rope'); else if (k.fierce) this.l.say(b, `No rope holds a ${name}`); else if (!a.rider) { b.bag.take(slot); a.rope = b.id; this.changed(a); }
+      if (a.rope) this.untack(b, a.id, 'rope'); else if (k.fierce || k.lives) this.l.say(b, `No rope holds a ${name}`); else if (!a.rider) { b.bag.take(slot); a.rope = b.id; this.changed(a); }
       return true;
     }
     if (!t) return false;

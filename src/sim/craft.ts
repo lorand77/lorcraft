@@ -33,7 +33,7 @@ shape(['ladder', 3], ['/ /', '///', '/ /'], { '/': 'stick' });
 shape(['bed', 1], ['WWW', 'PPP'], { W: '#cloth', P: '#planks' });
 shape(['bookshelf', 1], ['PPP', 'LLL', 'PPP'], { P: '#planks', L: 'leather' });
 shape(['boat', 1], ['P P', 'PPP'], { P: '#planks' }); shape(['minecart', 1], ['I I', 'III'], { I: 'iron_ingot' }); shape(['rail', 16], ['I I', 'I/I', 'I I'], { I: 'iron_ingot', '/': 'stick' });
-shape(['rope', 2], ['CC ', 'CC ', '  C'], { C: '#cloth' }); shape(['bucket', 1], ['I I', ' I '], { I: 'iron_ingot' });
+shape(['saddle', 1], [' L ', 'LIL'], { L: 'leather', I: 'iron_ingot' }); shape(['rope', 2], ['CC ', 'CC ', '  C'], { C: '#cloth' }); shape(['bucket', 1], ['I I', ' I '], { I: 'iron_ingot' });
 shape(['bell', 1], [' / ', 'CCC', 'C C'], { C: 'copper_ingot', '/': 'stick' });
 shape(['lantern', 2], [' C ', 'GTG', ' C '], { C: 'copper_ingot', G: 'glass_pane', T: 'torch' });
 shape(['chain', 4], ['I', 'I'], { I: 'iron_ingot' }); shape(['flower_pot', 1], ['B B', ' B '], { B: 'bricks' });
@@ -54,7 +54,7 @@ for (const s of SUITS) {                                                       /
 }
 for (const m of ['copper', 'iron', 'gold', 'silver', 'nickel', 'steel', 'nickel_steel']) { shape([`${m}_block`, 1], ['MMM', 'MMM', 'MMM'], { M: `${m}_ingot` }); mix([`${m}_ingot`, 9], `${m}_block`); }
 for (const m of ['coal', 'emerald', 'diamond']) { shape([`${m}_block`, 1], ['MMM', 'MMM', 'MMM'], { M: m }); mix([m, 9], `${m}_block`); }
-shape(['bow', 1], ['/ ', 'L/', '/ '], { '/': 'stick', L: 'leather' }); shape(['arrow', 6], ['S', '/', 'F'], { S: 'cobblestone', '/': 'stick', F: 'feather' });
+shape(['bow', 1], ['/ ', 'L/', '/ '], { '/': 'stick', L: 'leather' }); shape(['bow', 1], ['/S ', '/ S', '/S '], { '/': 'stick', S: 'silk' }); shape(['white_cloth', 1], ['SS', 'SS'], { S: 'silk' }); shape(['arrow', 6], ['S', '/', 'F'], { S: 'cobblestone', '/': 'stick', F: 'feather' });
 shape(['crossbow', 1], ['/I/', 'C/C', ' / '], { '/': 'stick', I: 'iron_ingot', C: '#cloth' }); shape(['shears', 1], [' I', 'I '], { I: 'iron_ingot' });
 mix(['flint_and_steel', 1], 'flint', 'steel_ingot'); shape(['campfire', 1], [' / ', '/C/', 'LLL'], { '/': 'stick', C: 'coal', L: '#logs' }); shape(['powder_keg', 1], ['PSP', 'SCS', 'PSP'], { P: '#planks', S: 'sulphur', C: 'coal' });
 shape(['bread', 1], ['WWW'], { W: 'wheat' }); shape(['hay_bale', 1], ['WWW', 'WWW', 'WWW'], { W: 'wheat' }); mix(['wheat', 9], 'hay_bale');

@@ -52,6 +52,7 @@ export class Game {
   readonly net: Net | null; private readonly labels = new Labels(); readonly touch: Touch; private pointer = isPhone() ? 'touch' : 'mouse';
   private readonly spot = spot(); private visits = 0; private biome = ''; private biomeAt = 0;
   readonly renderer: Renderer; readonly view: WorldView; readonly controls: Controls; readonly ui: Ui;
+  /** Seconds until a fire near you crackles again. */ private crackle = 0;
   readonly chips: Chips; readonly hands: HandLights;
   hotbar = HOTBAR.map(blockId); slot = 0;
   corners: Corner[] = [];
@@ -434,7 +435,7 @@ export class Game {
     const x = p.px + (p.x - p.px) * f, y = p.py + (p.y - p.py) * f - p.lift + this.eye, z = p.pz + (p.z - p.pz) * f;
     this.feet = [x, y - this.eye, z]; this.eyeAt[0] = x; this.eyeAt[1] = y; this.eyeAt[2] = z; this.tall = innerWidth >= innerHeight ? this.fov : Math.min(1.75, 2 * Math.atan(Math.tan(this.fov / 2) * Math.min(1.7, innerHeight / innerWidth)));
     this.hit = this.cast(forward(this.controls.yaw, this.controls.pitch));
-    const L = this.life?.frame(t, dt, playing); this.chips.step(dt);
+    const L = this.life?.frame(t, dt, playing); this.chips.smolder(this.eyeAt, dt); this.chips.step(dt); this.crackle -= dt; if (this.chips.fire < 14 && this.crackle <= 0) { this.crackle = .25 + Math.random() * .6; play('crackle', this.settings.volume * .8, this.chips.fire); }
     if (playing && !this.life) this.act(dt);
     if (this.controls.touching) T.state(this.settings.tapPlaces, p.flying, !!this.held, !this.held && this.corners.length === 2);
     if (this.dig) this.digFree();

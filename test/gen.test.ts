@@ -6,7 +6,7 @@ import { inWorld, WorldMaker } from '../src/gen/generate.ts';
 import { MIN_Y, MAX_Y, SEA } from '../src/gen/land.ts';
 import { layers2, noise2, noise3, seedOf } from '../src/gen/noise.ts';
 import { RULES, type SiteKind } from '../src/gen/sites.ts';
-import { FARM_DESIGNS, inVillages, TRADE_STALLS, VILLAGE_DESIGNS, villagersOf } from '../src/gen/village.ts';
+import { FARM_DESIGNS, inVillages, plan, TRADE_STALLS, VILLAGE_DESIGNS, villagersOf } from '../src/gen/village.ts';
 import { inTomb, TOMB_DESIGNS, tombPlace } from '../src/gen/tombs.ts';
 import { CASTLE_DESIGNS, ruined } from '../src/gen/castle.ts';
 import { decay } from '../src/gen/ghost.ts';
@@ -38,10 +38,10 @@ test('the same seed gives the same world, whatever is made first', () => {
 
 test('this exact world must never change once it is real', () => {
   // Fingerprints. Until the real world begins (3 January 2027) they may change on purpose: put the new numbers here. After that: never.
-  const m = new WorldMaker(seedOf('lorcraft')), got = [[0, 0], [-9, -43], [100, 7], [-300, 250]].map(([x, z]) => sum(m.column(x, z).cells));
+  const m = new WorldMaker(seedOf('lorcraft')), got = [[0, 0], [-9, -43], [100, 7], [-300, 250], [18, 9]].map(([x, z]) => sum(m.column(x, z).cells));
   assert.deepEqual(got, FINGERPRINTS, got.join(', '));
 });
-const FINGERPRINTS = [2311945695, 3126953448, 2478745026, 1797929420];
+const FINGERPRINTS = [2311945695, 3126953448, 2478745026, 1797929420, 3221986291];      // the last one has a nest of spiders
 
 test('the sea has reefs, kelp and seagrass, all under water; pumpkins and beehives on land', () => {
   const n: Record<string, number> = {}, WATER = blockId('water'), KELP = blockId('kelp'), HIVE = blockId('beehive');
@@ -151,6 +151,15 @@ test('farms stand on the plots without a house, whole, the gate to the road, and
     }
   }
   console.log(`farms in each village: ${n.join(' ')}`); assert.ok(n.length > 8 && n.reduce((a, b) => a + b, 0) > n.length, n.join()); assert.equal(crops.size, 3);
+});
+
+test('every village and every ghost town has a farm; where there was none one house gives way, and nothing else moves', () => {
+  const read = (n: string): Design => fileToDesign(JSON.parse(readFileSync(new URL(`../designs/${n}.json`, import.meta.url), 'utf8'))), base = [...VILLAGE_DESIGNS, ...TRADE_STALLS].map(read), m = new WorldMaker(seedOf('lorcraft')), plain = new WorldMaker(seedOf('lorcraft')), v = m.sites.spawn(); m.setHouses([...base, ...FARM_DESIGNS.map(read)]); plain.setHouses(base); let gave = 0;
+  for (const kind of ['village', 'ghost'] as const) for (const s of m.sites.near(kind, v.x - 4000, v.z - 4000, v.x + 4000, v.z + 4000)) {
+    const a = plan(s, m.buildings), b = plan(s, plain.buildings); assert.ok(a.farms.length > 0 && a.farms.every(l => l.d)); assert.equal(a.houses.length + a.farms.length, 12); assert.deepEqual([a.stalls, a.well, a.church], [b.stalls, b.well, b.church]);
+    if (b.farms.length) assert.equal(a.houses.length, b.houses.length); else { gave++; assert.equal(a.farms.length, 1); assert.equal(a.houses.length, 11); } for (const l of a.houses) assert.ok(b.houses.some(q => q.x === l.x && q.z === l.z && q.d === l.d && q.front === l.front));
+  }
+  console.log(`a house gave way in ${gave} towns`); assert.ok(gave > 3);
 });
 
 test('a lost city: five pyramids on flat ground, gold and silver only in the big one, away from villages, and near enough', () => {

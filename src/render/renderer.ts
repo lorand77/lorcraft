@@ -26,7 +26,7 @@ void main() {
   float corner = float(aV.x >> 30) / 3.0;
   vTex = vec3(float((aV.y >> 10) & 31u) / 16.0, float((aV.y >> 15) & 31u) / 16.0, float(aV.y & 1023u));
   vLight = vec4(float((aV.y >> 21) & 31u) / 30.0, float((aV.y >> 26) & 31u) / 30.0, 0.5 + 0.5 * corner, max(dot(n, uSun), 0.0));
-  if (((aV.y >> 20) & 1u) == 1u) vLight = vec4(-1.0);                                  // glows by itself
+  if (((aV.y >> 20) & 1u) == 1u) vLight = vec4(-1.0, float((aV.y >> 21) & 127u), -1.0, -1.0);                                  // glows by itself
   vN = n; vSh = (uShadow * vec4(p + uShadowAt + n * 0.07, 1.0)).xyz * 0.5 + 0.5;
   vPos = p; gl_Position = uMVP * vec4(p, 1.0);
 }`;
@@ -78,14 +78,23 @@ vec3 polished(vec3 own, float shine, vec3 light, vec3 lamp, float sun, vec2 a, v
   vec3 c = own * light * mix(0.95, 0.55, grey) + bright * sky * mix(vec3(dark), uDay, 0.5) * curve(max(vLight.x, 0.0)) * 0.5 * grey * vLight.z + bright * lamp * (0.12 + 0.75 * face);
   return mix(own * light, c, shine) + mix(own, vec3(1.0), 0.6) * uSunColor * pow(max(dot(r, uSun), 0.0), 9.0) * sun * 0.5 * shine;
 }
+// Flames: pixels that rise and lick, hotter and lighter below. seed: every flame its own. In steps of a fourteenth of a second, so that they look drawn.
+float dice2(vec2 p) { p = fract(p * vec2(0.1031, 0.1030) + 0.17); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
+float soft2(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(dice2(i), dice2(i + vec2(1, 0)), f.x), mix(dice2(i + vec2(0, 1)), dice2(i + vec2(1, 1)), f.x), f.y); }
+vec4 flame(vec2 uv, float seed) {
+  vec2 q = floor(uv * 16.0); float h = 15.0 - q.y, t = floor(uFlicker * 1.6) / 1.6, x = q.x + seed * 7.0;
+  float n = soft2(vec2(x / 3.6, h / 5.5 - t * 0.17 + seed)) * 0.68 + soft2(vec2(x / 1.7 + 9.0, h / 2.6 - t * 0.36)) * 0.32;
+  float side = abs(q.x - 7.5) / 8.0, k = n * 1.25 + 0.2 - h / 15.0 * 1.12 - side * side * side * 0.45; if (k < 0.0) return vec4(0.0);
+  return vec4(k < 0.11 ? vec3(0.76, 0.2, 0.07) : k < 0.27 ? vec3(0.94, 0.42, 0.1) : k < 0.47 ? vec3(0.99, 0.66, 0.2) : k < 0.72 ? vec3(1.0, 0.84, 0.42) : vec3(1.0, 0.95, 0.74), 1.0);
+}
 void main() {
   // Sharp square pixels near you, smooth far away. Done here and not with NEAREST: together with anisotropic
   // filtering, Direct3D (Chrome and Edge on Windows) ignores NEAREST and blurs every block.
   vec2 px = vTex.xy * 16.0, seam = floor(px + 0.5), w = clamp(fwidth(px), 0.0001, 1.0);
   vec2 uv = (seam + clamp((px - seam) / w, -0.5, 0.5)) / 16.0;
   if (uRun > 0.0 && abs(vN.y) < 0.5 && abs(vTex.z - uWater) < 0.5) uv.y = fract(uv.y - floor(uRun * 16.0) / 16.0);           // the sides of water run down
-  if (abs(vTex.z - uFire) < 0.5) { float up = floor(uv.y * 16.0); uv.x = clamp(uv.x + floor(sin(up * 1.1 + uFlicker) * (1.0 - uv.y) * 2.2 + 0.5) / 16.0, 0.0, 0.999); uv.y = min(uv.y + floor(1.5 + 1.5 * sin(uFlicker * 0.7 + floor(uv.x * 4.0) * 2.0)) / 16.0 * (1.0 - uv.y), 0.999); }      // flames sway, and rise and fall
   vec4 t = textureGrad(uTex, vec3(uv, vTex.z), dFdx(vTex.xy), dFdy(vTex.xy));
+  if (abs(vTex.z - uFire) < 0.5) t = flame(clamp(vTex.xy, 0.001, 0.999), vLight.y);
   if (t.a < 0.5) discard;
   float shade = 0.50 + 0.10 * (vN.y * 0.5 + 0.5) + (abs(vN.x) > 0.5 ? 0.05 : 0.0);
   float sun = vLight.w > 0.0 && vLight.x > 0.3 ? sunny() * smoothstep(0.3, 0.8, vLight.x) : 0.0, direct = 0.45 * vLight.w * sun;
@@ -382,7 +391,7 @@ export class Renderer {
       for (const a of extras?.arrows ?? []) { const q = { ...a, x: a.x - cam.x, y: a.y - cam.y, z: a.z - cam.z }; if (Math.hypot(q.x, q.z) < this.fogEnd) drawArrow(gl, P.u, mvp, SUN, q, () => gl.drawArrays(gl.TRIANGLES, 24, 36)); }
       for (const a of extras?.carts ?? []) { const q = { ...a, x: a.x - cam.x, y: a.y - cam.y, z: a.z - cam.z }; if (Math.hypot(q.x, q.z) < Math.min(this.fogEnd, 72) && boxVisible(planes, q.x - 1, q.y - .7, q.z - 1, 2, 2.4, 2)) drawCart(gl, P.u, mvp, SUN, q, () => gl.drawArrays(gl.TRIANGLES, 24, 36)); }
       for (const a of extras?.ropes ?? []) if (Math.hypot(a.from[0] - cam.x, a.from[2] - cam.z) < Math.min(this.fogEnd, 48)) { const by = (v: readonly number[]): number[] => [v[0] - cam.x, v[1] - cam.y, v[2] - cam.z]; drawRope(gl, P.u, mvp, SUN, { ...a, from: by(a.from), to: by(a.to) }, () => gl.drawArrays(gl.TRIANGLES, 24, 36)); }
-      for (const a of extras?.beasts ?? []) { const q = { ...a, x: a.x - cam.x, y: a.y - cam.y, z: a.z - cam.z }; if (Math.hypot(q.x, q.z) < Math.min(this.fogEnd, 72) && boxVisible(planes, q.x - 1.4, q.y, q.z - 1.4, 2.8, 2.4, 2.8)) drawAnimal(gl, P.u, mvp, SUN, q, () => gl.drawArrays(gl.TRIANGLES, 24, 36)); }
+      for (const a of extras?.beasts ?? []) { const q = { ...a, x: a.x - cam.x, y: a.y - cam.y, z: a.z - cam.z }; if (Math.hypot(q.x, q.z) < Math.min(this.fogEnd, 72) && boxVisible(planes, q.x - 1.4, q.y, q.z - 1.4, 2.8, 2.4, 2.8)) drawAnimal(gl, P.u, mvp, SUN, a.neck?.clear ? { ...q, only: 'body' } : q, () => gl.drawArrays(gl.TRIANGLES, 24, 36)); }
       gl.enable(gl.CULL_FACE);
     }
     for (const p of people) if ((p.held || p.off) && !p.lying && Math.hypot(p.x - cam.x, p.z - cam.z) < Math.min(this.fogEnd, 60)) { if (p.held) this.drawHeld(p, p.held, mvp, cam, 1); if (p.off) this.drawHeld(p, p.off, mvp, cam, -1); }
@@ -410,6 +419,11 @@ export class Renderer {
     this.drawView(world, cam, planes, 'blend', 0, 0, 0);
     if (held) this.drawView(held.view, cam, planes, 'blend', held.at[0], held.at[1], held.at[2]);
     gl.depthMask(true); gl.disable(gl.BLEND); gl.uniform1f(B.u('uRun'), 0);
+    for (const a of extras?.beasts ?? []) if (a.neck?.clear) {                      // your horse's neck, and through it what you aim at: first only how far away it is, or its other side would show too
+      const P = this.people, q = { ...a, x: a.x - cam.x, y: a.y - cam.y, z: a.z - cam.z, only: 'neck' as const }, all = (): void => drawAnimal(gl, P.u, mvp, SUN, q, () => gl.drawArrays(gl.TRIANGLES, 24, 36));
+      gl.useProgram(P.p); gl.bindVertexArray(this.cube); gl.disable(gl.CULL_FACE); gl.colorMask(false, false, false, false); all();
+      gl.colorMask(true, true, true, true); gl.depthFunc(gl.LEQUAL); gl.enable(gl.BLEND); gl.uniform1f(P.u('uClear'), a.neck.clear); all(); gl.uniform1f(P.u('uClear'), 0); gl.disable(gl.BLEND); gl.depthFunc(gl.LESS); gl.enable(gl.CULL_FACE);
+    }
     if (extras?.hand) {                                                             // what you hold, in front of everything
       const { item, swing, light } = extras.hand, s = Math.sin(swing * Math.PI), wide = w / h; gl.clear(gl.DEPTH_BUFFER_BIT);
       const side = Math.min(.74, .52 * wide), shield = (q: 1 | -1, g: number, s: number): Mat4 => placed(q * (side + (.08 - side) * g - s * .25), (q > 0 ? -.42 : -.5) * (1 - g) - .4 * g, -1, (q > 0 ? .5 : .4) * (1 - g) + .72 * g, -.75 * q * (1 - g), 0, .1 * q * (1 - g)), view = perspective(1.15, wide, .05, 10);

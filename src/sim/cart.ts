@@ -30,6 +30,8 @@ function after(w: Cells, x: number, y: number, z: number, cell: number, q: numbe
   for (const u of [top, top - 1]) { const n = w.get(a, u, c); if (!isRail(n)) continue; const i = ENDS[prop(n, 'shape')].indexOf(back); if (i >= 0 && (climbOf(n) - 1 === back) === (u < top)) return { x: a, y: u, z: c, i }; }
   return null;
 }
+/** How far a cart can go on this rail: where the line ends it stops in the middle, or half of it would stand in the wall behind. */
+function room(w: Cells, c: Cart, cell: number): [number, number] { const e = ENDS[prop(cell, 'shape')], ends = (i: number): boolean => !after(w, c.x, c.y, c.z, cell, e[i]); return [c.s < .5 && ends(0) ? .5 : -Infinity, c.s > .5 && ends(1) ? .5 : Infinity]; }
 /** Which way the rider pushes: 1 to the second end, -1 to the first, 0 not at all. Forward is on, wherever they look, unless they look back. */
 function pushes(c: Cart, way: readonly number[]): number {
   if (!c.rider || !c.go) return 0; const look = Math.sin(c.yaw) * way[0] - Math.cos(c.yaw) * way[2];
@@ -46,7 +48,8 @@ export function stepCart(w: Cells, c: Cart, dt: number): boolean {
     if (m && c.v * m < 0) { c.v += m * BRAKE * t; if (c.go < 0 && c.v * m > 0) c.v = 0; } else if (m && c.v * m <= most) { c.v = m * Math.min(most, c.v * m + HARD * t); works = m * up > 0; }
     if (up && !works) c.v -= Math.sign(up) * PULL * t;
     c.v *= Math.exp(-(c.rider ? .12 : .7) * t); c.v = Math.max(-FASTEST, Math.min(FASTEST, c.v)); if (!up && !m && Math.abs(c.v) < .06) c.v = 0;
-    const s = c.s; c.s += c.v * t / p.long; turn(c, cell, Math.max(0, Math.min(1, c.s)) - s);
+    const s = c.s; c.s += c.v * t / p.long; const [lo, hi] = room(w, c, cell); if (c.s < lo || c.s > hi) { if (c.s < lo ? c.v < 0 : c.v > 0) c.v = 0; c.s = .5; }
+    turn(c, cell, Math.max(0, Math.min(1, c.s)) - s);
     while (c.s < 0 || c.s > 1) {
       const n = after(w, c.x, c.y, c.z, cell, ENDS[prop(cell, 'shape')][c.s > 1 ? 1 : 0]); if (!n) { c.s = c.s > 1 ? 1 : 0; c.v = 0; break; }          // the end of the line
       const over = (c.s > 1 ? c.s - 1 : -c.s) * p.long, v = Math.abs(c.v); c.x = n.x; c.y = n.y; c.z = n.z; cell = w.get(n.x, n.y, n.z); p = poseOf(cell, c.x, c.y, c.z, 0);

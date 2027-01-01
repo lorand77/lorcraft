@@ -837,6 +837,20 @@ function drawItems(T: Map<string, Img>): void {
   leg('chicken', [236, 178, 160]); leg('cooked_chicken', [184, 116, 54]);
   { const i = blank(); for (const [x, y, w] of [[4, 6, 3], [9, 4, 3], [7, 10, 4]]) { for (let b = 0; b < 3; b++) for (let a = -w + (b === 0 ? 1 : 0); a <= w - (b === 0 ? 1 : 0); a++) put(i, x + a, y + b, shade([168, 106, 56], b === 0 ? 1.3 : b === 2 ? .7 : 1)); for (const b of [3, 4]) for (const a of [-1, 0, 1]) put(i, x + a, y + b, shade([226, 190, 140], a > 0 ? .75 : 1)); } set('cooked_mushroom', i); }
   steak('pork', [214, 112, 104], [248, 224, 206]); steak('cooked_pork', [166, 100, 58], [208, 158, 100]);
+  // a fish from the side, and the same from the fire
+  for (const [n, top, low, fin] of [['fish', [92, 124, 156], [214, 224, 230], [70, 96, 128]], ['cooked_fish', [150, 96, 48], [214, 162, 92], [112, 68, 34]]] as [string, RGB, RGB, RGB][]) {
+    const i = blank(), q = new Rng(n);
+    ['................', '................', '......ff........', '.....ffff.......', '...ttttttt....f.', '..ttttttttt..ff.', '.tettttttttttff.', '.ttttgtttttttf..', '.llllglllllllf..', '..lllllllllllff.', '...lllllll...ff.', '.....llll.....f.', '......ff........', '................', '................', '................'].forEach((r, y) => [...r].forEach((k, x) => {
+      if (k !== '.') put(i, x, y + 1, k === 'e' ? [26, 24, 30] : k === 'f' ? shade(fin, q.between(.9, 1.1)) : k === 'g' ? shade(fin, .8) : shade(k === 't' ? top : low, q.between(.92, 1.06) * (k === 't' && (x + y) % 3 === 0 ? 1.14 : 1))); }));
+    if (n === 'cooked_fish') for (const x of [4, 7, 10]) for (const y of [6, 7, 8, 9]) put(i, x + (y >> 1) - 3, y, [84, 48, 24]); set(n, i);
+  }
+  { // a shark's tooth: a white point with fine saw edges on a grey root
+    const i = blank(); for (let y = 2; y < 14; y++) { const w = y < 5 ? 5.2 : (14 - y) * .58; for (let x = 0; x < 16; x++) { const a = x - 7.5 - (y - 5) * .12; if (Math.abs(a) <= w && !(y < 3 && Math.abs(a) < 1.6)) put(i, x, y, y < 5 ? shade([150, 142, 132], x < 7 ? 1.14 : .88) : shade([240, 240, 234], Math.abs(a) > w - 1 && y & 1 ? .78 : a < 0 ? 1.04 : .88)); } } set('shark_tooth', i);
+  }
+  { // silk: a skein of pale thread, tied in the middle, with one loose end
+    const i = blank(); for (let y = 2; y < 13; y++) for (let x = 1; x < 15; x++) { const a = (x - 7.5) / (3 + Math.abs(y - 7) * .68), d = Math.abs(a); if (d < 1) put(i, x, y, y === 7 || y === 8 ? [150, 146, 158] : shade([232, 232, 240], (x + (y < 7 ? y : -y) + 32) % 3 === 0 ? .76 : a < 0 ? 1.06 : .93)); }
+    for (const [x, y] of [[9, 9], [10, 10], [11, 11], [11, 12], [12, 13], [13, 13], [14, 14]]) put(i, x, y, [214, 214, 226]); set('silk', i);
+  }
   set('fur', blob('fur', [118, 98, 82], (x, y) => Math.max(Math.abs(x) / (Math.abs(y) > 3 ? 6.8 : 5), Math.abs(y + Math.sin(x * 2.1)) / 5.8), 34, 1.35));
   { const i = blank(); for (let k = 0; k <= 24; k++) { const q = k / 24, x = 4 + 8 * q, y = 12 - 9 * q * q - 1.5 * q, w = 2.3 * (1 - q) + .5; for (let a = -3; a <= 3; a++) for (let b = -3; b <= 3; b++) if (Math.hypot(a, b) <= w) put(i, Math.round(x + a), Math.round(y + b), shade([240, 232, 208], k < 5 ? .72 : a + b < 0 ? 1.08 : .9)); } set('tusk', i); }
   { const i = blank(); line(i, 4, 12, 11, 5, wood); for (const [x, y] of [[11, 4], [12, 4], [12, 3], [13, 3], [13, 2], [11, 3], [12, 5]]) put(i, x, y, [150, 150, 156]); for (const [x, y] of [[2, 12], [3, 11], [3, 12], [4, 13], [3, 13], [2, 13], [4, 11], [5, 12]]) put(i, x, y, [238, 238, 242]); set('arrow', i); }

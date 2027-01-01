@@ -33,6 +33,13 @@ I
 I
 ```
 
+**White cloth**: S = spider silk
+
+```
+S S
+S S
+```
+
 **Shears**: I = iron ingot
 
 ```
@@ -487,6 +494,13 @@ I I I
 I . I
 I / I
 I . I
+```
+
+**Saddle**: L = leather, I = iron ingot
+
+```
+. L .
+L I L
 ```
 
 **Rope** (2): C = any cloth
@@ -1255,6 +1269,14 @@ L /
 / .
 ```
 
+**Bow**: / = stick, S = spider silk
+
+```
+/ S .
+/ . S
+/ S .
+```
+
 **Arrow** (6): S = cobblestone, / = stick, F = feather
 
 ```
@@ -1923,6 +1945,7 @@ Two things side by side melt together.
 - Raw mutton → Mutton
 - Raw chicken → Chicken
 - Raw boar meat → Boar meat
+- Raw fish → Fish
 - Brown mushroom → Fried mushrooms
 - Potato → Baked potato
 

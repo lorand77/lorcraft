@@ -60,8 +60,9 @@ A browser block-building game for three friends: TypeScript + Vite and our own W
   world's own have not.
 - Fire (`src/sim/fire.ts`, `blaze` and `gone` in `server/survival.ts`): `commit` wakes flames; blocks that fire or powder take go through `gone`, or what was in them is lost. What burns: `src/world/burns.ts`; a new block of wood in the group Wood burns by itself, one that keeps things must not.
 - Minecarts: `stepCart` in `src/sim/cart.ts` runs on the server and in the browser (`carry` in `src/survival.ts`); what changes a cart otherwise raises `seen` in `server/carts.ts`, or the browsers never hear of it. Who sits in one is moved by it, not by `Player.step`.
-- Horses (`server/horses.ts`): who steers one (tame, with a saddle) moves it with their own body, `mount` in `src/sim/player.ts`; `Player.half` and `tall`, never `TUNE.half`, say how big that is. What changes a saddle, a rope or trust goes through `changed`, or it isn't saved with the bags.
+- Horses (`server/horses.ts`): who steers one (tame, with a saddle) moves it with their own body, `mount` in `src/sim/player.ts`; `Player.half` and `tall`, never `TUNE.half`, say how big that is. What changes a saddle, a rope or trust goes through `changed`, or it isn't saved with the bags. How it holds its head: `neckOf` and `liftOf` in `src/sim/horse.ts`, for drawing and for the walls.
 - Boats (`server/boats.ts`, `src/sim/boat.ts`): who steers moves it with their own body (`Mount.boat`), who sits behind is carried; only the server moves an empty one. One seat at a time: getting on anything leaves the others.
+- Spiders, bats, fish and sharks (`wild` in `server/animals.ts`) come near players through `stir`, are never saved and go when nobody is near. Kinds with `lives` (water, air) move by `swim` and `flutter`, never by `go`: whatever pushes, ties or traps animals must skip them.
 - Plants of the sea (kind `weed`) stand in water and count as a spring: ask `isWater` or `isLiquid` (`src/world/blocks.ts`), never `kind === 'liquid'` or the id alone, and what takes a block away puts `leaves(cell)` there.
 - Vault ruins are sealed (`src/sim/vault.ts`): whatever lets players or powder change blocks must ask `vaults.bars` or `vaults.has`, in the browser through `barred`.
 - The name of the world is its seed and secret: never print it, log it or put it into the repo.
@@ -94,7 +95,7 @@ npm run design      # for designing: a finished copy on http://localhost:5175 th
 npm run dev         # for coding: http://localhost:5174, reloads on every change
 npm run online      # builds and starts the game server on http://localhost:5180 (-- --host: also from other machines)
 npm start           # the same without building; docs/setup.md has the real server
-                    # -- --build: no survival, everybody builds freely   -- --test: test commands in the chat (/give /time /heal /hurt /xp /animal /village /city /ship /treasure /tomb /castle /ghost /horse /grow, and /design NAME DEPTH: puts a saved design north of you, so its traps can be tried)
+                    # -- --build: no survival, everybody builds freely   -- --test: test commands in the chat (/give /time /heal /hurt /xp /animal /village /city /ship /treasure /tomb /castle /ghost /nest /horse /grow, and /design NAME DEPTH: puts a saved design north of you, so its traps can be tried)
 npm test            # rules, physics, faces, server (node --test)
 npm run typecheck
 npm run playtest    # real browser, real keys, about 30 s; pictures in shots/; never touches designs/ or data/
@@ -112,6 +113,7 @@ npm run playtest:fire   # campfire, a fire that spreads, burning, powder kegs, t
 npm run playtest:cart   # rails over a hill, riding, pushing and taking off a minecart, on a PC and a phone; about half a minute; pictures shots/r-*.png
 npm run playtest:boat   # a boat for two on open water, a beehive, a pumpkin lamp, a sealed ruin, on a PC and a phone; about a minute; pictures shots/a-*.png
 npm run playtest:horse  # a wild horse, taming, saddle, riding, jumping, a rope, a foal, on a PC and a phone (also upright); a bit more than a minute; pictures shots/e-*.png
+npm run playtest:wild   # fish, a shark, a nest of spiders, bats, a saddle made at a workbench, on a PC and a phone; about two and a half minutes; pictures shots/w2-*.png; one half: npm run playtest:wild -- sea (or cave)
 npm run playtest:try    # "Try it" in the designer: the example vault in survival, on a PC and a phone; about half a minute; pictures shots/t-*.png
 npm run load -- 3 20    # processor, memory and data for 3 simulated players, 20 s, temporary data
 npm run map -- NAME 4000  # a world from above and a cut through it, in shots/ (for judging the generator; never in the game)
@@ -124,7 +126,7 @@ npm run password -- NAME NEW  # for a player who forgot theirs
 scripts/backup.sh     # only on the live server: the nightly copy to B2 (tools/backup.ts makes it)
 ```
 
-`npm test`, `npm run typecheck` and all sixteen play tests pass before anything is called done. Look at the pictures.
+`npm test`, `npm run typecheck` and all seventeen play tests pass before anything is called done. Look at the pictures.
 At most two play tests at once: with three, clicks time out and tests fail for no reason (tried 2026-12-26). Start them a few seconds
 apart: Vite refuses two builds at the same moment.
 Run the play test in its own scope: `systemd-run --user --scope -q -p MemoryMax=2500M -p MemorySwapMax=0 nice -n 10 npm run playtest`. The VM has

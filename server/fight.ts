@@ -48,6 +48,8 @@ export class Fight {
 
   private people(s: Site): Villager[] { let l = this.folk.get(s.seed); if (!l) this.folk.set(s.seed, l = villagersOf(s, this.l.world.maker.buildings)); return l; }
   private near(p: readonly number[]): Villager[] { return this.l.world.maker.sites.near('village', p[0] - 60, p[2] - 60, p[0] + 60, p[2] + 60).flatMap(s => this.people(s)).filter(v => { if (this.dead.has(`${v.home}/${v.n}`)) return false; v.y = standsAt(this.l.world, v.x, v.base, v.z); return true; }); }
+  /** The living villagers around these places. */
+  folkAt(l: readonly (readonly number[])[]): Villager[] { return [...new Set(l.flatMap(p => this.near(p)))]; }
   /** The living trader this player stands at. */
   trader(b: Body, reach: number, who: number): Villager | null { const p = this.l.host.place(b.id); return p ? this.near(p).find(v => v.trade && v.n === who && Math.hypot(v.x - p[0], v.y - p[1], v.z - p[2]) < reach) ?? null : null; }
 

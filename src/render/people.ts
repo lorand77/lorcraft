@@ -1,4 +1,5 @@
 // The other players: simple figures made of boxes, in our own look. Every name gets its own colours.
+import { neckOf } from '../sim/horse.ts';
 import { HAIRS, SHIRTS, TROUSERS, usual, type Clothes, type RGB } from '../sim/clothes.ts';
 import { ARMOUR, plates, suitOf } from './armour.ts';
 import type { Mat4 } from './math.ts';
@@ -8,7 +9,7 @@ export interface Person { x: number; y: number; z: number; yaw: number; pitch: n
 /** An arrow, flying or stuck. */
 export interface Dart { x: number; y: number; z: number; yaw: number; pitch: number; light: number; /** Not an arrow but a spear, and of what. */ spear?: string }
 /** An animal (src/sim/animals.ts). */
-export interface Beast { kind: number; x: number; y: number; z: number; yaw: number; stride: number; light: number; hurt: boolean; seed: number; /** 1, or less for the young. */ size?: number; /** A sheep without its wool. */ bare?: boolean; /** What kind of horse, and its saddle. */ horse?: { coat: number; saddle: boolean } }
+export interface Beast { kind: number; x: number; y: number; z: number; yaw: number; stride: number; light: number; hurt: boolean; seed: number; /** 1, or less for the young. */ size?: number; /** A sheep without its wool. */ bare?: boolean; /** A bat's wings, -1 to 1; its stride says whether it flies (1) or hangs (0). */ beat?: number; /** What kind of horse, and its saddle. */ horse?: { coat: number; saddle: boolean }; /** How a horse holds its head (neckOf in sim/horse.ts), and how far its rider sees through it. */ neck?: { lift: number; low: number; clear: number }; /** Only this part of a horse. */ only?: 'body' | 'neck' }
 /** A rope that hangs between two places. */
 export interface Line { from: readonly number[]; to: readonly number[]; light: number }
 export const PEOPLE_VS = `#version 300 es
@@ -21,7 +22,7 @@ void main() {
   vP = p + vec3(uAt.x, 0.0, uAt.z); gl_Position = uMVP * vec4(vP, 1.0);
 }`;
 export const PEOPLE_FS = `#version 300 es
-precision highp float; in vec3 vP, vL; uniform vec3 uColor, uSun, uLo, uSize; uniform float uLight, uHead; uniform int uPlate; out vec4 o;
+precision highp float; in vec3 vP, vL; uniform vec3 uColor, uSun, uLo, uSize; uniform float uLight, uHead, uClear; uniform int uPlate; out vec4 o;
 float dice(vec3 p) { p = fract(p * vec3(0.1031, 0.1030, 0.0973)); p += dot(p, p.yzx + 33.33); return fract((p.x + p.y) * p.z); }
 /** The surface of armour, in little squares: leather with a seam, hammered copper, riveted iron, polished steel, nickel steel edged with brass, cut diamond. */
 vec3 plated(vec3 c, vec3 n) {
@@ -44,7 +45,7 @@ void main() {
     if (y > 0.08 && y < 0.115 && x < 0.07) c *= 0.6;
   }
   if (uPlate > 0) c = plated(c, n);
-  o = vec4(c * uLight * (0.80 + 0.10 * n.y + 0.22 * max(dot(n, uSun), 0.0)), 1.0);
+  o = vec4(c * uLight * (0.80 + 0.10 * n.y + 0.22 * max(dot(n, uSun), 0.0)), 1.0 - uClear);
 }`;
 const SKIN: RGB = [.84, .65, .5];
 function looks(name: string, c: Clothes = usual(name)): { skin: RGB; hair: RGB; shirt: RGB; legs: RGB } { return { skin: SKIN, shirt: SHIRTS[c[0]][1], legs: TROUSERS[c[1]][1], hair: HAIRS[c[2]][1] }; }
@@ -109,6 +110,8 @@ function boxes(gl: WebGL2RenderingContext, u: (n: string) => WebGLUniformLocatio
   };
 }
 const redder = red;
+/** Fish by their number: back, belly and fins. Herring, cod, perch and a red one. */
+const FISHES: [RGB, RGB, RGB][] = [[[.36, .5, .64], [.86, .9, .93], [.3, .4, .5]], [[.52, .46, .32], [.86, .82, .68], [.44, .38, .26]], [[.36, .52, .3], [.9, .8, .45], [.86, .42, .18]], [[.82, .36, .22], [.95, .74, .5], [.66, .22, .16]]];
 const POINTS: Record<string, RGB> = { ...Object.fromEntries(Object.entries(ARMOUR).map(([k, s]) => [k, s.colour])), wooden: [.62, .5, .32], stone: [.56, .56, .58], tipped: [.56, .94, .96] };
 /** A shaft with a stone point and feathers; or a spear: longer, with its own point and a dark binding. */
 export function drawArrow(gl: WebGL2RenderingContext, u: (n: string) => WebGLUniformLocation | null, mvp: Mat4, sun: readonly number[], a: Dart, box: () => void): void {
@@ -188,17 +191,53 @@ export function drawAnimal(gl: WebGL2RenderingContext, u: (n: string) => WebGLUn
     for (const q of [-1, 1]) { part(.58, .5, 0, [q * .13 - .025, -.16, -.44], [.05, .16, .05], tusk); part(.58, .5, 0, [q * .15 - .05, .15, -.1], [.1, .14, .05], red(bristle)); } eyes(.58, .5, .11, .04, -.255); part(.7, -.5, 0, [-.025, -.3, 0], [.05, .3, .04], red(bristle));
   } else if (a.kind === 6) {                                                  // horse: long legs, an arched neck, mane and tail
     const [c, m] = HORSES[a.horse?.coat ?? 3], hoof: RGB = [.2, .17, .15], socks = a.seed % 3 === 0, white: RGB = [.92, .9, .87], g = a.stride * .62, nod = a.stride * .05;
+    const k = neckOf(a.neck?.lift ?? 0, a.neck?.low ?? 0, nod), n = k.lean, e = k.nose, h = [k.up, k.front];
+    if (a.only !== 'body') {
+      part(1.16, k.base, n, [-.13, -.1, -.17], [.26, .74, .34], red(c)); part(1.16, k.base, n, [-.045, .02, .15], [.09, .66, .09], red(m));             // neck, and the mane along it
+      part(h[0], h[1], e, [-.125, -.13, -.2], [.25, .3, .3], red(c)); part(h[0], h[1], e, [-.1, -.12, -.5], [.2, .22, .34], red(dim(c, .95))); part(h[0], h[1], e, [-.105, -.125, -.55], [.21, .19, .08], red(dim(c, .62)));
+      if (a.seed % 2) part(h[0], h[1], e, [-.04, .1, -.49], [.08, .012, .3], red(white)); for (const q of [-1, 1]) { part(h[0], h[1], e, [q * .08 - .035, .16, -.02], [.07, .14, .05], red(c)); part(h[0], h[1], e, [q * .118 - .012, .02, -.16], [.024, .06, .07], dark); }
+      part(h[0], h[1], e, [-.05, .16, -.12], [.1, .07, .2], red(m));
+      if (a.horse?.saddle) { const l: RGB = [.42, .23, .12]; part(h[0], h[1], e, [-.13, -.13, -.33], [.26, .25, .035], l); part(h[0], h[1], e, [-.132, .07, -.33], [.264, .035, .34], l); }
+    }
+    if (a.only === 'neck') return;
     for (const q of [-1, 1]) for (const f of [-1, 1]) { const b = g * q * f, x = q * .18; part(.88, f * .47, b, [x - .085, -.44, -.09], [.17, .5, .18], red(c)); part(.88, f * .47, b, [x - .065, -.78, -.065], [.13, .36, .13], red(socks ? white : dim(c, .84))); part(.88, f * .47, b, [x - .08, -.88, -.09], [.16, .11, .17], hoof); }
     part(.84, 0, 0, [-.27, 0, -.66], [.54, .52, 1.32], red(c)); part(.84, 0, 0, [-.23, -.05, -.42], [.46, .06, .84], red(dim(c, .88)));
-    const n = -.62 + nod; part(1.16, .52, n, [-.13, -.1, -.17], [.26, .74, .34], red(c)); part(1.16, .52, n, [-.045, .02, .15], [.09, .78, .09], red(m));             // neck, and the mane along it
-    const h = [1.69 - nod * .3, .97]; part(h[0], h[1], -.38, [-.125, -.13, -.2], [.25, .3, .3], red(c)); part(h[0], h[1], -.38, [-.1, -.12, -.5], [.2, .22, .34], red(dim(c, .95))); part(h[0], h[1], -.38, [-.105, -.125, -.55], [.21, .19, .08], red(dim(c, .62)));
-    if (a.seed % 2) part(h[0], h[1], -.38, [-.04, .1, -.49], [.08, .012, .3], red(white)); for (const q of [-1, 1]) { part(h[0], h[1], -.38, [q * .08 - .035, .16, -.02], [.07, .14, .05], red(c)); part(h[0], h[1], -.38, [q * .118 - .012, .02, -.16], [.024, .06, .07], dark); }
-    part(h[0], h[1], -.38, [-.05, .16, -.12], [.1, .07, .2], red(m)); part(1.32, -.62, -.24 - nod * 2, [-.07, -.72, 0], [.14, .78, .13], red(m));
+    part(1.32, -.62, -.24 - nod * 2, [-.07, -.72, 0], [.14, .78, .13], red(m));
     if (a.horse?.saddle) {
       const l: RGB = [.42, .23, .12], cloth: RGB = [.62, .16, .14]; part(1.36, 0, 0, [-.285, -.3, -.3], [.57, .31, .56], cloth); part(1.36, 0, 0, [-.22, 0, -.25], [.44, .06, .46], l); part(1.36, 0, 0, [-.17, .04, -.27], [.34, .08, .09], dim(l, 1.25)); part(1.36, 0, 0, [-.2, .04, .15], [.4, .12, .08], dim(l, 1.2)); part(.84, 0, 0, [-.28, -.06, -.04], [.56, .56, .08], dim(l, .75));
       for (const q of [-1, 1]) { part(1.36, 0, 0, [q * .3 - .015, -.42, -.04], [.03, .44, .05], l); part(1.36, 0, 0, [q * .3 - .03, -.48, -.08], [.06, .05, .13], [.62, .63, .67]); }
-      part(h[0], h[1], -.38, [-.13, -.13, -.33], [.26, .25, .035], l); part(h[0], h[1], -.38, [-.132, .07, -.33], [.264, .035, .34], l);
     }
+  } else if (a.kind === 7) {                                                  // spider: a round belly behind, eight legs that go up and down again, each on its own way out
+    const k = a.size ?? 1, c: RGB = [[.24, .19, .17], [.17, .15, .18], [.32, .24, .17]][a.seed % 3] as unknown as RGB, mark: RGB = [.62, .3, .16], leg = dim(c, .8);
+    for (const q of [-1, 1]) for (let n = 0; n < 4; n++) {
+      const w = a.yaw + q * (.62 + n * .62) + a.stride * .3 * (n & 1 ? 1 : -1) * q, out = boxes(gl, u, mvp, sun, a.x, a.y, a.z, w, a.light, box, k), up = Math.max(0, a.stride * (n & 1 ? 1 : -1) * q) * .1;
+      out(.34, .1, .62, [-.035, -.03, -.5], [.07, .07, .52], red(leg)); out(.64 + up, .5, -.98, [-.03, -.03, -.76], [.06, .06, .78], red(dim(leg, .85)));
+    }
+    part(.3, 0, 0, [-.17, -.08, -.28], [.34, .24, .42], red(c)); part(.34, -.1, .12, [-.27, -.12, .1], [.54, .42, .56], red(dim(c, 1.12))); part(.34, -.1, .12, [-.2, .28, .18], [.4, .06, .4], red(dim(c, 1.3))); part(.34, -.1, .12, [-.06, .335, .22], [.12, .02, .3], red(mark));
+    part(.34, .26, 0, [-.14, -.1, -.14], [.28, .2, .2], red(dim(c, .9))); for (const q of [-1, 1]) { part(.34, .26, 0, [q * .07 - .03, -.2, -.19], [.06, .16, .07], red(dim(c, .6))); for (const [x, y] of [[.045, .03], [.1, .05], [.05, -.03]]) part(.34, .26, 0, [q * x - .02, y, -.155], [.04, .04, .03], [.95, .74, .26]); }
+  } else if (a.kind === 8) {                                                  // bat: flying with its wings out, or hanging upside down, wrapped in them
+    const c: RGB = [[.3, .22, .17], [.24, .2, .2]][a.seed & 1] as unknown as RGB, skin = dim(c, .7), k = a.size ?? 1;
+    if (a.stride < .3) {
+      part(.5, 0, 0, [-.02, -.06, -.02], [.04, .06, .04], red(skin)); part(.5, 0, 0, [-.08, -.34, -.07], [.16, .29, .14], red(c)); for (const q of [-1, 1]) part(.5, 0, 0, [q * .075 - .035, -.36, -.085], [.07, .31, .17], red(skin));
+      part(.5, 0, 0, [-.065, -.45, -.07], [.13, .12, .13], red(c)); for (const q of [-1, 1]) part(.5, 0, 0, [q * .05 - .025, -.53, -.02], [.05, .09, .03], red(skin)); return;
+    }
+    const f = (a.beat ?? 0) * .6 + .15; part(.25, 0, 0, [-.08, -.07, -.1], [.16, .15, .28], red(c)); part(.27, .14, 0, [-.07, -.05, -.1], [.14, .13, .13], red(dim(c, 1.1))); for (const q of [-1, 1]) { part(.27, .14, 0, [q * .05 - .03, .07, -.04], [.06, .11, .03], red(skin)); part(.27, .14, 0, [q * .035 - .012, .02, -.11], [.024, .024, .02], dark); }
+    for (const q of [-1, 1]) { const wing = boxes(gl, u, mvp, sun, a.x, a.y, a.z, a.yaw + q * Math.PI / 2, a.light, box, k), e = .26 + Math.sin(f) * .3; wing(.28, .05, f, [-.12, -.012, -.3], [.26, .024, .3], red(skin)); wing(e + .02, .05 + Math.cos(f) * .28, f * .3 - .1, [-.08, -.01, -.3], [.18, .02, .3], red(dim(skin, 1.15))); }
+  } else if (a.kind === 9) {                                                  // fish: its tail goes from side to side
+    const [c, low, fin] = FISHES[a.seed % FISHES.length], k = (a.size ?? 1) * (.85 + a.seed % 5 * .08), fish = boxes(gl, u, mvp, sun, a.x, a.y, a.z, a.yaw, a.light, box, k), tail = boxes(gl, u, mvp, sun, a.x - Math.sin(a.yaw) * .17 * k, a.y, a.z + Math.cos(a.yaw) * .17 * k, a.yaw + a.stride * .55, a.light, box, k);
+    fish(.15, 0, 0, [-.05, 0, -.17], [.1, .09, .34], red(c)); fish(.15, 0, 0, [-.045, -.08, -.16], [.09, .08, .32], red(low)); fish(.15, 0, 0, [-.04, -.05, -.25], [.08, .11, .08], red(dim(c, .94))); fish(.15, 0, 0, [-.01, .09, -.08], [.02, .06, .18], red(fin)); fish(.15, 0, 0, [-.01, -.12, -.02], [.02, .05, .1], red(fin));
+    for (const q of [-1, 1]) { fish(.15, 0, 0, [q * .043 - .008, .01, -.21], [.016, .03, .03], dark); fish(.15, 0, 0, [q * .07 - .03, -.05, -.06], [.06, .012, .08], red(fin)); }
+    tail(.15, 0, 0, [-.03, -.045, 0], [.06, .1, .09], red(c)); tail(.15, 0, 0, [-.01, -.09, .08], [.02, .19, .1], red(fin));
+  } else if (a.kind === 10) {                                                 // shark: a long wedge, grey above and white below, with its fin on the back
+    const c: RGB = [[.4, .46, .53], [.34, .4, .46]][a.seed & 1] as unknown as RGB, low: RGB = [.87, .89, .9], k = a.size ?? 1, back = (n: number): [number, number, number] => [a.x - Math.sin(a.yaw) * n * k, a.y, a.z + Math.cos(a.yaw) * n * k], sway = a.stride * .32;
+    const [x1, y1, z1] = back(.62), yaw1 = a.yaw + sway, t1 = boxes(gl, u, mvp, sun, x1, y1, z1, yaw1, a.light, box, k), t2 = boxes(gl, u, mvp, sun, x1 - Math.sin(yaw1) * .6 * k, y1, z1 + Math.cos(yaw1) * .6 * k, yaw1 + sway * 1.3, a.light, box, k);
+    part(.4, 0, 0, [-.27, -.02, -.78], [.54, .3, 1.44], red(c)); part(.4, 0, 0, [-.25, -.24, -.76], [.5, .22, 1.4], red(low)); part(.4, 0, 0, [-.2, .28, -.5], [.4, .06, .9], red(dim(c, .93)));
+    part(.4, .78, 0, [-.22, -.02, -.28], [.44, .23, .3], red(c)); part(.4, .78, 0, [-.15, 0, -.5], [.3, .17, .24], red(dim(c, 1.05))); part(.4, .78, 0, [-.19, -.18, -.2], [.38, .16, .22], red(low)); part(.4, .78, 0, [-.16, -.07, -.29], [.32, .05, .1], [.3, .1, .12]); part(.4, .78, 0, [-.15, -.045, -.3], [.3, .025, .03], [.95, .95, .92]);
+    for (const q of [-1, 1]) { part(.4, .78, 0, [q * .222 - .012, .06, -.14], [.024, .06, .07], dark); for (const g of [0, 1, 2]) part(.4, 0, 0, [q * .271 - .006, -.08, -.56 + g * .09], [.012, .2, .03], red(dim(c, .6))); }
+    for (let n = 0; n < 4; n++) part(.4, 0, 0, [-.035, .3 + n * .09, -.18 + n * .08], [.07, .1, .4 - n * .085], red(dim(c, .9)));
+    for (const q of [-1, 1]) { const fin = boxes(gl, u, mvp, sun, ...back(-.28), a.yaw + q * 2.05, a.light, box, k); fin(.24, .2, -.3, [-.14, -.03, -.5], [.28, .05, .52], red(dim(c, .86))); }
+    t1(.4, 0, 0, [-.18, -.14, -.08], [.36, .36, .7], red(c)); t1(.4, 0, 0, [-.16, -.17, -.06], [.32, .06, .6], red(low)); t2(.4, 0, 0, [-.09, -.06, -.04], [.18, .2, .34], red(c));
+    for (let n = 0; n < 4; n++) { t2(.4, 0, 0, [-.03, .04 + n * .12, .2 + n * .075], [.06, .14, .26 - n * .035], red(dim(c, .9))); if (n < 2) t2(.4, 0, 0, [-.03, -.1 - n * .1, .2 + n * .06], [.06, .12, .2 - n * .04], red(dim(c, .9))); }
   } else {
     const f: RGB = [[.94, .93, .9], [.62, .36, .2], [.93, .8, .55]][a.seed % 3] as unknown as RGB, leg: RGB = [.9, .65, .2];
     for (const q of [-1, 1]) part(.26, 0, s * q * 1.3, [q * .07 - .025, -.26, -.02], [.05, .26, .05], red(leg));

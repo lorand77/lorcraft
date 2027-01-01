@@ -52,6 +52,7 @@ reserved (design.md, "Reserved sites").
 | + ✅ | 31 Dec | **Horses** | Wild herds to tame, saddles, ropes, foals (design.md, "Horses and ropes") | — |
 | + ✅ | 1 Jan | **The sea, pumpkins, beehives** (they change the land), **boats** | Kelp forests, reefs, seagrass; honey and pie; a boat for two (design.md, "Boats" and "The sea, pumpkins and beehives") | — |
 | + ✅ | 1 Jan | **Sealed vault ruins**, a **secret world name** | Nobody breaks a ruin; nobody draws a map (design.md, "Vault ruins in detail", "Where players start") | — |
+| + ✅ | 1 Jan | **Spider nests, a farm in every village** (they change the land), **bats, fish, sharks**, moving flames, a recipe for the saddle | design.md, "In caves and in the sea", "Fire, campfires and powder kegs" | — |
 | – | 2 Jan | Buffer | Bug fixes, whatever ran over | — |
 | 6 | 2–3 Jan | **Playtest** | A full survival session with all three, on PC and phone | 3–5 |
 
@@ -84,6 +85,6 @@ Measured so far: milestones 1 to 4 were planned for 24 to 31 December and were b
 
 ## Every milestone ends with
 
-- `npm test`, `npm run typecheck` and all sixteen play tests pass, and the pictures in `shots/` were looked at.
+- `npm test`, `npm run typecheck` and all seventeen play tests pass, and the pictures in `shots/` were looked at.
 - It works by touch, not only with a mouse, and from milestone 5 on a real phone has tried it.
 - The docs are up to date, and the owner has played it.

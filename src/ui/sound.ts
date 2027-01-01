@@ -1,6 +1,6 @@
 // The few sounds of the plan: digging, building, hitting, being hurt, dying. Made here, no sound files.
 let ctx: AudioContext | null = null, noise: AudioBuffer | null = null;
-export type Sound = 'dig' | 'tap' | 'put' | 'hit' | 'hurt' | 'death' | 'pick' | 'eat' | 'break' | 'bell' | 'coin' | 'bow' | 'shield' | 'smash' | 'arrow' | 'throw' | 'load' | 'snip' | 'growl' | 'roar' | 'grunt' | 'smith' | 'crack' | 'sweep' | 'level' | 'light' | 'fuse' | 'boom' | 'rail' | 'neigh' | 'hoof';
+export type Sound = 'dig' | 'tap' | 'put' | 'hit' | 'hurt' | 'death' | 'pick' | 'eat' | 'break' | 'bell' | 'coin' | 'bow' | 'shield' | 'smash' | 'arrow' | 'throw' | 'load' | 'snip' | 'growl' | 'roar' | 'grunt' | 'smith' | 'crack' | 'sweep' | 'level' | 'light' | 'fuse' | 'boom' | 'rail' | 'neigh' | 'hiss' | 'crackle' | 'hoof';
 /** Browsers allow sound only after a click or tap. */
 export function wakeSound(): void {
   try {
@@ -33,6 +33,8 @@ export function play(s: Sound, volume: number, far = 0): void {
   else if (s === 'light') { hiss(3600, .5, .05); hiss(2600, .4, .07, .08); hiss(700, .3, .3, .14); } else if (s === 'fuse') for (let k = 0; k < 9; k++) hiss(4200, .22, .5, k * .42);
   else if (s === 'boom') { hiss(160, 2.4, .5); hiss(90, 2.2, .5, .12); hiss(420, 1, .35); tone(95, 28, 1, .9, 'sawtooth'); tone(60, 24, .9, 1.3, 'sine', .05); }
   else if (s === 'neigh') { for (let k = 0; k < 9; k++) tone(980 - k * 62 + (k & 1 ? 110 : 0), 860 - k * 60, .16, .1, 'sawtooth', k * .075); hiss(1300, .3, .5, .05); hiss(700, .35, .25, .6); }
+  else if (s === 'hiss') { hiss(3200, .4, .5); hiss(2300, .35, .4, .1); for (let k = 0; k < 5; k++) hiss(1500, .3, .02, k * .07); }
+  else if (s === 'crackle') { for (let k = 0, w = 0; k < 2 + Math.random() * 4; k++, w += .03 + Math.random() * .16) hiss(1400 + Math.random() * 2600, .1 + Math.random() * .3, .015 + Math.random() * .03, w); hiss(210, .16, .5); }
   else if (s === 'hoof') { for (const w of [0, .06]) { hiss(260, .6, .07, w); tone(150, 80, .3, .07, 'triangle', w); } }
   else if (s === 'rail') { for (const w of [0, .07]) { hiss(1500, .22, .035, w); tone(170, 120, .16, .05, 'triangle', w); } }
   else if (s === 'coin') { tone(1900, 1860, 0.16, 0.12, 'sine'); tone(2540, 2500, 0.14, 0.22, 'sine', 0.06); }

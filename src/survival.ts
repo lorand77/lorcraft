@@ -7,8 +7,8 @@ import { type Does, type WorldRules, DAY_PART, DAY_SECONDS, FULL, isNight, type 
 import { shirtOf, type Barrow, type Beast, type Dart, type Line, type Person } from './render/people.ts';
 import type { Extras, Lying } from './render/renderer.ts';
 import { READS } from './render/words.ts';
-import { ANIMALS, BEAR, BOAR, HORSE, SHEEP, SMALL, WOLF } from './sim/animals.ts';
-import { jumpOf, leapOf, LIKES, RIDER_EYE, SEAT, speedOf, steers, WIND_UP } from './sim/horse.ts';
+import { ANIMALS, BAT, BEAR, BOAR, FISH, HORSE, SHARK, SHEEP, SMALL, SPIDER, WOLF } from './sim/animals.ts';
+import { jumpOf, leapOf, liftOf, LIKES, RIDER_EYE, SEAT, speedOf, steers, WIND_UP } from './sim/horse.ts';
 import { arrowAt, arrowWay, CHARGE, DRAW, drawTime, isWeapon, LEAST, reachOf, restOf, solidAt, TOSS, type Flight } from './sim/arrow.ts';
 import { standsAt } from './sim/ground.ts';
 import { BOAT, ROW, seatOf, TURN } from './sim/boat.ts';
@@ -39,7 +39,7 @@ import type { Edit } from './world/world.ts';
 
 type Ray = readonly number[];
 type Act = Extract<ToServer, { t: 'act' }>;
-interface Mob { kind: number; from: number[]; to: number[]; when: number; step: number; hurt: number; growl: number; x: number; z: number; walked: number; swing: number; /** Not grown up yet; looks for another one to have young with. */ young: boolean; love: boolean; /** A sheep without its wool. */ bare: boolean; /** A horse, who sits on it, and its rope. */ more: MobMore }
+interface Mob { kind: number; from: number[]; to: number[]; when: number; step: number; hurt: number; growl: number; x: number; z: number; walked: number; swing: number; /** Not grown up yet; looks for another one to have young with. */ young: boolean; love: boolean; /** A sheep without its wool. */ bare: boolean; /** A horse, who sits on it, and its rope. */ more: MobMore; /** How it holds its head. */ neck?: { lift: number; low: number; clear: number } }
 /** What you aim at: a block, an animal, another player, or a villager. */
 interface Aim { hit: Hit | null; mob: number; man: number; /** A minecart. */ cart: number; boat: number; who: Villager | null }
 /** A minecart: off is how far it is drawn from where it is, after the server put it right. */
@@ -173,7 +173,7 @@ export class Life {
       for (const [id, kind, x, y, z, yaw, hurt, more] of m.l) {
         let o = this.mobs.get(id); if (!o) this.mobs.set(id, o = { kind, from: [x, y, z, yaw], to: [x, y, z, yaw], when: now, step: 200, hurt: 0, growl: -1e9, x, z, walked: 0, swing: 0, young: false, love: false, bare: false, more: {} }); o.more = more ?? {}; o.young = (hurt & 4) > 0; o.love = (hurt & 8) > 0; o.bare = (hurt & 16) > 0;
         o.from = this.where(o, now); o.to = [x, y, z, yaw]; o.step = Math.max(150, Math.min(400, now - o.when)); o.when = now; if (hurt & 1) o.hurt = now;
-        if (hurt & 2 && now - o.growl > 1500) { o.growl = now; this.sound(kind === BEAR ? 'roar' : kind === BOAR ? 'grunt' : 'growl', x, y, z); }
+        if (hurt & 2 && now - o.growl > 1500) { o.growl = now; if (kind !== SHARK) this.sound(kind === BEAR ? 'roar' : kind === BOAR ? 'grunt' : kind === SPIDER ? 'hiss' : 'growl', x, y, z); }
       }
       for (const id of m.gone) this.mobs.delete(id); this.seated();
     } else if (m.t === 'neigh') this.sound('neigh', ...m.at);
@@ -286,7 +286,7 @@ export class Life {
   /** What a hoe makes of earth, or an axe of a log. */
   private shapes(s: Slot, h: Hit): Edit[] { const k = s && itemOf(s[0])?.tool?.kind; return k === 'hoe' ? hoeEdits(this.g.world, h) : k === 'axe' ? peelEdits(this.g.world, h) : k === 'shovel' ? douseEdits(this.g.world, h) : k === 'lighter' ? lightEdits(this.g.world, h) : []; }
   /** Is this what the animal eats that you look at, or shears and a sheep with wool? */
-  private feeds(s: Slot, a: Aim): boolean { const m = this.mobs.get(a.mob); return !!m && !!s && (ANIMALS[m.kind].eats === s[0] || (s[0] === 'rope' && !m.more.rope && !ANIMALS[m.kind].fierce) || (m.kind === HORSE && !m.young && (Object.hasOwn(LIKES, s[0]) || (s[0] === 'saddle' && !m.more.horse?.saddle))) || (s[0] === 'shears' && m.kind === SHEEP && !m.young && !m.bare)); }
+  private feeds(s: Slot, a: Aim): boolean { const m = this.mobs.get(a.mob); return !!m && !!s && (ANIMALS[m.kind].eats === s[0] || (s[0] === 'rope' && !m.more.rope && !ANIMALS[m.kind].fierce && !ANIMALS[m.kind].lives) || (m.kind === HORSE && !m.young && (Object.hasOwn(LIKES, s[0]) || (s[0] === 'saddle' && !m.more.horse?.saddle))) || (s[0] === 'shears' && m.kind === SHEEP && !m.young && !m.bare)); }
   /** Which hand the right button uses: the right one, or the second one (its place in the bag) when the first has nothing to do. */
   private hand(a: Aim): number { const off = this.bag.s[OFF], i = off && itemOf(off[0]); return !i || i.tool || i.armour || this.works(this.held, a) || !this.works(off, a) ? this.g.slot : OFF; }
   private act(what: Act['what'], h: Hit, edits: Edit[], slot = this.g.slot): void {
@@ -638,6 +638,13 @@ export class Life {
     const o = this.g.net!.others.get(to); if (!o?.to) return null; const [x, y, z, yaw] = o.from ? this.g.net!.where(o, now) : o.to; return side(x, y + (this.horseOf(to) ? SEAT : 0) + .95, z, yaw);
   }
 
+  /** It lifts its head when something is in front of it; the one you ride holds it low, and while you have a weapon in the hand you see through it. */
+  private neck(id: number, m: Mob, x: number, y: number, z: number, yaw: number, dt: number): { lift: number; low: number; clear: number } {
+    const n = m.neck ??= { lift: 0, low: 0, clear: 0 }, mine = id === this.horse, f = Math.min(1, dt * 10), go = (a: number, b: number): number => Math.abs(b - a) < .01 ? b : a + (b - a) * f;
+    n.low = go(n.low, mine ? 1 : 0); n.clear = go(n.clear, mine && (isWeapon(this.held) || shotBy(this.held)) ? .7 : 0);
+    n.lift = go(n.lift, Math.hypot(x - this.g.player.x, z - this.g.player.z) < 40 ? liftOf(this.g.world, x, y, z, yaw, m.young ? SMALL : 1, n.low) : 0); return n;
+  }
+
   // ---------- every picture ----------
   private where(m: Mob, now: number): number[] {
     const who = m.more.rider; if (who && steers(m.more.horse)) {               // it is where its rider is, or the two would shake
@@ -662,7 +669,7 @@ export class Life {
   /** Animals that stand where you are push you away, gently. */
   private shoved(now: number): void {
     const p = this.g.player; p.shoveX = p.shoveZ = 0; if (this.me.dead || this.me.asleep || p.flying) return;
-    if (this.horse) return; for (const m of this.mobs.values()) { const [x, y, z] = this.where(m, now), k = ANIMALS[m.kind], f = m.young ? SMALL : 1, dx = p.x - x, dz = p.z - z, d = Math.hypot(dx, dz), over = k.half * f + TUNE.half - d; if (over < .05 || d < .01 || p.y > y + k.tall * f || y > p.y + TUNE.tall) continue; p.shoveX += dx / d * over * 2.2; p.shoveZ += dz / d * over * 2.2; }
+    if (this.horse) return; for (const m of this.mobs.values()) { if (ANIMALS[m.kind].lives) continue; const [x, y, z] = this.where(m, now), k = ANIMALS[m.kind], f = m.young ? SMALL : 1, dx = p.x - x, dz = p.z - z, d = Math.hypot(dx, dz), over = k.half * f + TUNE.half - d; if (over < .05 || d < .01 || p.y > y + k.tall * f || y > p.y + TUNE.tall) continue; p.shoveX += dx / d * over * 2.2; p.shoveZ += dz / d * over * 2.2; }
     const v = Math.hypot(p.shoveX, p.shoveZ); if (v > 1.6) { p.shoveX *= 1.6 / v; p.shoveZ *= 1.6 / v; }
   }
   /** Is your head in sand or gravel? */
@@ -689,7 +696,7 @@ export class Life {
     for (const [id, m] of this.mobs) {
       const [x, y, z, yaw] = this.where(m, now), d = Math.hypot(x - m.x, z - m.z); m.x = x; m.z = z; if (d < 2) m.walked += d;
       m.swing += ((dt > 0 && d / dt > 0.2 ? 1 : 0) - m.swing) * Math.min(1, dt * 8);
-      beasts.push({ kind: m.kind, x, y, z, yaw, stride: Math.sin(m.walked * (m.kind === 2 ? 9 : m.kind === HORSE ? 2.1 : 4)) * m.swing, horse: m.more.horse, light: g.lightAt(x, y + 0.6, z), hurt: now - m.hurt < 300, seed: id, size: m.young ? SMALL : 1, bare: m.bare });
+      beasts.push({ kind: m.kind, x, y, z, yaw, stride: m.kind === BAT ? m.swing : m.kind === FISH || m.kind === SHARK ? Math.sin(t / (m.kind === FISH ? 75 : 210) + id) * (.35 + .65 * m.swing) : Math.sin(m.walked * (m.kind === 2 ? 9 : m.kind === HORSE ? 2.1 : m.kind === SPIDER ? 6 : 4)) * m.swing, beat: m.kind === BAT ? Math.sin(t / 38 + id) : undefined, horse: m.more.horse, light: g.lightAt(x, y + 0.6, z), hurt: now - m.hurt < 300, seed: id, size: m.young ? SMALL : 1, bare: m.bare, neck: m.kind === HORSE ? this.neck(id, m, x, y, z, yaw, dt) : undefined });
       if (m.more.rope) { const to = this.ropeEnd(m.more.rope, now), k = ANIMALS[m.kind], f = m.young ? SMALL : 1, q = k.half * f; if (to) ropes.push({ from: [x + Math.sin(yaw) * q, y + k.tall * f * .74, z - Math.cos(yaw) * q], to, light: g.lightAt(x, y + 1, z) }); }
       if (m.love && Math.hypot(x - p.x, z - p.z) < 16) labels.push({ key: `m${id}`, x, y: y + ANIMALS[m.kind].tall + .3 + Math.sin(t / 250) * .06, z, text: '♥', color: '#c8405a' });
     }

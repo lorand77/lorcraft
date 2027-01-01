@@ -30,6 +30,7 @@
     "playtest:cart": "python3 tools/playtest_cart.py",
     "playtest:fire": "python3 tools/playtest_fire.py",
     "playtest:signs": "python3 tools/playtest_signs.py",
+    "playtest:wild": "python3 tools/playtest_wild.py",
     "playtest:try": "python3 tools/playtest_try.py",
     "map": "node tools/worldMap.ts",
     "land": "node tools/landCheck.ts",

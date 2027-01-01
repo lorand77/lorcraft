@@ -43,6 +43,11 @@ test('round a square of curves it never leaves the rails', () => {
   roll(w, c, 10, () => { seen.add(`${c.x},${c.z}`); const p = cartPose(w, c).at; assert.ok(Math.hypot(p[0] - last[0], p[2] - last[2]) < .85); last = p; }); assert.equal(seen.size, 20); assert.ok(Math.abs(c.v) > 6); const way = cartPose(w, c).way, on = Math.sign(c.v); assert.ok((Math.sin(c.yaw) * way[0] - Math.cos(c.yaw) * way[2]) * on > .9, 'the look turned along');
   for (const [i, e] of ENDS.entries()) for (const s of [0, 1]) { const p = cartPose({ get: () => textToCell(`rail[shape=${['ns', 'ew', 'ne', 'se', 'sw', 'nw'][i]}]`) } as unknown as World, cart(0, 0, 0, { s })).at, q = e[s]; assert.ok(Math.hypot(p[0] - .5 - [0, .5, 0, -.5][q], p[2] - .5 - [-.5, 0, .5, 0][q]) < 1e-9); }
 });
+test('at the end of the line no part of it stands in the wall behind, and one that did comes out', () => {
+  const w = flat(); for (let x = 0; x < 8; x++) lay(w, x, Y, 0, Math.PI / 2); const ends = (c: Cart): number => cartPose(w, c).at[0];
+  for (const v of [6, -6]) for (const rider of [0, 1]) { const c = cart(4, Y, 0, { v, rider, go: rider, yaw: Math.sign(v) * Math.PI / 2 }); roll(w, c, 20); assert.equal(c.v, 0); if (rider) assert.equal(ends(c), v > 0 ? 7.5 : .5); assert.ok(ends(c) + .5 <= 8 && ends(c) - .5 >= 0, `${ends(c)}`); }
+  const old = cart(7, Y, 0, { s: 0 }); stepCart(w, old, .1); assert.equal(ends(old), 7.5); const away = cart(7, Y, 0, { rider: 1, go: 1, yaw: -Math.PI / 2 }); roll(w, away, 1); assert.ok(ends(away) < 6, 'and it can leave again');
+});
 
 type A = ReturnType<typeof arena>;
 /** A straight line of rails to the east of Ann, from 1 to n. */
@@ -72,4 +77,9 @@ test('walking into an empty one pushes it, carts push each other, and all are sa
   const a = arena(); track(a, 25); a.at.set(2, [a.X - 20, a.Y, a.Z, 0, 0, 0]); lay2(a, 3); a.at.set(1, [a.X + 5.5, a.Y, a.Z + 2.5, 0, 0, 0]); lay2(a, 6); const [c, d] = [...a.life.carts.all.values()]; a.run(1); assert.deepEqual([c.x - a.X, d.x - a.X, c.v, d.v], [3, 6, 0, 0], 'nobody touches them');
   a.at.set(1, [a.X + 2.9, a.Y, a.Z + 1.5, 0, 0, 0]); a.run(.3); assert.ok(c.v !== 0); a.at.set(1, [a.X - 6, a.Y, a.Z, 0, 0, 0]); c.v = -6; a.run(3); assert.ok(d.x > a.X + 6, `${d.x - a.X}`); assert.ok(Math.abs(d.x - c.x) >= 0 && d.x >= c.x, 'never through each other');
   a.world.save(() => a.life.write(true)); const b = arena({ dir: a.dir }); assert.deepEqual([...b.life.carts.all.values()].map(q => [q.x, q.rider]), [[c.x, 0], [d.x, 0]]); assert.equal(defOf(b.world.get(c.x, c.y, c.z)).kind, 'rail');
+});
+test('getting out does not push the cart away, walking into it does', () => {
+  const a = arena(); track(a, 4); lay2(a, 4); const c = [...a.life.carts.all.values()][0], at = (dx: number, dz = 0): void => { const p = cartPose(a.world, c).at; a.at.set(1, [p[0] + dx, a.Y, p[2] + dz, Math.PI / 2, 0, 0]); };
+  at(0); a.say(a.ann, { t: 'ride', id: c.id }); assert.equal(c.rider, 1); a.run(.3); a.say(a.ann, { t: 'ride', id: 0 }); a.run(.3); at(0, -1.2); a.run(2); assert.deepEqual([c.x, c.s, c.v], [a.X + 4, .5, 0], 'it stays');
+  at(.5); a.run(.5); assert.ok(cartPose(a.world, c).at[0] < a.X + 4.2, 'now it rolls');
 });

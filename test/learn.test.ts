@@ -14,7 +14,7 @@ test('levels take more and more points, and spending keeps the way to the next o
   for (let l = 0; l < 60; l++) { assert.ok(Number.isInteger(pointsTo(l))); assert.equal(levelAt(pointsTo(l)), l); if (l) assert.equal(levelAt(pointsTo(l) - 1), l - 1); }
   assert.equal(spend(pointsTo(10), 3), pointsTo(7)); assert.equal(spend(pointsTo(5), 9), 0); const half = pointsTo(12) + 15; assert.equal(levelAt(spend(half, 6)), 6); assert.ok(Math.abs(partAt(spend(half, 6)) - partAt(half)) < .06);
   let n = 0; for (let i = 0; i < 1000; i++) n += whole(.35, () => i / 1000); assert.equal(n, 350); assert.equal(oreGives('stone', () => .5), 0); assert.equal(oreGives('diamond_ore', () => .999), 7); assert.equal(meltGives('cooked_beef'), .35);
-  for (const [k, a] of ANIMALS.entries()) assert.ok(beastGives(k, () => .5) >= (a.fierce ? 5 : 1), a.name); assert.equal(beastGives(BEAR, () => 0), 10);
+  for (const [k, a] of ANIMALS.entries()) assert.ok(beastGives(k, () => .5) >= (a.fierce ? 5 : a.drops.length ? 1 : 0), a.name); assert.equal(beastGives(BEAR, () => 0), 10);
 });
 test('the smith takes levels as well as coins, and refuses without them', () => {
   const a = arena(), b = a.ann.bag, me = { xp: pointsTo(LEVELS[0]) - 1 }; hold(a.ann, ['iron_sword', 1], ['coin', 64], ['coin', 64]); assert.equal(improve(b, 0, 'edge', 0, me), false); me.xp++; assert.ok(improve(b, 0, 'edge', 0, me)); assert.equal(me.xp, 0);

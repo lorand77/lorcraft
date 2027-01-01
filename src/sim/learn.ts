@@ -18,7 +18,7 @@ export const SOLD = .25;
 const between = ([a, b]: readonly [number, number], chance: () => number): number => a + Math.floor(chance() * (b - a + 1));
 export const oreGives = (name: string, chance: () => number): number => ORES[name] ? between(ORES[name], chance) : 0;
 export const meltGives = (out: string): number => MELTED[out] ?? (out.startsWith('cooked_') || out.startsWith('baked_') ? FOOD : OTHER);
-export const beastGives = (kind: number, chance: () => number): number => ANIMALS[kind].fierce ? ANIMALS[kind].name === 'Bear' ? 10 : 5 : between([1, 3], chance);
+export const beastGives = (kind: number, chance: () => number): number => ANIMALS[kind].fierce ? ANIMALS[kind].name === 'Bear' || ANIMALS[kind].name === 'Shark' ? 10 : 5 : ANIMALS[kind].drops.length ? between([1, 3], chance) : 0;
 export const youngGives = (chance: () => number): number => between([1, 7], chance);
 /** A whole number: what is left over counts by luck, so that small things are worth something too. */
 export const whole = (n: number, chance: () => number): number => Math.floor(n) + (chance() < n - Math.floor(n) ? 1 : 0);
