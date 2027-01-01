@@ -121,9 +121,27 @@ export function drawArrow(gl: WebGL2RenderingContext, u: (n: string) => WebGLUni
   part(0, 0, b, [-.07, -.01, .46], [.14, .02, .16], [.93, .93, .95]); part(0, 0, b, [-.01, -.07, .46], [.02, .14, .16], [.93, .93, .95]);
 }
 /** A minecart: a tub of boards with iron bands on four wheels. pitch: how far it goes up in front. */
-export interface Barrow { x: number; y: number; z: number; yaw: number; pitch: number; light: number; hurt: boolean; seed: number }
+export interface Barrow { x: number; y: number; z: number; yaw: number; pitch: number; light: number; hurt: boolean; seed: number; /** A boat and not a cart: how far its oars have gone round; null: they lie in it. */ oars?: number | null }
+/** A boat of planks: a flat deck above the water, a pointed bow, two benches and two oars. */
+function drawBoat(part: ReturnType<typeof boxes>, a: Barrow): void {
+  const t = (c: RGB): RGB => a.hurt ? red(c) : c, k = .94 + a.seed % 4 * .04, wood: RGB = [.56 * k, .4 * k, .23 * k], dark = dim(wood, .68), rim = dim(wood, 1.22), pale: RGB = [.72, .56, .36];
+  part(0, 0, 0, [-.46, 0, -.66], [.92, .27, 1.34], t(dark)); part(0, 0, 0, [-.28, .02, -.9], [.56, .25, .26], t(dark));
+  for (const q of [-1, 1]) {
+    for (const [y, m] of [[.1, .86], [.24, 1.02], [.38, .94]]) { part(0, 0, 0, [q * .5 - .045, y, -.66], [.09, .135, 1.34], t(dim(wood, m))); part(0, 0, 0, [q * .34 - .1, y, -.84], [.2, .135, .2], t(dim(wood, m * .96))); }
+    part(0, 0, 0, [q * .5 - .055, .5, -.68], [.11, .05, 1.38], t(rim)); part(0, 0, 0, [q * .34 - .11, .5, -.86], [.22, .05, .2], t(rim));
+    part(0, 0, 0, [q * .5 - .03, .54, -.12], [.06, .07, .05], t(dark)); part(0, 0, 0, [q * .5 - .03, .54, .0], [.06, .07, .05], t(dark));
+  }
+  for (const [y, m] of [[.1, .84], [.24, 1], [.38, .92]]) { part(0, 0, 0, [-.5, y, .64], [1, .135, .09], t(dim(wood, m))); part(0, 0, 0, [-.27, y, -.98], [.54, .135, .1], t(dim(wood, m))); }
+  part(0, 0, 0, [-.5, .5, .63], [1, .05, .11], t(rim)); part(0, 0, 0, [-.28, .5, -1], [.56, .05, .13], t(rim)); part(0, 0, 0, [-.06, .3, -1.05], [.12, .36, .1], t(dark));
+  for (const z of [.0, .42]) part(0, 0, 0, [-.46, .3, z], [.92, .05, .2], t(dim(wood, 1.1)));
+  const o = a.oars; for (const q of [-1, 1]) {                                  // an oar goes round: forward through the air, back through the water
+    if (o === null || o === undefined) { part(0, 0, 0, [q * .3 - .025, .36, -.6], [.05, .05, 1.2], t(pale)); part(0, 0, 0, [q * .3 - .07, .365, .42], [.14, .04, .26], t(pale)); continue; }
+    const z = Math.cos(o) * .34, y = Math.sin(o) * .16; for (let n = 0; n < 7; n++) { const f = n / 6, out = .3 + f * .95, last = n > 4; part(0, 0, 0, [q * out - .09, .62 - f * .46 + y * f - (last ? .09 : .025), -.04 + z * f - .025], [.18, last ? .2 : .055, .05], t(last ? dim(pale, .9) : pale)); }
+  }
+}
 export function drawCart(gl: WebGL2RenderingContext, u: (n: string) => WebGLUniformLocation | null, mvp: Mat4, sun: readonly number[], a: Barrow, box: () => void): void {
-  const part = boxes(gl, u, mvp, sun, a.x, a.y, a.z, a.yaw, a.light, box), t = (c: RGB): RGB => a.hurt ? red(c) : c, b = a.pitch, k = .94 + a.seed % 4 * .04, wood: RGB = [.5 * k, .35 * k, .2 * k], iron: RGB = [.4, .42, .47], dark: RGB = [.2, .2, .23];
+  const part = boxes(gl, u, mvp, sun, a.x, a.y, a.z, a.yaw, a.light, box); if (a.oars !== undefined) { drawBoat(part, a); return; }
+  const t = (c: RGB): RGB => a.hurt ? red(c) : c, b = a.pitch, k = .94 + a.seed % 4 * .04, wood: RGB = [.5 * k, .35 * k, .2 * k], iron: RGB = [.4, .42, .47], dark: RGB = [.2, .2, .23];
   part(0, 0, b, [-.36, .2, -.47], [.72, .06, .94], t(dim(wood, .6)));
   for (const q of [-1, 1]) {
     for (const [y, m] of [[.26, .9], [.4, 1.05], [.54, .95]]) { part(0, 0, b, [q * .39 - .03, y, -.47], [.06, .135, .94], t(dim(wood, m))); part(0, 0, b, [-.36, y, q * .44 - .03], [.72, .135, .06], t(dim(wood, m * .92))); }      // three boards on every side

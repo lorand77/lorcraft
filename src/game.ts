@@ -1,7 +1,7 @@
 // Ties everything together: the frame loop, breaking and placing, the structure designer, saving.
 import { inWorld, WorldMaker } from './gen/generate.ts';
 import { tombPlace } from './gen/tombs.ts';
-import { BIOMES, MAX_Y, MIN_Y, spot } from './gen/land.ts';
+import { BIOMES, MAX_Y, MIN_Y, SEA, spot } from './gen/land.ts';
 import { seedOf } from './gen/noise.ts';
 import { START_Z, startX } from './gen/village.ts';
 import { RULES, type Site, type SiteKind } from './gen/sites.ts';
@@ -16,6 +16,7 @@ import { shirtOf, type Person } from './render/people.ts';
 import { usual } from './sim/clothes.ts';
 import { Renderer, WorldView, type WireBox } from './render/renderer.ts';
 import { RIDER_EYE, SEAT } from './sim/horse.ts';
+import { BOAT } from './sim/boat.ts';
 import { DT, Player, TUNE, type Intent } from './sim/player.ts';
 import { isPhone, keepSettings, loadSettings, type Settings } from './settings.ts';
 import * as store from './store.ts';
@@ -28,7 +29,7 @@ import { blockId, defOf, FACINGS, hasBlock, idOf, isCrop, prop, RIPE, withProp }
 import { boxOf, copyDesign, designToFile, fileToDesign, loadWorldFile, pasteEdits, pushSide, rotateDesign, sideAt, worldToFile, type Corner, type Design, type DesignFile, type Side } from './world/design.ts';
 import { breakEdits, facingOf, placeEdits, placeSees, useEdits } from './world/placement.ts';
 import { raycast, type Hit } from './world/raycast.ts';
-import { boxesOf } from './world/shapes.ts';
+import { boxesOf, LIQUID_HIGH } from './world/shapes.ts';
 import { GROUND, History, lightFlatWorld, makeFlatWorld, World, type Edit } from './world/world.ts';
 
 const HOTBAR = ['oak_planks', 'oak_log', 'plaster', 'cobblestone', 'glass_pane', 'oak_door', 'roof_tiles_stairs', 'roof_tiles_slab', 'torch'];
@@ -428,7 +429,7 @@ export class Game {
     const j = this.life ? this.life.ride(i, dt) : i; if (j) i = j; else this.rest = 0; if (this.life?.carry(i, dt)) this.rest = 0;
     while (this.rest >= DT) { p.step(i); this.life?.stepped(); this.rest -= DT; }
     const f = this.rest / DT, soft = 1 - Math.exp(-14 * dt);
-    this.eye += ((this.life?.riding ? SEATED : this.life?.mounted ? RIDER_EYE : p.eyeHeight) - this.eye) * soft;
+    this.eye += ((this.life?.riding ? SEATED : this.life?.mounted ? RIDER_EYE : this.life?.sailing ? BOAT.eye : p.eyeHeight) - this.eye) * soft;
     const looking = this.life?.looking ?? false; this.fov += (FOV * (looking ? 1 / CLOSER : i.sprint && i.forward > 0 ? 1.08 : 1) - this.fov) * soft; this.controls.calm = this.calm; if (this.scope.hidden === looking) { this.scope.hidden = !looking; document.body.classList.toggle('looking', looking); }
     const x = p.px + (p.x - p.px) * f, y = p.py + (p.y - p.py) * f - p.lift + this.eye, z = p.pz + (p.z - p.pz) * f;
     this.feet = [x, y - this.eye, z]; this.eyeAt[0] = x; this.eyeAt[1] = y; this.eyeAt[2] = z; this.tall = innerWidth >= innerHeight ? this.fov : Math.min(1.75, 2 * Math.atan(Math.tan(this.fov / 2) * Math.min(1.7, innerHeight / innerWidth)));
@@ -464,7 +465,7 @@ export class Game {
     if (at) { const d = this.held!.design; boxes.push({ lo: at, hi: [at[0] + d.w, at[1] + d.h, at[2] + d.l], color: bad ? [1, .2, .15, 1] : [.4, .8, 1, 1] }); }
     const cam = { x, y, z, yaw: this.controls.yaw, pitch: this.controls.pitch, fov: this.tall }, people = this.people(t, dt); this.shine(x, y, z, people);
     const names = people.map(q => ({ key: q.name, x: q.x, y: q.y + (q.lying ? .9 : 2.25) - (q.sneaking ? .25 : 0), z: q.z, text: q.name, color: shirtOf(q.name, q.clothes) }));
-    this.renderer.under = p.eyesInWater; this.renderer.draw(cam, this.view, at ? { view: this.held!.view, at, bad } : null, boxes, L ? people.concat(L.people) : people, L?.extras ?? null);
+    this.renderer.under = p.eyesInWater; this.renderer.sea = this.maker ? SEA + LIQUID_HIGH[0] / 16 : -1e9; this.renderer.draw(cam, this.view, at ? { view: this.held!.view, at, bad } : null, boxes, L ? people.concat(L.people) : people, L?.extras ?? null);
     this.labels.show(L ? names.concat(L.labels) : names, cam);
 
     this.ui.setWater(p.eyesInWater, this.life?.buried);

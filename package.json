@@ -26,6 +26,7 @@
     "playtest:weapons": "python3 tools/playtest_weapons.py",
     "playtest:vault": "python3 tools/playtest_vault.py",
     "playtest:horse": "python3 tools/playtest_horse.py",
+    "playtest:boat": "python3 tools/playtest_boat.py",
     "playtest:cart": "python3 tools/playtest_cart.py",
     "playtest:fire": "python3 tools/playtest_fire.py",
     "playtest:signs": "python3 tools/playtest_signs.py",

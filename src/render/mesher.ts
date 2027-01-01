@@ -45,6 +45,7 @@ const SLIT = layerOf('arrow_slit');
 const COFFIN_FOOT = layerOf('sarcophagus_foot');
 /** The 4 x 4 pieces of marble. */
 const MARBLE = Array.from({ length: WIDE * WIDE }, (_, k) => layerOf(k ? `marble_${k}` : 'marble'));
+const WEED = BLOCKS.map(b => b.kind === 'weed'), weeds = new Map<number, number>(), PUMPKIN_FACE = layerOf('pumpkin_face');
 const WEB = [[0, 0, 16, 16], [16, 16, 0, 0], [0, 16, 16, 0], [16, 0, 0, 16]];
 const BED_FOOT = layerOf('bed_foot'), BED_END = layerOf('bed_end');
 const PARTS = BLOCKS.map(b => b.parts?.map(t => t ? layerOf(t) : -1)), SIGN_LAYERS = SIGNS.map(s => layerOf(`sign_${s}`)), SIGN_WOOD = layerOf('oak_planks');
@@ -109,6 +110,8 @@ export function meshPadded(cells: Uint16Array, light: Uint8Array, sx: number, sy
   let dark = true;
   let here = 0;
   const near = (dx: number, dy: number, dz: number): number => pad[here + dx + dz * P + dy * P * P];
+  // What grows in water: remembered apart, and its place is water to everything that is drawn.
+  weeds.clear(); for (let i = 0; i < pad.length; i++) if (WEED[idOf(pad[i])]) { weeds.set(i, pad[i]); pad[i] = WATER; }
   // Stairs and slabs let no light through, but are open on some sides: they borrow the light there. Never through a closed side, or a torch in a
   // house would shine on the outside of its roof.
   for (let i = P * P; i < P * P * (P - 1); i++) if (STOPS[pad[i]] === 15 && !OPAQUE[pad[i]]) {
@@ -121,6 +124,12 @@ export function meshPadded(cells: Uint16Array, light: Uint8Array, sx: number, sy
     const cell = pad[here];
     if (cell === 0) continue;
     if (OPAQUE[cell] && OPAQUE[pad[here + 1]] && OPAQUE[pad[here - 1]] && OPAQUE[pad[here + P]] && OPAQUE[pad[here - P]] && OPAQUE[pad[here + P * P]] && OPAQUE[pad[here - P * P]]) continue;
+    if (cell === WATER && weeds.has(here)) {
+      const l = lit[here], b = LAYER[idOf(weeds.get(here)!)][1] | (l >> 4) << 22 | (l & 15) << 27;
+      for (const [x0, z0, x1, z1] of CROSS) for (const [q, r, u, v] of [[x0, z0, 0, 16], [x1, z1, 16, 16], [x1, z1, 16, 0], [x0, z0, 0, 0]])
+        solid.push((x * 16 + q | (y * 16 + 16 - v) << 9 | (z * 16 + r) << 18 | 2 << 27 | 3 << 30) >>> 0, (b | u << 10 | v << 15) >>> 0);
+      dark = false;
+    }
     if (defOf(cell).kind === 'plant' || defOf(cell).kind === 'web' || idOf(cell) === WORMS || (idOf(cell) === MOSS && !(cell >> 10 & 7))) {         // two crossing pictures, seen from both sides
       const l = lit[here], crop = isCrop(cell), b = (crop ? AGES.get(idOf(cell))![cell >> 10 & 7] : LAYER[idOf(cell)][idOf(cell) === REEDS && idOf(pad[here + P * P]) !== REEDS ? 0 : 1]) | GLOWS[idOf(cell)] << 20 | (l >> 4) << 22 | (l & 15) << 27;
       if (l >> 4) dark = false;
@@ -186,6 +195,7 @@ export function meshPadded(cells: Uint16Array, light: Uint8Array, sx: number, sy
       if (def.kind === 'sarcophagus' && d === 2) { layer = cell >> 12 & 1 ? layers[0] : COFFIN_FOOT; spin = cell >> 10 & 3; }
       if (def.kind === 'chest' && part < 0) { const f = cell >> 10 & 1; if (d === 2) spin = f; else if (axis === (f ? 2 : 0) || (lockOf(cell) && d !== [5, 0, 4, 1][cell >> 10 & 3])) layer = layers[2]; }      // the bands run over it from front to back; a vault chest has its lock only in front
       if (def.kind === 'furnace' && d === [5, 0, 4, 1][cell >> 10 & 3]) { layer = cell >> 12 & 1 ? FIRE_LIT : FIRE; shine = cell >> 12 & 1; }
+      if (def.kind === 'lamp' && d === [5, 0, 4, 1][cell >> 10 & 3]) { layer = PUMPKIN_FACE; shine = 1; }
       if (def.kind === 'slit' && d === [5, 0, 4, 1][cell >> 10 & 3]) layer = SLIT;
       if (def.kind === 'rail') { const s = cell >> 10 & 7; if (s > 1) { layer = CURVE; spin = s - 2; } else spin = s; }
       if (logAxis) {                                                    // lying logs: rings at the ends, bark along the trunk

@@ -11,7 +11,7 @@ const BURNS: readonly (readonly [number, number])[] = BLOCKS.map(b => {
   if (b.kind === 'carpet' || n === 'hay_bale' || n.startsWith('thatch')) return [60, 20];
   if (n === 'bookshelf') return [30, 20]; if (n === 'coal_block') return [5, 5]; if (n === 'ivy' || n === 'powder_keg') return [15, 100];
   if (n === 'tall_grass' || n === 'fern' || n === 'dry_bush' || n === 'berry_bush' || n === 'bare_bush' || n.endsWith('_flower')) return [60, 100];
-  if (n === 'crumbling_planks' || (b.group === 'Wood' && b.kind !== 'door' && b.kind !== 'trapdoor')) return [5, 20];
+  if (n === 'beehive' || n === 'crumbling_planks' || (b.group === 'Wood' && b.kind !== 'door' && b.kind !== 'trapdoor')) return [5, 20];
   return [0, 0];
 });
 export const catches = (cell: number): number => BURNS[cell & ID_MASK]?.[0] ?? 0;

@@ -130,6 +130,8 @@ const SPIKES: readonly Box[] = [[0, 0, 0, 16, 11, 16]], SPIKES_DRAWN: readonly B
 const CAMP: readonly Box[] = [[1, 0, 0, 5, 4, 16], [11, 0, 0, 15, 4, 16], [0, 3, 1, 16, 7, 5], [0, 3, 11, 16, 7, 15], [5, 0, 1, 11, 2, 15]], KEG: readonly Box[] = [[2, 0, 2, 14, 14, 14], [7, 14, 7, 9, 16, 9]], FLAMES: readonly Box[] = [[1, 0, 1, 15, 10, 15]];
 /** Flames, embers, bowl, stem and foot. */
 const BOWL: readonly Box[] = [[5, 11, 5, 11, 15, 11], [3, 10, 3, 13, 11, 13], [2, 6, 2, 14, 10, 14], [6, 2, 6, 10, 6, 10], [4, 0, 4, 12, 2, 12]];
+/** Crown, body, foot, and the hole. */
+const HIVE = turns([[4, 13, 4, 12, 16, 12], [2, 4, 2, 14, 13, 14], [4, 1, 4, 12, 4, 12], [6, 5, 1, 10, 8, 2]]);
 const PEDESTAL: readonly Box[] = [[1, 0, 1, 15, 3, 15], [4, 3, 4, 12, 11, 12], [2, 11, 2, 14, 14, 14]], JAR: readonly Box[] = [[5, 0, 5, 11, 1, 11], [3, 1, 3, 13, 9, 13], [4, 9, 4, 12, 11, 12], [6, 11, 6, 10, 13, 10], [5, 13, 5, 11, 15, 11]];
 
 /** What is drawn, where that is finer than what you aim at. */
@@ -139,7 +141,8 @@ export function boxesOf(cell: number, near: Near): readonly Box[] {
   if (cell === 0) return NONE;
   const d = defOf(cell);
   switch (d.kind) {
-    case 'cube': case 'log': case 'furnace': case 'web': case 'slit': return FULL;
+    case 'cube': case 'log': case 'furnace': case 'web': case 'slit': case 'lamp': return FULL;
+    case 'hive': return HIVE[prop(cell, 'facing')];
     case 'plate': return PLATES[prop(cell, 'pressed')];
     case 'lever': return LEVERS[prop(cell, 'on')][Math.min(4, prop(cell, 'wall'))];
     case 'button': return BUTTONS[prop(cell, 'on')][Math.min(4, prop(cell, 'wall'))];
@@ -160,6 +163,7 @@ export function boxesOf(cell: number, near: Near): readonly Box[] {
     case 'door': return (prop(cell, 'open') ? DOOR_OPEN[prop(cell, 'hinge')] : DOOR_CLOSED)[prop(cell, 'facing')];
     case 'torch': return TORCH[Math.min(4, prop(cell, 'wall'))];
     case 'ladder': return LADDER[prop(cell, 'wall')];
+    case 'weed': return PLANT;
     case 'plant': return isCrop(cell) ? CROP[prop(cell, 'age')] : PLANT;                                              // to aim at; drawn as a cross (mesher)
     case 'cactus': return CACTUS;
     case 'lily': return LILY;
@@ -185,7 +189,7 @@ export function boxesOf(cell: number, near: Near): readonly Box[] {
 export function solidBoxesOf(cell: number, near: Near): readonly Box[] {
   if (cell === 0) return NONE;
   switch (defOf(cell).kind) {
-    case 'liquid': case 'torch': case 'ladder': case 'plant': case 'rail': case 'moss': case 'sign': case 'carpet': case 'web': case 'plate': case 'lever': case 'button': case 'spikes': case 'fire': return NONE;
+    case 'liquid': case 'torch': case 'ladder': case 'plant': case 'rail': case 'moss': case 'sign': case 'carpet': case 'web': case 'plate': case 'lever': case 'button': case 'spikes': case 'fire': case 'weed': return NONE;
     case 'fence': return FENCE_WALL[mask('fence', near)];
     case 'wall': return WALL_SOLID[mask('wall', near)];
     case 'column': return COLUMN_SOLID[prop(cell, 'axis')];                 // smooth to walk along: nobody climbs onto its foot

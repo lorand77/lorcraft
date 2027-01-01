@@ -6,10 +6,11 @@ import type { FireRule } from '../sim/fire.ts';
 import type { Tack } from '../sim/horse.ts';
 import type { Better, Slot } from '../sim/items.ts';
 import type { Mood } from '../sim/trade.ts';
+import type { Box } from '../sim/vault.ts';
 import type { DesignFile, Packed } from '../world/design.ts';
 
 /** Goes up when old browsers would no longer understand the server: they reload. */
-export const VERSION = 28;
+export const VERSION = 29;
 /** Most blocks one action may change (placing a big design). */
 export const MAX_EDIT = 20000;
 export const MAX_MESSAGE = 1 << 20;
@@ -41,7 +42,7 @@ export type ToServer =
   /** Give an animal what it eats, or shear a sheep. Like building and eating, also from the second hand (slot 50), but shears not. */
   | { t: 'feed'; n: number; id: number; slot: number }
   /** Hit an animal, another player, or a villager (home: their village, id: their number in it). */
-  | { t: 'hit'; what: 'animal' | 'player' | 'folk' | 'cart'; id: number; home: number; slot: number }
+  | { t: 'hit'; what: 'animal' | 'player' | 'folk' | 'cart' | 'boat'; id: number; home: number; slot: number }
   /** Load the crossbow in that place of the hotbar. */
   | { t: 'load'; n: number; slot: number }
   /** Shoot an arrow, or throw a spear. d: the way it goes; pull: how far the bow is drawn or the spear raised, 0 to 1 (a loaded crossbow: whatever). */
@@ -54,6 +55,8 @@ export type ToServer =
   | { t: 'dress'; c: Clothes }
   /** Put a minecart on the rail at this place; sit down in one (0: get out); push on (1), brake (-1) or neither, and where you look. */
   | { t: 'cart'; n: number; x: number; y: number; z: number; slot: number } | { t: 'ride'; id: number } | { t: 'steer'; go: number; yaw: number }
+  /** Put a boat on the water or the ground at this place; sit down in one (0: get out); which way its bow points, if you steer it. */
+  | { t: 'boat'; n: number; x: number; y: number; z: number; slot: number; yaw: number } | { t: 'board'; id: number } | { t: 'row'; yaw: number }
   /** Get on this horse (0: get off); take the saddle or the rope off an animal; tie those you lead to the fence at this place. */
   | { t: 'mount'; id: number } | { t: 'untack'; n: number; id: number; what: 'saddle' | 'rope' } | { t: 'tie'; x: number; y: number; z: number }
   | { t: 'fall'; h: number }
@@ -74,7 +77,7 @@ export const isNight = (clock: number): boolean => clock % DAY_SECONDS > DAY_SEC
 export interface Health { hp: number; food: number; air: number; dead: string | null; asleep: boolean; /** Points of experience (sim/learn.ts). */ xp: number; /** On fire. */ hot: boolean }
 export const FULL = 20;
 /** What a new or returning player needs to know in survival. */
-export interface Survival { me: Health; n: number; s: Slot[]; clock: number; said: [name: string, text: string][];  /** Villagers who are dead (home/number), and villages that are angry with you. */ gone: string[]; /** What you have had before (sim/trade.ts). */ goods: string[]; sold: [what: string, n: number][]; markets: [home: number, l: [what: string, p: number][]][]; few: [what: string, more: number][]; moods: [home: number, mood: Mood][]; rules: WorldRules; /** May others teleport to you? */ visits: boolean; signs: Sign[] }
+export interface Survival { me: Health; n: number; s: Slot[]; clock: number; said: [name: string, text: string][];  /** Villagers who are dead (home/number), and villages that are angry with you. */ gone: string[]; /** What you have had before (sim/trade.ts). */ goods: string[]; sold: [what: string, n: number][]; markets: [home: number, l: [what: string, p: number][]][]; few: [what: string, more: number][]; moods: [home: number, mood: Mood][]; rules: WorldRules; /** May others teleport to you? */ visits: boolean; /** Sealed like a vault ruin (sim/vault.ts): a design that is tried out. */ sealed: Box[]; signs: Sign[] }
 /** A sign with somebody's own words. No lines: it has none any more. */
 export type Sign = [x: number, y: number, z: number, l: string[]];
 /** How much goes on a sign. */
@@ -111,6 +114,8 @@ export type ToBrowser =
   | { t: 'mobs'; l: [id: number, kind: number, x: number, y: number, z: number, yaw: number, hurt: number, more?: MobMore][]; gone: number[] }
   /** Minecarts near you that changed (sim/cart.ts; the browser rolls them on by itself), and the ones that are gone. hit: 1 just now. */
   | { t: 'carts'; l: [id: number, x: number, y: number, z: number, s: number, v: number, rider: number, go: number, yaw: number, hit: number][]; gone: number[] }
+  /** Boats near you that moved or changed: where, which way the bow points, who steers and who sits behind (0: nobody). hit: 1 just now. */
+  | { t: 'boats'; l: [id: number, x: number, y: number, z: number, yaw: number, first: number, second: number, hit: number][]; gone: number[] }
   /** Sand and gravel in the air (sim/falling.ts): where they began to fall, and the ones that are down. */
   | { t: 'sand'; l: [id: number, x: number, y: number, z: number, cell: number][]; gone: number[] }
   /** Things lying on the ground near you, also again when water moved them. from: the height they just fell from. */
@@ -143,6 +148,7 @@ export type ToBrowser =
   /** How the market of a village stands: what was sold there more than bought (sim/trade.ts). */
   | { t: 'market'; home: number; l: [what: string, p: number][] }
   /** What not all players have found yet, and how much more it is worth for that, in hundredths. */
+  | { t: 'sealed'; l: Box[] }
   | { t: 'few'; l: [what: string, more: number][] }
   /** Players who look different now. */
   | { t: 'looks'; l: Looks[] }

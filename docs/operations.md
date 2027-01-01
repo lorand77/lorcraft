@@ -44,11 +44,11 @@ On 3 January 2027, once, and only after the list in [plan.md](plan.md) ("3 Janua
 ```sh
 pm2 delete lorcraft                              # saves and stops. Not `pm2 stop`: pm2 remembers `--test` and would start with it again
 mv data/online data/online-test-$(date +%F)      # keeps the test world; the next start makes a new, empty one
-nano .env                                        # LORCRAFT_WORLD: a new name, not the test world's, or the same land grows again
+sed -i '/^LORCRAFT_WORLD=/d' .env                 # no name: the server draws a secret one, and nobody can draw a map of the world
 ls data/designs                                  # long-house, square-house, churchwithbell, well, maya-pyramid, ship, treasure, egyptian-tomb-2, the stalls smith, farmer, hunter and builder, and the fields wheatfarm, carrotfarm and potatofarm must be there; the log warns if one is missing
 pm2 start node --name lorcraft --kill-timeout 10000 -- --env-file-if-exists=.env server/main.ts      # without --test
 pm2 save                                         # or a reboot brings back the old command with --test
-pm2 logs lorcraft --lines 20                     # a NEW invite code, the new name; no "TEST COMMANDS ON"
+pm2 logs lorcraft --lines 20                     # a NEW invite code and "a world with a secret name"; no "TEST COMMANDS ON"
 ```
 
 Everybody makes a new account; the owner first. The world's name and its houses are fixed at that first start: later changes to a design don't touch it.
@@ -60,7 +60,7 @@ When the old one may go. As `lorcraft`, in `~/lorcraft`, after the new code is o
 ```sh
 git pull && npm ci --ignore-scripts && npm run build
 cp designs/{long-house,square-house,churchwithbell,well,maya-pyramid,ship,treasure,egyptian-tomb-2,smith,farmer,hunter,builder,wheatfarm,carrotfarm,potatofarm}.json data/designs/     # a world gets its houses at its first start, and never again
-sed -i 's/^LORCRAFT_WORLD=.*/LORCRAFT_WORLD=test2/' .env                                    # other land. Not the name the real world will have
+sed -i 's/^LORCRAFT_WORLD=.*/LORCRAFT_WORLD=test2/' .env                                    # other land
 pm2 stop lorcraft                                                                            # saves first; `stop` keeps --test
 mv data/online data/online-old-$(date +%F)                                                   # out of the way, not yet deleted
 pm2 start lorcraft

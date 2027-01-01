@@ -34,7 +34,7 @@ add('telescope', 'Telescope', { max: 1 });
 add('copper_key', 'Copper key', { max: 16 }); add('gold_key', 'Gold key', { max: 16 });
 add('bucket', 'Bucket', { max: 16 }); add('water_bucket', 'Bucket of water', { max: 1 }); add('lava_bucket', 'Bucket of lava', { max: 1 });
 add('flint', 'Flint'); add('flint_and_steel', 'Flint and steel', { max: 1, tool: { kind: 'lighter', tier: 0, speed: 1, uses: 64, damage: 1 } });
-add('minecart', 'Minecart', { max: 1 }); add('saddle', 'Saddle', { max: 1 }); add('rope', 'Rope'); add('fur', 'Fur'); add('tusk', 'Boar tusk'); add('arrow', 'Arrow');
+add('minecart', 'Minecart', { max: 1 }); add('boat', 'Boat', { max: 1 }); add('saddle', 'Saddle', { max: 1 }); add('rope', 'Rope'); add('fur', 'Fur'); add('tusk', 'Boar tusk'); add('arrow', 'Arrow');
 add('bow', 'Bow', { max: 1, tool: { kind: 'bow', tier: 0, speed: 1, uses: 220, damage: 1 } });
 /** Loading one makes it the other, with the arrow in it; the shot turns it back. So a loaded one stays loaded, whatever happens to it. */
 for (const [id, label] of [['crossbow', 'Crossbow'], [LOADED, 'Loaded crossbow']]) add(id, label, { max: 1, tool: { kind: 'crossbow', tier: 0, speed: 1, uses: 300, damage: 1 } });
@@ -42,6 +42,7 @@ add('shears', 'Shears', { max: 1, tool: { kind: 'shears', tier: 0, speed: 8, use
 add('apple', 'Apple', { food: 4 }); add('berries', 'Berries', { food: 2 }); add('cooked_mushroom', 'Fried mushrooms', { food: 4 });
 // farming: seeds, carrots and potatoes are planted on farmland
 add('wheat_seeds', 'Wheat seeds', { block: blockId('wheat_crop') }); add('wheat', 'Wheat'); add('bread', 'Bread', { food: 5 });
+add('honey', 'Honey', { food: 4 }); add('pumpkin_pie', 'Pumpkin pie', { food: 9 });
 add('carrot', 'Carrot', { food: 3, block: blockId('carrot_crop') }); add('potato', 'Potato', { food: 1, block: blockId('potato_crop') }); add('baked_potato', 'Baked potato', { food: 5 });
 for (const [m, L, raw, cooked] of [['beef', 'Beef', 3, 9], ['mutton', 'Mutton', 2, 7], ['chicken', 'Chicken', 2, 6], ['pork', 'Boar meat', 3, 9]] as const) { add(m, `Raw ${L.toLowerCase()}`, { food: raw }); add(`cooked_${m}`, L, { food: cooked }); }
 
@@ -123,7 +124,7 @@ const HARD: Hard[] = BLOCKS.map(b => {
   if (n === 'crumbling_planks') return h(0.5, 'axe'); if (n === 'crumbling_stone') return h(0.5, 'pickaxe', 0);
   if (b.kind === 'plate' || b.kind === 'lever' || b.kind === 'button') return h(0.4, 'pickaxe'); if (b.kind === 'spikes' || b.kind === 'bowl') return h(2, 'pickaxe', 0);
   if (b.kind === 'jar' || b.kind === 'fire') return h(0); if (b.kind === 'camp') return h(1.4, 'axe'); if (b.kind === 'keg') return h(0.5, 'axe');
-  if (b.kind === 'plant' || b.kind === 'torch' || b.kind === 'moss' || b.kind === 'lily' || b.kind === 'pot') return h(0);
+  if (b.kind === 'plant' || b.kind === 'weed' || b.kind === 'torch' || b.kind === 'moss' || b.kind === 'lily' || b.kind === 'pot') return h(0);
   if (/^(dirt|sand|gravel|clay|snow|grass|path|scorched_earth|farmland|wet_farmland)$/.test(n)) return h(0.5, 'shovel');
   if (n.endsWith('_leaves') || n === 'thatch' || n === 'ivy') return h(0.25, 'axe');
   if (n.endsWith('glass') || n.endsWith('glass_pane')) return h(0.3);
@@ -133,7 +134,7 @@ const HARD: Hard[] = BLOCKS.map(b => {
   if (n === 'hay_bale') return h(0.5, 'hoe');
   if (n.endsWith('_cloth') || n === 'bed') return h(0.6);
   if (n === 'cactus' || n === 'ladder' || n === 'grave') return h(0.4);
-  if (n === 'lantern') return h(0.5);
+  if (n === 'lantern' || n === 'beehive') return h(0.5); if (n === 'pumpkin' || n === 'pumpkin_lamp') return h(1, 'axe');
   if (n === 'bell') return h(2, 'pickaxe', 0);
   if (n === 'rail') return h(0.4, 'pickaxe');
   if (n === 'ice') return h(0.5, 'pickaxe');
@@ -207,7 +208,7 @@ export const SMELT: Record<string, string> = {
   beef: 'cooked_beef', mutton: 'cooked_mutton', chicken: 'cooked_chicken', pork: 'cooked_pork', brown_mushroom: 'cooked_mushroom', potato: 'baked_potato',
 };
 /** How many things one piece of fuel melts or cooks. */
-export const FUEL: Record<string, number> = { coal: 8, coal_block: 80, stick: 1 };
+export const FUEL: Record<string, number> = { coal: 8, coal_block: 80, stick: 1, boat: 6 };
 for (const w of WOOD_IDS) { FUEL[`${w}_log`] = FUEL[`bare_${w}_log`] = 4; FUEL[`${w}_planks`] = 2; }
 export const SMELT_SECONDS = 4;
 /** Two things melted together. */

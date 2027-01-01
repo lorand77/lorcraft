@@ -381,6 +381,37 @@ function makeAll(): Map<string, Img> {
     for (const [a, b] of [[0, 0], [1, 0], [0, 1], [1, 1], [-1, 0], [-1, 1], [2, 0], [2, 1], [0, -1], [1, -1], [0, 2], [1, 2]]) put(i, 4 + a, 5 + b, (a === 0 || a === 1) && (b === 0 || b === 1) ? [244, 206, 84] : (a + b) & 1 ? [250, 240, 244] : [240, 206, 222]);
     T.set('water_lily', i);
   }
+  { // seagrass: blades that bend, all from the ground up
+    const leaf = family([64, 142, 82]), i = blank(), r = new Rng('seagrass');
+    for (const [x, h, bend] of [[1, 9, 1], [3, 13, -1], [5, 10, 1], [7, 15, 1], [9, 11, -1], [11, 14, -1], [13, 9, 1], [14, 12, -1]]) for (let k = 0; k < h; k++) { const a = x + Math.round(Math.sin(k / h * 2.4) * bend * 1.6); put(i, a, 15 - k, leaf[k < 2 ? 0 : k > h - 3 ? 5 : 2 + r.int(2)]); if (k < h * .6) put(i, a + 1, 15 - k, leaf[1]); }
+    T.set('seagrass', i);
+  }
+  { // kelp: one stalk that runs through from block to block, and long leaves with a light rim on both sides
+    const leaf = family([116, 124, 48]), i = blank();
+    for (let y = 0; y < 16; y++) { put(i, 7, y, leaf[1]); put(i, 8, y, leaf[3]); }
+    for (const [y0, way] of [[3, 1], [7, -1], [11, 1], [15, -1]]) for (let k = 1; k < 7; k++) for (let t = 0; t < (k < 2 || k > 5 ? 1 : 3); t++) { const x = way > 0 ? 8 + k : 7 - k, y = y0 - Math.round(k * .7) + t; put(i, x, (y + 16) % 16, leaf[t === 0 ? 5 : t === 2 ? 1 : (k & 1) + 2]); }
+    T.set('kelp', i);
+  }
+  for (const [n, c, tip] of [['pink_coral', [214, 92, 138], [250, 196, 214]], ['orange_coral', [226, 122, 48], [254, 214, 132]]] as [string, RGB, RGB][]) {      // one like a small tree, one like tubes
+    const i = blank(), r = new Rng(n), dot = (x: number, y: number, q: RGB): void => { if (x >= 0 && x < 16 && y >= 0 && y < 16) put(i, x, y, q); };
+    if (n === 'pink_coral') {
+      const arm = (x: number, y: number, a: number, long: number, thick: number): void => { for (let k = 0; k < long; k++) { for (let t = 0; t < thick; t++) dot(Math.round(x) + t, Math.round(y), shade(c, t ? .76 : r.between(.94, 1.14))); x += Math.sin(a); y -= Math.cos(a); if (thick > 1 && k > 1 && k % 2 === 0) arm(x, y, a + (k % 4 ? -.85 : .85), long * .55, 1); } dot(Math.round(x), Math.round(y), tip); dot(Math.round(x) + 1, Math.round(y), shade(tip, .86)); };
+      arm(7, 15, 0, 9, 2); arm(6, 14, -.7, 8, 2); arm(8, 14, .7, 8, 2);
+    } else for (const [x, h] of [[1, 6], [4, 11], [7, 14], [10, 9], [13, 12]]) for (let k = 0; k < h; k++) { const q = k === h - 1 ? tip : shade(c, k & 1 ? .9 : 1.04); dot(x, 15 - k, k === h - 1 ? shade(tip, .9) : shade(q, 1.12)); dot(x + 1, 15 - k, k === h - 2 ? [96, 44, 26] : q); dot(x + 2, 15 - k, k === h - 1 ? shade(tip, .8) : shade(q, .72)); }
+    T.set(n, i);
+  }
+  { // the pumpkin: ribs from top to bottom, a stem on top, and the face of the lamp
+    const c: RGB = [222, 126, 38], r = new Rng('pumpkin'), rib = [.66, .9, 1.06, 1.14, 1.02, .84];
+    const side = each(blank(), (x, y) => shade(c, rib[(x + 1) % 6] * (y === 0 || y === 15 ? .8 : 1) * r.between(.95, 1.05))); T.set('pumpkin', side);
+    T.set('pumpkin_top', each(blank(), (x, y) => { const a = x - 7.5, b = y - 7.5, d = Math.hypot(a, b), k = Math.abs(Math.sin(Math.atan2(b, a) * 4)); if (d < 2) return shade([104, 122, 52], d < 1 ? 1.2 : r.between(.8, .95)); return shade(c, (k < .3 ? .7 : .92 + k * .16) * (d < 3.2 ? .78 : 1) * r.between(.95, 1.05)); }));
+    const rows = ['................', '................', '................', '...#........#...', '..####....####..', '..#####..#####..', '...###....###...', '................', '.......##.......', '................', '.#.##......##.#.', '.##############.', '..###.####.###..', '...##########...', '................', '................'];
+    const on = (x: number, y: number): boolean => rows[y]?.[x] === '#';
+    T.set('pumpkin_face', each(blank(), (x, y) => on(x, y) ? mix([255, 226, 120], [250, 168, 50], !on(x, y - 1) || !on(x - 1, y) ? .9 : r.next() * .3) : shade(get(side, x, y), .92)));
+  }
+  { // a wild beehive: paper in wavy bands, grey-brown to straw
+    const r = new Rng('beehive'), tone: RGB[] = [[196, 152, 84], [222, 184, 112], [168, 124, 66], [210, 168, 98]];
+    T.set('beehive', each(blank(), (x, y) => { const b = y + Math.round(Math.sin(x * .8) * .9) + 16, k = b % 3; return shade(tone[Math.floor(b / 3) % 4], (k === 2 ? .74 : k === 0 ? 1.08 : 1) * r.between(.94, 1.05)); }));
+  }
   { // ivy: small pointed leaves on thin runners, open in between
     const i = blank(), r = new Rng('ivy'), pal = family([58, 104, 52]);
     for (const x0 of [3, 8, 13]) for (let y = 0; y < 16; y++) put(i, x0 + Math.round(Math.sin((y + x0) * Math.PI / 8) * 1.4), y, [92, 76, 50]);
@@ -734,6 +765,13 @@ function drawItems(T: Map<string, Img>): void {
   for (const [n, c, tall] of [['emerald', [44, 190, 100], 1], ['diamond', [120, 226, 228], 0]] as [string, RGB, number][]) {
     const i = blank(); for (let y = 2; y < 14; y++) for (let x = 0; x < 16; x++) { const a = Math.abs(x - 7.5), w = tall ? Math.min(4.5, (y - 1) * 1.4, (14 - y) * 1.4) : y < 6 ? 3 + (y - 2) : (14 - y) * .82; if (a <= w) put(i, x, y, shade(c, (y < 6 ? 1.22 : 1) * (x < 6 ? 1.12 : x > 9 ? .74 : 1) * (tall || y !== 6 ? 1 : .8))); } set(n, i);
   }
+  { // honey: a small glass jar with a cloth over it
+    const i = blank(); for (let y = 5; y < 15; y++) for (let x = 3; x < 13; x++) { if ((y === 5 || y === 14) && (x === 3 || x === 12)) continue; put(i, x, y, y < 7 ? [206, 226, 232] : shade([238, 166, 36], x < 5 ? 1.16 : x > 10 ? .74 : y > 12 ? .86 : 1)); }
+    for (let y = 1; y < 5; y++) for (let x = 3; x < 13; x++) if (y > 1 || (x > 3 && x < 12)) put(i, x, y, y === 4 ? [150, 48, 40] : (x + y) & 1 ? [232, 222, 200] : [196, 70, 58]); put(i, 5, 8, [255, 226, 140]); put(i, 5, 9, [255, 226, 140]); set('honey', i);
+  }
+  { // the pie: a brown rim, orange inside, a lighter cross on it
+    const i = blank(); for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) { const d = Math.hypot((x - 7.5) / 7, (y - 8) / 5); if (d < 1) put(i, x, y, d > .78 ? shade([196, 138, 72], (x & 1 ? 1.1 : .9) * (y > 9 ? .82 : 1)) : (x === 7 || x === 8 || y === 8) ? [224, 176, 104] : shade([222, 124, 40], (x + y) % 5 === 0 ? .86 : 1)); } set('pumpkin_pie', i);
+  }
   { const i = blob('apple', [206, 44, 40], (x, y) => Math.hypot(x, y - 1.2) / (5.2 - (Math.abs(x) < 1.2 && y < -2 ? 1.6 : 0)), 0); put(i, 7, 3, [96, 66, 38]); put(i, 8, 2, [96, 66, 38]); for (const [x, y] of [[9, 2], [10, 2], [11, 1], [10, 1]]) put(i, x, y, [92, 160, 60]); put(i, 5, 6, [255, 190, 180]); set('apple', i); }
   { const i = blank(); for (const [a, b, q] of [[5, 9, 1], [10, 10, .9], [8, 6, 1.12]]) for (let y = -2; y < 3; y++) for (let x = -2; x < 3; x++) if (Math.hypot(x, y) < 2.4) put(i, a + x, b + y, shade([204, 40, 62], q * (x + y < -1 ? 1.35 : x + y > 2 ? .7 : 1))); for (const [x, y] of [[8, 3], [9, 2], [10, 3], [11, 2]]) put(i, x, y, [92, 160, 60]); set('berries', i); }
   for (const [n, c] of [['bucket', null], ['water_bucket', [58, 112, 200]], ['lava_bucket', [240, 134, 32]]] as [string, RGB | null][]) {
@@ -770,6 +808,10 @@ function drawItems(T: Map<string, Img>): void {
     for (let y = 4; y < 12; y++) for (let x = 1 + (y > 9 ? 1 : 0); x < 15 - (y > 9 ? 1 : 0); x++) put(i, x, y, y === 4 ? shade(iron, 1.25) : x === 3 || x === 12 || y === 11 ? shade(iron, .8) : shade(wood, ((y - 5) % 3 === 2 ? .7 : 1) * q.between(.92, 1.08)));
     for (const m of [4, 11]) for (let y = -2; y < 2; y++) for (let x = -2; x < 2; x++) if (Math.hypot(x + .5, y + .5) < 2) put(i, m + x + 1, 13 + y, shade(iron, Math.hypot(x + .5, y + .5) < 1 ? 1.2 : .55));
     set('minecart', i);
+  }
+  { // a boat seen from a little above: planks, a light rim, a bench and an oar
+    const l: Record<string, RGB> = { a: [206, 160, 102], b: [158, 112, 66], c: [124, 86, 50], d: [88, 60, 36], e: [66, 44, 28], o: [222, 188, 132], p: [178, 138, 88] }, i = blank();
+    ['................', '............oo..', '...........oop..', '..........op....', 'aa.......op...aa', 'baaa....op..aaab', 'bdeaaaaaaaaaaedb', 'bbdeeeopeeeeedbb', 'cbbddopddddddbbc', 'cbbbbbbbbbbbbbbc', '.cccccccccccccc.', '.dbbbbbbbbbbbbd.', '..dccccccccccd..', '...dddddddddd...', '................', '................'].forEach((r, y) => [...r].forEach((q, x) => { if (q !== '.') put(i, x, y, l[q]); })); set('boat', i);
   }
   { // a saddle from the side: the seat, its flap, a strap and an iron stirrup; and a coil of rope
     const l: Record<string, RGB> = { a: [186, 112, 62], b: [150, 84, 44], c: [112, 60, 32], d: [84, 44, 24], r: [168, 52, 44], s: [196, 200, 210], t: [140, 146, 158], x: [214, 178, 116], y: [180, 142, 84], z: [138, 104, 60] };

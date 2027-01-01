@@ -27,7 +27,7 @@ export class Horses {
   mount(b: Body, id: number): void {
     if (!id) { this.leave(b.id); return; } const a = this.l.animals.all.get(id);
     if (!a?.tack || a.rider || a.rope || b.me.asleep || this.l.animals.isYoung(a) || !this.reach(b, a)) return;
-    this.l.carts.leave(b.id); this.leave(b.id); a.rider = b.id; a.lost = 0; a.left = 1.8 + Math.random() * 2.2; a.walking = false; a.love = 0; a.seen++;
+    this.l.carts.leave(b.id); this.l.boats.leave(b.id); this.leave(b.id); a.rider = b.id; a.lost = 0; a.left = 1.8 + Math.random() * 2.2; a.walking = false; a.love = 0; a.seen++;
     if (!a.tack.tame) this.l.host.tell({ t: 'neigh', at: [a.x, a.y, a.z] });
   }
   leave(id: number): void { const a = this.of(id); if (a) { a.rider = 0; a.wait = 4; a.walking = false; a.seen++; a.saved = false; } }

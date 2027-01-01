@@ -85,7 +85,7 @@ From the environment, or from a file `.env` in the project folder (git-ignored; 
 | `LORCRAFT_HOST` | 127.0.0.1 | `--host` = 0.0.0.0. On the live server leave it: only Caddy may reach the game |
 | `LORCRAFT_DATA` | `data/online` | the world, players, bags, animals, chat, hourly backups |
 | `LORCRAFT_DESIGNS` | `designs` | saved designs. On the live server `data/designs`, so that `git pull` never meets players' files |
-| `LORCRAFT_WORLD` | `lorcraft` | the world's name = its seed; only used when a world begins |
+| `LORCRAFT_WORLD` | a secret one | the world's name = its seed: whoever knows it can draw a map of everything. Without this line the server draws a long one by lot when a world begins, keeps it in its database and never prints it. Give a name only to a world for testing; only used when a world begins |
 | `LORCRAFT_MODE` | survival | `build` (or `--build`): everybody builds freely, no survival |
 | `LORCRAFT_DEATH` | `grave` | your things wait in a grave when you die. `keep`: you keep them. Only until the one who runs the server chooses in the game's settings |
 | `LORCRAFT_PVP` | `on` | where players can hurt each other: `on` everywhere, `villages` not near villages, `off` nowhere. Only until the one who runs the server chooses in the game's settings |
@@ -123,7 +123,7 @@ LORCRAFT_DESIGNS=data/designs
 LORCRAFT_WORLD=test1
 ```
 
-The name decides the land, so the test world gets its own: the real one then has land nobody has seen.
+The name decides the land. For the real world leave `LORCRAFT_WORLD` out: the server draws a secret name, so it has land nobody has seen.
 
 Try it: `npm start`; in a second terminal `curl localhost:3004/api/health` answers `{"ok":true}`; Ctrl+C. **This first start already begins a
 world** in `data/online` (see operations.md, "Starting the real world"). Port 3004 must stay **closed** in the EC2 firewall.

@@ -2,7 +2,7 @@
 // stairs face, whether a door is open, ...). Ids follow the order of the list below: only ever ADD AT THE END
 // once a real world is stored (milestone 3). Design files store names, not numbers, so they are always safe.
 
-export type Kind = 'cube' | 'log' | 'slab' | 'stairs' | 'fence' | 'gate' | 'door' | 'pane' | 'torch' | 'ladder' | 'liquid' | 'plant' | 'cactus' | 'bed' | 'furnace' | 'rail' | 'grave' | 'moss' | 'bell' | 'lantern' | 'sign' | 'trapdoor' | 'table' | 'chair' | 'wall' | 'lily' | 'carpet' | 'chain' | 'pot' | 'chest' | 'web' | 'sarcophagus' | 'plate' | 'lever' | 'slit' | 'spikes' | 'bowl' | 'pedestal' | 'jar' | 'button' | 'fire' | 'camp' | 'keg' | 'column';
+export type Kind = 'cube' | 'log' | 'slab' | 'stairs' | 'fence' | 'gate' | 'door' | 'pane' | 'torch' | 'ladder' | 'liquid' | 'plant' | 'cactus' | 'bed' | 'furnace' | 'rail' | 'grave' | 'moss' | 'bell' | 'lantern' | 'sign' | 'trapdoor' | 'table' | 'chair' | 'wall' | 'lily' | 'carpet' | 'chain' | 'pot' | 'chest' | 'web' | 'sarcophagus' | 'plate' | 'lever' | 'slit' | 'spikes' | 'bowl' | 'pedestal' | 'jar' | 'button' | 'fire' | 'camp' | 'keg' | 'column' | 'weed' | 'hive' | 'lamp';
 /** How a face's picture may be turned at random, so big surfaces show no grid. */
 export type Turn = 'all' | 'mirror' | 'none';
 export type Group = 'Nature' | 'Stone' | 'Wood' | 'Building' | 'Ores and metals' | 'Colours';
@@ -240,6 +240,15 @@ for (const [m, M] of [['stone', 'Stone'], ['limestone', 'Limestone'], ['marble',
   add(`${m}_column`, `${M} column`, 'Stone', 'column', [plain, m === 'sandstone' ? 'sandstone_top' : `${m}_pillar`, plain], { parts: [...Array<string>(7).fill(''), ...Array<string>(20).fill(plain)] });
 }
 
+// ---------- 1 January 2027: what grows in the sea, pumpkins, beehives ----------
+/** They stand in water, and their place counts as a spring of it (`isWater`): nothing runs in or out around them. */
+add('seagrass', 'Seagrass', 'Nature', 'weed', 'seagrass');
+add('kelp', 'Kelp', 'Nature', 'weed', 'kelp');                                     // stands on itself, many high
+add('pink_coral', 'Pink coral', 'Nature', 'weed', 'pink_coral'); add('orange_coral', 'Orange coral', 'Nature', 'weed', 'orange_coral');
+add('pumpkin', 'Pumpkin', 'Nature', 'cube', ['pumpkin_top', 'pumpkin', 'pumpkin_top'], { turn: 'mirror' });
+add('pumpkin_lamp', 'Pumpkin lamp', 'Building', 'lamp', ['pumpkin_top', 'pumpkin', 'pumpkin_top'], { opaque: true });      // its face is drawn by the mesher
+add('beehive', 'Beehive', 'Nature', 'hive', 'beehive', { parts: ['', '', '', 'lantern_metal'] });      // the last part is the hole
+
 /** Every kind of wood. */
 export const WOOD_IDS = ['oak', 'birch', 'spruce', 'maple'] as const;
 
@@ -256,6 +265,13 @@ export const isBare = (cell: number): boolean => BARE.has(cell & ID_MASK);
 /** Doors and trapdoors that no hand opens, only a button, a lever or a plate near them. */
 const IRON = new Set([blockId('iron_door'), blockId('iron_trapdoor')]);
 export const byHand = (cell: number): boolean => !IRON.has(cell & ID_MASK);
+const WATER_ID = blockId('water');
+/** Water, also where something grows in it. */
+export const isWater = (cell: number): boolean => (cell & ID_MASK) === WATER_ID || defOf(cell).kind === 'weed';
+/** Something one swims in: water or lava. */
+export const isLiquid = (cell: number): boolean => { const k = defOf(cell).kind; return k === 'liquid' || k === 'weed'; };
+/** What is left where this is taken away: plants of the sea leave water. */
+export const leaves = (cell: number): number => defOf(cell).kind === 'weed' ? WATER_ID : AIR;
 const FIRST_CROP = blockId(CROPS[0]), FARMLAND = blockId('farmland'), WET_FARMLAND = blockId('wet_farmland');
 const COPPER_LOCK = blockId('copper_vault_chest'), GOLD_LOCK = blockId('gold_vault_chest');
 /** The key that opens this chest, or null: it has no lock. */
@@ -290,6 +306,7 @@ export const PROPS: Record<Kind, [string, readonly string[]][]> = {
   sarcophagus: [FACE, ['part', ['foot', 'head']]],    // as a bed
   furnace: [FACE, ['lit', ['no', 'yes']]],            // facing: where its mouth points
   chest: [FACE, ['joins', ['no', 'left', 'right']]],  // facing: where its lock points; joins: on which side of it, seen from its front, the other half of a double chest is
+  weed: [], lamp: [FACE], hive: [FACE, ['honey', ['no', 'yes']]],                // facing: where its face or its hole looks
   web: [], spikes: [], bowl: [], pedestal: [], jar: [],
   plate: [['pressed', ['no', 'yes']]],
   lever: [['wall', ['none', ...FACINGS]], ['on', ['no', 'yes']]],               // the side with the wall it is on

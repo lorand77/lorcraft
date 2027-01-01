@@ -10,7 +10,7 @@ import { groundAt } from '../src/sim/ground.ts';
 import { BIRCH, FOREST, MOUNTAIN, PLAINS, SNOW as SNOWFIELD, spot, TAIGA } from '../src/gen/land.ts';
 import { GLOW } from '../src/world/light.ts';
 import { hash, Rng } from '../src/gen/noise.ts';
-import { AIR, blockId, defOf, idOf } from '../src/world/blocks.ts';
+import { AIR, blockId, defOf, idOf, isLiquid } from '../src/world/blocks.ts';
 import type { Cells } from '../src/world/placement.ts';
 import type { Store } from './store.ts';
 import type { ServerWorld } from './world.ts';
@@ -165,7 +165,7 @@ export class Animals {
   private go(a: Animal, k: AnimalKind, v: number, dt: number): boolean {
     const w = this.world, dx = Math.sin(a.yaw), dz = -Math.cos(a.yaw), x = a.x + dx * v * dt, z = a.z + dz * v * dt, front = k.half + 0.1;
     const g = groundAt(w, a.x + dx * (front + v * dt), a.y, a.z + dz * (front + v * dt)), here = groundAt(w, x, a.y, z);
-    const wet = defOf(w.get(Math.floor(x + dx * front), Math.floor((g ?? a.y) - 0.1), Math.floor(z + dz * front))).kind === 'liquid', was = defOf(w.get(Math.floor(a.x), Math.floor(a.y), Math.floor(a.z))).kind === 'liquid';
+    const wet = isLiquid(w.get(Math.floor(x + dx * front), Math.floor((g ?? a.y) - 0.1), Math.floor(z + dz * front))), was = isLiquid(w.get(Math.floor(a.x), Math.floor(a.y), Math.floor(a.z)));
     if (g === null || here === null || g > a.y + 1.05 || here > a.y + 1.05 || g < a.y - 2.1 || (wet && !was)) return false;
     a.x = x; a.z = z; if (here > a.y) a.y = here; a.seen++; a.saved = false; return true;
   }
@@ -201,12 +201,12 @@ export class Animals {
       near.push(a);
       const k = ANIMALS[a.kind], w = this.world, under = groundAt(w, a.x, a.y, a.z, 0);
       if (a.hurt > 0) a.hurt -= dt; if (a.glad > 0 && (a.glad -= dt) <= 0) a.seen++;
-      const on = (u: number): number => w.get(Math.floor(a.x), Math.floor(a.y) + u, Math.floor(a.z)), wet = defOf(on(0)).kind === 'liquid', steered = a.rider > 0 && steers(a.tack); if (steered) a.fell = 0;
-      if (!steered && wet && defOf(on(1)).kind === 'liquid' && idOf(on(0)) !== LAVA) { a.y += Math.min(1.6 * dt, 1); a.fell = 0; a.seen++; a.saved = false; continue; }      // up to the air
+      const on = (u: number): number => w.get(Math.floor(a.x), Math.floor(a.y) + u, Math.floor(a.z)), wet = isLiquid(on(0)), steered = a.rider > 0 && steers(a.tack); if (steered) a.fell = 0;
+      if (!steered && wet && isLiquid(on(1)) && idOf(on(0)) !== LAVA) { a.y += Math.min(1.6 * dt, 1); a.fell = 0; a.seen++; a.saved = false; continue; }      // up to the air
       if (!steered && (under === null || under < a.y - 0.02)) { const y = Math.max(under ?? a.y - 8 * dt, a.y - 8 * dt); a.fell += a.y - y; a.y = y; a.seen++; a.saved = false; if (y < -64) this.remove(a); continue; }
       if (!steered && under !== null && under > a.y) { a.y = under; a.seen++; }
       const fell = a.fell; a.fell = 0;
-      if (fell > 3.5 && defOf(on(0)).kind !== 'liquid' && a.kind !== CHICKEN && this.ache(a, Math.floor((fell - 2.5) * (idOf(w.get(Math.floor(a.x), Math.floor(a.y - .01), Math.floor(a.z))) === HAY ? .2 : 1)))) { this.onFall(a); continue; }                 // chickens flutter
+      if (fell > 3.5 && !isLiquid(on(0)) && a.kind !== CHICKEN && this.ache(a, Math.floor((fell - 2.5) * (idOf(w.get(Math.floor(a.x), Math.floor(a.y - .01), Math.floor(a.z))) === HAY ? .2 : 1)))) { this.onFall(a); continue; }                 // chickens flutter
       a.hot -= dt; if (idOf(on(0)) === FLAME && a.hot <= 0) { a.hot = .5; a.flee = 2; if (this.ache(a, 1)) continue; } if (idOf(on(0)) === LAVA && a.hot <= 0) { a.hot = .5; a.flee = 2; if (this.ache(a, 4)) continue; }                     // nothing is left of it
       if (steered) continue; if (wet) { const [x, z] = current(w, Math.floor(a.x), Math.floor(a.y), Math.floor(a.z)); if (x || z) this.nudge(a, x * DRIFT * dt, z * DRIFT * dt); }
       if (k.fierce && this.hunt(a, k, dt, players, night)) continue;

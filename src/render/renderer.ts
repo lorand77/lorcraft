@@ -36,7 +36,7 @@ const BLOCK_FS = `#version 300 es
 precision highp float; precision mediump sampler2DArray;
 in highp vec3 vTex; in vec4 vLight; in vec3 vPos; in highp vec3 vSh; flat in vec3 vN;
 uniform highp sampler2D uSunMap; uniform float uShadowOn;
-uniform sampler2DArray uTex; uniform vec3 uFog; uniform float uFogEnd; uniform float uAlpha; uniform vec4 uTint; uniform vec3 uDay, uSunColor, uLeast; uniform float uRun, uWater, uFire, uFlicker;
+uniform sampler2DArray uTex; uniform vec3 uFog; uniform float uFogEnd; uniform float uAlpha; uniform vec4 uTint; uniform vec3 uDay, uSunColor, uLeast; uniform float uDeep, uRun, uWater, uFire, uFlicker;
 uniform vec3 uSun, uEye; uniform highp uvec4 uShiny[2]; uniform float uShine;                       // which pictures are polished metal (a bit each), and from where one looks
 out vec4 o;
 float curve(float x) { float c = x / (4.0 - 3.0 * x); return mix(c, 1.0 - pow(1.0 - c, 4.0), 0.55); }        // how bright a light level looks
@@ -97,7 +97,9 @@ void main() {
     c = polished(t.rgb, min((1.0 - t.a) * 2.2, 1.0), light, lamp, sun, a, b, X, Y, max(w.x, w.y) < 0.9);
   c = mix(c, uTint.rgb, uTint.a);
   float f = smoothstep(uFogEnd * 0.55, uFogEnd, length(vPos.xz));
-  o = vec4(mix(c, uFog, f), uRun > 0.0 ? uAlpha * t.a : uAlpha);                                // coloured glass is clearer than its frame
+  float thick = uRun > 0.0 && abs(vTex.z - uWater) < 0.5 ? max(smoothstep(18.0, 70.0, length(vPos)), vPos.y < 0.0 ? smoothstep(uFogEnd * 0.3, uFogEnd * 0.7, length(vPos.xz) * (1.0 - 11.0 / min(vPos.y, -0.3))) : 0.0) : 0.0;      // from far away nobody looks down into the sea, nor where the line of sight meets its floor (say 11 deep) only beyond the haze: the sky would show through
+  vec3 haze = vPos.y < uDeep ? uFog * vec3(0.12, 0.25, 0.48) : uFog;                                            // the floor of the sea ends in dark blue, or it would shine through the water like the sky
+  o = vec4(mix(c * (1.0 - 0.25 * thick), haze, f), mix(uRun > 0.0 ? uAlpha * t.a : uAlpha, 1.0, thick));                                // coloured glass is clearer than its frame
 }`;
 const SKY_VS = `#version 300 es
 out vec2 vP; void main() { vP = vec2(float((gl_VertexID & 1) * 4 - 1), float((gl_VertexID >> 1) * 4 - 1)); gl_Position = vec4(vP, 0.0, 1.0); }`;
@@ -252,7 +254,7 @@ export class Renderer {
   fogEnd = 110;
   shadows = true;
   /** Is your head under water? Then your eyes see more in the dark, but not far: everything ends in blue haze. */
-  under = false;
+  under = false; /** The height of the sea, in a world that has one. */ sea = -1e9;
   /** Picture points per screen point, at most. Fewer = faster. */
   sharp = 2;
   private readonly sunCast; private readonly sunMap: WebGLTexture; private readonly sunFrame: WebGLFramebuffer; private sunDrawn = ''; private sunWhen = 0; private sunAt = [0, 0, 0]; private sunMatrix: Mat4 = new Float32Array(16);
@@ -362,7 +364,7 @@ export class Renderer {
 
     gl.enable(gl.DEPTH_TEST); gl.enable(gl.CULL_FACE); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
     const B = this.block;
-    gl.useProgram(B.p); gl.uniformMatrix4fv(B.u('uMVP'), false, mvp); gl.uniform3fv(B.u('uSun'), SUN); gl.uniform1f(B.u('uFire'), layerOf('fire')); gl.uniform1f(B.u('uFlicker'), performance.now() / 110 % 6283.185); gl.uniform3fv(B.u('uFog'), haze); if (this.under) gl.uniform3f(B.u('uLeast'), .56 * lit, .64 * lit, .68 * lit); else gl.uniform3f(B.u('uLeast'), .06, .06, .06); gl.uniform3fv(B.u('uDay'), L.day); gl.uniform3fv(B.u('uSunColor'), L.sunColor);
+    gl.useProgram(B.p); gl.uniformMatrix4fv(B.u('uMVP'), false, mvp); gl.uniform3fv(B.u('uSun'), SUN); gl.uniform1f(B.u('uFire'), layerOf('fire')); gl.uniform1f(B.u('uFlicker'), performance.now() / 110 % 6283.185); gl.uniform3fv(B.u('uFog'), haze); gl.uniform1f(B.u('uDeep'), this.sea > -1e8 && cam.y > this.sea ? this.sea - .1 - cam.y : -1e9); if (this.under) gl.uniform3f(B.u('uLeast'), .56 * lit, .64 * lit, .68 * lit); else gl.uniform3f(B.u('uLeast'), .06, .06, .06); gl.uniform3fv(B.u('uDay'), L.day); gl.uniform3fv(B.u('uSunColor'), L.sunColor);
     gl.uniform1f(B.u('uFogEnd'), far); gl.uniform1f(B.u('uAlpha'), 1); gl.uniform4f(B.u('uTint'), 0, 0, 0, 0);
     gl.uniform4uiv(B.u('uShiny'), this.shiny); gl.uniform1f(B.u('uShine'), 1); gl.uniform3f(B.u('uEye'), 0, 0, 0);
     gl.uniform1i(B.u('uSunMap'), 1); gl.uniform1f(B.u('uShadowOn'), shadows ? 1 : 0); gl.uniformMatrix4fv(B.u('uShadow'), false, this.sunMatrix);

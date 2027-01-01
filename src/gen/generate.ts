@@ -18,7 +18,8 @@ const GRASS = c('grass'), DIRT = c('dirt'), SAND = c('sand'), SANDSTONE = c('san
 const WATER = c('water'), LAVA = c('lava'), SCORCHED = c('scorched_earth'), CACTUS = c('cactus'), BUSH = c('dry_bush'), TALL = c('tall_grass'), FERN = c('fern'), BERRIES = c('berry_bush');
 const FLOWERS = [c('red_flower'), c('yellow_flower'), c('blue_flower'), c('white_flower'), c('orange_flower')], FOXGLOVE = c('pink_flower'), LAVENDER = c('purple_flower');
 const BROWN_CAP = c('brown_mushroom'), RED_CAP = c('red_mushroom'), REEDS = c('reeds'), LILY = c('water_lily'), IVY = [0, 1, 2, 3].map(q => withProp(c('ivy'), 'wall', q));
-const VAULT_STONE = c('vault_stone');
+const VAULT_STONE = c('vault_stone'), SEAGRASS = c('seagrass'), KELP = c('kelp'), CORAL = [c('pink_coral'), c('orange_coral')], PUMPKIN = c('pumpkin');
+const HIVE = [0, 1, 2, 3].map(q => withProp(withProp(c('beehive'), 'facing', q), 'honey', 1));
 const MOSS = [0, 1, 2, 3, 4, 5].map(on => withProp(c('glow_moss'), 'on', on)), WORMS = withProp(c('glow_worms'), 'on', 1);
 const REED_BANK = new Set([GRASS, DIRT, SAND, GRAVEL, CLAY]);
 const LAVA_TOP = -54;
@@ -361,6 +362,9 @@ export class WorldMaker {
       if (kind === 'oak' && chanceAt(seed + 99, x, 0, z) < 0.2) for (let q = 0; q < 4; q++) {                             // ivy on some old trunks
         const up = Math.floor(chanceAt(seed + 99, x, 1 + q, z) * (tall + 1)); for (let y = 1; y <= up; y++) if (p.get(x + DX[q], t + y, z + DZ[q]) === AIR) p.put(x + DX[q], t + y, z + DZ[q], IVY[(q + 2) & 3]);
       }
+      if ((kind === 'oak' || kind === 'birch') && chanceAt(seed + 111, x, 0, z) < 0.05) {                                       // a beehive, where the crown begins; only the column it is in knows where that is
+        const q = Math.floor(chanceAt(seed + 112, x, 0, z) * 4), a = x + DX[q], d = z + DZ[q]; for (let y = t + tall; y > t + 1; y--) if (p.get(a, y, d) === AIR && p.get(a, y + 1, d) === green) { p.put(a, y, d, HIVE[q]); break; }
+      }
       if (p.get(x, t, z) === GRASS) p.put(x, t, z, DIRT);
     }
   }
@@ -370,12 +374,27 @@ export class WorldMaker {
     for (let q = 0; q < 4; q++) { const a = x + DX[q], d = z + DZ[q]; if (T(a, d) < SEA && this.land.at(x0 + a, z0 + d, this.o).h < SEA + 1 && this.o.temp > -0.44) return true; }
     return false;
   }
+  /** What grows in the sea and in rivers: seagrass, forests of kelp where it is cool and deep, and reefs in warm water: lumps of limestone with corals on them. */
+  private weeds(x: number, z: number, t: number, wx: number, wz: number, sea: boolean, luck: number, ships: boolean): void {
+    const seed = this.seed, deep = SEA - t, put = (y: number, cell: number): void => { all[idx(x, y, z)] = cell; }, r = chanceAt(seed + 113, wx, 0, wz); if (deep < 2 || ships || all[idx(x, t + 1, z)] !== WATER || !REED_BANK.has(all[idx(x, t, z)])) return;
+    if (sea) {
+      const warm = this.land.at(wx, wz, this.o).temp, reef = noise2(seed + 108, wx / 34, wz / 34);
+      if (warm > 0.02 && deep > 3 && deep < 24 && reef > 0.18) {
+        const high = Math.min(deep - 3, Math.floor((reef - 0.18) * 9 * (0.35 + noise2(seed + 114, wx / 5, wz / 5)) + r * 0.6)); let y = t; for (let k = 0; k < high; k++) put(++y, LIMESTONE);
+        if (luck < (high > 0 ? 0.55 : 0.2)) put(y + 1, CORAL[noise2(seed + 115, wx / 9, wz / 9) + (r - 0.5) * 0.5 > 0 ? 0 : 1]); else if (luck > 0.88) put(y + 1, SEAGRASS);
+        return;
+      }
+      if (warm < 0.3 && deep > 5 && luck < 0.34 && noise2(seed + 107, wx / 26, wz / 26) > 0.22) { const high = 2 + Math.floor(r * Math.min(15, deep - 3)); for (let k = 1; k <= high; k++) put(t + k, KELP); return; }
+    }
+    if (deep < 22 && r < 0.34 && noise2(seed + 109, wx / 17, wz / 17) > (sea ? 0 : 0.15)) put(t + 1, SEAGRASS);
+  }
   private plants(x0: number, z0: number, T: (x: number, z: number) => number, biome: Uint8Array, shapers: readonly Site[]): void {
-    const seed = this.seed;
+    const seed = this.seed, ships = this.sites.near('ship', x0 - SHIP, z0 - SHIP, x0 + 15 + SHIP, z0 + 15 + SHIP).length > 0;
     for (let z = 0; z < 16; z++) for (let x = 0; x < 16; x++) {
       const t = T(x, z), wx = x0 + x, wz = z0 + z, on = all[idx(x, t, z)], b = biome[x | z << 4], r = chanceAt(seed + 90, wx, 0, wz);
       if (t + 4 >= MAX_Y) continue;
       const luck = chanceAt(seed + 100, wx, 0, wz);
+      if (t < SEA && (b === OCEAN || b === RIVER)) this.weeds(x, z, t, wx, wz, b === OCEAN, luck, ships);
       if (t < SEA && b === RIVER && all[idx(x, SEA, z)] === WATER) {                      // lilies on rivers and ponds, never at sea
         if (all[idx(x, SEA + 1, z)] === AIR && luck < 0.16 && noise2(seed + 101, wx / 15, wz / 15) > 0.3) all[idx(x, SEA + 1, z)] = LILY;
         continue;
@@ -392,6 +411,7 @@ export class WorldMaker {
         else if ((b === PLAINS || b === MOUNTAIN) && luck < 0.42 && noise2(seed + 104, wx / 26, wz / 26) > 0.66) cell = LAVENDER;            // whole fields of it
         else if ((b === FOREST || b === BIRCH) && luck < 0.12 && noise2(seed + 105, wx / 14, wz / 14) > 0.56) cell = FOXGLOVE;
         else if ((b === FOREST || b === BIRCH || b === TAIGA) && luck > 0.93 && noise2(seed + 106, wx / 10, wz / 10) > 0.5) cell = luck > 0.978 ? RED_CAP : BROWN_CAP;
+        else if (r > 0.9 && r < 0.965 && (b === PLAINS || b === FOREST || b === BIRCH) && noise2(seed + 110, wx / 16, wz / 16) > 0.55 && noise2(seed + 116, wx / 120, wz / 120) > 0.72 && !this.built(wx, wz, shapers, 0)) cell = PUMPKIN;      // a few together
         else if (r > (b === PLAINS ? 0.9993 : b === SNOW ? 1 : 0.996)) cell = BERRIES;
         else if (r < (b === PLAINS ? 0.16 : 0.09) * (1 + lush)) cell = b === TAIGA && r < 0.05 ? FERN : TALL;
       } else if (on === SAND && b === DESERT && !this.built(wx, wz, shapers, 0)) {

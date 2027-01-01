@@ -9,7 +9,7 @@ import { WebSocketServer } from 'ws';
 import { PLAINS, SEA, spot } from '../src/gen/land.ts';
 import type { SiteKind } from '../src/gen/sites.ts';
 import { MAX_MESSAGE, type Place } from '../src/net/protocol.ts';
-import { AIR, blockId, defOf } from '../src/world/blocks.ts';
+import { AIR, blockId, defOf, isLiquid } from '../src/world/blocks.ts';
 import { fileToDesign, pasteEdits, type Design, type DesignFile } from '../src/world/design.ts';
 import { boxesOf } from '../src/world/shapes.ts';
 import { Live } from './live.ts';
@@ -19,7 +19,7 @@ import { ServerWorld } from './world.ts';
 const GRASS = blockId('grass'), DIRT = blockId('dirt'), STONE = blockId('stone');
 /** Flat ground on every side of the building, and how much air above it. */
 const ROOM = 14, SKY = 26;
-const open = (c: number): boolean => c === AIR || defOf(c).kind === 'door' || defOf(c).kind === 'gate' || !boxesOf(c, () => AIR).length && defOf(c).kind !== 'liquid';
+const open = (c: number): boolean => c === AIR || defOf(c).kind === 'door' || defOf(c).kind === 'gate' || !boxesOf(c, () => AIR).length && !isLiquid(c);
 
 /** Where you walk into a design (0 north, 1 east, 2 south, 3 west) and how deep it has to stand in the ground for that: first a door or gate in an outer wall, then
  *  an opening two blocks high, the outermost and the south side before the others. -1: it stands on the ground, not in it. */
@@ -65,7 +65,7 @@ export class Trial {
     const flat = (_x: number, y: number, _z: number): number => y > G ? AIR : y === G ? GRASS : y > G - 4 ? DIRT : STONE;
     const put = new Map<string, number>(); for (const e of pasteEdits({ get: flat }, d, [x0, y0, z0], true)) put.set(`${e.x},${e.y},${e.z}`, e.to);
     const b = this.box, box = this.box = [Math.min(x0 - ROOM, b?.[0] ?? Infinity), Math.min(y0 - 3, G - 8, b?.[1] ?? Infinity), Math.min(z0 - ROOM, b?.[2] ?? Infinity), Math.max(x0 + d.w - 1 + ROOM, b?.[3] ?? -Infinity), Math.max(y0 + d.h + 3, G + SKY, b?.[4] ?? -Infinity), Math.max(z0 + d.l - 1 + ROOM, b?.[5] ?? -Infinity)];
-    this.live.life!.clear(box); const e: number[] = [];
+    this.live.life!.clear(box); this.live.life!.seal(d.site === 'vault' ? [[x0, y0, z0, x0 + d.w - 1, y0 + d.h - 1, z0 + d.l - 1]] : []); const e: number[] = [];
     for (let y = box[1]; y <= box[4]; y++) for (let z = box[2]; z <= box[5]; z++) for (let x = box[0]; x <= box[3]; x++) { if (!w.inside(x, y, z)) continue; const from = w.get(x, y, z), to = put.get(`${x},${y},${z}`) ?? flat(x, y, z); if (from !== to && defOf(from).breakable && defOf(to).breakable) e.push(x, y, z, from, to); }
     // Not through Survival.commit: like a building the world made, its water and sand rest until somebody changes something beside them.
     for (let i = 0; i < e.length; i += 5000) { const why = this.live.commit(0, 0, e.slice(i, i + 5000), false); if (why) throw new Error(why); }

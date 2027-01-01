@@ -22,7 +22,7 @@ Moved forward from 4 January by the owner on 30 December: finished on the 2nd, b
 - [x] The owner's house, church, pyramid, tomb, castle and stall designs are final (the owner, 31 December) and in `designs/`: a world remembers the houses it began with.
 - [ ] `G` (visit the next structure) is only in the designer's worlds, not in the online game (so it is today).
 - [ ] The fingerprints in `test/gen.test.ts` are final. **From then on they never change**, nor do the rules in `src/gen/`; block ids are only added at the end.
-- [ ] The server starts with a **new, empty data folder** and **without `--test`** ([operations.md](operations.md), "Starting the real world").
+- [ ] The server starts with a **new, empty data folder** and **without `--test`** and without `LORCRAFT_WORLD`, so that its name is secret ([operations.md](operations.md), "Starting the real world").
 - [ ] The nightly backup to another place runs, and one restore was tried.
 
 The shape of the land was accepted by the owner on 25 December ("looks good enough"). Structures built after the break already have their places
@@ -50,6 +50,8 @@ reserved (design.md, "Reserved sites").
 | + ✅ | 31 Dec | **Minecarts**, more castles | Rails that go up and down hills, a cart to ride and push (design.md, "Minecarts") | — |
 | + ✅ | 31 Dec | **Ghost towns** (moved forward from 10: they change the land), a shell around the places of the vault ruins | Broken villages with one chest in the church; nobody can dig where the ruins will be (design.md, "Ghost towns") | — |
 | + ✅ | 31 Dec | **Horses** | Wild herds to tame, saddles, ropes, foals (design.md, "Horses and ropes") | — |
+| + ✅ | 1 Jan | **The sea, pumpkins, beehives** (they change the land), **boats** | Kelp forests, reefs, seagrass; honey and pie; a boat for two (design.md, "Boats" and "The sea, pumpkins and beehives") | — |
+| + ✅ | 1 Jan | **Sealed vault ruins**, a **secret world name** | Nobody breaks a ruin; nobody draws a map (design.md, "Vault ruins in detail", "Where players start") | — |
 | – | 2 Jan | Buffer | Bug fixes, whatever ran over | — |
 | 6 | 2–3 Jan | **Playtest** | A full survival session with all three, on PC and phone | 3–5 |
 
@@ -82,6 +84,6 @@ Measured so far: milestones 1 to 4 were planned for 24 to 31 December and were b
 
 ## Every milestone ends with
 
-- `npm test`, `npm run typecheck` and all fifteen play tests pass, and the pictures in `shots/` were looked at.
+- `npm test`, `npm run typecheck` and all sixteen play tests pass, and the pictures in `shots/` were looked at.
 - It works by touch, not only with a mouse, and from milestone 5 on a real phone has tried it.
 - The docs are up to date, and the owner has played it.

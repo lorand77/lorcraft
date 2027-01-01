@@ -20,7 +20,8 @@ export class Flow {
   /** Places to look at, for each liquid. */
   private readonly todo = new Map<number, Map<string, [number, number, number]>>([[WATER, new Map()], [LAVA, new Map()]]);
   private readonly w: Cells;
-  constructor(w: Cells) { this.w = w; }
+  /** What grows in water is water to everything around it. */
+  constructor(w: Cells) { this.w = { inside: (x, y, z) => w.inside(x, y, z), get: (x, y, z) => { const c = w.get(x, y, z); return defOf(c).kind === 'weed' ? WATER : c; } }; }
   get busy(): boolean { return this.todo.get(WATER)!.size + this.todo.get(LAVA)!.size > 0; }
 
   /** Something changed here. */

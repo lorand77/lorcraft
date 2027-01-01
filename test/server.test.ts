@@ -59,6 +59,10 @@ test('accounts: invite code, names, passwords, sessions', async () => {
   assert.doesNotMatch(readFileSync(join(opt.data, 'lorcraft.db'), 'latin1') + readFileSync(join(opt.data, 'lorcraft.db-wal'), 'latin1'), /secret1/);
 });
 
+test('a world without a name gets a long secret one, and keeps it', async () => {
+  const names: string[] = []; for (const k of [0, 0, 1]) { const q = await startServer({ ...opt, data: join(dir, `nameless${k}`), world: undefined }); names.push(q.world.name); await q.stop(); }
+  assert.match(names[0], /^[A-Z2-9]{24}$/); assert.equal(names[1], names[0], 'the same after a restart'); assert.notEqual(names[2], names[0]);
+});
 test('pages: only files of the game', async () => {
   assert.equal(await (await fetch(base)).text(), '<p>game</p>');
   for (const path of ['/../secret.html', '/..%2fsecret.html', '/%2e%2e/secret.html', '/assets/../../secret.html', '/../data/lorcraft.db', '/%00', '/%zz']) {

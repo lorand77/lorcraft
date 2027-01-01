@@ -1,5 +1,5 @@
 // What breaking, placing and using do to the blocks. Every function returns the edits; the caller applies them.
-import { AIR, BARE_LOG, blockId, byHand, defOf, DX, DZ, idOf, isCrop, isFarmland, makeCell, OPAQUE, POTTED, prop, SIGNS, withProp, WOOD_IDS } from './blocks.ts';
+import { AIR, BARE_LOG, blockId, byHand, defOf, DX, DZ, idOf, isCrop, isFarmland, isWater, leaves, makeCell, OPAQUE, POTTED, prop, SIGNS, withProp, WOOD_IDS } from './blocks.ts';
 import { FLAME, fuelOf } from './burns.ts';
 import type { Hit } from './raycast.ts';
 import { halfOf, solidBoxesOf } from './shapes.ts';
@@ -10,6 +10,7 @@ export interface Cells { get(x: number, y: number, z: number): number; inside(x:
 export interface Body { x: number; y: number; z: number; half: number; tall: number }      // feet in the middle of the bottom
 
 const CHEST = blockId('chest'), CACTUS = blockId('cactus'), WORMS = blockId('glow_worms');
+const KELP = blockId('kelp');
 const REEDS = blockId('reeds'), REED_SOIL = new Set(['grass', 'dirt', 'sand', 'gravel', 'clay'].map(blockId));
 const FARMLAND = blockId('farmland'), HOED = new Set(['grass', 'dirt', 'path'].map(blockId));
 /** Plants that nothing can be built into: they have to be dug out first. */
@@ -18,9 +19,12 @@ const SAPLINGS = new Set(WOOD_IDS.map(w => blockId(`${w}_sapling`))), SOIL = new
 const edit = (w: Cells, x: number, y: number, z: number, to: number): Edit => ({ x, y, z, from: w.get(x, y, z), to });
 /** The compass side the player looks towards: 0 north, 1 east, 2 south, 3 west. */
 export const facingOf = (yaw: number): number => ((Math.round(yaw / (Math.PI / 2)) % 4) + 4) % 4;
-const free = (w: Cells, x: number, y: number, z: number): boolean => { const c = w.get(x, y, z); return c === AIR || defOf(c).kind === 'liquid' || (defOf(c).kind === 'plant' && !stays(c)) || defOf(c).kind === 'moss' || c === FLAME; };
+const free = (w: Cells, x: number, y: number, z: number): boolean => { const c = w.get(x, y, z); return c === AIR || defOf(c).kind === 'liquid' || (defOf(c).kind === 'plant' && !stays(c)) || defOf(c).kind === 'weed' || defOf(c).kind === 'moss' || c === FLAME; };
 /** All the reeds that stand on this place. */
 function reedsOn(w: Cells, x: number, y: number, z: number, out: Edit[]): void { for (let u = y + 1; idOf(w.get(x, u, z)) === REEDS; u++) out.push(edit(w, x, u, z, AIR)); }
+
+/** All the kelp that stands on this place. */
+function kelpOn(w: Cells, x: number, y: number, z: number, out: Edit[]): void { for (let u = y + 1; idOf(w.get(x, u, z)) === KELP; u++) out.push(edit(w, x, u, z, WATER)); }
 
 /** The other half of a door, if it is there. */
 function doorOther(w: Cells, x: number, y: number, z: number): number | null {
@@ -47,7 +51,7 @@ function chestEdits(w: Cells, h: Hit, x: number, y: number, z: number, face: num
 
 export function breakEdits(w: Cells, h: Hit): Edit[] {
   if (!defOf(h.cell).breakable) return [];
-  const out = [edit(w, h.x, h.y, h.z, AIR)];
+  const out = [edit(w, h.x, h.y, h.z, leaves(h.cell))];
   if (defOf(h.cell).kind === 'door') { const y2 = doorOther(w, h.x, h.y, h.z); if (y2 !== null) out.push(edit(w, h.x, y2, h.z, AIR)); }
   if (defOf(h.cell).kind === 'bed' || defOf(h.cell).kind === 'sarcophagus') { const o = bedOther(w, h.x, h.y, h.z); if (o) out.push(edit(w, o[0], h.y, o[1], AIR)); }
   const half = chestOther(w, h.x, h.y, h.z); if (half) out.push(edit(w, ...half, withProp(w.get(...half), 'joins', 0)));      // the other half stays, as a small chest
@@ -65,14 +69,15 @@ export function breakEdits(w: Cells, h: Hit): Edit[] {
   }
   if (OPAQUE[h.cell]) {                                                     // whatever stood or hung on it comes down too
     const above = w.get(h.x, h.y + 1, h.z), k = defOf(above).kind, below = w.get(h.x, h.y - 1, h.z);
-    if (idOf(above) === REEDS) reedsOn(w, h.x, h.y, h.z, out);
+    if (idOf(above) === REEDS) reedsOn(w, h.x, h.y, h.z, out); else if (idOf(above) === KELP) kelpOn(w, h.x, h.y, h.z, out); else if (k === 'weed') out.push(edit(w, h.x, h.y + 1, h.z, WATER));
     else if (k === 'plant' || k === 'lily' || k === 'rail' || k === 'plate' || k === 'spikes' || ((k === 'torch' || k === 'lever' || k === 'button') && prop(above, 'wall') === 0) || (k === 'moss' && prop(above, 'on') === 0)) out.push(edit(w, h.x, h.y + 1, h.z, AIR));
     if (defOf(below).kind === 'moss' && prop(below, 'on') === 1) out.push(edit(w, h.x, h.y - 1, h.z, AIR));
     for (let q = 0; q < 4; q++) {                                           // q: the side of the neighbour where the broken block was
       const x = h.x - DX[q], z = h.z - DZ[q], c = w.get(x, h.y, z), kind = defOf(c).kind;
       if (((kind === 'torch' || kind === 'lever' || kind === 'button') && prop(c, 'wall') === q + 1) || (kind === 'ladder' && prop(c, 'wall') === q) || (kind === 'moss' && prop(c, 'on') === q + 2)) out.push(edit(w, x, h.y, z, AIR));
     }
-  } else if (idOf(h.cell) === REEDS) reedsOn(w, h.x, h.y, h.z, out);
+  } else if (idOf(h.cell) === KELP) kelpOn(w, h.x, h.y, h.z, out);
+  else if (idOf(h.cell) === REEDS) reedsOn(w, h.x, h.y, h.z, out);
   else if (idOf(h.cell) === CACTUS) for (let y = h.y + 1; idOf(w.get(h.x, y, h.z)) === CACTUS; y++) out.push(edit(w, h.x, y, h.z, AIR));
   return out;
 }
@@ -146,8 +151,16 @@ function reedEdits(w: Cells, h: Hit): Edit[] {
   if (idOf(h.cell) === REEDS) while (idOf(w.get(x, y, z)) === REEDS) y++;            // clicked on reeds: one more on top
   else if (defOf(h.cell).kind !== 'plant') { x += h.nx; y += h.ny; z += h.nz; }
   const under = idOf(w.get(x, y - 1, z)); if (!w.inside(x, y, z) || !free(w, x, y, z) || defOf(w.get(x, y, z)).kind === 'liquid') return [];
-  const wet = [0, 1, 2, 3].some(q => idOf(w.get(x + DX[q], y - 1, z + DZ[q])) === WATER);
+  const wet = [0, 1, 2, 3].some(q => isWater(w.get(x + DX[q], y - 1, z + DZ[q])));
   return under === REEDS || (REED_SOIL.has(under) && wet) ? [edit(w, x, y, z, REEDS)] : [];
+}
+
+/** Plants of the sea: in still water, on the ground, kelp also on kelp. Whoever clicks on kelp puts one more on top. */
+function weedEdits(w: Cells, h: Hit, id: number): Edit[] {
+  let x = h.x, y = h.y, z = h.z;
+  if (id === KELP && idOf(h.cell) === KELP) while (idOf(w.get(x, y, z)) === KELP) y++; else if (defOf(h.cell).kind !== 'weed') { x += h.nx; y += h.ny; z += h.nz; }
+  const c = w.get(x, y, z), under = w.get(x, y - 1, z); if (!w.inside(x, y, z) || c === id || !isWater(c) || prop(c, 'level')) return [];
+  return OPAQUE[under] || (id === KELP && idOf(under) === KELP) ? [edit(w, x, y, z, id)] : [];
 }
 
 /** A hoe makes farmland of earth with nothing on it. */
@@ -171,7 +184,7 @@ export function placeEdits(w: Cells, h: Hit, id: number, yaw: number, body: Body
   const kind = defOf(id).kind, face = facingOf(yaw);
   if (defOf(h.cell).kind === 'pot' && !prop(h.cell, 'holds')) { const i = (POTTED as readonly string[]).indexOf(defOf(id).name); if (i > 0) return [edit(w, h.x, h.y, h.z, withProp(h.cell, 'holds', i))]; }
   if (!defOf(id).breakable) return [];                                       // deep rock: nobody could take it away again
-  if (id === REEDS) return reedEdits(w, h);
+  if (id === REEDS) return reedEdits(w, h); if (kind === 'weed') return weedEdits(w, h, id);
   if (isCrop(id)) return sowEdits(w, h, id);
   if (kind === 'lily') return h.ny === 1 && placeSees(id)!(h.cell) && w.inside(h.x, h.y + 1, h.z) && w.get(h.x, h.y + 1, h.z) === AIR && !hitsBody(w, h.x, h.y + 1, h.z, id, body) ? [edit(w, h.x, h.y + 1, h.z, id)] : [];
   const isHalf = (c: number, part: number): boolean => idOf(c) === id && prop(c, 'part') === part;
@@ -180,7 +193,7 @@ export function placeEdits(w: Cells, h: Hit, id: number, yaw: number, body: Body
   if (kind === 'slab' && ((h.ny === 1 && isHalf(h.cell, 0)) || (h.ny === -1 && isHalf(h.cell, 1))))
     return hitsBody(w, h.x, h.y, h.z, double, body) ? [] : [edit(w, h.x, h.y, h.z, double)];
 
-  const onMoss = defOf(h.cell).kind === 'moss', inPlant = (defOf(h.cell).kind === 'plant' && !stays(h.cell)) || onMoss;       // clicked on grass: build in its place
+  const onMoss = defOf(h.cell).kind === 'moss', inPlant = (defOf(h.cell).kind === 'plant' && !stays(h.cell)) || defOf(h.cell).kind === 'weed' || onMoss;       // clicked on grass: build in its place
   const behind = onMoss ? w.get(h.x - h.nx, h.y - h.ny, h.z - h.nz) : h.cell;
   const x = inPlant ? h.x : h.x + h.nx, y = inPlant ? h.y : h.y + h.ny, z = inPlant ? h.z : h.z + h.nz, there = w.get(x, y, z);
   if (!w.inside(x, y, z)) return [];
@@ -209,7 +222,7 @@ export function placeEdits(w: Cells, h: Hit, id: number, yaw: number, body: Body
       if (hang ? !over : !under) return [];
       cell = withProp(withProp(cell, 'hang', hang), 'facing', face); break;
     }
-    case 'furnace': case 'chest': case 'slit': cell = withProp(cell, 'facing', (face + 2) & 3); break;
+    case 'furnace': case 'chest': case 'slit': case 'lamp': case 'hive': cell = withProp(cell, 'facing', (face + 2) & 3); break;
     case 'torch': case 'lever': case 'button': if (h.ny === -1 && (!inPlant || onMoss)) return []; cell = withProp(cell, 'wall', ground ? 0 : wall + 1); break;
     case 'ladder': if (h.ny || !OPAQUE[behind]) return []; cell = withProp(cell, 'wall', wall); break;
     case 'moss': if (!OPAQUE[behind] || (id === WORMS && h.ny !== -1)) return []; cell = withProp(cell, 'on', h.ny === 1 ? 0 : h.ny === -1 ? 1 : 2 + wall); if (cell === there) return []; break;

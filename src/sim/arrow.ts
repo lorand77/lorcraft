@@ -53,7 +53,7 @@ export function standsOn(w: Pick<Cells, 'get'>, x: number, y: number, z: number)
 /** Does somebody at (x, y, z) fall, who was as high as `top` a moment ago? Not in water, on a ladder or in a cobweb. */
 export function fallsAt(w: Pick<Cells, 'get'>, x: number, y: number, z: number, top: number): boolean {
   if (top - y < JUMP.fell || standsOn(w, x, y, z)) return false;
-  return [y + .1, y + 1].every(u => { const k = defOf(w.get(Math.floor(x), Math.floor(u), Math.floor(z))).kind; return k !== 'liquid' && k !== 'ladder' && k !== 'web'; });
+  return [y + .1, y + 1].every(u => { const k = defOf(w.get(Math.floor(x), Math.floor(u), Math.floor(z))).kind; return k !== 'liquid' && k !== 'weed' && k !== 'ladder' && k !== 'web'; });
 }
 /** What a thrown spear does: a little more than a stab with it. */
 export const throwHurt = (s: Slot, pull: number): number => Math.round((damageOf(s) + 2) * Math.min(1, pull + .1));

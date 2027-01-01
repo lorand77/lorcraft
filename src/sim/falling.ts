@@ -9,7 +9,7 @@ const REEDS = blockId('reeds');
 const LOOSE = new Set([blockId('sand'), blockId('gravel')]);
 export const isLoose = (c: number): boolean => LOOSE.has(idOf(c));
 /** Loose blocks begin to fall through these, and can lie down in them: plants break, water makes room. Anything else holds up what lies on it. */
-const opens = (c: number): boolean => { const k = defOf(c).kind; return c === AIR || k === 'liquid' || (k === 'plant' && idOf(c) !== REEDS) || k === 'moss' || k === 'lily' || k === 'fire'; };
+const opens = (c: number): boolean => { const k = defOf(c).kind; return c === AIR || k === 'liquid' || (k === 'plant' && idOf(c) !== REEDS) || k === 'moss' || k === 'lily' || k === 'weed' || k === 'fire'; };
 const LEAF_OF = new Map(WOOD_IDS.map(w => [blockId(`${w}_log`), blockId(`${w}_leaves`)])), LOG_OF = new Map([...LEAF_OF].map(([a, b]) => [b, a]));
 for (const [log, bare] of BARE_LOG) LEAF_OF.set(bare, LEAF_OF.get(log)!);          // without its bark it still holds them
 /** How many steps through leaves (also across corners) a log holds them. */

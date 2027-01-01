@@ -11,6 +11,7 @@ import { ANIMALS, BEAR, BOAR, HORSE, SHEEP, SMALL, WOLF } from './sim/animals.ts
 import { jumpOf, leapOf, LIKES, RIDER_EYE, SEAT, speedOf, steers, WIND_UP } from './sim/horse.ts';
 import { arrowAt, arrowWay, CHARGE, DRAW, drawTime, isWeapon, LEAST, reachOf, restOf, solidAt, TOSS, type Flight } from './sim/arrow.ts';
 import { standsAt } from './sim/ground.ts';
+import { BOAT, ROW, seatOf, TURN } from './sim/boat.ts';
 import { CART, cartPose, isRail, stepCart, type Cart } from './sim/cart.ts';
 import { isShield, RAISE, shieldAt, stops, wornOf } from './sim/armour.ts';
 import { Bag, CRATE, HAND, OFF, PLACES, type Op } from './sim/bag.ts';
@@ -20,6 +21,7 @@ import { levelAt } from './sim/learn.ts';
 import { STOCK, trade, usual, type Market, type Mood, type Trade } from './sim/trade.ts';
 import { fallen, isLoose, stopsAt, type Grain } from './sim/falling.ts';
 import { digTime, FIRE, gives, itemOf, labelOf, LOADED, MELT, MIX, READY, type Better, type Slot, type Stack } from './sim/items.ts';
+import { SEALED, Vaults, type Box } from './sim/vault.ts';
 import type { Intent } from './sim/player.ts';
 import { TUNE } from './sim/player.ts';
 import { BagWindow, showSlot } from './ui/bagWindow.ts';
@@ -29,7 +31,7 @@ import { SignWindow } from './ui/signWindow.ts';
 import type { Label } from './ui/labels.ts';
 import { play, type Sound } from './ui/sound.ts';
 import { glowOf } from './render/handLight.ts';
-import { byHand, defOf, idOf, isCrop, isFirm, lockOf, prop } from './world/blocks.ts';
+import { byHand, defOf, idOf, isCrop, isFirm, isWater, lockOf, prop } from './world/blocks.ts';
 import { breakEdits, bucketEdits, BUCKETS, bucketSees, douseEdits, hoeEdits, lightEdits, peelEdits, placeEdits, placeSees, useEdits } from './world/placement.ts';
 import type { Hit } from './world/raycast.ts';
 import { boxesOf, drawnBoxes } from './world/shapes.ts';
@@ -39,16 +41,18 @@ type Ray = readonly number[];
 type Act = Extract<ToServer, { t: 'act' }>;
 interface Mob { kind: number; from: number[]; to: number[]; when: number; step: number; hurt: number; growl: number; x: number; z: number; walked: number; swing: number; /** Not grown up yet; looks for another one to have young with. */ young: boolean; love: boolean; /** A sheep without its wool. */ bare: boolean; /** A horse, who sits on it, and its rope. */ more: MobMore }
 /** What you aim at: a block, an animal, another player, or a villager. */
-interface Aim { hit: Hit | null; mob: number; man: number; /** A minecart. */ cart: number; who: Villager | null }
+interface Aim { hit: Hit | null; mob: number; man: number; /** A minecart. */ cart: number; boat: number; who: Villager | null }
 /** A minecart: off is how far it is drawn from where it is, after the server put it right. */
 interface Wagon { c: Cart; off: number[]; hit: number; clicked: string }
+/** A boat: where it was and is (x, y, z, which way), and who steers and sits behind. oars: how far they have gone round. */
+interface Ship { from: number[]; to: number[]; when: number; riders: number[]; hit: number; oars: number; at: number[] }
 /** An arrow in the air, or the spear `item`, or one that is stuck: then `at` is where, `t` how long it had flown, and `gone` when it disappears. */
 interface Shot { f: Flight; item?: string; since: number; at: number[] | null; t: number; gone: number }
 export const REACH = 5;
 const EAT = 1.1, SWING = 0.28;
 /** Blocks that do something when you use them; the server knows what. */
 const ease = (x: number): number => x * x * (3 - 2 * x);
-const USABLE = new Set(['crate', 'barrel', 'chest', 'workbench', 'furnace', 'bed', 'berry_bush', 'grave', 'arrow_slit', 'pedestal', 'copper_vault_chest', 'gold_vault_chest', 'campfire']);
+const USABLE = new Set(['beehive', 'crate', 'barrel', 'chest', 'workbench', 'furnace', 'bed', 'berry_bush', 'grave', 'arrow_slit', 'pedestal', 'copper_vault_chest', 'gold_vault_chest', 'campfire']);
 const WAYS = ['north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west'];
 /** So long (ms) villagers talk about what happened. */
 const NEWS = 900_000;
@@ -75,7 +79,7 @@ export class Life {
   private wasOpen = false; private askedUp = 0; private askedLife = 0; private named = false;
   // digging, building, eating
   private at = ''; private done = 0; private knock = 0; /** Until the next piece flies off. */ private scratched = 0; private rest = 0; private swing = 1; private eating = 0; private wait = 0; private told = 0;
-  private peak = -Infinity; private aim: Aim = { hit: null, mob: 0, man: 0, cart: 0, who: null };
+  private peak = -Infinity; private aim: Aim = { hit: null, mob: 0, man: 0, cart: 0, boat: 0, who: null };
   // fighting
   private readonly arrows = new Map<number, Shot>(); private readonly hurtAt = new Map<number, number>(); /** Drawing the bow, loading the crossbow or raising the spear: seconds, with what, and the way it pointed last. */ private pull = 0; private pulls = ''; /** Seconds of running with a spear, and how far it is lowered for the running stab. */ private ran = 0; private lowered = 0; /** The finger that loaded the crossbow is still there. */ private stays = false; /** The bow is up to aim, and the kick of the last shot, both 0 to 1. */ private raisedBow = 0; private kick = 0; private way: Ray = [0, 0, -1];
   private gone = new Set<string>(); private readonly moods = new Map<number, Mood>(); private goods: ReadonlySet<string> = new Set(); private soldNow = new Map<string, number>(); private soldOn = 0;
@@ -99,12 +103,21 @@ export class Life {
   // villagers
   private looked = -1e9; private readonly heads = new Map<Villager, number>(); private readonly talk = new Map<Villager, { text: string; until: number }>();
 
+  // vault ruins, where nobody breaks or builds
+  private sealed: Box[] = []; private made: Vaults | null = null;
+  private get vaults(): Vaults { const v = this.made ??= new Vaults(this.g.maker!.sites); v.more = this.sealed; return v; }
+  /** Is this forbidden there? Then it says so. */
+  private barred(e: readonly Edit[], tell = true): boolean {
+    if (!this.vaults.bars(e)) return false;
+    if (tell) { this.wave(); this.told = 0; this.note(SEALED); } return true;
+  }
+
   constructor(g: Game, start: Start) {
     this.g = g; this.me = start.me; this.clockAt = start.clock; this.bag.s = start.s; this.rules = start.rules; this.folk(start);
     this.hud = new Hud(t => g.net!.say({ t: 'say', text: t }), () => g.back(), () => { this.askedLife = performance.now(); g.net!.say({ t: 'respawn' }); g.back(); });
     this.window = new BagWindow(() => this.bag, o => this.op(o), () => g.back(), () => g.phone);
     this.stall = new TradeWindow(() => this.bag, () => this.goods, () => this.sold, () => this.market(this.at2!.home), (what, sell, of) => this.trade(what, sell, of), () => g.back(), (place, what) => this.better(place, what), () => levelAt(this.me.xp));
-    this.letters = new SignWindow((shows, l) => { const [x, y, z] = this.writes; g.net!.say({ t: 'sign', x, y, z, shows, l }); }, () => g.back()); g.ui.addScreen('sign', this.letters.root); this.visits = start.visits; this.written(start.signs, true);
+    this.letters = new SignWindow((shows, l) => { const [x, y, z] = this.writes; g.net!.say({ t: 'sign', x, y, z, shows, l }); }, () => g.back()); g.ui.addScreen('sign', this.letters.root); this.visits = start.visits; this.sealed = start.sealed; this.written(start.signs, true);
     g.ui.addScreen('bag', this.window.root); g.ui.addScreen('trade', this.stall.root); g.ui.addScreen('chat', this.hud.chat); g.ui.addScreen('dead', this.hud.dead);
     for (const [name, text] of start.said) this.hud.say(name, text, name ? shirtOf(name, g.net!.clothes.get(name)) : '');
     this.hud.health(this.me, g.net!.world.name, this.rules.death === 'grave'); g.touch.mining = true; g.controls.runKey = 'KeyR';
@@ -142,7 +155,7 @@ export class Life {
   hear(m: ToBrowser): void {
     if (m.t === 'resume') {
       const l = m.life; if (!l) return;
-      this.n = 0; this.bag.s = l.s; this.bag.crate = null; this.bag.wide = false; this.me = l.me; this.setClock(l.clock); this.mobs.clear(); this.seated(); this.wagons.clear(); this.things.clear(); this.grains.clear(); this.fires.clear(); this.arrows.clear(); this.rules = l.rules; this.visits = l.visits; this.written(l.signs, true); this.g.ui.rulesChanged(); this.folk(l); this.goods = new Set(l.goods); this.sold = new Map(l.sold); this.markets.clear(); for (const [h, q] of l.markets) this.markets.set(h, new Map(q)); this.few = new Map(l.few); this.told2 = '';
+      this.n = 0; this.bag.s = l.s; this.bag.crate = null; this.bag.wide = false; this.me = l.me; this.setClock(l.clock); this.mobs.clear(); this.seated(); this.wagons.clear(); this.sail({ t: 'boats', l: [], gone: [...this.ships.keys()] }); this.things.clear(); this.grains.clear(); this.fires.clear(); this.arrows.clear(); this.rules = l.rules; this.visits = l.visits; this.sealed = l.sealed; this.written(l.signs, true); this.g.ui.rulesChanged(); this.folk(l); this.goods = new Set(l.goods); this.sold = new Map(l.sold); this.markets.clear(); for (const [h, q] of l.markets) this.markets.set(h, new Map(q)); this.few = new Map(l.few); this.told2 = '';
       this.wasOpen = false; if (this.g.ui.screen === 'bag' || this.g.ui.screen === 'trade') this.g.back();                      // the server has closed it too
       this.health(); this.redraw();
     } else if (m.t === 'bag') { if (m.n !== this.n) return; this.bag.s = m.s; this.bag.crate = m.crate; this.redraw(); }
@@ -168,7 +181,7 @@ export class Life {
       const p = this.g.player, now = performance.now();
       for (const [id, x, y, z, item, n, from] of m.l) { const o = this.things.get(id); if (o) { o.was = this.lies(o, now); o.when = now; o.x = x; o.y = y; o.z = z; } else this.things.set(id, { item, x, y, z, yaw: 0, size: itemOf(item)?.tex ? 0.42 : 0.28, light: 1, n, from, born: now, when: now }); }
       let near = false; for (const id of m.gone) { const t = this.things.get(id); if (t && Math.hypot(t.x - p.x, t.z - p.z) < 2.6 && Math.abs(t.y - p.y) < 3 && !m.l.some(q => q[4] === t.item)) { near = true; this.caught.push({ ...t, y: t.y + .24, when: now }); } this.things.delete(id); } if (near) this.sound('pick');
-    } else if (m.t === 'carts') this.roll(m);
+    } else if (m.t === 'carts') this.roll(m); else if (m.t === 'boats') this.sail(m);
     else if (m.t === 'sand') {
       const now = performance.now(); for (const [id, x, y, z, cell] of m.l) if (this.g.world.ready(x, z)) this.grains.set(id, { id, x, y, z, t: 0, cell, since: now, now: y, down: 0, end: 0 });
       const tops = new Map<string, number>();                                                                       // this comes before the block that then lies there: what is under it now is what it lies on
@@ -187,7 +200,7 @@ export class Life {
     else if (m.t === 'blocked') { if (m.down && m.id === this.g.net!.world.you) this.knocked(m.down); const o = this.g.net!.others.get(m.id)?.to; const s = m.down ? 'smash' : 'shield'; if (o) this.sound(s, o[0], o[1], o[2]); else this.sound(s); }
     else if (m.t === 'looks') for (const [id, held, does, worn, off] of m.l) { const o = this.looks.get(id); this.looks.set(id, { held, does, worn, off, swing: o?.swing ?? 1, draw: o?.draw ?? 0, nock: o?.nock ?? 0, guard: o?.guard ?? 0 }); }
     else if (m.t === 'rules') { this.rules = m.rules; this.g.ui.rulesChanged(); this.health(); }
-    else if (m.t === 'signs') this.written(m.l);
+    else if (m.t === 'signs') this.written(m.l); else if (m.t === 'sealed') this.sealed = m.l;
     else if (m.t === 'goods') { this.goods = new Set(m.l); if (this.g.ui.screen === 'trade') this.stall.show(); }
     else if (m.t === 'sold') { this.sold = new Map(m.l); if (this.g.ui.screen === 'trade') this.stall.show(); }
     else if (m.t === 'market') { this.markets.set(m.home, new Map(m.l)); if (this.g.ui.screen === 'trade') this.stall.show(); }
@@ -262,7 +275,7 @@ export class Life {
 
   // ---------- hands ----------
   /** Does what you look at answer to a click: somebody from the village, a crate, a door? */
-  private answers(a: Aim): boolean { return !!a.who || !!a.cart || this.led(a) || (!!a.hit && !this.g.player.sneaking && (USABLE.has(defOf(a.hit.cell).name) || !byHand(a.hit.cell) || useEdits(this.g.world, a.hit).length > 0)); }
+  private answers(a: Aim): boolean { return !!a.who || !!a.cart || !!a.boat || this.led(a) || (!!a.hit && !this.g.player.sneaking && (USABLE.has(defOf(a.hit.cell).name) || !byHand(a.hit.cell) || useEdits(this.g.world, a.hit).length > 0)); }
   private get free(): boolean { return this.online && !this.me.dead && !this.me.asleep; }
   private get hungry(): boolean { return this.me.food < FULL || this.me.hp < FULL; }
   /** Would the right button do something with this? */
@@ -283,20 +296,22 @@ export class Life {
   private note(t: string): void { const now = performance.now(); if (now - this.told > 2500) { this.told = now; this.g.ui.note(t); } }
   /** What is in the way of a look: an animal, somebody from the village, a block, or with a weapon in the hand another player. Otherwise you build and dig past your friends. */
   private seen(d: Ray): Aim {
-    const e = this.g.eyeAt, hit = this.g.cast(d), arm = reachOf(this.held), now = performance.now(); let best = Math.min(arm, (arm > REACH ? this.g.cast(d, false, arm) : hit)?.dist ?? Infinity), mob = 0, man = 0, cart = 0, who: Villager | null = null;
+    const e = this.g.eyeAt, hit = this.g.cast(d), arm = reachOf(this.held), now = performance.now(); let best = Math.min(arm, (arm > REACH ? this.g.cast(d, false, arm) : hit)?.dist ?? Infinity), mob = 0, man = 0, cart = 0, boat = 0, who: Villager | null = null;
     for (const [id, m] of this.mobs) { if (id === this.horse) continue; const [x, y, z] = this.where(m, now), k = ANIMALS[m.kind], f = m.young ? SMALL : 1, t = reachBox(e, d, x, y, z, k.half * f + 0.12, k.tall * f); if (t < best) { best = t; mob = id; } }
     if (isWeapon(this.held)) for (const o of this.g.net!.others.values()) { if (!o.to || o.to[5] & 4) continue; const [x, y, z, , , f] = o.from ? this.g.net!.where(o, now) : o.to, t = reachBox(e, d, x, y + (this.horseOf(o.id) ? SEAT : 0), z, 0.4, f & 8 ? .7 : 1.85); if (t < best && t > 0) { best = t; mob = 0; man = o.id; } }
     for (const v of this.villagers) { const t = reachBox(e, d, v.x, v.y, v.z, 0.35, v.sitting ? 1.5 : 1.85); if (t < best) { best = t; mob = man = 0; who = v; } }
     for (const [id, q] of this.wagons) { if (q.c.rider === this.g.net!.world.you) continue; const [x, y, z] = this.cartAt(q).at, t = reachBox(e, d, x, y, z, CART.half, CART.tall); if (t < best) { best = t; mob = man = 0; who = null; cart = id; } }
-    return { hit: mob || man || who || cart ? null : hit, mob, man, cart, who };
+    for (const [id, q] of this.ships) { if (q.riders.includes(this.g.net!.world.you)) continue; const t = reachBox(e, d, q.at[0], q.at[1], q.at[2], BOAT.half + .05, BOAT.tall); if (t < best) { best = t; mob = man = cart = 0; who = null; boat = id; } }
+    return { hit: mob || man || who || cart || boat ? null : hit, mob, man, cart, boat, who };
   }
   private wave(): void { if (this.swing >= 1) this.swing = 0; }
-  private blow(what: 'animal' | 'player' | 'folk' | 'cart', id: number, home = 0): void { this.at = ''; this.rest = restOf(this.held); this.swing = 0; if (this.ran >= CHARGE.run) this.sound('throw'); this.ran = 0; if (what === 'animal') this.sound('hit'); this.g.net!.place(this.g.stand, true); this.g.net!.say({ t: 'hit', what, id, home, slot: this.g.slot }); }
+  private blow(what: 'animal' | 'player' | 'folk' | 'cart' | 'boat', id: number, home = 0): void { this.at = ''; this.rest = restOf(this.held); this.swing = 0; if (this.ran >= CHARGE.run) this.sound('throw'); this.ran = 0; if (what === 'animal') this.sound('hit'); this.g.net!.place(this.g.stand, true); this.g.net!.say({ t: 'hit', what, id, home, slot: this.g.slot }); }
   /** Left button or finger held down: dig, or hit whoever is there. */
   private strike(a: Aim, dt: number, first: boolean): number | null {
     if (a.mob) { if (this.rest <= 0) this.blow('animal', a.mob); return null; }
     if (a.man) { this.at = ''; if (this.rest <= 0) this.blow('player', a.man); return null; }
     if (a.cart) { if (this.rest <= 0) { this.blow('cart', a.cart); this.sound('tap'); } return null; }
+    if (a.boat) { if (this.rest <= 0) { this.blow('boat', a.boat); this.sound('tap'); } return null; }
     if (a.who) {                                                              // the first time only a warning: nobody hits a villager by accident
       this.at = ''; if (this.rest > 0) return null; const now = performance.now();
       if (this.warned?.who === a.who && now - this.warned.at < 8000) { this.warned.at = now; this.blow('folk', a.who.n, a.who.home); } else { this.warned = { who: a.who, at: now }; this.rest = 1.2; this.wave(); this.told = 0; this.note(`${a.who.name} doesn't like that. Go on, and the village will remember it.`); }
@@ -304,9 +319,9 @@ export class Life {
     }
     const h = a.hit; if (!h) { if (first) this.wave(); this.at = ''; return null; }
     if (this.rest > 0) return null;
-    if (isFirm(h.cell)) { const key = lockOf(h.cell); if (first) { this.wave(); this.sound('tap'); this.told = 0; this.note(key ? `Nobody can break this chest. A ${labelOf([key, 1]).toLowerCase()} opens it.` : 'Vault stone: nobody can break it. There must be another way.'); } this.at = ''; return null; }
+    if (isFirm(h.cell)) { const key = lockOf(h.cell), why = (key ? `Nobody can break this chest. A ${labelOf([key, 1]).toLowerCase()} opens it.` : 'Vault stone: nobody can break it. There must be another way.'); if (first) { this.wave(); this.sound('tap'); this.told = 0; } if (first || this.g.controls.touching) this.note(why); this.at = ''; return null; }
     const held = this.held, k = `${h.x},${h.y},${h.z},${idOf(h.cell)},${held?.[0]}`; if (k !== this.at) { this.at = k; this.done = 0; this.knock = 0; this.scratched = .05; }
-    const e = breakEdits(this.g.world, h); if (!e.length) { this.at = ''; if (first) this.wave(); return null; }
+    const e = breakEdits(this.g.world, h); if (!e.length) { this.at = ''; if (first) this.wave(); return null; } if (this.barred(e, first)) { this.at = ''; if (first) this.sound('tap'); else if (this.g.controls.touching) this.note(SEALED); return null; }      // a finger that stays is never the first
     if (!gives(h.cell, held) && this.done === 0 && defOf(h.cell).kind !== 'liquid') this.note(`${defOf(h.cell).label}: you need a better tool to get something out of it`);
     const time = digTime(h.cell, held); this.wave(); this.done += time ? dt / time : 1; this.knock -= dt;
     if (this.done < 1) {
@@ -322,6 +337,7 @@ export class Life {
     const g = this.g, slot = this.hand(a), held = this.bag.s[slot], item = held && itemOf(held[0]);
     if (a.who) { if (first) this.speak(a.who); return; }
     if (a.cart) { if (first) this.board(a.cart); return; }
+    if (a.boat) { if (first) this.embark(a.boat); return; }
     if (first && a.hit && defOf(a.hit.cell).kind === 'fence' && !g.player.sneaking && this.leads()) { this.wave(); g.net!.say({ t: 'tie', x: a.hit.x, y: a.hit.y, z: a.hit.z }); this.sound('put'); return; }
     if (this.feeds(held, a)) { if (first) { this.wave(); this.n++; g.net!.say({ t: 'feed', n: this.n, id: a.mob, slot }); this.sound(held![0] === 'shears' ? 'snip' : held![0] === 'rope' || held![0] === 'saddle' ? 'put' : 'eat'); } return; }
     if (this.led(a) && !(finger && isWeapon(held))) { if (first) this.greet(a.mob); return; }
@@ -332,6 +348,10 @@ export class Life {
     if (held?.[0] === 'telescope' && finger && first && !this.answers(a)) { this.note('Hold your finger still to look through the telescope'); return; }
     if (isShield(held) && !this.answers(a)) { if (finger && first) { this.swap(g.slot); this.note('The shield is in your other hand. Hold its button to block.'); } return; }
     const sees = item?.block ? placeSees(item.block) : null, h = sees ? g.cast(d, sees) : a.man ? g.cast(d) : a.hit;
+    if (held?.[0] === 'boat') {                                               // it looks for water, which hands otherwise reach through
+      const q = g.cast(d, isWater); if (!first) return; if (!q || (!isWater(q.cell) && q.ny !== 1)) { this.wave(); this.note('Put the boat on water'); return; }
+      this.swing = 0; this.n++; this.bag.take(slot); g.net!.say({ t: 'boat', n: this.n, x: q.x, y: q.y, z: q.z, slot, yaw: Math.round(g.controls.yaw * 1000) / 1000 }); this.sound('put'); this.redraw(); return;
+    }
     if (held?.[0] === 'minecart') {
       if (!first || !h) return; if (!isRail(h.cell)) { this.wave(); this.note('A minecart goes on rails'); return; }
       this.swing = 0; this.n++; this.bag.take(slot); g.net!.say({ t: 'cart', n: this.n, x: h.x, y: h.y, z: h.z, slot }); this.sound('put'); this.redraw(); return;
@@ -340,27 +360,28 @@ export class Life {
       if (!first) return; const e = lightEdits(g.world, h), keg = e.length > 0 && defOf(e[0].to).kind === 'keg', camp = e.length > 0 && defOf(e[0].to).kind === 'camp', r = this.rules;
       if (!e.length) { if (!this.answers(a) || defOf(h.cell).kind === 'camp') { this.wave(); this.note(prop(h.cell, 'lit') ? 'It burns already' : 'Nothing here catches fire'); return; } }
       else if (keg ? r.kegs === 'off' : !camp && r.fire === 'off') { this.note(keg ? 'Powder kegs are switched off in this world' : 'Fire is switched off in this world'); return; }
-      else { this.swing = 0; this.act('put', h, e, slot); this.sound('light'); if (keg) this.note('Run!'); return; }
+      else if (this.barred(e)) return; else { this.swing = 0; this.act('put', h, e, slot); this.sound('light'); if (keg) this.note('Run!'); return; }
     }
-    if (h && item?.tool?.kind === 'shovel') { const e = first ? douseEdits(g.world, h) : []; if (e.length) { this.swing = 0; this.act('put', h, e, slot); this.sound('dig'); return; } }
+    if (h && item?.tool?.kind === 'shovel') { const e = first ? douseEdits(g.world, h) : []; if (e.length) { if (this.barred(e)) return; this.swing = 0; this.act('put', h, e, slot); this.sound('dig'); return; } }
     if (h && !g.player.sneaking) {
-      if (defOf(h.cell).kind === 'sign') { if (first) { this.wave(); this.letter(h.x, h.y, h.z); } return; }
+      if (defOf(h.cell).kind === 'sign') { if (first) { this.wave(); if (this.vaults.has(h.x, h.y, h.z)) this.note(SEALED); else this.letter(h.x, h.y, h.z); } return; }
       const e = useEdits(g.world, h); if (defOf(h.cell).kind === 'button' && prop(h.cell, 'on')) return;         // it comes out by itself; building freely, a second click does it
       if (e.length) { if (first) { this.wave(); this.act('use', h, e); this.sound(defOf(h.cell).kind === 'bell' ? 'bell' : 'tap'); } return; }
       if (!byHand(h.cell)) { if (first) { this.wave(); this.sound('tap'); this.note('Iron doors don\'t open by hand: put a button, a lever or a pressure plate near them'); } return; }
       if (USABLE.has(defOf(h.cell).name)) { if (first) { this.wave(); this.n++; g.net!.say({ t: 'touch', n: this.n, x: h.x, y: h.y, z: h.z, slot: g.slot }); } return; }
     }
     if (h && item?.tool?.kind === 'axe') {
-      const e = first ? peelEdits(g.world, h) : []; if (e.length) { this.swing = 0; this.act('put', h, e, slot); this.sound('dig'); return; }
+      const e = first ? peelEdits(g.world, h) : []; if (e.length) { if (this.barred(e)) return; this.swing = 0; this.act('put', h, e, slot); this.sound('dig'); return; }
     }
     if (h && item?.tool?.kind === 'hoe') {
-      const e = hoeEdits(g.world, h); if (e.length) { this.swing = 0; this.act('put', h, e, slot); this.sound('dig'); } else if (first && finger) this.note('Farmland comes from grass or earth with nothing on it'); return;
+      const e = hoeEdits(g.world, h); if (e.length) { if (this.barred(e, first)) return; this.swing = 0; this.act('put', h, e, slot); this.sound('dig'); } else if (first && finger) this.note('Farmland comes from grass or earth with nothing on it'); return;
     }
     if (item?.food && !(h && this.sows(h, held))) { if (finger) this.eat(slot); return; }
     if (item?.armour) { if (first) { this.op(['wear', g.slot]); this.sound('tap'); this.note(`${item.label} on: your armour stops ${Math.round(stops(wornOf(this.bag)) * 100)} %`); } return; }
     if (held && BUCKETS[held[0]]) { if (first) this.pour(held[0], d, slot); return; }
     if (h && item?.block) {
       const p = g.player, e = placeEdits(g.world, h, item.block, g.controls.yaw, { x: p.x, y: p.y, z: p.z, half: p.half, tall: p.tall }, p.sneaking);
+      if (e.length && this.barred(e, first)) return;
       if (e.length) { this.swing = 0; this.act('put', h, e, slot); this.bag.take(slot); this.sound('put'); this.redraw(); if (defOf(item.block).kind === 'sign') this.letter(e[0].x, e[0].y, e[0].z); }
       else if (first && held![0].endsWith('_sapling')) this.note('A sapling needs grass or dirt to grow on');
       else if (first && isCrop(item.block)) this.note('Seeds go on farmland: make some with a hoe')
@@ -375,7 +396,7 @@ export class Life {
   private pour(item: string, d: Ray, slot: number): void {
     const h = this.g.cast(d, bucketSees(item)), e = h ? bucketEdits(this.g.world, h, item) : []; this.wave();
     if (!h || !e.length) { if (item === 'bucket') this.note(this.g.cast(d, true) && defOf(this.g.cast(d, true)!.cell).kind === 'liquid' ? 'This only runs past: fill the bucket at the spring' : 'Aim at water or lava to fill it'); return; }
-    this.act('put', h, e, slot); this.bag.turn(slot, BUCKETS[item].becomes(h.cell)); this.sound('put'); this.redraw();
+    if (this.barred(e)) return; this.act('put', h, e, slot); this.bag.turn(slot, BUCKETS[item].becomes(h.cell)); this.sound('put'); this.redraw();
   }
   private eat(slot: number): void {
     if (!this.hungry) { this.note('You are not hungry'); return; }
@@ -488,8 +509,11 @@ export class Life {
   private get mine(): Wagon | null { const you = this.g.net!.world.you; for (const q of this.wagons.values()) if (q.c.rider === you) return q; return null; }
   /** Do you sit in a cart? */ get riding(): boolean { return this.mine !== null; }
   private cartAt(q: Wagon): { at: number[]; way: readonly number[] } { const w = this.g.world, c = q.c, on = isRail(w.get(c.x, c.y, c.z)), p = on ? cartPose(w, c) : { at: [c.x + .5, c.y + .06, c.z + .5], way: [0, 0, 1] }; return { at: p.at.map((v, i) => v + q.off[i]), way: p.way }; }
-  /** Where somebody sits, if they are in a cart. */
-  seat(id: number): number[] | null { for (const q of this.wagons.values()) if (q.c.rider === id) return this.cartAt(q).at; return null; }
+  /** Where somebody sits, if they are in a cart or a boat. */
+  seat(id: number): number[] | null {
+    for (const q of this.ships.values()) { const k = q.riders.indexOf(id); if (k >= 0) { const [x, y, z] = seatOf(q.at[0], q.at[1], q.at[2], q.at[3], k, q.riders.length > 1); return [x, y - .22, z]; } }
+    for (const q of this.wagons.values()) if (q.c.rider === id) return this.cartAt(q).at; return null;
+  }
   private board(id: number): void { const now = performance.now(); if (now - this.askedCart < 300 || !this.online) return; this.askedCart = now; this.wave(); if (this.wagons.get(id)?.c.rider) { this.note('Somebody sits in it'); return; } this.getOut = false; this.g.net!.say({ t: 'ride', id }); }
   private roll(m: Extract<ToBrowser, { t: 'carts' }>): void {
     const you = this.g.net!.world.you, was = this.mine; for (const id of m.gone) this.wagons.delete(id);
@@ -523,6 +547,46 @@ export class Life {
     const p = g.player, { at } = this.cartAt(mine), v = cartPose(w, mine.c).way; p.teleport(at[0], at[1], at[2]); p.vx = v[0] * mine.c.v; p.vz = v[2] * mine.c.v; p.onGround = true; p.sneaking = p.flying = p.inWater = p.eyesInWater = false; this.peak = -Infinity; return true;
   }
 
+  // ---------- boats ----------
+  private readonly ships = new Map<number, Ship>(); private aboard = 0; private helm = 0; private bow = 0; private toldBow = 0; private rowedAt = 0;
+  /** Do you sit in a boat? */ get sailing(): boolean { return this.aboard > 0; }
+  private embark(id: number): void { const now = performance.now(); if (now - this.askedCart < 300 || !this.online) return; this.askedCart = now; this.wave(); if (this.ships.get(id)!.riders.length > 1) { this.note('There is no room for a third one'); return; } this.getOut = this.g.player.sneaking; this.g.net!.say({ t: 'board', id }); }
+  private sail(m: Extract<ToBrowser, { t: 'boats' }>): void {
+    const you = this.g.net!.world.you, now = performance.now();
+    for (const id of m.gone) this.ships.delete(id);
+    for (const [id, x, y, z, yaw, a, b, hit] of m.l) {
+      const o = this.ships.get(id), to = [x, y, z, yaw], riders = [a, b].filter(q => q > 0); if (!o) { this.ships.set(id, { from: to, to, when: now, riders, hit: hit ? now : -1e9, oars: 0, at: to }); continue; }
+      o.from = o.at; o.to = to; o.when = now; o.riders = riders; if (hit) o.hit = now;
+    }
+    let id = 0; for (const [i, q] of this.ships) if (q.riders.includes(you)) id = i; if (id === this.aboard) return;
+    const was = this.aboard, p = this.g.player; this.aboard = id; this.helm = 0; if (was) this.ashore(); if (!id) return;
+    const q = this.ships.get(id)!, steers = q.riders[0] === you; this.getOut = true; this.told = 0; this.sound('tap'); this.peak = -Infinity; p.vx = p.vy = p.vz = 0; this.bow = this.toldBow = q.at[3];
+    const turn = q.at[3] - this.g.controls.yaw; if (steers) this.g.controls.yaw += turn - Math.round(turn / (2 * Math.PI)) * 2 * Math.PI;
+    this.note(this.g.phone ? steers ? 'Stick: row and turn. ▼: get out' : '▼: get out' : steers ? 'W and S: row, A and D: turn. Shift: get out' : 'Shift: get out');
+  }
+  /** Out of the boat: onto land if there is some beside it, else into the water. */
+  private ashore(): void {
+    const p = this.g.player, w = this.g.world, [x, y, z] = [p.x, p.y, p.z], yaw = this.g.controls.yaw; p.mount = null; p.afloat = false; this.peak = -Infinity; if (this.me.dead) return;
+    const firm = (a: number, b: number, c: number): boolean => boxesOf(w.get(Math.floor(a), Math.floor(b - .1), Math.floor(c)), () => 0).length > 0 && !isWater(w.get(Math.floor(a), Math.floor(b - .1), Math.floor(c)));
+    for (const land of [true, false]) for (const far of [1, 1.35]) for (let k = 0; k < 8; k++) for (const up of [.001, .36, .86, 1.3]) { const q = yaw + [0, 1, -1, 2, -2, 3, -3, 4][k] * Math.PI / 4, a = x + Math.sin(q) * far, c = z - Math.cos(q) * far; if (p.fits(a, y + up, c) && (!land || firm(a, y + up, c))) { p.teleport(a, y + up, c); return; } }
+    p.teleport(x, y + .3, z);
+  }
+  /** Before the body moves: in a boat the keys row. null: you are only taken along. */
+  private row(i: Intent, dt: number): Intent | null {
+    const g = this.g, p = g.player, q = this.ships.get(this.aboard)!, you = g.net!.world.you, now = performance.now(); if (i.down && !this.getOut) { this.getOut = true; g.net!.say({ t: 'board', id: 0 }); } if (!i.down) this.getOut = false; this.peak = -Infinity;
+    if (q.riders[0] !== you) { p.mount = null; const was = q.at[3], at = this.shipAt(q, now); let d = at[3] - was; d -= Math.round(d / (2 * Math.PI)) * 2 * Math.PI; g.controls.yaw += d; const [x, y, z] = seatOf(at[0], at[1], at[2], at[3], 1, true); p.teleport(x, y, z); p.onGround = true; p.sneaking = p.flying = p.inWater = p.eyesInWater = false; return null; }
+    if (!p.mount) { p.mount = { half: BOAT.half, tall: BOAT.manned, step: .1, speed: ROW, eye: BOAT.eye, boat: true }; p.teleport(q.at[0], q.at[1], q.at[2]); this.bow = q.at[3]; }
+    const back = i.forward < -.2 ? -1 : 1, want = Math.abs(i.side) > .12 ? i.side * back * TURN * (p.afloat ? 1 : .35) : 0; this.helm += (want - this.helm) * (1 - Math.exp(-5 * dt)); this.bow += this.helm * dt; g.controls.yaw += this.helm * dt;
+    if (Math.abs(this.bow - this.toldBow) > .02 && now - this.rowedAt > 90) { this.rowedAt = now; this.toldBow = this.bow; g.net!.say({ t: 'row', yaw: Math.round(this.bow * 1000) / 1000 }); }
+    return { forward: Math.abs(i.forward) > .15 ? i.forward : Math.abs(i.side) > .3 ? .15 : 0, side: 0, jump: false, down: false, sprint: false, yaw: this.bow };
+  }
+  /** Where a boat is in this picture: under whoever steers it, or the two would shake. */
+  private shipAt(q: Ship, now: number): number[] {
+    const you = this.g.net!.world.you, first = q.riders[0]; if (first === you && this.g.player.mount?.boat) return q.at = [...this.pathOf, this.bow];
+    const f = Math.min(1, (now - q.when) / 200), [a, b] = [q.from, q.to]; let turn = b[3] - a[3]; turn -= Math.round(turn / (2 * Math.PI)) * 2 * Math.PI; const at = [0, 1, 2].map(k => a[k] + (b[k] - a[k]) * f), o = first && first !== you ? this.g.net!.others.get(first) : null;
+    if (o?.to) { const r = o.from ? this.g.net!.where(o, now) : o.to; if (Math.hypot(r[0] - b[0], r[2] - b[2]) < 12) { at[0] = r[0]; at[1] = r[1]; at[2] = r[2]; } } return q.at = [...at, a[3] + turn * f];
+  }
+
   // ---------- horses ----------
   /** The horse you sit on, 0: none; and how long you have held the button for a jump. */ private horse = 0; private wind = 0; private held2 = false; private pathOf: number[] = [0, 0, 0]; private askedHorse = 0;
   /** Do you sit on a horse? */ get mounted(): boolean { return this.horse > 0; }
@@ -554,6 +618,7 @@ export class Life {
   }
   /** Before the body moves: on a horse the keys mean something else. Returns what the body should do; null: it is carried, and does nothing. */
   ride(i: Intent, dt: number): Intent | null {
+    if (this.aboard) return this.row(i, dt);
     const m = this.mobs.get(this.horse), p = this.g.player, off = (): void => { this.g.net!.say({ t: 'mount', id: 0 }); }; if (!m) return i;
     if (i.down && !this.getOut) { this.getOut = true; off(); } if (!i.down) this.getOut = false;
     if (!steers(m.more.horse)) { p.mount = null; const [x, y, z] = this.where(m, performance.now()); p.teleport(x, y, z); p.onGround = true; p.sneaking = p.flying = p.inWater = p.eyesInWater = false; this.peak = -Infinity; return null; }
@@ -609,7 +674,7 @@ export class Life {
   }
   /** After every step of the body: how deep did you fall? */
   stepped(): void {
-    const p = this.g.player; if (p.inWater || p.onLadder || p.inWeb || this.me.dead) { this.peak = p.y; return; }
+    const p = this.g.player; if (p.inWater || p.afloat || p.onLadder || p.inWeb || this.me.dead) { this.peak = p.y; return; }
     if (p.onGround) { const h = this.peak - p.y; this.peak = p.y; if (h > 3.05 && this.online) this.g.net!.say({ t: 'fall', h: Math.round(h * 100) / 100 }); } else this.peak = Math.max(this.peak, p.y);
   }
   landed(): void { this.peak = -Infinity; }
@@ -619,7 +684,7 @@ export class Life {
     if (this.me.dead && s !== 'dead' && s !== 'start' && s !== 'settings' && now - this.askedLife > 1500) g.openScreen('dead');
     if (!this.me.dead && s === 'dead') g.back();
     if (s === 'bag') this.window.heat(this.fires.get(this.openAt) ?? null);
-    g.renderer.clock = this.clock; this.meet(t); if (this.horse) this.pathOf = g.feet.slice(); const ropes: Line[] = [];
+    g.renderer.clock = this.clock; this.meet(t); if (this.horse || this.aboard) this.pathOf = g.feet.slice(); const ropes: Line[] = [];
     const done = this.hands(dt, playing), a = this.aim.hit, labels: Label[] = [], people: Person[] = [], beasts: Beast[] = [], things: Lying[] = [];
     for (const [id, m] of this.mobs) {
       const [x, y, z, yaw] = this.where(m, now), d = Math.hypot(x - m.x, z - m.z); m.x = x; m.z = z; if (d < 2) m.walked += d;
@@ -644,6 +709,10 @@ export class Life {
     for (const [k, f] of this.fires) if (Math.hypot(f.x + .5 - p.x, f.y - p.y, f.z + .5 - p.z) < 5) labels.push({ key: `f${k}`, x: f.x + .5, y: f.y + 1.2, z: f.z + .5, color: '#c8752a',
       text: [...[f.s[MELT], f.s[MIX]].map(s => s && `${s[1]} ${labelOf(s)}`), f.s[READY] && `${f.s[READY][1]} ${labelOf(f.s[READY])} ready`, f.left ? '' : f.fuel || f.s[FIRE] ? 'waiting' : 'no fuel'].filter(Boolean).join(' · ') });
     const carts = [...this.wagons.values()].map((q): Barrow => { const { at, way } = this.cartAt(q); return { x: at[0], y: at[1], z: at[2], yaw: Math.atan2(way[0], -way[2]), pitch: Math.asin(way[1]), light: g.lightAt(at[0], at[1] + .6, at[2]), hurt: now - q.hit < 200, seed: q.c.id }; });
+    for (const [id, q] of this.ships) {
+      const was = q.at, at = this.shipAt(q, now), d = (at[0] - was[0]) * Math.sin(at[3]) - (at[2] - was[2]) * Math.cos(at[3]); let t = at[3] - was[3]; t -= Math.round(t / (2 * Math.PI)) * 2 * Math.PI; if (q.riders.length && Math.abs(d) < 3) q.oars += d * 1.5 + Math.abs(t) * .8;
+      carts.push({ x: at[0], y: at[1], z: at[2], yaw: at[3], pitch: 0, light: g.lightAt(at[0], at[1] + .9, at[2]), hurt: now - q.hit < 200, seed: id, oars: q.riders.length ? q.oars : null });
+    }
     const arrows: Dart[] = [];
     for (const [id, q] of this.arrows) {
       if (now > q.gone) { this.arrows.delete(id); continue; }

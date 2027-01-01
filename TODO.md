@@ -1,6 +1,6 @@
 # TODO
 
-Fixes and wishes, numbered for good. Finishing one deletes it in the same commit; a new one takes the next free number (61).
+Fixes and wishes, numbered for good. Finishing one deletes it in the same commit; a new one takes the next free number (63).
 The milestones are in [docs/plan.md](docs/plan.md). **world** = changes the land, so it must be done by 2 January 2027 (the real world begins on the 3rd) or never.
 
 ## Before the real world
@@ -15,13 +15,12 @@ From the owner's testing on 27 December.
    players, dying, opening graves, teleporting, fire and powder kegs are there.
 11. Walking villagers (milestone 11, if wanted).
 12. Finer 32 × 32 pictures for tools and other things.
-14. Boats.
 15. Weather.
 18. Smaller things that were left out on purpose, in case somebody misses them: more kinds of animals, footsteps and music.
 22. Other things that were simplified: no smoke, sparks or drops of water anywhere (only broken blocks throw pieces); others see those pieces, but not the cracks before; eating shows only a progress bar;
     sounds are a few made by the code, nearly the same for every block; villagers never move from their place.
 23. Sitting on chairs and benches. Now only villagers sit.
-25. Blocks still missing: chimney smoke, anvil, a pumpkin and a lamp made of it, paintings.
+25. Blocks still missing: chimney smoke, anvil, paintings, candles, banners, an armour stand, a cauldron, beds in colours.
 28. Simplified in milestone 5: traders never run out of coins; everything in a furnace takes four seconds; no smoke. A sapling becomes a whole tree at once, without steps in between, needs no
     light, and its leaves may grow into a room with an open side.
 29. Simplified in falling things (28 December): only sand and gravel fall, and only they smother; sand the
@@ -71,3 +70,6 @@ From the owner's testing on 27 December.
 59. Simplified in the ghost towns (31 December): nothing guards them; the houses are the same designs as in the villages (more house designs would help both; **world**).
 60. Simplified in horses (31 December): no horse armour, donkeys or chests on a horse; foals look like small horses; a horse in a narrow place may stand a little in a wall; others see no reins; anybody can ride, lead or
     untie anybody's horse; steering wants a saddle, which nobody can make. Not tried on a real phone yet, above all whether slow ones make the land fast enough at a gallop.
+61. Simplified in boats (1 January): one look for every wood; nobody bumps into a boat or stands on one, and boats go through each other; animals don't ride; no boat with a chest. Not tried on a real phone yet.
+62. Simplified in the sea, pumpkins and beehives (1 January): the bees can't be seen; kelp, seagrass, corals and pumpkins don't grow again; there are no pumpkin seeds; a beehive stays in the air when its tree is cut; villagers neither buy
+    nor sell any of it (the farmers' stall is full); no fish.

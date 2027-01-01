@@ -9,7 +9,7 @@ import type { ToBrowser } from '../src/net/protocol.ts';
 
 const N = Math.min(50, Number(process.argv[2] ?? 3)), S = Number(process.argv[3] ?? 30), root = join(import.meta.dirname, '..'), dir = mkdtempSync(join(tmpdir(), 'lorcraft-load-')), port = 5192, base = `http://127.0.0.1:${port}`;
 mkdirSync(join(dir, 'dist')); writeFileSync(join(dir, 'dist', 'index.html'), 'x');
-const server = spawn('node', ['server/main.ts', '--test'], { cwd: root, env: { ...process.env, PORT: String(port), LORCRAFT_DATA: join(dir, 'data'), LORCRAFT_DIST: join(dir, 'dist') } }); let log = ''; server.stdout.on('data', d => { log += d; }); server.stderr.on('data', d => { log += d; });
+const server = spawn('node', ['server/main.ts', '--test'], { cwd: root, env: { ...process.env, PORT: String(port), LORCRAFT_WORLD: 'lorcraft', LORCRAFT_DATA: join(dir, 'data'), LORCRAFT_DIST: join(dir, 'dist') } }); let log = ''; server.stdout.on('data', d => { log += d; }); server.stderr.on('data', d => { log += d; });
 const wait = (ms: number): Promise<void> => new Promise(r => setTimeout(r, ms));
 try {
   while (!/new players: \w+/.test(log)) await wait(50);

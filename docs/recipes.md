@@ -40,6 +40,13 @@ I
 I .
 ```
 
+**Pumpkin lamp**: P = pumpkin, T = torch
+
+```
+P
+T
+```
+
 **Stone bricks** (4): M = stone
 
 ```
@@ -457,6 +464,13 @@ P P P
 ```
 P P P
 L L L
+P P P
+```
+
+**Boat**: P = any planks
+
+```
+P . P
 P P P
 ```
 
@@ -1287,6 +1301,14 @@ W W W
 W W W
 ```
 
+**Beehive**: P = any planks, H = honey
+
+```
+P P P
+H H H
+P P P
+```
+
 **Glass pane** (16): G = glass
 
 ```
@@ -1851,6 +1873,7 @@ Up to 4 things also in the bag.
 - **Diamond** (9): diamond block
 - **Flint and steel**: flint + steel ingot
 - **Wheat** (9): hay bale
+- **Pumpkin pie**: pumpkin + honey + wheat
 - **Mossy cobblestone**: cobblestone + tall grass
 - **Mossy stone bricks**: stone bricks + tall grass
 - **White plaster** (2): limestone + sand
@@ -1903,4 +1926,4 @@ Two things side by side melt together.
 - Brown mushroom → Fried mushrooms
 - Potato → Baked potato
 
-Fuel, and for how many things one piece lasts: coal 8, coal block 80, stick 1, bare oak log 4, oak log 4, oak planks 2, bare birch log 4, birch log 4, birch planks 2, bare spruce log 4, spruce log 4, spruce planks 2, bare maple log 4, maple log 4, maple planks 2.
+Fuel, and for how many things one piece lasts: coal 8, coal block 80, stick 1, boat 6, bare oak log 4, oak log 4, oak planks 2, bare birch log 4, birch log 4, birch planks 2, bare spruce log 4, spruce log 4, spruce planks 2, bare maple log 4, maple log 4, maple planks 2.

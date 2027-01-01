@@ -1,6 +1,6 @@
 // What is under somebody: for animals, villagers and things that lie around. The server and the browser ask the same.
 import { MIN_Y } from '../gen/land.ts';
-import { defOf } from '../world/blocks.ts';
+import { defOf, isLiquid } from '../world/blocks.ts';
 import type { Cells } from '../world/placement.ts';
 import { solidBoxesOf } from '../world/shapes.ts';
 
@@ -9,7 +9,7 @@ export function groundAt(w: Cells, x: number, y: number, z: number, up = 1, deep
   const bx = Math.floor(x), bz = Math.floor(z);
   for (let by = Math.floor(y + 0.01) + up; by > y - deep && by >= MIN_Y; by--) {
     const c = w.get(bx, by, bz); if (!c) continue;
-    if (defOf(c).kind === 'liquid') return by + 0.55;                         // they swim
+    if (isLiquid(c)) return by + 0.55;                         // they swim
     const boxes = solidBoxesOf(c, (a, b, d) => w.get(bx + a, by + b, bz + d)); if (boxes.length) return by + Math.max(...boxes.map(b => b[4])) / 16;
   }
   return null;

@@ -278,6 +278,21 @@ The owner chose the way Minecraft does it: **fire spreads** and can burn a fores
 - Two rails that cross: a cart stops there. Carts stand still when nobody is within 96 blocks.
 - How they roll is one file for both sides, `src/sim/cart.ts`: the server decides (`server/carts.ts`) and speaks twice a second, the browser rolls them on in between with the same rules, so a ride is smooth. Tests in `test/cart.test.ts`.
 
+## Boats (the owner, 2027-01-01)
+
+| | Rule |
+|---|---|
+| Making one | 5 planks of any wood, as in Minecraft. Aim at water (or the ground) and put it there |
+| Rowing | Click or tap it. W or the stick forward rows, S back, A and D or the stick sideways turn it, and the view turns with it. Shift or ▼ gets out, onto land if there is some beside it |
+| Speed | Up to 8 blocks a second on water (running is 5.8), and it glides on for a while; hardly a crawl on land |
+| Two in it | The first one steers. When that one gets out, the other one steers |
+| Without a rider | It floats, and running water takes it along |
+| Taking it up | 3 blows by hand, one with a sword. It lies there as a thing |
+
+- **Water lilies** give way and lie there as things. Falling into water in a boat does no harm.
+- **Different from Minecraft:** one look for every wood; one doesn't bump into a boat and can't stand on one, boats go through each other; animals don't ride; no boat with a chest; a phone steers with the stick, not with two paddle buttons.
+- Whoever steers moves the boat with their own body (`Mount.boat` in `src/sim/player.ts`, the numbers in `src/sim/boat.ts`), as on a horse; an empty one is moved by the server (`server/boats.ts`). Tests in `test/boat.test.ts`.
+
 ## Farming and breeding (built 2026-12-29, moved forward from milestone 7; numbers chosen by Claude, the owner may change any of them)
 
 - **Fields:** a hoe turns grass, dirt or path into farmland. Water within four blocks makes it dark and wet; dry and with nothing on it, it becomes dirt again
@@ -444,6 +459,8 @@ says that there is a village about 200 steps away, but not where. Whoever dies w
 without trees there are no tools. Before, the world `lorcraft` began in a desert without a single tree within 100 blocks. In 36 worlds there were at least 48 trees within
 50 blocks. Only where you begin follows this rule: the land and all other villages stay as they were.
 In the designer's worlds and on `--build` servers you still start in the village.
+**Nobody can look up the map (the owner, 2027-01-01):** the name of a world is its seed, so the server draws a secret one by lot (24 letters) and never prints it. What remains: every browser makes the land
+by itself and has to be told the name, so whoever digs in the browser's developer tools can find it. Only land made on the server would close that (more work for the server, more data; not planned).
 
 ## Sounds (decided 2026-12-23: bare minimum)
 
@@ -654,6 +671,23 @@ It changes the land, so it had to be there before the real world begins. The rul
 | Ivy | Old oaks, the ruins of lost cities | Climbing | Vines, but it needs a full block behind it and breaks by hand |
 | Maple | Groves in forests, plains and birch forests | A fourth wood, red-brown, with everything the others have | No model: autumn colours all year |
 
+### The sea, pumpkins and beehives (the owner, built 2027-01-01)
+
+It changes the land, so it had to be there before the real world begins.
+
+| What | Where | What for | Compared with Minecraft |
+|---|---|---|---|
+| Kelp | Forests in cool, deep sea, up to 17 high | Only to look at and to build with | No drying, eating or fuel; it doesn't grow |
+| Seagrass | Sea, and here and there in rivers | The same | The same |
+| Pink and orange coral | On reefs: lumps of limestone in warm, shallow sea | The same | Two kinds instead of five; it doesn't die in the air, it just can't be put there |
+| Pumpkins | Small patches in plains and forests, seldom | Pie (pumpkin, honey, wheat: food 9); a lamp (pumpkin over torch: as bright as a torch gets, 15) | No seeds and no field of them yet; no shears needed for the face; no helmet; the pie takes honey, because there is no sugar and no eggs |
+| Beehives | In the crown of some oaks and birches | Two honey (food 4) at a time | See below |
+
+- **Honey:** click a full hive; full ones show honey at the hole. It fills again in 10 to 15 minutes if a flower stands within 6 blocks, also one in a pot. **The bees sting** (3) whoever takes honey or the hive, unless a campfire burns up to 4 blocks below it. Another hive: 6 planks and 3 honey.
+- **Different from Minecraft:** no bottles or shears, one click gives honey; the bees can't be seen and don't follow anybody; no honeycomb, candles or wax; a hive taken down loses its bees only for as long as it takes to fill again.
+- **Sea plants stand in water:** their place counts as a spring (`isWater` in `src/world/blocks.ts`), so nothing runs in or out around them, and taking one away leaves water.
+- **The look of the sea:** from far away, and where one looks flat across it, water can't be seen through any more, and the floor of the sea ends in dark blue haze. Otherwise far kelp stood out as black strokes.
+
 ### Who designs the structures (decided 2026-12-23)
 
 Rule for every design: the lowest layer is the floor, level with the ground. Its empty cells never dig; higher empty cells
@@ -699,6 +733,9 @@ What is needed when:
   (1–2 h); lever puzzle (3–4 levers in the order painted on a wall, 2 h); weight puzzle (put enough items on a plate,
   1 h); storerooms (chests and pots: ingots, coins, arrows, food). No animal den (decided 2026-12-23): traps and
   puzzles only.
+- **Nothing in a ruin can be broken (the owner, 2027-01-01):** the rule is for the whole place, not for some blocks, so the owner designs with every block there is. In survival only clay jars, cobwebs and cracked floors
+  break in it, and torches can be put up and taken down; nothing else can be built, no water poured, no sign written on. Fire and powder take nothing either. Cracked floors are whole again after 30 seconds and give
+  nothing. Doors, levers, chests and pedestals work as always. It also holds in "Try it" and for `/design` when the design's place is "vault ruin". Like adventure mode in Minecraft, but only there. `src/sim/vault.ts`.
 - **Keys and vaults:** copper keys (from chests and puzzles) open normal vaults: ingots, coins, gems, good tools. One
   gold key per ruin, behind the hardest room, opens the gold vault: a legendary weapon or rare metal. Each player can
   open each vault once; chests don't refill.

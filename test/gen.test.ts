@@ -41,7 +41,23 @@ test('this exact world must never change once it is real', () => {
   const m = new WorldMaker(seedOf('lorcraft')), got = [[0, 0], [-9, -43], [100, 7], [-300, 250]].map(([x, z]) => sum(m.column(x, z).cells));
   assert.deepEqual(got, FINGERPRINTS, got.join(', '));
 });
-const FINGERPRINTS = [2311945695, 2144653882, 1908636792, 1797929420];
+const FINGERPRINTS = [2311945695, 3126953448, 2478745026, 1797929420];
+
+test('the sea has reefs, kelp and seagrass, all under water; pumpkins and beehives on land', () => {
+  const n: Record<string, number> = {}, WATER = blockId('water'), KELP = blockId('kelp'), HIVE = blockId('beehive');
+  for (const name of ['lorcraft', 'w4']) {
+    const m = new WorldMaker(seedOf(name)), v = m.sites.spawn();
+    for (let i = -66; i < 66; i += 6) for (let j = -66; j < 66; j += 6) {
+      const cx = (v.x >> 4) + i, cz = (v.z >> 4) + j, { cells } = m.column(cx, cz), get = (x: number, y: number, z: number): number => cells[x | z << 4 | (y - MIN_Y) << 8] ?? 0;
+      for (let z = 0; z < 16; z++) for (let x = 0; x < 16; x++) for (let y = SEA - 30; y < 120; y++) {
+        const c = get(x, y, z), d = defOf(c), k = d.kind, at = `${d.name} at ${x} ${y} ${z} in ${cx} ${cz} of ${name}`; if (k !== 'weed' && d.name !== 'pumpkin' && k !== 'hive') continue; n[d.name] = (n[d.name] ?? 0) + 1;
+        if (k === 'weed') { assert.ok(y < SEA && (get(x, y + 1, z) === WATER || get(x, y + 1, z) === KELP || (d.name === 'seagrass' && get(x, y + 1, z) === blockId('ice'))), at); const u = get(x, y - 1, z); assert.ok(OPAQUE[u] || (c === KELP && u === KELP), at); }
+        else if (k === 'hive') { assert.equal(c >> 12 & 1, 1, at); assert.ok(/leaves$/.test(defOf(get(x, y + 1, z)).name), at); assert.equal(c & 1023, HIVE); } else assert.ok(y > SEA && OPAQUE[get(x, y - 1, z)] && get(x, y + 1, z) === 0, at);
+      }
+    }
+  }
+  console.log(JSON.stringify(n)); for (const k of ['seagrass', 'kelp', 'pink_coral', 'orange_coral', 'pumpkin', 'beehive']) assert.ok(n[k] > 0, `${k} ${n[k]}`);
+});
 
 test('reeds on banks, lilies on rivers, ivy on something solid, and maple groves', () => {
   const m = new WorldMaker(seedOf('lorcraft')), v = m.sites.spawn(), n: Record<string, number> = {}, LILY = blockId('water_lily'), REEDS = blockId('reeds'), WATER = blockId('water');

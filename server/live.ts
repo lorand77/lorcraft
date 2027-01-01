@@ -93,7 +93,7 @@ export class Live {
     }
     if (p.at) {
       const d = Math.sqrt((q[0] - p.at[0]) ** 2 + (q[2] - p.at[2]) ** 2);
-      const foot = this.life && !p.free; p.slack = Math.min(foot ? 40 : 90, p.slack + s * (foot ? this.life!.horses.pace(p.id) ?? ON_FOOT : SPEED)) - d;                          // room for a slow connection that sends in bursts
+      const foot = this.life && !p.free; p.slack = Math.min(foot ? 40 : 90, p.slack + s * (foot ? this.life!.horses.pace(p.id) ?? this.life!.boats.pace(p.id) ?? ON_FOOT : SPEED)) - d;                          // room for a slow connection that sends in bursts
       if (p.slack < 0) { p.slack = 0; this.put(p, p.at, 'The server put you back: that was too far, too fast.'); return; }
       this.life?.moved(p.id, d);
     }

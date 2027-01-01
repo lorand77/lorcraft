@@ -32,7 +32,7 @@ shape(['torch', 4], ['o', '/'], { o: 'coal', '/': 'stick' });
 shape(['ladder', 3], ['/ /', '///', '/ /'], { '/': 'stick' });
 shape(['bed', 1], ['WWW', 'PPP'], { W: '#cloth', P: '#planks' });
 shape(['bookshelf', 1], ['PPP', 'LLL', 'PPP'], { P: '#planks', L: 'leather' });
-shape(['minecart', 1], ['I I', 'III'], { I: 'iron_ingot' }); shape(['rail', 16], ['I I', 'I/I', 'I I'], { I: 'iron_ingot', '/': 'stick' });
+shape(['boat', 1], ['P P', 'PPP'], { P: '#planks' }); shape(['minecart', 1], ['I I', 'III'], { I: 'iron_ingot' }); shape(['rail', 16], ['I I', 'I/I', 'I I'], { I: 'iron_ingot', '/': 'stick' });
 shape(['rope', 2], ['CC ', 'CC ', '  C'], { C: '#cloth' }); shape(['bucket', 1], ['I I', ' I '], { I: 'iron_ingot' });
 shape(['bell', 1], [' / ', 'CCC', 'C C'], { C: 'copper_ingot', '/': 'stick' });
 shape(['lantern', 2], [' C ', 'GTG', ' C '], { C: 'copper_ingot', G: 'glass_pane', T: 'torch' });
@@ -58,6 +58,7 @@ shape(['bow', 1], ['/ ', 'L/', '/ '], { '/': 'stick', L: 'leather' }); shape(['a
 shape(['crossbow', 1], ['/I/', 'C/C', ' / '], { '/': 'stick', I: 'iron_ingot', C: '#cloth' }); shape(['shears', 1], [' I', 'I '], { I: 'iron_ingot' });
 mix(['flint_and_steel', 1], 'flint', 'steel_ingot'); shape(['campfire', 1], [' / ', '/C/', 'LLL'], { '/': 'stick', C: 'coal', L: '#logs' }); shape(['powder_keg', 1], ['PSP', 'SCS', 'PSP'], { P: '#planks', S: 'sulphur', C: 'coal' });
 shape(['bread', 1], ['WWW'], { W: 'wheat' }); shape(['hay_bale', 1], ['WWW', 'WWW', 'WWW'], { W: 'wheat' }); mix(['wheat', 9], 'hay_bale');
+mix(['pumpkin_pie', 1], 'pumpkin', 'honey', 'wheat'); shape(['pumpkin_lamp', 1], ['P', 'T'], { P: 'pumpkin', T: 'torch' }); shape(['beehive', 1], ['PPP', 'HHH', 'PPP'], { P: '#planks', H: 'honey' });
 // building
 const four = (out: Stack, from: string): void => shape(out, ['MM', 'MM'], { M: from });
 four(['stone_bricks', 4], 'stone'); four(['sandstone', 1], 'sand'); four(['sandstone_bricks', 4], 'sandstone'); four(['roof_tiles', 4], 'bricks'); four(['thatch', 1], 'tall_grass'); four(['thatch', 2], 'reeds');
