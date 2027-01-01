@@ -19,6 +19,20 @@ test('two half blocks in one place keep their side next to a single half block o
   for (const part of ['bottom', 'top']) { put(w, 6, 70, 5, `stone_bricks_slab[part=${part}]`); assert.equal(sides(0), 1, part); }
   put(w, 6, 70, 5, 'stone_bricks_slab[part=double]'); assert.equal(sides(0), 0, 'nothing between two whole ones');
 });
+test('water under a beam in the sea has no surface of its own; at the edge of a lake it has', () => {
+  const faces = (high: number, over: (w: World) => void): number[] => {       // the water's faces from above that lie lower than its surface, and its sides
+    const w = new World(32, 0, 128); for (let y = 66; y <= high; y++) for (let z = -16; z < 32; z++) for (let x = -16; x < 32; x++) put(w, x, y, z, 'water');
+    over(w); const m = meshSection(w, 0, 4, 0).blend; let tops = 0, sides = 0;
+    for (let q = 0; q < m.length; q += 8) { const d = m[q] >> 27 & 7, y = (m[q] >> 9 & 511) / 16 + 64; if (d === 2 && y < high) tops++; else if (d !== 2 && d !== 3) sides++; }
+    return [tops, sides];
+  };
+  for (const beam of ['spruce_slab[part=top]', 'spruce_slab[part=bottom]', 'spruce_planks', 'spruce_stairs[facing=west,half=top]', 'oak_fence'])
+    assert.deepEqual(faces(76, w => { for (let x = 4; x < 9; x++) put(w, x, 71, 6, beam); }), [0, 0], beam);
+  assert.deepEqual(faces(76, w => { for (let x = 2; x < 9; x++) for (let z = 2; z < 9; z++) put(w, x, 71, z, 'stone'); }), [0, 0], 'a wide ceiling');
+  const tops = (over: (w: World) => void): number => { const w = new World(32, 0, 128); for (let z = -16; z < 32; z++) for (let x = -16; x < 32; x++) put(w, x, 70, z, 'water'); over(w); const m = meshSection(w, 0, 4, 0).blend; let n = 0; for (let q = 0; q < m.length; q += 8) if ((m[q] >> 27 & 7) === 2) n++; return n; };
+  assert.equal(tops(w => { for (let x = 0; x < 16; x++) put(w, x, 71, 6, 'spruce_planks'); }), 256, 'a bridge on a lake: the water goes on under it');
+  assert.equal(tops(w => { for (let x = 0; x < 16; x++) for (let z = 4; z < 9; z++) put(w, x, 71, z, 'spruce_slab[part=top]'); }), 256, 'a wide pier of slabs');
+});
 test('faces against the next section are hidden too, and flat ground is one layer of tops', () => {
   assert.equal(meshSection(flat(), 0, 3, 0).solid.length / 8, 256);
   assert.equal(meshSection(flat(), 0, 2, 0).solid.length, 0);             // nobody sees the underside of the world

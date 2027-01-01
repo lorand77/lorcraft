@@ -1,6 +1,6 @@
 # TODO
 
-Fixes and wishes, numbered for good. Finishing one deletes it in the same commit; a new one takes the next free number (63).
+Fixes and wishes, numbered for good. Finishing one deletes it in the same commit; a new one takes the next free number (64).
 The milestones are in [docs/plan.md](docs/plan.md). **world** = changes the land, so it must be done by 2 January 2027 (the real world begins on the 3rd) or never.
 
 ## Before the real world
@@ -72,4 +72,6 @@ From the owner's testing on 27 December.
     untie anybody's horse; steering wants a saddle, which nobody can make. Not tried on a real phone yet, above all whether slow ones make the land fast enough at a gallop.
 61. Simplified in boats (1 January): one look for every wood; nobody bumps into a boat or stands on one, and boats go through each other; animals don't ride; no boat with a chest. Not tried on a real phone yet.
 62. Simplified in the sea, pumpkins and beehives (1 January): the bees can't be seen; kelp, seagrass, corals and pumpkins don't grow again; there are no pumpkin seeds; a beehive stays in the air when its tree is cut; villagers neither buy
-    nor sell any of it (the farmers' stall is full); no fish.
+    nor sell any of it (the farmers' stall is full); no fish. Under water, the middle of a ceiling of half slabs three or more wide still shows a sheet of water.
+63. **A recipe for the saddle** (1 January, the owner's wish): today only farmers sell it (about 30 coins) and some lie in ghost towns. New versions of Minecraft make it from 3 leather and 1 iron ingot. With a recipe the farmers'
+    prices must be looked at again: what can be made may not sell for more than it costs. Changes no land.

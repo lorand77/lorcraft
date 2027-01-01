@@ -103,6 +103,18 @@ function corners(here: number, id: number): void {
     wave[q] = h;
   }
 }
+/** Is this water under a beam, a slab or a ceiling down in the sea, so that no air can be there? Then it has no surface. Yes if the water beside it goes on
+ *  above, or if everything around it lies under whole blocks too; no at the edge of a lake, where the bank or a bridge only reaches over the water. */
+function drowned(here: number): boolean {
+  const over = pad[here + P * P], k = defOf(over).kind; if (over === 0 || over === WATER || k === 'plant' || k === 'lily') return false;
+  let covered = OPAQUE[over] !== 0;
+  for (let dz = -P; dz <= P; dz += P) for (let dx = -1; dx <= 1; dx++) {
+    const j = here + dx + dz; if (pad[j] !== WATER) { if (idOf(pad[j]) === WATER) covered = false; continue; }
+    if (pad[j + P * P] === WATER) return true; if (!OPAQUE[pad[j + P * P]]) covered = false;
+  }
+  return covered;
+}
+const WHOLE: readonly Box[] = [[0, 0, 0, 16, 16, 16]];
 const sky = [0, 0, 0, 0], lamp = [0, 0, 0, 0];
 export function meshPadded(cells: Uint16Array, light: Uint8Array, sx: number, sy: number, sz: number): SectionMesh {
   pad = cells; lit = light;
@@ -149,7 +161,7 @@ export function meshPadded(cells: Uint16Array, light: Uint8Array, sx: number, sy
       for (const [x0, z0, x1, z1] of POT_CROSS) for (const [q, r, u, v] of [[x0, z0, 0, 16], [x1, z1, 16, 16], [x1, z1, 16, 0], [x0, z0, 0, 0]])
         solid.push((x * 16 + q | (y * 16 + 16 - v * 3 / 4) << 9 | (z * 16 + r) << 18 | 2 << 27 | 3 << 30) >>> 0, (e | u << 10 | v << 15) >>> 0);
     }
-    const boxes: readonly Box[] = drawnBoxes(cell, near), clear = def.kind === 'pane' && IS_BLEND[id], full = boxes.length === 1 && def.kind !== 'liquid' && isFull(boxes[0]);
+    const deep = cell === WATER && drowned(here), boxes: readonly Box[] = deep ? WHOLE : drawnBoxes(cell, near), clear = def.kind === 'pane' && IS_BLEND[id], full = boxes.length === 1 && def.kind !== 'liquid' && isFull(boxes[0]);
     const wx = sx * 16 + x, wy = sy * 16 + y, wz = sz * 16 + z;
     let shut = 0; if (STOPS[cell] === 15 && !OPAQUE[cell]) for (let d = 0; d < 6; d++) if (closed(boxes, d)) shut |= 1 << d;       // stairs and slabs: no light from behind these sides
     const slope = def.kind === 'liquid' && boxes[0][4] < 16; if (slope) corners(here, id);
@@ -167,7 +179,8 @@ export function meshPadded(cells: Uint16Array, light: Uint8Array, sx: number, sy
         if ((clear || def.kind === 'carpet' || def.kind === 'chest') && idOf(c) === id) continue;      // chests: where the halves of a double one meet
         if (def.kind === 'column' && c === cell && axis === [1, 0, 2][cell >> 10 & 3]) continue;      // the shaft goes on there
         if (id === WATER && idOf(c) === ICE) continue;                      // the ice shows its own side
-        if (id === WATER && SOAKS[idOf(c)] && (idOf(pad[here + P * P]) === WATER || idOf(pad[here + STEP[d] + P * P]) === WATER)) continue;      // deep under water there is no air around stairs and chairs
+        if (deep && d === 2) continue;
+        if (id === WATER && SOAKS[idOf(c)] && (deep || idOf(pad[here + P * P]) === WATER || idOf(pad[here + STEP[d] + P * P]) === WATER)) continue;      // deep under water there is no air around stairs and chairs
       }
       if ((clear || def.kind === 'column') && between(boxes, b, d)) continue;
       // corner darkening: blocks around the corner, in front of the face (or beside it for faces inside the block)
