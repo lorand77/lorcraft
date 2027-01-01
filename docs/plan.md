@@ -21,7 +21,7 @@ Moved forward from 4 January by the owner on 30 December: finished on the 2nd, b
 - [ ] Everything in TODO.md marked **world** is done or dropped.
 - [x] The owner's house, church, pyramid, tomb, castle and stall designs are final (the owner, 31 December) and in `designs/`: a world remembers the houses it began with.
 - [ ] `G` (visit the next structure) is only in the designer's worlds, not in the online game (so it is today).
-- [ ] The fingerprints in `test/gen.test.ts` are final. **From then on they never change**, nor do the rules in `src/gen/`; block ids are only added at the end.
+- [ ] The fingerprints in `test/land.json` are final (`npm run freeze:land` a last time), and after the first start `npm run sameland` says "The land is the same". **From then on they never change**, nor do the rules in `src/gen/`; block ids are only added at the end.
 - [ ] The server starts with a **new, empty data folder** and **without `--test`** and without `LORCRAFT_WORLD`, so that its name is secret ([operations.md](operations.md), "Starting the real world").
 - [ ] The nightly backup to another place runs, and one restore was tried.
 

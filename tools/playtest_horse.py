@@ -41,14 +41,23 @@ def play(browser, start_server, invite, watch):
     say("/animal horse 4"); check("a horse, for both", puntil(horse, 3) and huntil(horse, 3)); check("wild, without a saddle", pg(f"!{horse}.more.horse.tame && !{horse}.more.horse.saddle")); pc.wait_for_timeout(200); aim(prun, pc, .9); shot(pc, "01-wild")
     say("/give saddle"); pick(pc, pg, prun, "saddle"); beside(prun, pc); use(); pc.wait_for_timeout(400); check("no saddle on a wild one", count(pg, "saddle") == 1, notes(pc)); prun("game.select(8)")
     beside(hrun, ph); hrun("game.select(8)"); tap(); check("a tap, and Bob sits on it", huntil("game.life.mounted", 3), notes(ph)); go(prun, x, z + 6); aim(prun, pc, 1.4); ph.wait_for_timeout(350); aim(prun, pc, 1.4); shot(pc, "02-it-bucks"); shot(ph, "03-on-its-back")
+    def home():
+        """A wild horse runs where it wants, sometimes 60 blocks: Bob comes back in steps, because the server refuses more than about 40 at once."""
+        for _ in range(14):
+            far = hg(f"(() => {{ const p = game.player, a = {x} + 5.5 - p.x, b = {z} + 5.5 - p.z, d = Math.hypot(a, b), k = Math.min(1, 9 / d), X = p.x + a * k, Z = p.z + b * k; p.teleport(X, game.maker.ground(Math.floor(X), Math.floor(Z)) + (k < 1 ? 3 : 1.01), Z); game.life.landed(); return d; }})()"); ph.wait_for_timeout(600)
+            if far <= 9: return True
+        return False
     tries, tame = 1, f"{horse}.more.horse.tame"
     for _ in range(24):
         if huntil(f"!game.life.mounted || {tame}", 6) and hg(tame): break
-        ph.wait_for_timeout(250); beside(hrun, ph); tap(); huntil("game.life.mounted", 2); tries += 1
+        ph.wait_for_timeout(2200)                                               # after throwing somebody off it runs away for two seconds
+        if not hg(f"(q => q && Math.abs(q[1] - game.maker.ground(Math.floor(q[0]), Math.floor(q[2])) - 1) < 1.6)({at})"): say("/animal none"); home(); say("/animal horse 4"); huntil(horse, 3)      # down in a cave, where beside() can't follow: another one
+        beside(hrun, ph); tap(); huntil("game.life.mounted", 2); tries += 1
     check("after some falls it lets him stay", hg(tame) and tries > 0, f"{tries} tries"); check("no harm", hg("game.life.me.hp") == 20)
     down = ph.locator("button[title^=Sneak]").first.bounding_box(); jump = ph.locator("button[title^=Jump]").first.bounding_box(); mid = lambda q: (q["x"] + q["width"] / 2, q["y"] + q["height"] / 2)
     if hg("game.life.mounted"): f.put(2, *mid(down)); check("▼ gets him off", huntil("!game.life.mounted", 3)); f.lift(2)
     # ---------- a saddle, and off ----------
+    check("Bob is back from where it took him", home())
     say("/animal none"); puntil(f"!({horse})", 3); go(prun, x, z + 6); prun("game.controls.yaw = 0; game.controls.pitch = 0"); pc.wait_for_timeout(250); say("/animal horse 3"); puntil(horse, 3); say("/animal none"); puntil(f"!({horse})", 3)
     say("/horse 6 8"); check("a tame one", puntil(f"{horse}?.more.horse.tame", 3) and huntil(f"{horse}?.more.horse.saddle", 3)); beside(prun, pc); prun("game.select(8)"); pc.keyboard.down("Shift"); pc.wait_for_timeout(150); use(); ok = puntil(f"!{horse}.more.horse.saddle", 3); pc.keyboard.up("Shift"); check("sneaking takes the saddle off", ok and count(pg, "saddle") == 2, notes(pc))
     pc.wait_for_timeout(350); pick(pc, pg, prun, "saddle"); use(); check("and a click puts it on", puntil(f"{horse}.more.horse.saddle", 3) and puntil("game.life.bag.s.reduce((n, s) => n + (s?.[0] === 'saddle' ? 1 : 0), 0) === 1", 2), notes(pc)); prun("game.select(8)"); pc.wait_for_timeout(300); aim(prun, pc, .9); shot(pc, "04-saddle")

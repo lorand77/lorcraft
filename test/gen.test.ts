@@ -36,13 +36,6 @@ test('the same seed gives the same world, whatever is made first', () => {
   assert.deepEqual(one, two); assert.notDeepEqual(one, at.map(p => sum(other.column(...p).cells)));
 });
 
-test('this exact world must never change once it is real', () => {
-  // Fingerprints. Until the real world begins (3 January 2027) they may change on purpose: put the new numbers here. After that: never.
-  const m = new WorldMaker(seedOf('lorcraft')), got = [[0, 0], [-9, -43], [100, 7], [-300, 250], [18, 9]].map(([x, z]) => sum(m.column(x, z).cells));
-  assert.deepEqual(got, FINGERPRINTS, got.join(', '));
-});
-const FINGERPRINTS = [2311945695, 3126953448, 2478745026, 1797929420, 3221986291];      // the last one has a nest of spiders
-
 test('the sea has reefs, kelp and seagrass, all under water; pumpkins and beehives on land', () => {
   const n: Record<string, number> = {}, WATER = blockId('water'), KELP = blockId('kelp'), HIVE = blockId('beehive');
   for (const name of ['lorcraft', 'w4']) {

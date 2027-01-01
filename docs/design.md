@@ -570,6 +570,19 @@ builds it into the existing world at its saved sites: always for underground one
 rock nobody has dug through), and for surface ones only where players haven't built or dug (otherwise that site is
 skipped). About 3–5 h, in milestone 2.
 
+**How we know that the land stays the same (the owner, 2027-01-01).** Only changed blocks are saved, 16 x 16 x 16 at a time; all other land is made again
+whenever it is needed. With a changed rule, houses would stand on a cut-off block of the old hill. So fingerprints of 400 to 500 pieces of land are compared (some of every biome, some of every kind
+of structure and of every place kept free), with a list of where every structure is around the first village, and where players begin:
+
+| Check | Which world | When |
+|---|---|---|
+| `test/land.test.ts` | A practice world with its own copies of the designs; also where villagers stand and what crates hold | `npm test` |
+| `npm run sameland` | The real one, with the fingerprints its server took on the first day | At every deploy, before anything is built |
+| The server itself | The real one, one piece in five and all lists | At every start; on other land it doesn't start |
+
+It is a sample: something very rare outside the compared pieces could slip through. What players dig and build plays no part, because only freshly made land is compared. Whether a phone makes
+the same land as the server is not compared either; the server refuses a change where the two differ.
+
 Size limits (each design must fit its site):
 
 | Structure | Site size (blocks, width × length × height) |

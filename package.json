@@ -13,6 +13,8 @@
     "start": "node --env-file-if-exists=.env server/main.ts",
     "online": "node node_modules/vite/bin/vite.js build --logLevel warn && node --env-file-if-exists=.env server/main.ts",
     "password": "node --env-file-if-exists=.env server/setPassword.ts",
+    "sameland": "node --env-file-if-exists=.env server/sameLand.ts",
+    "freeze:land": "node test/land.test.ts write",
     "test": "node --test \"test/**/*.test.ts\"",
     "typecheck": "node node_modules/typescript/bin/tsc --noEmit",
     "playtest": "python3 tools/playtest.py",

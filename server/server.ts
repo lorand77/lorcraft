@@ -12,10 +12,13 @@ import { fileToDesign, type DesignFile } from '../src/world/design.ts';
 import { Accounts, Limiter, Refused } from './accounts.ts';
 import { Build, unwell } from './health.ts';
 import { Live } from './live.ts';
+import { checkLand } from './sameLand.ts';
 import { Store, type PlayerRow } from './store.ts';
 import { ServerWorld } from './world.ts';
 
-export interface Options { data: string; designs: string; dist: string; port: number; host: string; world?: string; quiet?: boolean; mode?: Mode; death?: 'grave' | 'keep'; test?: boolean; /** Where players may hurt each other, until whoever runs the server chooses in the settings. */ pvp?: Pvp }
+export interface Options { data: string; designs: string; dist: string; port: number; host: string; world?: string; quiet?: boolean; mode?: Mode; death?: 'grave' | 'keep'; test?: boolean; /** Where players may hurt each other, until whoever runs the server chooses in the settings. */ pvp?: Pvp; /** Compare the land with its fingerprints (sameLand.ts), and refuse to start if it has changed. */ land?: boolean }
+/** The server would show other land than the one people built on. */
+export class LandChanged extends Error {}
 export interface Running { port: number; invite: string; store: Store; world: ServerWorld; live: Live; stop(): Promise<void> }
 const NAME = /^[a-z0-9][a-z0-9-]{0,48}$/, COOKIE = 'lorcraft';
 const TYPES: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.png': 'image/png', '.svg': 'image/svg+xml', '.webmanifest': 'application/manifest+json' };
@@ -47,7 +50,11 @@ export async function startServer(o: Options): Promise<Running> {
   const designNames = (): string[] => existsSync(o.designs) ? readdirSync(o.designs).filter(f => f.endsWith('.json') && NAME.test(f.slice(0, -5))).map(f => f.slice(0, -5)).sort() : [];
   const houses = designNames().flatMap(n => { try { const d = readDesign(n); fileToDesign(d); return inWorld(n, d.site) ? [d] : []; } catch { say(`Skipped a damaged design: ${n}`); return []; } });
   const fresh = !store.meta('world');
-  const world = new ServerWorld(store, o.world || draw(24), houses), live = new Live(world, store, o.mode ?? 'survival', { death: o.death ?? 'grave', test: o.test ?? false, pvp: o.pvp ?? 'on', design: n => { try { return NAME.test(n) ? readDesign(n) : null; } catch { return null; } } }), accounts = new Accounts(store, invite), saves = new Limiter(60, 10 * 60e3);
+  const world = new ServerWorld(store, o.world || draw(24), houses);
+  // Before anything else is written, and before anybody can build in the wrong place.
+  const other = o.land ? checkLand(store, world.maker) : null;
+  if (other) { store.close(); throw new LandChanged(`NOT STARTED. The land of this world is no longer the same: ${other}. What to do: docs/operations.md, "When the land has changed".`); }
+  const live = new Live(world, store, o.mode ?? 'survival', { death: o.death ?? 'grave', test: o.test ?? false, pvp: o.pvp ?? 'on', design: n => { try { return NAME.test(n) ? readDesign(n) : null; } catch { return null; } } }), accounts = new Accounts(store, invite), saves = new Limiter(60, 10 * 60e3);
   // A world keeps the designs of its first start for good, so a forgotten one can never be added.
   const lacks = WORLD_DESIGNS.filter(n => !world.houses.some(d => d.name === n));
   if (lacks.length) say(`WARNING: this world ${fresh ? 'begins' : 'began'} without ${lacks.join(', ')}, so they will never appear in it${CITY_DESIGNS.some(n => lacks.includes(n)) ? ' (a lost city without pyramids)' : ''}. Only a new world can have them: see "Trying a new world" in docs/operations.md.`);

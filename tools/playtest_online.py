@@ -210,7 +210,7 @@ def main(play=play, title="o", mode="build", flags=()):
             if q.connect_ex(("127.0.0.1", PORT)) == 0:
                 raise SystemExit(f"FAIL  port {PORT} is taken by another program: try again later")
         running.append(subprocess.Popen(["node", "server/main.ts", *flags], cwd=ROOT, env=env, stdout=log, stderr=subprocess.STDOUT))
-        for _ in range(100):
+        for _ in range(300):                          # the first start of a world without --test takes its fingerprints: seven seconds, more beside another test
             try:
                 urllib.request.urlopen(URL + "api/health", timeout=1); break
             except OSError:

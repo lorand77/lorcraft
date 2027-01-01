@@ -42,7 +42,7 @@ A browser block-building game for three friends: TypeScript + Vite and our own W
   things in the hand and bag, of at most 256 each: phones promise no more (a test counts).
 - A new kind of wood goes into `WOOD_IDS` in `src/world/blocks.ts`: recipes, fuel, saplings and falling leaves follow it.
 - `src/gen/`: only `+ - * /`, `Math.sqrt`, `floor`, `imul`. Never `sin`, `pow`, `exp`, `hypot`: browsers round them differently
-  and the world would crack. The fingerprints in `test/gen.test.ts` may change on purpose until the real world begins (3 January 2027), then never.
+  and the world would crack. The fingerprints in `test/land.json` may change on purpose until the real world begins (3 January 2027; `npm run freeze:land`), then never. If `test/land.test.ts` fails, undo what changed the land; don't freeze again to make it pass.
 - Never sample a depth texture in a shader: it crashes the VM's graphics driver (tested 2026-12-24).
 - **The builder and the fighter are Minecraft veterans** (the owner, 2026-12-28): the basic features work the way they know them, with the same keys, unless
   docs/design.md says otherwise. Before building one, compare it with Minecraft and tell the owner what differs. Rules and keys only: looks, names, code and pictures stay ours.
@@ -99,6 +99,8 @@ npm start           # the same without building; docs/setup.md has the real serv
                     # -- --build: no survival, everybody builds freely   -- --test: test commands in the chat (/give /time /heal /hurt /xp /animal /village /city /ship /treasure /tomb /castle /ghost /nest /horse /grow, and /design NAME DEPTH: puts a saved design north of you, so its traps can be tried)
 npm test            # rules, physics, faces, server (node --test)
 npm run typecheck
+npm run sameland    # does the code still make the land of the world in data/online (or LORCRAFT_DATA) as it was? Runs in every deploy; the server checks some of it at each start, except with --test (server/sameLand.ts)
+npm run freeze:land   # writes test/land.json anew, with the designs as they are now
 npm run playtest    # real browser, real keys, about 30 s; pictures in shots/; never touches designs/ or data/
 npm run playtest:world  # the same for the generated world, about a minute; pictures shots/w-*.png
 npm run playtest:online # a PC and a phone (real touches) on the real server, temporary data, about 40 s; pictures shots/o-*.png
@@ -154,7 +156,7 @@ src/render/   textures.ts, mesher.ts (visible faces per 16x16x16 section), rende
 src/input/    controls.ts (keyboard, mouse), touch.ts (phones)
 src/ui/       ui.ts, bagWindow.ts (bag, workbench, crate, furnace, recipe book), tradeWindow.ts, signWindow.ts, hud.ts (health, chat, dying), sound.ts, login.ts, wardrobe.ts (choosing clothes), labels.ts (names over heads), icons.ts, style.css       src/settings.ts  presets
 src/net/      protocol.ts (every message, both sides), net.ts (the browser's side: own changes at once, reconnecting)
-server/       main.ts, server.ts (pages, accounts, designs), live.ts (who is where, who changes what), survival.ts (bags, health, crates, night...), fight.ts (who may hurt whom, arrows, angry villages), folk.ts (villagers who run from a fire), carts.ts (minecarts, who sits in them), horses.ts (horses, saddles, ropes), boats.ts (boats, who sits in them), traps.ts (plates, slits, floors that break, pedestals), animals.ts (herds, breeding, wolves, bears, boars), world.ts, store.ts (SQLite, backups), health.ts (what `/api/health` checks), accounts.ts, trial.ts (a design tried out in a throwaway world: "Try it" in the designer)
+server/       main.ts, server.ts (pages, accounts, designs), live.ts (who is where, who changes what), survival.ts (bags, health, crates, night...), fight.ts (who may hurt whom, arrows, angry villages), folk.ts (villagers who run from a fire), carts.ts (minecarts, who sits in them), horses.ts (horses, saddles, ropes), boats.ts (boats, who sits in them), traps.ts (plates, slits, floors that break, pedestals), animals.ts (herds, breeding, wolves, bears, boars), world.ts, store.ts (SQLite, backups), sameLand.ts (fingerprints of the land, so that it never changes), health.ts (what `/api/health` checks), accounts.ts, trial.ts (a design tried out in a throwaway world: "Try it" in the designer)
 src/worker.ts makes columns and faces beside the game   src/stream.ts  loads and forgets columns around the player, and the strip the telescope sees
 src/survival.ts  survival in the browser: digging, building, bag, animals, villagers (only online)
 src/game.ts   the frame loop, the designer, autosave   src/store.ts  talks to the design store or the server

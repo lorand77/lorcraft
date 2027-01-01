@@ -12,6 +12,9 @@ export const HALF = 32000;
 const key = (cx: number, cz: number): string => `${cx},${cz}`;
 const at = (x: number, y: number, z: number): number => (x & 15) | (z & 15) << 4 | (y - MIN_Y) << 8;
 interface Column { cx: number; cz: number; cells: Uint16Array; dirty: Set<number> }
+/** What is fixed when a world begins: with another name or other houses, different land would grow. */
+export interface WorldStart { name: string; houses: DesignFile[] }
+export function makerOf(w: WorldStart): WorldMaker { const m = new WorldMaker(seedOf(w.name)); m.setHouses(w.houses.map(fileToDesign)); return m; }
 
 export class ServerWorld {
   readonly maker: WorldMaker; readonly name: string; readonly houses: DesignFile[];
@@ -22,12 +25,11 @@ export class ServerWorld {
 
   constructor(store: Store, name: string, houses: DesignFile[]) {
     this.store = store;
-    // The name and the house designs are fixed when the world begins: with others, different land would grow.
     const old = store.meta('world');
-    if (old) ({ name, houses } = JSON.parse(old) as { name: string; houses: DesignFile[] });
+    if (old) ({ name, houses } = JSON.parse(old) as WorldStart);
     else store.setMeta('world', JSON.stringify({ name, houses }));
     this.name = name; this.houses = houses;
-    this.maker = new WorldMaker(seedOf(name)); this.maker.setHouses(houses.map(fileToDesign));
+    this.maker = makerOf({ name, houses });
     for (const r of store.all<{ cx: number; cz: number }>('SELECT DISTINCT cx, cz FROM sections')) this.changed.add(key(r.cx, r.cz));
   }
   private column(cx: number, cz: number): Column {

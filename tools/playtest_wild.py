@@ -57,7 +57,9 @@ def sea(t):
     got = False; end = time.time() + 30
     while not got and time.time() < end:
         breath(hg, hrun, ph)
-        if hg(near(9) + "?.[3] ?? 99") > 2.6: drop(hrun, 9, 1.5, 1.2)
+        far = hg(near(9) + "?.[3] ?? 99")
+        if far > 2.6: drop(hrun, 9, 1.5, 1.2)
+        if 4 < far < 40: ph.wait_for_timeout(int(far * 120)); drop(hrun, 9, 1.5, 1.2)                  # the server lets nobody go further than 9 blocks a second for long; meanwhile the fish swam on
         hrun(face(9, .15)); ph.wait_for_timeout(30); hrun(face(9, .15)); f.tap(w / 2, h / 2); ph.wait_for_timeout(330); got = count(hg, "fish") > 0
     check("Bob catches one with taps of a bare finger", got, [notes(ph), hg(near(9))]); hrun("game.controls.pitch = -.1"); shot(ph, "01-phone-fish")
     drop(prun, 9, 3.2, 1.2); pc.wait_for_timeout(120); prun(face(9, .1)); pc.wait_for_timeout(100); shot(pc, "02-fish")

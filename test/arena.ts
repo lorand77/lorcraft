@@ -11,12 +11,13 @@ import type { Place, Pvp, ToBrowser, ToServer } from '../src/net/protocol.ts';
 import { DAY_PART, DAY_SECONDS } from '../src/net/protocol.ts';
 import type { Slot } from '../src/sim/items.ts';
 import { AIR, textToCell } from '../src/world/blocks.ts';
+import type { DesignFile } from '../src/world/design.ts';
 
 const dirs: string[] = []; after(() => { for (const d of dirs) rmSync(d, { recursive: true }); });
 /** A world with a stone floor high in the air, 60 x 60, far from any village; Ann (1) and Bob (2) on it. */
-export function arena(o: { pvp?: Pvp; dir?: string; village?: boolean; designs?: string[]; world?: string } = {}) {
+export function arena(o: { pvp?: Pvp; dir?: string; village?: boolean; designs?: string[]; /** Designs that aren't in designs/. */ houses?: DesignFile[]; world?: string } = {}) {
   const dir = o.dir ?? mkdtempSync(join(tmpdir(), 'lorcraft-fight-')); if (!o.dir) dirs.push(dir);
-  const store = new Store(dir), world = new ServerWorld(store, o.world ?? 'fightland', (o.designs ?? []).map(n => JSON.parse(readFileSync(new URL(`../designs/${n}.json`, import.meta.url), 'utf8')))), at = new Map<number, Place>(), got: { to: number; m: ToBrowser }[] = [];
+  const store = new Store(dir), world = new ServerWorld(store, o.world ?? 'fightland', o.houses ?? (o.designs ?? []).map(n => JSON.parse(readFileSync(new URL(`../designs/${n}.json`, import.meta.url), 'utf8')))), at = new Map<number, Place>(), got: { to: number; m: ToBrowser }[] = [];
   const host: Host = { send: (to, m) => { got.push({ to, m }); }, tell: m => { got.push({ to: 0, m }); }, commit: (by, _seq, e, log) => world.change(e, by, log ?? true), refuse: () => {}, place: id => at.get(id) ?? null, move: (id, p) => { at.set(id, p); } };
   const life = new Survival(world, store, host, { death: 'keep', test: true, pvp: o.pvp ?? 'on' }), v = world.maker.sites.spawn();
   let X = v.x, Z = v.z; const Y = 200; if (!o.village) while (world.maker.sites.closest('village', X, Z, 150)) X += 40;

@@ -6,14 +6,28 @@ everything else as `lorcraft`, after `sudo -u lorcraft -i`, in `~/lorcraft`. Lor
 ## Deploying new code
 
 ```sh
-cd ~/lorcraft && git pull && npm ci --ignore-scripts && npm run build && pm2 restart lorcraft
+cd ~/lorcraft && git pull && npm ci --ignore-scripts && npm run sameland && npm run build && pm2 restart lorcraft
 ```
 
 A restart takes a few seconds. Open pages come back by themselves, load the new version, and send the blocks built in that moment afterwards. Still,
 better not in the middle of a fight. If the build fails, `dist/` may be half empty: go back with `git checkout <last good commit>` and the same
 command without `git pull`; later `git checkout main`.
 
-**Before a deploy that changes `src/gen/` once the real world exists: stop.** The land must never change (`npm test` checks the fingerprints).
+`npm run sameland` checks that the new code still makes the land of this world as it was, and says "The land is the same". It takes some seconds, only reads, and never shows
+the world's name or where anything is. If the land differs, it stops the line before anything is built, and the running game stays as it is: see the next part.
+
+### When the land has changed
+
+`npm run sameland` says "THE LAND OF THIS WORLD IS NO LONGER THE SAME", or the server doesn't start and `pm2 logs lorcraft` says "NOT STARTED". Nothing in the world is damaged.
+
+1. **Go back at once**, because the new code is already on the disk and a server that restarts by itself would not start: `git checkout <last good commit>`, then
+   the line above without `git pull`.
+2. Find out what did it: the list names the kinds (village, castle, desert...). `npm test` on your own computer also says where, in a practice world.
+3. Undo that change, push, `git checkout main`, deploy.
+
+Only when it is **meant**, for example a new structure on one of the places kept free (`spare_...`, `vault`): nothing else may be in the list. "Somebody changed blocks in or
+beside" must not be there either, or something would be put into what they built; it only speaks of the compared pieces, so ask the players too. Then
+`npm run sameland -- --accept`, and the rest of the line from `npm run build` on. Never use `--accept` only to get rid of the message.
 
 `git pull` does not touch the server's own designs, and a world keeps the houses it began with. New village and pyramid designs need both: copy them
 (`cp designs/{long-house,square-house,churchwithbell,well,maya-pyramid,ship,treasure,egyptian-tomb-2,biggercastle,smith,farmer,hunter,builder,wheatfarm,carrotfarm,potatofarm}.json data/designs/`) and begin a new world ("Starting the real world"; a test world with `--test`).
@@ -50,6 +64,9 @@ pm2 start node --name lorcraft --kill-timeout 10000 -- --env-file-if-exists=.env
 pm2 save                                         # or a reboot brings back the old command with --test
 pm2 logs lorcraft --lines 20                     # a NEW invite code and "a world with a secret name"; no "TEST COMMANDS ON"
 ```
+
+The first start takes some seconds longer than others: the server makes some hundred pieces of the land and keeps their fingerprints, and from then on the land is checked
+at every deploy and every start. When it runs, `npm run sameland` must say "The land is the same". A world started with `--test` has no fingerprints.
 
 Everybody makes a new account; the owner first. The world's name and its houses are fixed at that first start: later changes to a design don't touch it.
 
