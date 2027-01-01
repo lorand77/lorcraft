@@ -1,4 +1,4 @@
-// Fire that spreads, campfires and powder kegs. Without a network: a pretend host, and time by hand.
+// Fire that spreads, campfires and TNT. Without a network: a pretend host, and time by hand.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { BLOCKS, AIR, defOf, idOf, prop, textToCell, withProp } from '../src/world/blocks.ts';
@@ -90,7 +90,7 @@ test('breaking a campfire gives back the raw meat on it', () => {
   assert.deepEqual(a.life['inside'](a.X, a.Y, a.Z + 3, a.world.get(a.X, a.Y, a.Z + 3)), [['pork', 1]]);
 });
 
-test('a powder keg: a hole, hurt people, the next keg, and what is stronger', () => {
+test('TNT: a hole, hurt people, the next keg, and what is stronger', () => {
   const a = arena(); rule(a, 'kegs', 'on'); put(a, ...cube('dirt', 4, 0, -3, 9, 3, 3), [6, 4, 0, 'powder_keg'], [8, 4, 0, 'powder_keg'], [6, 4, 2, 'vault_stone'], [5, 4, 0, 'grave'], [7, 4, 2, 'crate']);
   a.life['setThing'](a.X + 7, a.Y + 4, a.Z + 2, { k: 'crate', s: [['diamond', 3], ...Array(26).fill(null)] }); a.at.set(1, [a.X + 4.5, a.Y + 4, a.Z + 1.5, 0, 0, 0]); a.at.set(2, [a.X - 20, a.Y, a.Z, 0, 0, 0]);
   hold(a.ann, ['flint_and_steel', 1]); use(a, 6, 4, 0); assert.equal(prop(a.world.get(a.X + 6, a.Y + 4, a.Z), 'lit'), 1); assert.ok(a.got.some(q => q.m.t === 'boom' && q.m.fuse)); const dirt = (): number => cube('dirt', 4, 0, -3, 9, 3, 3).filter(q => is(a, q[0], q[1], q[2]) === 'dirt').length, was = dirt();

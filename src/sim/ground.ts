@@ -16,3 +16,5 @@ export function groundAt(w: Cells, x: number, y: number, z: number, up = 1, deep
 }
 /** Where a villager stands who has their place at (x, y, z): there, or lower if somebody dug the ground away. */
 export function standsAt(w: Cells, x: number, y: number, z: number): number { return Math.min(y, groundAt(w, x, y + .1, z, 0, 80) ?? y); }
+/** Does a villager sit just now? Only in their own place, and only while there is still something to sit on. */
+export function sits(w: Cells, v: { x: number; z: number; sitting: boolean; at: readonly number[] }): boolean { return v.sitting && v.x === v.at[0] && v.z === v.at[2] && ['stairs', 'slab', 'chair'].includes(defOf(w.get(Math.floor(v.x), v.at[1], Math.floor(v.z))).kind); }

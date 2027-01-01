@@ -134,7 +134,7 @@ export class Player {
     const landed = dy < 0 && p[1] > at[1] + dy + 1e-9;
     const blocked = Math.abs(p[0] - at[0] - dx) > 1e-9 || Math.abs(p[2] - at[2] - dz) > 1e-9;
     let hop = false;
-    if (blocked && (this.onGround || landed) && !this.flying) {                  // walk up stairs and slabs without jumping
+    if (blocked && (this.onGround || landed || (this.onLadder && i.forward <= 0)) && !this.flying) {  // walk up stairs and slabs without jumping, and off a ladder onto the floor around its top
       const up = this.clip(solids, at, 1, high), q = this.slide(solids, [at[0], at[1] + up, at[2]], dx, 0, dz);
       q[1] += this.clip(solids, q, 1, -up);
       if (Math.hypot(q[0] - at[0], q[2] - at[2]) > Math.hypot(p[0] - at[0], p[2] - at[2]) + 1e-6 && q[1] >= p[1] - 1e-6) {

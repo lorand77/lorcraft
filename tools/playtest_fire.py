@@ -1,6 +1,7 @@
-"""Fire: flint and steel, a campfire that roasts meat, a fire that spreads, burning, powder kegs and the settings for the admin, in real
+"""Fire: flint and steel, a campfire that roasts meat, a fire that spreads, burning, TNT and the settings for the admin, in real
 (headless) browsers: a PC and a phone (real touches) on the real server. Pictures shots/h-*.png. Run: npm run playtest:fire. Temporary data only.
 """
+import math
 import json, time
 from playtest_online import Fingers, SETTLED, SHOTS, URL, block_ids, check, main, tools
 
@@ -97,6 +98,16 @@ def play(browser, start_server, invite, watch):
     pick(hg, hrun, "flint_and_steel"); go(hrun, x - 2, z + 1); hlook(x - 1.5, z - .2, .5); f.tap(w / 2, h / 2); check("a tap lights the keg", huntil(lit(x - 2, z - 1), 3) and puntil(lit(x - 2, z - 1), 2), hg("document.getElementById('notes').innerText")); go(hrun, x - 4, z + 7); hlook(x - 1.5, z - .5, .5); shot(ph, "10-phone-fuse"); shot(pc, "11-fuse")
     check("it goes off", puntil(f"(game.world.get({x} - 2, {y}, {z} - 1) & 1023) !== {ID['powder_keg']}", 6)); shot(pc, "12-bang"); pc.wait_for_timeout(1500); go(prun, x - 2, z + 5, y + 2); look(x - 1.5, z - .5, -1); shot(pc, "13-hole")
     check("and leaves a hole, for both", pg(f"game.world.get({x} - 2, {y} - 1, {z} - 1)") == 0 and huntil(f"game.world.get({x} - 2, {y} - 1, {z} - 1) === 0", 3)); check("the second keg went too", puntil(f"(game.world.get({x} - 1, {y}, {z} - 1) & 1023) !== {ID['powder_keg']}", 4))
+
+    # ---------- a villager in the fire, and lava beside wood ----------
+    prun("game.net.say({t: 'rule', what: 'fire', to: 'still'})"); say("/village"); pc.wait_for_timeout(800); puntil(SETTLED, 15); huntil(SETTLED, 15); say("/time day"); say("/animal none"); puntil("game.life.villagers.length > 2", 5); say("/give flint_and_steel"); pick(pg, prun, "flint_and_steel")
+    who = pg("(() => { const v = game.life.villagers.find(v => v.sitting) ?? game.life.villagers[0]; return [v.at[0], v.at[1], v.at[2], v.at[3], v.home + '/' + v.n, v.sitting]; })()"); vx, vy, vz = who[:3]; them = f"game.life.villagers.find(v => v.home + '/' + v.n === '{who[4]}')"; far = f"Math.hypot({them}.x - {vx}, {them}.z - {vz})"
+    ax, az = vx + math.sin(who[3]) * 4.2, vz - math.cos(who[3]) * 4.2; face = f"{{ const v = {them}, p = game.player; game.controls.yaw = Math.atan2(v.x - p.x, -(v.z - p.z)); game.controls.pitch = -.12; }}"
+    for run, d in ((prun, 0), (hrun, 1.2)): run(f"game.player.teleport({ax} + {d}, {vy} + .01, {az}); game.life.landed(); {face}")
+    pc.wait_for_timeout(500); shot(pc, "15-villager"); Y = vy if not who[5] else vy + 1
+    prun(f"const X = Math.floor({vx}), Z = Math.floor({vz}); game.life.act('put', {{x: X, y: {Y} - 1, z: Z, nx: 0, ny: 1, nz: 0, cell: game.world.get(X, {Y} - 1, Z), dist: 3, fy: .5}}, [{{x: X, y: {Y}, z: Z, from: 0, to: {ID['fire']}}}], game.slot)")
+    ran = puntil(f"{far} > .3", 3); pc.wait_for_timeout(100); prun(face); pc.wait_for_timeout(60); shot(pc, "16-villager-runs"); check("a villager in the fire runs, seen by both", ran and puntil(f"{far} > 2", 4) and huntil(f"{far} > 2", 3), pg(far)); prun(face); pc.wait_for_timeout(60); shot(pc, "19-villager-burns"); hrun(face); ph.wait_for_timeout(150); shot(ph, "17-phone-villager"); said = pg("document.body.innerText"); check("and shouts", any(t in said for t in ("Fire! Fire!", "it burns!", "Bring water!")))
+    prun("game.net.say({t: 'rule', what: 'fire', to: 'off'})"); check("and comes back when it is out", puntil(f"{far} === 0 && !game.life.fled.size", 20) and huntil(f"{far} === 0", 3), pg(far)); prun(face); pc.wait_for_timeout(150); shot(pc, "18-villager-back")
     prun("document.exitPointerLock(); game.ui.show('settings')"); pc.wait_for_timeout(300); pc.locator("#kegs").scroll_into_view_if_needed(); shot(pc, "14-settings"); pc.click("#fire button:text-is('Not in villages')"); check("the admin chooses in the settings", huntil("game.life.rules.fire === 'villages'", 3))
 
 

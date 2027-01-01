@@ -1301,7 +1301,7 @@ C / C
 L L L
 ```
 
-**Powder keg**: P = any planks, S = sulphur, C = coal
+**TNT**: P = any planks, S = sulphur, C = coal
 
 ```
 P S P

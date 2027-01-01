@@ -169,7 +169,7 @@ export function hoeEdits(w: Cells, h: Hit): Edit[] { return h.ny !== -1 && HOED.
 export function peelEdits(w: Cells, h: Hit): Edit[] { const to = BARE_LOG.get(idOf(h.cell)); return to === undefined ? [] : [edit(w, h.x, h.y, h.z, withProp(makeCell(to), 'axis', prop(h.cell, 'axis')))]; }
 /** Could a flame stand here: on something solid, or beside something that burns? */
 export const kindles = (w: Cells, x: number, y: number, z: number): boolean => OPAQUE[w.get(x, y - 1, z)] === 1 || fuelOf(w.get(x, y - 1, z)) || fuelOf(w.get(x, y + 1, z)) || [0, 1, 2, 3].some(q => fuelOf(w.get(x + DX[q], y, z + DZ[q])));
-/** Flint and steel lights a campfire or a powder keg, or makes a fire on the side you aim at; grass and flowers burn where they stand. */
+/** Flint and steel lights a campfire or TNT, or makes a fire on the side you aim at; grass and flowers burn where they stand. */
 export function lightEdits(w: Cells, h: Hit): Edit[] {
   const d = defOf(h.cell); if (d.kind === 'camp' || d.kind === 'keg') return prop(h.cell, 'lit') ? [] : [edit(w, h.x, h.y, h.z, withProp(h.cell, 'lit', 1))];
   if (d.kind === 'plant' && fuelOf(h.cell)) return kindles(w, h.x, h.y, h.z) ? [edit(w, h.x, h.y, h.z, FLAME)] : [];

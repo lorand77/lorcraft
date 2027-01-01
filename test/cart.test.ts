@@ -66,7 +66,7 @@ test('whoever is teleported away, dies or leaves does not take the cart along', 
   const a = arena(); track(a, 9); lay2(a, 2); const c = [...a.life.carts.all.values()][0], on = (): void => { a.at.set(1, [c.x + .5, a.Y, c.z + .5, 0, 0, 0]); a.say(a.ann, { t: 'ride', id: c.id }); assert.equal(c.rider, 1); };
   on(); a.at.set(1, [a.X - 29, a.Y, a.Z, 0, 0, 0]); a.run(.2); assert.equal(c.rider, 0); on(); a.ann.me.dead = 'test'; a.run(.2); assert.equal(c.rider, 0); a.ann.me.dead = null; on(); a.life.leave(1, () => {}); assert.equal(c.rider, 0);
 });
-test('hitting it takes it off; so does digging the rail, and a powder keg', () => {
+test('hitting it takes it off; so does digging the rail, and TNT', () => {
   const a = arena(), lying = (): number => [...a.life.ground.values()].filter(q => q.s[0] === 'minecart').length + [a.ann, a.bob].reduce((n, b) => n + b.bag.s.filter(s => s?.[0] === 'minecart').length, 0); track(a, 9); a.at.set(2, [a.X - 20, a.Y, a.Z, 0, 0, 0]);
   lay2(a, 3); const id = (): number => [...a.life.carts.all.keys()][0], hit = (): void => { a.say(a.ann, { t: 'hit', what: 'cart', id: id(), home: 0, slot: 0 }); }; hold(a.ann); hit(); assert.equal(a.life.carts.all.size, 1, 'not by accident'); hit(); hit(); hit(); assert.equal(a.life.carts.all.size, 0); a.run(.2); assert.equal(lying(), 1);
   lay2(a, 3); hold(a.ann, ['iron_sword', 1]); hit(); assert.equal(a.life.carts.all.size, 0, 'a sword does it at once');

@@ -6,7 +6,7 @@ import type { Site } from '../src/gen/sites.ts';
 import { DAY_SECONDS, type Place, type ToServer } from '../src/net/protocol.ts';
 import { animalDrops, ANIMALS } from '../src/sim/animals.ts';
 import { arrowAt, arrowHurt, BOLT, CHARGE, drawTime, HEAVY, fallsAt, isWeapon, JUMP, LEAST, reachOf, restOf, shootFrom, SMITH, solidAt, standsOn, SWEEP, throwHurt, toPeople, TOSS, type Flight } from '../src/sim/arrow.ts';
-import { standsAt } from '../src/sim/ground.ts';
+import { sits, standsAt } from '../src/sim/ground.ts';
 import { covers, DOWN, RAISE, shieldAt, SMALL } from '../src/sim/armour.ts';
 import { damageOf, itemOf, labelOf, lasts, levelOf, LOADED, wornStack, type Slot, type Stack } from '../src/sim/items.ts';
 import { ANGER, FORGET, moodOf, type Mood } from '../src/sim/trade.ts';
@@ -51,7 +51,7 @@ export class Fight {
   /** The living villagers around these places. */
   folkAt(l: readonly (readonly number[])[]): Villager[] { return [...new Set(l.flatMap(p => this.near(p)))]; }
   /** The living trader this player stands at. */
-  trader(b: Body, reach: number, who: number): Villager | null { const p = this.l.host.place(b.id); return p ? this.near(p).find(v => v.trade && v.n === who && Math.hypot(v.x - p[0], v.y - p[1], v.z - p[2]) < reach) ?? null : null; }
+  trader(b: Body, reach: number, who: number): Villager | null { const p = this.l.host.place(b.id); return p ? this.near(p).find(v => v.trade && v.n === who && !this.l.folk.all.has(`${v.home}/${v.n}`) && Math.hypot(v.x - p[0], v.y - p[1], v.z - p[2]) < reach) ?? null : null; }
 
   // ---------- who may hurt whom ----------
   peace(p: readonly number[]): boolean { return this.l.world.maker.sites.closest('village', p[0], p[2], PEACE) !== null; }
@@ -124,7 +124,7 @@ export class Fight {
     if (held && itemOf(held[0])?.tool) { if (b.bag.wear(slot)) this.l.say(b, `Your ${labelOf(held).toLowerCase()} broke`); this.l.bagTo(b); }
   }
   private hurtAnimal(a: Animal, x: number, z: number, n: number, by: number, steps = 1, loot = 0): void { if (!this.l.animals.hit(a, x, z, n, by, steps)) return; this.left(a, loot); const b = this.l.bodies.get(by); if (b && !this.l.animals.isYoung(a)) this.l.earn(b, beastGives(a.kind, Math.random)); }
-  /** A powder keg goes off: everybody near it is hurt and thrown back, less with every step and behind every wall. by: who lit it (0: nobody). */
+  /** TNT goes off: everybody near it is hurt and thrown back, less with every step and behind every wall. by: who lit it (0: nobody). */
   bang(x: number, y: number, z: number, by: number): void {
     const b = this.l.bodies.get(by), mine = b && this.l.host.place(by), hurt = (u: number, v: number, w: number, tall: number): number => bangs(Math.hypot(u - x, v + tall / 2 - y, w - z) / (POWER * 2), [.1, .5, .95].filter(q => this.clear([x, y, z], [u, v + tall * q, w])).length / 3);
     for (const o of [...this.l.bodies.values()]) {
@@ -139,11 +139,22 @@ export class Fight {
     if (!this.l.animals.isYoung(a)) for (const s of animalDrops(a.kind, Math.random, loot)) if (!(a.bare && s[0] === 'white_cloth')) this.l.drop(a.x + (Math.random() - .5) * .6, a.y + 0.3, a.z + (Math.random() - .5) * .6, s, 0, 0.4);
   }
   private hurtFolk(b: Body, v: Villager, n: number): void {
-    const k = `${v.home}/${v.n}`, was = this.wounds.get(k), hurt = (was ? Math.max(0, was.hurt - (this.l.time - was.at) / 5) : 0) + n, died = hurt >= FOLK_HP;
-    if (died) { this.wounds.delete(k); this.dead.set(k, this.l.time + AGAIN); this.l.speak('', `${v.name}${v.trade ? `, a ${v.trade},` : ''} was killed by ${b.name}`); } else this.wounds.set(k, { hurt, at: this.l.time });
+    const died = this.wound(v, n, `was killed by ${b.name}`); this.blame(b, v, died); this.cry(v);
+  }
+  /** Fire hurts a villager. by: who lit it (0: nobody). true: dead. */
+  scorch(v: Villager, n: number, by: number): boolean {
+    const was = this.wounds.get(`${v.home}/${v.n}`); if (was) was.at = Math.max(was.at, this.l.time - 1.5);                               // nobody heals while they burn
+    const died = this.wound(v, was ? n + (this.l.time - was.at) / 5 : n, 'burned to death'), b = this.l.bodies.get(by); if (died && b) this.blame(b, v, true); this.cry(v); return died;
+  }
+  private cry(v: Villager): void { this.l.host.tell({ t: 'folk', gone: this.gone, hit: `${v.home}/${v.n}` }); }
+  private wound(v: Villager, n: number, how: string): boolean {
+    const k = `${v.home}/${v.n}`, was = this.wounds.get(k), hurt = (was ? Math.max(0, was.hurt - (this.l.time - was.at) / 5) : 0) + n; if (hurt < FOLK_HP) { this.wounds.set(k, { hurt, at: this.l.time }); return false; }
+    this.wounds.delete(k); this.dead.set(k, this.l.time + AGAIN); this.l.folk.home(v); this.l.speak('', `${v.name}${v.trade ? `, a ${v.trade},` : ''} ${how}`); return true;
+  }
+  /** The village remembers what somebody did to one of them. */
+  blame(b: Body, v: Villager, died: boolean): void {
     const before = this.mood(b, v.home); this.angry(b, v.home, died ? ANGER.hit + ANGER.kill : ANGER.hit); const now = this.mood(b, v.home);
     if (now > before) this.l.say(b, now === 2 ? 'Nobody in this village trades with you now' : 'The traders here charge you more now', true);
-    this.l.host.tell({ t: 'folk', gone: this.gone, hit: k });
   }
 
   // ---------- arrows and spears ----------
@@ -183,7 +194,7 @@ export class Fight {
       if (!this.l.world.inside(Math.floor(q[0]), Math.floor(q[1]), Math.floor(q[2])) && q[1] < 200) { stop(q, false); return; }
       if (solidAt(this.l.world, ...q)) { stop(q, true); return; }
       const e = beasts.find(o => (!o.rider || o.rider !== a.by) && inside(q, o.x, o.y, o.z, ...this.l.animals.body(o))); if (e) { stop(q, false); this.hurtAnimal(e, ...from, a.hurt + (ANIMALS[e.kind].fierce ? a.more : 0), a.by, 1 + SMITH.steps * a.push); return; }
-      const v = by && folk.find(o => inside(q, o.x, o.y, o.z, .3, o.sitting ? 1.5 : 1.8)); if (by && v) { stop(q, false); this.hurtFolk(by, v, a.hurt); return; }
+      const v = by && folk.find(o => inside(q, o.x, o.y, o.z, .3, sits(this.l.world, o) ? 1.5 : 1.8)); if (by && v) { stop(q, false); this.hurtFolk(by, v, a.hurt); return; }
       for (const o of this.l.bodies.values()) {
         const p = this.l.host.place(o.id); if (!p || o.id === a.by || o.me.dead || !inside(q, p[0], p[1] + (this.l.horses.of(o.id) ? SEAT : 0), p[2], .3, 1.8)) continue;
         if (!a.by) { stop(q, false); if (o.safe < seconds()) this.harm(o, toPeople(a.hurt), 'was shot by a trap', ...from, 4); return; }

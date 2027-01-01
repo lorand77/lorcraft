@@ -80,6 +80,8 @@ for (const s of SUITS) PIECES.forEach((p, on) => add(`${s.id}_${p.id}`, `${s.lab
 
 export const itemOf = (id: string): Item | undefined => ITEMS.get(id);
 export const allItems = (): Item[] => [...ITEMS.values()];
+/** A name in the middle of a sentence. */
+export const inText = (label: string): string => label === label.toUpperCase() ? label : label.toLowerCase();
 export const labelOf = (s: Stack): string => ITEMS.get(s[0])?.label ?? s[0];
 
 // ---------- what a smith makes better, for coins (smithing.ts) ----------

@@ -3,7 +3,7 @@
 import { stops, wornOf } from '../sim/armour.ts';
 import { Bag, CRATE, CRATE_SIZE, GRID, HAND, OFF, PLACES, WEAR, WORN, type Op } from '../sim/bag.ts';
 import { GROUP_NAMES, groupOf, layout, RECIPES } from '../sim/craft.ts';
-import { ALLOYS, doneTo, FIRE, FUEL, hasRoom, itemOf, labelOf, lasts, levelOf, MELT, melts, MIX, nameOf, PIECES, READY, SMELT, SMELT_SECONDS, type Slot } from '../sim/items.ts';
+import { ALLOYS, doneTo, FIRE, FUEL, hasRoom, inText, itemOf, labelOf, lasts, levelOf, MELT, melts, MIX, nameOf, PIECES, READY, SMELT, SMELT_SECONDS, type Slot } from '../sim/items.ts';
 import { el } from './el.ts';
 import { drawItemIcon } from './icons.ts';
 
@@ -151,7 +151,7 @@ export class BagWindow {
     const s = this.bag().crate; if (!this.bag().oven || !s) return;
     const on = !!f && f.left > 0; this.burning.classList.toggle('on', on);
     this.done.style.width = `${on ? Math.max(0, Math.min(100, 100 * (1 - (f.left - (performance.now() - f.since) / 1000) / SMELT_SECONDS))) : 0}%`;
-    const m = melts(s), only = s[MELT] ?? s[MIX], also = only && ALLOYS.find(a => a.of[0] === only[0]), name = (id: string): string => labelOf([id, 1]).toLowerCase(), more = (f?.fuel ?? 0) + (s[FIRE] ? s[FIRE][1] * FUEL[s[FIRE][0]] : 0);
+    const m = melts(s), only = s[MELT] ?? s[MIX], also = only && ALLOYS.find(a => a.of[0] === only[0]), name = (id: string): string => inText(labelOf([id, 1])), more = (f?.fuel ?? 0) + (s[FIRE] ? s[FIRE][1] * FUEL[s[FIRE][0]] : 0);
     const text = m ? !hasRoom(s, m.out) ? 'Take out what is ready first.' : !on && !more ? 'It needs a fire: put coal or wood below the flames.' : `Makes: ${name(m.out)}. The fire lasts for ${more} more.`
       : also ? `Put ${name(also.of[1])} beside it to make a ${name(also.out)}.` : only ? 'This melts only together with something else.' : 'On top: ore, sand, raw meat, or two things for steel. Below the flames: coal or wood.';
     if (this.state.textContent !== text) this.state.textContent = text;
@@ -167,7 +167,7 @@ export class BagWindow {
     const pictures = (l: HTMLElement, from: string[], out: string): void => { const one = (id: string): HTMLElement => { const c = el('canvas'); drawItemIcon(c, id, 26); c.title = labelOf([id, 1]); return c; }; l.append(...from.flatMap((id, i) => i ? ['+', one(id)] : [one(id)]), '➜', one(out)); };
     for (const a of ALLOYS) { const l = el('div', {}); l.dataset.names = [...a.of, a.out].map(id => labelOf([id, 1])).join(); pictures(l, a.of, a.out); this.melting.push(l); }
     for (const [a, z] of Object.entries(SMELT)) { const l = el('div', {}); l.dataset.names = [a, z].map(id => labelOf([id, 1])).join(); pictures(l, [a], z); this.melting.push(l); }
-    this.fires.append(el('h3', { textContent: 'In a furnace' }), el('p', { textContent: `Two things side by side make steel. Fuel: ${Object.entries(FUEL).filter(([id]) => ['coal', 'oak_log', 'oak_planks', 'stick'].includes(id)).map(([id, n]) => `${labelOf([id, 1]).toLowerCase().replace('oak ', '')} (for ${n})`).join(', ')}.` }), this.furnace,
+    this.fires.append(el('h3', { textContent: 'In a furnace' }), el('p', { textContent: `Two things side by side make steel. Fuel: ${Object.entries(FUEL).filter(([id]) => ['coal', 'oak_log', 'oak_planks', 'stick'].includes(id)).map(([id, n]) => `${inText(labelOf([id, 1])).replace('oak ', '')} (for ${n})`).join(', ')}.` }), this.furnace,
       el('h3', { textContent: 'Mending' }), el('p', { textContent: 'Lay two worn ones of the same kind together: they become one. Or a worn one with what it is made of (iron for iron, diamond for diamond tips): each piece brings back a quarter. A bow or crossbow only with another one.' }));
     this.explain(null);
   }
@@ -189,7 +189,7 @@ export class BagWindow {
     for (const e of this.entries) e.b.classList.toggle('on', e.i === i);
     if (i === null) { this.how.replaceChildren(el('p', { textContent: 'Tap something to see how it is made. If you have what it takes, it is laid out for you: then take it from the golden place.' })); return; }
     const r = RECIPES[i], small = layout(r, false), l = small ?? layout(r, true)!, need = new Map<string, number>(); for (const q of l) if (q) need.set(q, (need.get(q) ?? 0) + 1);
-    const name = (q: string): string => GROUP_NAMES[q] ?? labelOf([q, 1]).toLowerCase(), has = (q: string): number => this.bag().s.reduce((n, s, k) => n + (s && k < HAND && groupOf(q).includes(s[0]) ? s[1] : 0), 0);
+    const name = (q: string): string => GROUP_NAMES[q] ?? inText(labelOf([q, 1])), has = (q: string): number => this.bag().s.reduce((n, s, k) => n + (s && k < HAND && groupOf(q).includes(s[0]) ? s[1] : 0), 0);
     const cells = l.map((q, k) => { const c = el('i'); if (small && (k % 3 === 2 || k > 5)) c.hidden = true; if (q) { const v = el('canvas'); drawItemIcon(v, groupOf(q)[0], 20); c.append(v); } return c; }), text = el('div');
     text.append(el('b', { textContent: `${labelOf(r.out)}${r.out[1] > 1 ? ` (${r.out[1]})` : ''}` }), el('br'), ...[...need].flatMap(([q, n], k) => { const h = has(q); return [k ? ', ' : '', el('span', { className: h < n ? 'less' : '', textContent: `${n} ${name(q)}${h < n ? ` (you have ${h})` : ''}` })]; }));
     if (!small) text.append(el('br'), el('span', { className: this.bag().wide ? '' : 'less', textContent: 'at a workbench' }));

@@ -81,6 +81,7 @@ feel like a phone game to them, and finding recipes by trying shapes is part of 
 - **Furnace** (window since milestone 5): two places on top for what melts, the fire, one place below it for fuel, one at the side for the result; an
   arrow shows how far it is, a line of text what is missing. Four seconds for each thing. Several people can use it at once. A label above it shows what is
   inside. Coal is both fuel and half of steel: it goes where you put it.
+- **Ladders:** forward or jump climbs. One that ends in a hole in the floor can be left backwards or sideways (1 January 2027; before, you slid down again unless you also jumped).
 - **Saplings** (the owner said yes on 2026-12-28): 8 of 100 leaves give one of their own kind. They stand only on grass or dirt and become a whole tree after
   10 to 20 minutes of play (half a day to a day), with the same shapes as the wild ones. Without room for the trunk, or with somebody standing there, they
   wait. A tree never breaks anything that was built.
@@ -218,28 +219,35 @@ The first step costs by material, the second twice, the third three times as muc
 (Shears 10, leather armour 8.) Improved things carry small marks in the bag. The list is `BETTER` in `src/sim/items.ts`, two bits for each kind in the fourth number of a thing: only add at the end.
 Rules in `src/sim/smithing.ts`.
 
-## Fire, campfires and powder kegs (the owner, 2026-12-31)
+## Fire, campfires and TNT (the owner, 2026-12-31)
+
+TNT was called powder keg until 1 January 2027 (the owner); it still looks like a keg, and in the code and in saved worlds it is `powder_keg`.
 
 The owner chose the way Minecraft does it: **fire spreads** and can burn a forest or a wooden house down for good.
 
 | Thing | Made of | What it does |
 |---|---|---|
 | Flint | gravel, one time in ten instead of the gravel | — |
-| Flint and steel | flint, steel ingot | 64 uses. Lights campfires and kegs, and makes a fire on anything solid or beside anything that burns |
+| Flint and steel | flint, steel ingot | 64 uses. Lights campfires and TNT, and makes a fire on anything solid or beside anything that burns |
 | Campfire | 3 sticks, coal, 3 logs of any kind | Light 15. Roasts up to four pieces of food, 15 seconds each. Hurts who stands in it. A shovel puts it out |
-| Powder keg | 4 sulphur, 4 planks, coal | Four seconds after it is lit it blows a hole and hurts everybody near |
+| TNT | 4 sulphur, 4 planks, coal | Four seconds after it is lit it blows a hole and hurts everybody near |
 
 - **What burns:** logs, planks and all that is made of them, leaves, cloth, carpets, hay, thatch, bookshelves, coal blocks, ivy, grass, flowers and bushes. **Never** crates, barrels, chests, beds, signs and
   doors, so nobody loses what is in them; nor crops and saplings. What burned leaves nothing.
 - **How far:** measured on the real land: a fire in a meadow takes a few flowers and goes out; in a forest it takes 600 to 1800 blocks and gets 20 to 35 blocks far, then goes out by itself after 7 to 14 minutes.
   At most 300 flames at once, and only within 96 blocks of a living player; elsewhere fire stands still.
 - **Putting it out:** hit the flame, build in its place, or water. **People** in fire lose 1 a second and burn 6 seconds longer; water ends it. Animals flee from it.
-- **Kegs** are also lit by fire, by other kegs, and by a plate, lever or button within 2 blocks: a trap. Vault stone, vault chests, graves and obsidian stay whole; what is in a crate falls out. Every other
-  block that breaks drops, as with TNT. The rule about players fighting holds for kegs too.
-- **Settings for whoever runs the server:** fire *burns everywhere* (at first), *not in villages*, *doesn't spread*, *no fire*; powder kegs *everywhere*, *not in villages* (at first), *off*.
+- **TNT** is also lit by fire, by other TNT, and by a plate, lever or button within 2 blocks: a trap. Vault stone, vault chests, graves and obsidian stay whole; what is in a crate falls out. Every other
+  block that breaks drops, as in Minecraft. The rule about players fighting holds for TNT too.
+- **Lava lights wood** (1 January 2027, as in Minecraft): something that burns and lies beside lava, or up to two blocks above it, catches fire after about a minute, sooner if there is much of it. Only what somebody put there, or what lava ran to: what the world
+  was made with stays whole. Not when the rule says that fire doesn't spread.
+- **Villagers** (1 January 2027, the owner chose B, 1 and X) jump up when fire or lava comes beside them, run to the nearest safe place (up to 14 steps), and go home four seconds after it is over. Who stood in the flames loses 1 a second and burns 6 seconds longer;
+  who can't get away is dead after about 20 seconds, and somebody new comes after two days. They don't trade meanwhile. When their bench is gone they stand until one is there again. A village blames the player who lit the flame with their own hand, like a blow (and
+  like a kill when somebody dies); nobody is blamed for fire that spread, or for lava. In Minecraft they run about without a plan. Code: `server/folk.ts`, tests in `test/folk.test.ts`.
+- **Settings for whoever runs the server:** fire *burns everywhere* (at first), *not in villages*, *doesn't spread*, *no fire*; TNT *everywhere*, *not in villages* (at first), *off*.
 - **How it looks** (1 January 2027, the owner chose C of the options): the flames are drawn by the shader, so they move all the time and no two do the same; they stand around the burning block and up the wall beside them, throw sparks that glow
   and rise, and a little smoke. Campfires too. Within about 14 blocks you hear it crackle. The flames are `flame()` in `src/render/renderer.ts`, sparks and smoke `smolder` in `src/render/chips.ts`, which only looks near the eye.
-- **Different from Minecraft:** a campfire has to be lit; the keg stands still (TNT falls and can be thrown), and breaking it in time puts it out; doors and trapdoors don't burn; lava lights nothing; there is no rain to
+- **Different from Minecraft:** a campfire has to be lit; TNT stands still while its fuse burns (there it falls), and breaking it in time puts it out; doors and trapdoors don't burn; there is no rain to
   put fire out.
 - Rules in `src/world/burns.ts` (what burns) and `src/sim/fire.ts` (spreading, explosions), tests in `test/fire.test.ts`.
 
@@ -843,7 +851,7 @@ Real animals only, as everywhere in the overworld. They come near players and ar
 ## Metals and economy
 
 - **Ores (final, 2026-12-30):** coal, copper, iron, gold, emerald, diamond, silver, aluminium, nickel, and since 2026-12-30 sulphur. No platinum.
-  **Sulphur** (the owner: the middle amount) is for powder kegs (see "Fire"), and for a summoning altar later: explored land never gets a new ore. About 13 in a chunk, in
+  **Sulphur** (the owner: the middle amount) is for TNT (see "Fire"), and for a summoning altar later: explored land never gets a new ore. About 13 in a chunk, in
   lumps of three to seven, only below height 20; a stone pickaxe or better gets one sulphur out of each. Until then it can only be sold to a hunter.
   Amounts raised 2026-12-25 after the owner's test (too few): about four times as much, in lumps instead of thin strings;
   in a cave you now see ore about 91% of the time, before 47% (`npm run ores` measures it).

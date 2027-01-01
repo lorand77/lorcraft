@@ -10,7 +10,7 @@ import { READS } from './render/words.ts';
 import { ANIMALS, BAT, BEAR, BOAR, FISH, HORSE, SHARK, SHEEP, SMALL, SPIDER, WOLF } from './sim/animals.ts';
 import { jumpOf, leapOf, liftOf, LIKES, RIDER_EYE, SEAT, speedOf, steers, WIND_UP } from './sim/horse.ts';
 import { arrowAt, arrowWay, CHARGE, DRAW, drawTime, isWeapon, LEAST, reachOf, restOf, solidAt, TOSS, type Flight } from './sim/arrow.ts';
-import { standsAt } from './sim/ground.ts';
+import { standsAt, sits } from './sim/ground.ts';
 import { BOAT, ROW, seatOf, TURN } from './sim/boat.ts';
 import { CART, cartPose, isRail, stepCart, type Cart } from './sim/cart.ts';
 import { isShield, RAISE, shieldAt, stops, wornOf } from './sim/armour.ts';
@@ -20,7 +20,7 @@ import { improve } from './sim/smithing.ts';
 import { levelAt } from './sim/learn.ts';
 import { STOCK, trade, usual, type Market, type Mood, type Trade } from './sim/trade.ts';
 import { fallen, isLoose, stopsAt, type Grain } from './sim/falling.ts';
-import { digTime, FIRE, gives, itemOf, labelOf, LOADED, MELT, MIX, READY, type Better, type Slot, type Stack } from './sim/items.ts';
+import { digTime, FIRE, gives, inText, itemOf, labelOf, LOADED, MELT, MIX, READY, type Better, type Slot, type Stack } from './sim/items.ts';
 import { SEALED, Vaults, type Box } from './sim/vault.ts';
 import type { Intent } from './sim/player.ts';
 import { TUNE } from './sim/player.ts';
@@ -56,6 +56,7 @@ const USABLE = new Set(['beehive', 'crate', 'barrel', 'chest', 'workbench', 'fur
 const WAYS = ['north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west'];
 /** So long (ms) villagers talk about what happened. */
 const NEWS = 900_000;
+const ALARM = ['Fire! Fire!', 'Help, it burns!', 'Water! Bring water!'];
 const OUCH = ['Ow! Stop that!', 'Help!', 'What did I do to you?', 'Leave me alone!'];
 type Fired = Extract<ToBrowser, { t: 'fire' }> & { since: number };
 
@@ -113,7 +114,7 @@ export class Life {
   }
 
   constructor(g: Game, start: Start) {
-    this.g = g; this.me = start.me; this.clockAt = start.clock; this.bag.s = start.s; this.rules = start.rules; this.folk(start);
+    this.g = g; this.me = start.me; this.clockAt = start.clock; this.bag.s = start.s; this.rules = start.rules; this.folk(start); this.flee(start.fled);
     this.hud = new Hud(t => g.net!.say({ t: 'say', text: t }), () => g.back(), () => { this.askedLife = performance.now(); g.net!.say({ t: 'respawn' }); g.back(); });
     this.window = new BagWindow(() => this.bag, o => this.op(o), () => g.back(), () => g.phone);
     this.stall = new TradeWindow(() => this.bag, () => this.goods, () => this.sold, () => this.market(this.at2!.home), (what, sell, of) => this.trade(what, sell, of), () => g.back(), (place, what) => this.better(place, what), () => levelAt(this.me.xp));
@@ -129,6 +130,11 @@ export class Life {
   private get online(): boolean { return this.g.net!.connected; }
   private sound(s: Sound, x?: number, y = 0, z = 0): void { const p = this.g.player; play(s, this.g.settings.volume, x === undefined ? 0 : Math.hypot(x - p.x, y - p.y, z - p.z)); }
 
+  /** Villagers who ran from a fire: where they are, and whether they burn. */ private fled = new Map<string, readonly [x: number, y: number, z: number, burns: 0 | 1]>(); private readonly legs = new WeakMap<Villager, { way: number; fast: number }>();
+  private flee(l: readonly (readonly [string, number, number, number, 0 | 1])[]): void {
+    const was = this.fled; this.fled = new Map(l.map(([k, x, y, z, b]) => [k, [x, y, z, b]] as const));
+    for (const v of this.nearby) { const k = `${v.home}/${v.n}`; if (this.fled.has(k) && !was.has(k)) { this.talk.set(v, { text: ALARM[Math.floor(Math.random() * 2)], until: performance.now() + 2500 }); this.sound('hit', v.x, v.y, v.z); } else if (!this.fled.has(k) && was.has(k)) this.talk.delete(v); }
+  }
   private folk(l: { gone: string[]; moods: [number, Mood][] }): void { this.gone = new Set(l.gone); this.moods.clear(); for (const [h, m] of l.moods) this.moods.set(h, m); }
   /** Was this player hit just now? */
   struck(id: number): boolean { return performance.now() - (this.hurtAt.get(id) ?? -1e9) < 300; }
@@ -206,10 +212,11 @@ export class Life {
     else if (m.t === 'market') { this.markets.set(m.home, new Map(m.l)); if (this.g.ui.screen === 'trade') this.stall.show(); }
     else if (m.t === 'few') { this.few = new Map(m.l); if (this.g.ui.screen === 'trade') this.stall.show(); }
     else if (m.t === 'died') this.died = { id: m.id, name: m.name, how: m.how, at: performance.now() };
+    else if (m.t === 'fled') this.flee(m.l);
     else if (m.t === 'moods') this.folk({ gone: [...this.gone], moods: m.l });
     else if (m.t === 'folk') {
       this.gone = new Set(m.gone); if (!m.hit) return; const v = this.villagers.find(q => `${q.home}/${q.n}` === m.hit); if (!v) return;
-      this.folkHurt.set(m.hit, performance.now()); this.sound('hit', v.x, v.y, v.z); if (!this.gone.has(m.hit)) this.talk.set(v, { text: OUCH[Math.floor(Math.random() * OUCH.length)], until: performance.now() + 2500 });
+      this.folkHurt.set(m.hit, performance.now()); this.sound('hit', v.x, v.y, v.z); const l = this.fled.get(m.hit)?.[3] ? ALARM : OUCH; if (!this.gone.has(m.hit)) this.talk.set(v, { text: l[Math.floor(Math.random() * l.length)], until: performance.now() + 2500 });
     }
     else if (m.t === 'said') this.hud.say(m.name, m.text, m.name ? shirtOf(m.name, this.g.net!.clothes.get(m.name)) : '');
   }
@@ -299,7 +306,7 @@ export class Life {
     const e = this.g.eyeAt, hit = this.g.cast(d), arm = reachOf(this.held), now = performance.now(); let best = Math.min(arm, (arm > REACH ? this.g.cast(d, false, arm) : hit)?.dist ?? Infinity), mob = 0, man = 0, cart = 0, boat = 0, who: Villager | null = null;
     for (const [id, m] of this.mobs) { if (id === this.horse) continue; const [x, y, z] = this.where(m, now), k = ANIMALS[m.kind], f = m.young ? SMALL : 1, t = reachBox(e, d, x, y, z, k.half * f + 0.12, k.tall * f); if (t < best) { best = t; mob = id; } }
     if (isWeapon(this.held)) for (const o of this.g.net!.others.values()) { if (!o.to || o.to[5] & 4) continue; const [x, y, z, , , f] = o.from ? this.g.net!.where(o, now) : o.to, t = reachBox(e, d, x, y + (this.horseOf(o.id) ? SEAT : 0), z, 0.4, f & 8 ? .7 : 1.85); if (t < best && t > 0) { best = t; mob = 0; man = o.id; } }
-    for (const v of this.villagers) { const t = reachBox(e, d, v.x, v.y, v.z, 0.35, v.sitting ? 1.5 : 1.85); if (t < best) { best = t; mob = man = 0; who = v; } }
+    for (const v of this.villagers) { const t = reachBox(e, d, v.x, v.y, v.z, 0.35, sits(this.g.world, v) ? 1.5 : 1.85); if (t < best) { best = t; mob = man = 0; who = v; } }
     for (const [id, q] of this.wagons) { if (q.c.rider === this.g.net!.world.you) continue; const [x, y, z] = this.cartAt(q).at, t = reachBox(e, d, x, y, z, CART.half, CART.tall); if (t < best) { best = t; mob = man = 0; who = null; cart = id; } }
     for (const [id, q] of this.ships) { if (q.riders.includes(this.g.net!.world.you)) continue; const t = reachBox(e, d, q.at[0], q.at[1], q.at[2], BOAT.half + .05, BOAT.tall); if (t < best) { best = t; mob = man = cart = 0; who = null; boat = id; } }
     return { hit: mob || man || who || cart || boat ? null : hit, mob, man, cart, boat, who };
@@ -359,7 +366,7 @@ export class Life {
     if (h && item?.tool?.kind === 'lighter') {
       if (!first) return; const e = lightEdits(g.world, h), keg = e.length > 0 && defOf(e[0].to).kind === 'keg', camp = e.length > 0 && defOf(e[0].to).kind === 'camp', r = this.rules;
       if (!e.length) { if (!this.answers(a) || defOf(h.cell).kind === 'camp') { this.wave(); this.note(prop(h.cell, 'lit') ? 'It burns already' : 'Nothing here catches fire'); return; } }
-      else if (keg ? r.kegs === 'off' : !camp && r.fire === 'off') { this.note(keg ? 'Powder kegs are switched off in this world' : 'Fire is switched off in this world'); return; }
+      else if (keg ? r.kegs === 'off' : !camp && r.fire === 'off') { this.note(keg ? 'TNT is switched off in this world' : 'Fire is switched off in this world'); return; }
       else if (this.barred(e)) return; else { this.swing = 0; this.act('put', h, e, slot); this.sound('light'); if (keg) this.note('Run!'); return; }
     }
     if (h && item?.tool?.kind === 'shovel') { const e = first ? douseEdits(g.world, h) : []; if (e.length) { if (this.barred(e)) return; this.swing = 0; this.act('put', h, e, slot); this.sound('dig'); return; } }
@@ -483,10 +490,11 @@ export class Life {
   get villagers(): Villager[] { return this.gone.size ? this.nearby.filter(v => !this.gone.has(`${v.home}/${v.n}`)) : this.nearby; }
   private readonly known = new Map<number, Villager[]>();
   private speak(v: Villager): void {
+    if (this.fled.has(`${v.home}/${v.n}`)) { this.talk.set(v, { text: ALARM[Math.floor(Math.random() * ALARM.length)], until: performance.now() + 2500 }); return; }
     const now = performance.now(), n = Math.abs(Math.floor(now / 4000) + v.seed), mood = this.moods.get(v.home) ?? 0, recent = <T extends { at: number }>(q: T | null): T | null => q && now - q.at < NEWS ? q : null, died = recent(this.died), last = recent(this.last);
     const worn = wornOf(this.bag).flatMap(s => s ? [s[0].replace(/_[a-z]+$/, '')] : []), of = [...worn].sort((a, b) => worn.filter(q => q === b).length - worn.filter(q => q === a).length)[0], near = [WOLF, BEAR, BOAR].find(k => [...this.mobs.values()].some(m => m.kind === k && !m.young && Math.hypot(m.x - v.x, m.z - v.z) < 24));
-    const text = talk(n, { trade: v.trade, sitting: v.sitting, mood, night: isNight(this.clock), beast: near === undefined ? null : near === WOLF ? 'wolf' : near === BEAR ? 'bear' : 'boar', hp: this.me.hp, food: this.me.food, armour: of ? { of: of.replace('_', ' '), n: worn.length } : null,
-      died: died && { name: died.name, how: died.how, you: died.id === this.g.net!.world.you }, sold: last && last.who.home === v.home ? { what: labelOf([last.what, 1]).toLowerCase().replace(' ingot', ''), n: last.n, to: last.who.name, mine: last.who === v } : null, tip: n & 4 && !v.trade ? this.pays(n, v) ?? this.tip('mine', v) : this.tip(n & 2 ? 'mine' : 'crater', v), pays: v.trade && this.pays(n, v, v.trade) });
+    const text = talk(n, { trade: v.trade, sitting: sits(this.g.world, v), mood, night: isNight(this.clock), beast: near === undefined ? null : near === WOLF ? 'wolf' : near === BEAR ? 'bear' : 'boar', hp: this.me.hp, food: this.me.food, armour: of ? { of: of.replace('_', ' '), n: worn.length } : null,
+      died: died && { name: died.name, how: died.how, you: died.id === this.g.net!.world.you }, sold: last && last.who.home === v.home ? { what: inText(labelOf([last.what, 1])).replace(' ingot', ''), n: last.n, to: last.who.name, mine: last.who === v } : null, tip: n & 4 && !v.trade ? this.pays(n, v) ?? this.tip('mine', v) : this.tip(n & 2 ? 'mine' : 'crater', v), pays: v.trade && this.pays(n, v, v.trade) });
     this.talk.set(v, { text, until: now + 5000 });
     if (v.trade && this.online && mood !== 2) { this.selling = mood; this.at2 = v; this.stall.greet(v.name, v.trade, text, mood, this.g.slot); this.g.openScreen('trade'); this.redraw(); }
   }
@@ -494,7 +502,7 @@ export class Life {
   private pays(n: number, v: Villager, of: Trade = 'smith'): string | null {
     const far = 1400, m = this.g.maker!, d = (s: Site): number => Math.hypot(s.x - v.x, s.z - v.z), ids = STOCK[of].filter(id => this.goods.has(id)), l = m.sites.near('village', v.x - far, v.z - far, v.x + far, v.z + far).filter(s => s.seed !== v.home).sort((a, b) => d(a) - d(b)).slice(0, 3);
     const all = l.flatMap(s => ids.map(id => ({ s, id, by: usual(m.seed, s.seed, id) - usual(m.seed, v.home, id) }))).filter(q => Math.abs(q.by) >= 12); if (!all.length) return null;
-    const q = all[Math.floor(n / 6) % all.length], what = labelOf([q.id, 1]).toLowerCase().replace(' ingot', ''), way = WAYS[Math.round(Math.atan2(q.s.x - v.x, -(q.s.z - v.z)) / (Math.PI / 4) + 8) % 8], steps = Math.max(50, Math.round(d(q.s) / 50) * 50);
+    const q = all[Math.floor(n / 6) % all.length], what = inText(labelOf([q.id, 1])).replace(' ingot', ''), way = WAYS[Math.round(Math.atan2(q.s.x - v.x, -(q.s.z - v.z)) / (Math.PI / 4) + 8) % 8], steps = Math.max(50, Math.round(d(q.s) / 50) * 50);
     return `In the village ${steps} steps ${way}, ${what} is ${q.by > 0 ? 'worth more' : 'cheaper'} than here.`;
   }
   /** Which way to the nearest mine or crater. */
@@ -705,13 +713,16 @@ export class Life {
     for (const q of this.things.values()) { const a = (now - q.born) / 1000, [x, y, z] = this.lies(q, now); things.push({ ...q, x, z, y: (a < 3 ? Math.max(y, q.from + 2.4 * a - 9 * a * a) : y) + 0.24 + Math.sin(t / 400 + q.x * 7) * 0.05, yaw: t / 900 + q.x * 5, light: g.lightAt(q.x, q.y + 0.4, q.z) }); }
     this.caught = this.caught.filter(q => now - q.when < 160); for (const q of this.caught) { const f = (now - q.when) / 160, m = (a: number, b: number): number => a + (b - a) * f * f; things.push({ ...q, x: m(q.x, p.x), y: m(q.y, p.y + .9), z: m(q.z, p.z), size: q.size * (1 - f * .5), light: g.lightAt(p.x, p.y + 1, p.z) }); }
     for (const v of this.villagers) {
+      const k = `${v.home}/${v.n}`, to = this.fled.get(k), [hx, hy, hz] = to ?? v.at, gx = hx - v.x, gz = hz - v.z, left = Math.hypot(gx, gz); let leg = this.legs.get(v); if (!leg) this.legs.set(v, leg = { way: 0, fast: 0 });
+      if (left > .001) { const go = left > 6 ? left : Math.min(left, Math.max(4.5, left * 4) * dt); v.x = go === left ? hx : v.x + gx / left * go; v.z = go === left ? hz : v.z + gz / left * go; v.yaw = Math.atan2(gx, -gz); leg.way += go; leg.fast = 1; } else { leg.fast = Math.max(0, leg.fast - dt * 5); if (!to) v.yaw = v.at[3]; }
+      v.base = left > .001 ? Math.max(v.base, hy) : hy; if (to?.[3]) g.chips.aflame(v.x, v.y, v.z, g.eyeAt, dt); const sitting = sits(g.world, v);
       const floor = standsAt(g.world, v.x, v.base, v.z); v.y = floor > v.y ? floor : Math.max(floor, v.y - 9 * dt);
       const dx = p.x - v.x, dz = p.z - v.z, d = Math.hypot(dx, dz), talk = this.talk.get(v); let want = Math.sin(t / 2600 + v.seed % 100) > 0.4 ? Math.sin(v.seed + Math.floor(t / 9000) * 2.4) * 0.8 : 0;
       if (d < 9) { want = Math.atan2(dx, -dz) - v.yaw; want -= Math.round(want / (2 * Math.PI)) * 2 * Math.PI; if (Math.abs(want) > 2) want = 0; want = Math.max(-1.2, Math.min(1.2, want)); }
       const was = this.heads.get(v) ?? 0, look = was + (want - was) * Math.min(1, dt * 4); this.heads.set(v, look);
-      people.push({ x: v.x, y: v.y, z: v.z, yaw: v.yaw, pitch: d < 9 && Math.abs(want) < 1.2 ? Math.max(-0.4, Math.min(0.4, Math.atan2(p.y - v.y, d))) : 0, stride: 0, sneaking: false, light: g.lightAt(v.x, v.y + 1, v.z), name: v.name, sitting: v.sitting, hat: v.trader, look, hurt: now - (this.folkHurt.get(`${v.home}/${v.n}`) ?? -1e9) < 300 });
+      people.push({ x: v.x, y: v.y, z: v.z, yaw: v.yaw, pitch: d < 9 && Math.abs(want) < 1.2 ? Math.max(-0.4, Math.min(0.4, Math.atan2(p.y - v.y, d))) : 0, stride: Math.sin(leg.way * 3.2) * .9 * leg.fast, sneaking: false, light: to?.[3] ? 1 : g.lightAt(v.x, v.y + 1, v.z), name: v.name, sitting, hat: v.trader, look, hurt: now - (this.folkHurt.get(`${v.home}/${v.n}`) ?? -1e9) < 300 });
       if (talk && now > talk.until) this.talk.delete(v);
-      if (d < 7 || (talk && d < 16)) labels.push({ key: `v${v.x},${v.z}`, x: v.x, y: v.y + (v.sitting ? 1.75 : 2.15), z: v.z, text: talk ? `${v.name}: ${talk.text}` : v.trade ? `${v.name}, ${v.trade}` : v.name, color: '#8a7a5a' });
+      if (d < 7 || (talk && d < 16)) labels.push({ key: `v${k}`, x: v.x, y: v.y + (sitting ? 1.75 : 2.15), z: v.z, text: talk ? `${v.name}: ${talk.text}` : v.trade ? `${v.name}, ${v.trade}` : v.name, color: '#8a7a5a' });
     }
     for (const [k, f] of this.fires) if (Math.hypot(f.x + .5 - p.x, f.y - p.y, f.z + .5 - p.z) < 5) labels.push({ key: `f${k}`, x: f.x + .5, y: f.y + 1.2, z: f.z + .5, color: '#c8752a',
       text: [...[f.s[MELT], f.s[MIX]].map(s => s && `${s[1]} ${labelOf(s)}`), f.s[READY] && `${f.s[READY][1]} ${labelOf(f.s[READY])} ready`, f.left ? '' : f.fuel || f.s[FIRE] ? 'waiting' : 'no fuel'].filter(Boolean).join(' · ') });

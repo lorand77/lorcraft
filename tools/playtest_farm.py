@@ -180,7 +180,7 @@ def play(browser, start_server, invite, watch):
             for x in (X, X + 1):
                 stand(prun, pc, x, far, x, far - 2, -.4); pc.mouse.click(640, 360, button="right"); pc.wait_for_timeout(300)
             check("two chests side by side become one", [joins(X), joins(X + 1)] == [2, 1], [joins(X), joins(X + 1)])
-            stand(prun, pc, X + 2, far, X + 2, far - 2); pc.keyboard.down("Shift"); pc.wait_for_timeout(250); pc.mouse.click(640, 360, button="right"); pc.wait_for_timeout(300); pc.keyboard.up("Shift"); pc.wait_for_timeout(200)
+            stand(prun, pc, X + 2, far, X + 2, far - 2); pc.keyboard.down("Shift"); pc.wait_for_timeout(250); pc.mouse.click(640, 360, button="right"); pc.wait_for_timeout(300); pc.keyboard.up("Shift"); puntil(f"(game.world.get({X + 2}, {Y} + 1, {far - 2}) & 1023) === {ID['chest']}", 2)
             check("sneaking, one stays single", joins(X + 2) == 0, joins(X + 2)); stand(prun, pc, X + 1, far + 1, X + 1, far - 2, .4); pc.wait_for_timeout(600); shot(pc, "15-double-chest")
             boxes = lambda page: page.locator("#bag .sides > div:first-child .places.nine .place:visible")
             stand(prun, pc, X + 1, far, X + 1, far - 2, .3); pc.mouse.click(640, 360, button="right"); pc.wait_for_timeout(300); check("it opens with 54 places", pc.is_visible("#bag") and pc.inner_text("#bag h2") == "Double chest" and boxes(pc).count() == 54, [pc.inner_text("#bag h2"), boxes(pc).count()])

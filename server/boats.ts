@@ -44,7 +44,7 @@ export class Boats {
     b.hits = now; q.hitAt = this.l.time; q.knocks += Math.max(1, damageOf(held)); if (q.knocks >= WHOLE) this.off(q); else q.seen++;
   }
   off(q: Boat): void { this.all.delete(q.id); this.l.drop(q.x, q.y + .3, q.z, ['boat', 1], 0, .5); }
-  /** A powder keg went off here. */
+  /** TNT went off here. */
   bang(x: number, y: number, z: number, far: number): void { for (const q of [...this.all.values()]) if (Math.hypot(q.x - x, q.y - y, q.z - z) < far) this.off(q); }
   /** Lilies give way, and lie there as things. */
   private lilies(q: Boat): void {

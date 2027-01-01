@@ -233,7 +233,7 @@ for (const w of ['oak', 'birch', 'spruce', 'maple']) add(`bare_${w}_log`, `Bare 
 add('vault_stone', 'Vault stone', 'Building', 'cube', 'vault_stone');
 add('fire', 'Fire', 'Nature', 'fire', 'fire');                                     // drawn as crossing flames; how it spreads: sim/fire.ts
 add('campfire', 'Campfire', 'Building', 'camp', ['oak_log', 'oak_log', 'oak_log'], { parts: ['', '', '', '', 'coal_block'] });      // the last part is its embers
-add('powder_keg', 'Powder keg', 'Building', 'keg', ['barrel_top', 'powder_keg', 'barrel_top'], { parts: ['', 'white_cloth'] });      // and its fuse
+add('powder_keg', 'TNT', 'Building', 'keg', ['barrel_top', 'powder_keg', 'barrel_top'], { parts: ['', 'white_cloth'] });      // and its fuse
 /** Round columns: foot and head come by themselves (shapes.ts). The first seven parts are the shaft, with the grooves of the pillars; all others are plain stone. */
 for (const [m, M] of [['stone', 'Stone'], ['limestone', 'Limestone'], ['marble', 'Marble'], ['sandstone', 'Sandstone']]) {
   const plain = m === 'limestone' ? 'polished_limestone' : m === 'sandstone' ? 'sandstone_top' : m;

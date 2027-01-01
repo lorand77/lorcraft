@@ -1,13 +1,13 @@
 # TODO
 
-Fixes and wishes, numbered for good. Finishing one deletes it in the same commit; a new one takes the next free number (65).
+Fixes and wishes, numbered for good. Finishing one deletes it in the same commit; a new one takes the next free number (68).
 The milestones are in [docs/plan.md](docs/plan.md). **world** = changes the land, so it must be done by 2 January 2027 (the real world begins on the 3rd) or never.
 
 ## Before the real world
 
 From the owner's testing on 27 December.
 
-8. Real phones: tried on one on 27 December. Still to try: the other kind (iPhone with Safari, Android with Chrome), and everything new since then.
+8. Real phones: tried on an iPhone (the owner, 1 January). Still to try: Android with Chrome, and on both what has come since.
 
 ## Later
 
@@ -60,7 +60,7 @@ From the owner's testing on 27 December.
 50. **Levers that reach further:** a wire or a rope, so that a lever opens a gate further than 2 blocks away. Copper wire comes with electricity (milestone 11).
 51. Simplified in the castles (31 December): one design, so all are the same inside; nothing guards them.
 54. Simplified in experience (31 December): no balls of light, only a number and a sound; digging stone, farming, building and exploring teach nothing; only the smith takes levels.
-55. Simplified in fire (31 December): lava lights nothing; no rain puts it out; things lying in it don't burn; nobody sees others burning; it stands still far from everybody.
+55. Simplified in fire (31 December): no rain puts it out; things lying in it don't burn; nobody sees others burning; it stands still far from everybody.
     A keg stands still while its fuse burns, instead of falling. No arrows that burn.
 56. Simplified in minecarts (31 December): no cart with a crate in it; no switches or crossings (a cart stops where two lines cross); at the end of the line it stops on the last rail instead of running onto the ground; it pushes neither animals nor
     players, and animals don't ride; carts are not in old mines from the beginning.
@@ -75,3 +75,4 @@ From the owner's testing on 27 December.
     nor sell any of it (the farmers' stall is full). Under water, the middle of a ceiling of half slabs three or more wide still shows a sheet of water.
 64. Simplified in the animals of caves and the sea (1 January): no fishing rod; fish and silk can't be sold (the stalls are full); all fish taste the same; spiders notice you through rock; sharks are not in rivers, and go after nobody but players;
     none of these animals drops into traps or takes a rope. Sparks and smoke from fire are only seen within about 12 blocks. Not tried on a real phone yet, above all how fast the moving flames are when a wood burns.
+67. Simplified in villagers and fire (1 January): they only run from fire and lava, not from wolves or from somebody who hits them; they don't jump into water; nobody is blamed for lava poured on them; their flames are flying pieces. Other players still can't see when somebody burns.

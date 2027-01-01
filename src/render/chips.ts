@@ -38,6 +38,7 @@ interface Chip { x: number; y: number; z: number; vx: number; vy: number; vz: nu
 export const MOST = 260;
 const FALL = 17, FAR = 28;
 const SMOKE = [[.42, .41, .4], [.3, .29, .29], [.58, .56, .54]];
+const BLAZES = [[1, .86, .42], [1, .64, .16], [1, .44, .08], [.88, .26, .06]];
 const SPARKS = [[1, .86, .42], [1, .66, .22], [1, .95, .75]], PALE = [[.93, .95, 1], [.78, .83, .9]];
 const between = (a: number, b: number): number => a + Math.random() * (b - a);
 
@@ -74,10 +75,18 @@ export class Chips {
     const far = Math.max(.9, Math.hypot(x - from[0], z - from[2]) - .35);
     for (let k = 0; k < 22; k++) { const a = way + (k / 21 - .5) * 1.7; this.add(from[0] + Math.sin(a) * far, y + (k / 21 - .5) * .35, from[2] + Math.cos(a) * far, Math.cos(a) * 1.4, 1.5, -Math.sin(a) * 1.4, between(.05, .09), between(.18, .3), PALE); }
   }
-  /** A powder keg goes off: fire and smoke to all sides. */
+  /** TNT goes off: fire and smoke to all sides. */
   bang(at: readonly number[], eye: readonly number[]): void {
     const [x, y, z] = at; if (Math.hypot(x - eye[0], y - eye[1], z - eye[2]) > FAR * 2) return;
     for (let k = 0; k < 90; k++) { const a = between(0, 6.283), u = between(-.5, 1), v = between(2, 11), s = Math.sqrt(1 - Math.min(1, u * u)), smoke = k % 3 === 0; this.add(x, y, z, Math.sin(a) * s * v, u * v + 2, Math.cos(a) * s * v, smoke ? between(.2, .42) : between(.08, .2), between(.4, 1.3), smoke ? SMOKE : SPARKS); }
+  }
+  /** Flames on somebody who burns, from their feet (x, y, z) to their head. */
+  aflame(x: number, y: number, z: number, eye: readonly number[], dt: number): void {
+    if (Math.hypot(x - eye[0], y - eye[1], z - eye[2]) > FAR) return;
+    for (let n = dt * 260 + Math.random(); n >= 1 && this.all.length < MOST * .8; n--) {                    // yellow and broad below, red and thin above
+      const a = between(0, 6.283), u = Math.random() * between(.45, 1), r = between(.2, .34) * (1 - u * .5); this.add(x + Math.sin(a) * r, y + .05 + u * 1.75, z + Math.cos(a) * r, -Math.sin(a) * .25, between(1, 2.1), -Math.cos(a) * .25, between(.06, .14) * (1 - u * .4), between(.2, .42), [BLAZES[Math.min(3, Math.floor((u + Math.random() * .35) * 4))]]);
+      const q = this.all.at(-1)!; q.up = 1; q.light = 1;
+    }
   }
   /** How far away the nearest fire is, as far as it was looked for lately; for its crackling. */ fire = Infinity;
   private looked = 0;

@@ -39,7 +39,7 @@ export class Carts {
   }
   /** It lies on the ground as a thing. */
   off(c: Cart): void { const [x, y, z] = this.at(c); this.all.delete(c.id); this.l.drop(x, y + .2, z, ['minecart', 1], 0, .5); }
-  /** A powder keg went off here. */
+  /** TNT went off here. */
   bang(x: number, y: number, z: number, far: number): void { for (const c of [...this.all.values()]) { const q = this.at(c); if (Math.hypot(q[0] - x, q[1] - y, q[2] - z) < far) this.off(c); } }
 
   /** Ten times a second. */

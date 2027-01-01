@@ -46,13 +46,13 @@ reserved (design.md, "Reserved sites").
 | + ✅ | 30 Dec | **Egyptian tombs** (moved forward from 10: they are cut into the cliffs) | Up to six in a desert valley, a chamber with a sarcophagus, gold (design.md, "Egyptian tombs") | — |
 | + ✅ | 31 Dec | **Abandoned castles** (moved forward from 11), chests in the ships' cabins, vault stone | One castle about every 5 km² (at first every 14), old and broken by code (design.md, "Abandoned castles") | — |
 | + ✅ | 31 Dec | **Experience** | Levels from ores, melting, animals and selling; the smith takes them with the coins (design.md, "Experience") | — |
-| + ✅ | 31 Dec | **Fire** | Flint and steel, campfires that roast, fire that spreads, powder kegs, two settings for the admin (design.md, "Fire") | — |
+| + ✅ | 31 Dec | **Fire** | Flint and steel, campfires that roast, fire that spreads, TNT, two settings for the admin (design.md, "Fire") | — |
 | + ✅ | 31 Dec | **Minecarts**, more castles | Rails that go up and down hills, a cart to ride and push (design.md, "Minecarts") | — |
 | + ✅ | 31 Dec | **Ghost towns** (moved forward from 10: they change the land), a shell around the places of the vault ruins | Broken villages with one chest in the church; nobody can dig where the ruins will be (design.md, "Ghost towns") | — |
 | + ✅ | 31 Dec | **Horses** | Wild herds to tame, saddles, ropes, foals (design.md, "Horses and ropes") | — |
 | + ✅ | 1 Jan | **The sea, pumpkins, beehives** (they change the land), **boats** | Kelp forests, reefs, seagrass; honey and pie; a boat for two (design.md, "Boats" and "The sea, pumpkins and beehives") | — |
 | + ✅ | 1 Jan | **Sealed vault ruins**, a **secret world name** | Nobody breaks a ruin; nobody draws a map (design.md, "Vault ruins in detail", "Where players start") | — |
-| + ✅ | 1 Jan | **Spider nests, a farm in every village** (they change the land), **bats, fish, sharks**, moving flames, a recipe for the saddle | design.md, "In caves and in the sea", "Fire, campfires and powder kegs" | — |
+| + ✅ | 1 Jan | **Spider nests, a farm in every village** (they change the land), **bats, fish, sharks**, moving flames, a recipe for the saddle | design.md, "In caves and in the sea", "Fire, campfires and TNT" | — |
 | – | 2 Jan | Buffer | Bug fixes, whatever ran over | — |
 | 6 | 2–3 Jan | **Playtest** | A full survival session with all three, on PC and phone | 3–5 |
 

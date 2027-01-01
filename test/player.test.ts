@@ -47,6 +47,12 @@ test('flies, climbs ladders, swims up, and stays inside the world', () => {
   for (let y = 58; y < 64; y++) for (let x = 9; x < 12; x++) for (let z = 9; z < 12; z++) put(w, x, y, z, 'water');
   const s = at(w, 10.5, 58, 10.5); run(s, 4, { jump: true }); assert.ok(s.y > 62.5, `swim ${s.y}`);
 });
+test('steps off a ladder that ends in a hole in the floor, backwards and sideways; forward does not climb over the wall behind it', () => {
+  const w = flat(); for (let y = 64; y < 70; y++) { put(w, 5, y, 4, 'stone'); put(w, 5, y, 5, 'ladder[wall=north]'); } for (let x = 3; x < 8; x++) for (let z = 4; z < 9; z++) if (x !== 5 || z > 5) put(w, x, 69, z, 'stone');
+  for (const y of [70, 71, 72]) put(w, 5, y, 4, 'stone');
+  for (const i of [{ forward: -1 }, { side: 1 }, { side: -1 }]) { const p = at(w, 5.5, 64, 5.5); run(p, 3, { forward: 1 }); run(p, .4, i); run(p, .3); assert.ok(p.onGround && p.y === 70, `${JSON.stringify(i)} ${p.y}`); }
+  put(w, 5, 72, 4, 'air'); put(w, 5, 70, 5, 'ladder[wall=north]'); const p = at(w, 5.5, 64, 5.5); run(p, 5, { forward: 1 }); assert.ok(p.z > 5, `${p.z}`);
+});
 test('never ends up inside a block when running around a rough place', () => {
   const w = flat(); let seed = 5; const rnd = (): number => (seed = (seed * 48271) % 2147483647) / 2147483647;
   const kinds = ['stone', 'oak_slab', 'oak_slab[part=top]', 'oak_stairs[facing=east]', 'oak_fence', 'glass_pane', 'oak_door[facing=south]'];

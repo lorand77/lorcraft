@@ -64,7 +64,7 @@ export class Traps {
   }
 
   // ---------- arrow slits ----------
-  /** Every slit near this place that still has an arrow shoots, and every powder keg catches fire. */
+  /** Every slit near this place that still has an arrow shoots, and every block of TNT catches fire. */
   fire(x: number, y: number, z: number): void {
     const w = this.l.world, now = this.l.time, R = SLIT_FAR;
     for (let a = x - R; a <= x + R; a++) for (let b = y - R; b <= y + R; b++) for (let c = z - R; c <= z + R; c++) {
