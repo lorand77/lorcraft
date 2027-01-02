@@ -123,6 +123,8 @@ test('banning: out at once, not back in, nothing lost; and a new code for joinin
   const old = s.invite, l = (await list(ann)).v, [me, zoe] = l.players; assert.equal(l.invite, old); assert.deepEqual(l.players.map((p: any) => [p.name, p.admin, p.banned]), [['Ann', true, false], ['Zoë', false, false]]); assert.ok(!JSON.stringify(l).includes('pass'));
   assert.match((await ban(me.id, true)).v.error, /can't be banned/); for (const [id, on] of [[99, true], ['2', true], [zoe.id, 1]]) assert.match((await ban(id, on)).v.error, /no such player/); assert.equal(s.invite, old);
 
+  // the test before this one had Zoë thrown out: on a busy machine the server may still be at it, and who is not gone yet doesn't come "in" again
+  for (const end = Date.now() + 5000; s.live.here(zoe.id);) { assert.ok(Date.now() < end, 'Zoë is still there'); await new Promise(ok => setTimeout(ok, 20)); }
   const a = new Client(ann); await a.next('welcome'); const b = new Client(bob), at = (await b.next('welcome')).at; assert.equal((await list(ann)).v.players[1].here, true); while (!(await a.next('in')).name.startsWith('Zo')) { /* somebody from before */ }
   const after = (await ban(zoe.id, true)).v; b.say({ t: 'edit', seq: 5, e: [X, Y, Z, plank, stone] }); assert.deepEqual([after.players[1].banned, after.players[1].here], [true, false]); assert.equal((await a.next('out')).id, zoe.id); assert.equal(await b.end(), 4004);
   assert.equal(s.world.get(X, Y, Z), plank, 'what they still send no longer counts');
