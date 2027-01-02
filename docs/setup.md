@@ -73,6 +73,8 @@ npm run dev                   # for coding, port 5174, reloads on every change
 - **Phones can't reach the VM** (it is hidden behind Windows). They need the live server.
 - A running server does not notice new code: Ctrl+C, start it again, reload the page.
 - The invite code is printed at the start. **Whoever joins first runs the server** (admin).
+- GitHub runs `npm run typecheck` and `npm test` after every push (`.github/workflows/test.yml`): a green tick or a red cross beside the commit,
+  the details under the repo's Actions tab. The play tests run only on the VM.
 - The shared folder doesn't report changes, so `vite.config.ts` looks every 300 ms.
 
 ## Settings
