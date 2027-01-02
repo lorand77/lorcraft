@@ -87,6 +87,7 @@ A browser block-building game for three friends: TypeScript + Vite and our own W
 - The words on a sign are a thing `sign` in `server/survival.ts`; `commit` removes them with the block.
 - Items are stored by name (`src/sim/items.ts`): never rename one once a real world is stored. After changing recipes: `npm run recipes`.
 - Change `src/net/protocol.ts` in a way old pages don't understand: raise `VERSION`.
+- The live server is looked after in `../lorgames-server` (all five games). When the deploy line, the port, the health address or the format of the log changes, tell the owner that lorgames-server must change too: `deploy-games.sh` and `check.sh` there count on them.
 - `data/online/` is the shared world: never delete it or test on it. Look at a copy in `/tmp`. Everything in `data/` is git-ignored: it has passwords in it.
 - `designs/` holds the owner's work: never overwrite or delete anything there. `data/` is the autosaved building ground.
 

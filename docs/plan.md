@@ -9,21 +9,23 @@ Decisions and reasons are in [design.md](design.md), the open fixes and later wi
 
 ## Next, in this order
 
-1. **Update the server** to the code of 30 December, with a new test world (a world keeps the houses it began with).
+1. **Update the server** to the newest code: the first step of [operations.md](operations.md), "Starting the real world".
 2. **By 2 January: what is left in [../TODO.md](../TODO.md), "Before the real world"**. The ore amounts are decided (30 December: diamond and nickel about 40 % more, emerald twice as much, the rest as it was).
 3. **Try milestones 5 and 8 on a real phone**: furnace, traders, saplings; the bow, wolves, bears and boars, fighting each other. And what came on
    29 December: dragging in the bag, fields, feeding animals.
 
 ## 3 January 2027: the real world begins
 
-Moved forward from 4 January by the owner on 30 December: finished on the 2nd, begun on the 3rd. That world is **kept, never reset** (decided 2026-12-23). Land that exists is not made again, so before that day:
+Moved forward from 4 January by the owner on 30 December: finished on the 2nd, begun on the 3rd. That world is **kept, never reset** (decided 2026-12-23). Only blocks that somebody changed are stored; all
+other land is made again from the code each time, also where players have been. So a changed rule would change the land around everything they built. Before that day:
 
 - [ ] Everything in TODO.md marked **world** is done or dropped.
 - [x] The owner's house, church, pyramid, tomb, castle and stall designs are final (the owner, 31 December) and in `designs/`: a world remembers the houses it began with.
 - [ ] `G` (visit the next structure) is only in the designer's worlds, not in the online game (so it is today).
 - [ ] The fingerprints in `test/land.json` are final (`npm run freeze:land` a last time), and after the first start `npm run sameland` says "The land is the same". **From then on they never change**, nor do the rules in `src/gen/`; block ids are only added at the end.
+- [ ] The newest code is committed, pushed and **on the server**, with the newest designs in `data/designs`, before the world begins ([operations.md](operations.md), "Starting the real world").
 - [ ] The server starts with a **new, empty data folder** and **without `--test`** and without `LORCRAFT_WORLD`, so that its name is secret ([operations.md](operations.md), "Starting the real world").
-- [ ] The nightly backup to another place runs, and one restore was tried.
+- [ ] The nightly backup to another place runs, and one restore was tried. (Tried on the VM on 2 January; still to do on the server with a copy from B2: operations.md, "Trying a restore".)
 
 The shape of the land was accepted by the owner on 25 December ("looks good enough"). Structures built after the break already have their places
 reserved (design.md, "Reserved sites").

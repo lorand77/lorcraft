@@ -551,8 +551,8 @@ is the ladder's, so whoever steps in slides down instead of falling. The other m
 mines that have a way in. Before: 15.6 shafts per km², about 14 within 500 blocks of a village.
 
 **Mine railways (asked for by the owner 2026-12-25, built; carts to ride come later):** old tracks along the mine tunnels, with gaps and a few
-broken pieces, and a rail block that players can use. **The rail block and the tracks must be in before the real world begins**: mines
-that players have already found are not made again, so later tracks would only be in new land. Mine carts to ride can
+broken pieces, and a rail block that players can use. **The rail block and the tracks must be in before the real world begins**: only changed
+blocks are stored, so later tracks would also appear in mines that players know, and be cut off where they have built or dug. Mine carts to ride can
 come any time (milestone 11).
 
 ### How rare (proposal)

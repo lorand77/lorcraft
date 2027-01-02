@@ -1,6 +1,6 @@
 # TODO
 
-Fixes and wishes, numbered for good. Finishing one deletes it in the same commit; a new one takes the next free number (69).
+Fixes and wishes, numbered for good. Finishing one deletes it in the same commit; a new one takes the next free number (71).
 The milestones are in [docs/plan.md](docs/plan.md). **world** = changes the land, so it must be done by 2 January 2027 (the real world begins on the 3rd) or never.
 
 ## Before the real world
@@ -78,3 +78,7 @@ From the owner's testing on 27 December.
 67. Simplified in villagers and fire (1 January): they only run from fire and lava, not from wolves or from somebody who hits them; they don't jump into water; nobody is blamed for lava poured on them; their flames are flying pieces. Other players still can't see when somebody burns.
 68. **A page for each player, and achievements** (the owner, 2 January): after the 3rd. The counting is there since 2 January (docs/design.md, "Counting what everybody does"). Recommended: everybody sees everybody, with a list of who has
     the most; about 30 achievements in groups, with a message to everybody. To decide: which ones, and whether they give anything.
+69. **Errors in the log with a time and a kind** (from lorgames-server, 2 January; after the 3rd, when the code is quiet): `console.error(e)` in `server/live.ts` and `server/server.ts` ("... failed, trying again") writes no time, so the server's
+    `check.sh` can count old errors again. Wanted: one line that begins like `health.failed`, `2027-01-03T10:00:00.000Z ERROR kind`, the kind only letters, dots and `_`. No player names, never the world's name. Then tell lorgames-server.
+70. **Shorter docs** (from lorgames-server, 2 January; after the 3rd): what docs/setup.md and docs/operations.md say about the shared server becomes a link to [lorgames-server](https://github.com/lorand77/lorgames-server), and about the development
+    machine a link to [lorvm](https://github.com/lorand77/lorvm). "LorSpeed's `docs/operations.md`" is out of date: updating Node and rebooting are in lorgames-server's `docs/operations.md`.

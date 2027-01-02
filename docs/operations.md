@@ -9,6 +9,11 @@ everything else as `lorcraft`, after `sudo -u lorcraft -i`, in `~/lorcraft`. Lor
 cd ~/lorcraft && git pull && npm ci --ignore-scripts && npm run sameland && npm run build && pm2 restart lorcraft
 ```
 
+Or, as `ubuntu`, with the other games: `cd ~/lorgames-server && git pull && bash deploy-games.sh lorcraft` ([lorgames-server](https://github.com/lorand77/lorgames-server)). It does the same, and puts the old version
+back by itself if `sameland` or the build fails. **By hand only:** copying designs, `--accept` (both below), and a version whose `"start"` in `package.json` changed.
+
+**When not to:** between 03:00 and 03:30 UTC (the backups run), and while the machine reboots or somebody runs `pm2 update`: both stop LorCraft too.
+
 A restart takes a few seconds. Open pages come back by themselves, load the new version, and send the blocks built in that moment afterwards. Still,
 better not in the middle of a fight. If the build fails, `dist/` may be half empty: go back with `git checkout <last good commit>` and the same
 command without `git pull`; later `git checkout main`.
@@ -56,7 +61,18 @@ Memory, swap, updating Node and pm2, rebooting the machine: LorSpeed's `docs/ope
 
 ## Starting the real world
 
-On 3 January 2027, once, and only after the list in [plan.md](plan.md) ("3 January 2027") is done:
+On 3 January 2027, once, and only after the list in [plan.md](plan.md) ("3 January 2027") is done. Not between 03:00 and 03:30 UTC: the backups run then.
+
+**First the newest code.** The land follows the code that runs at the first start, and is kept from then on. Everything must be committed and pushed. Then, still with the test world:
+
+```sh
+cd ~/lorcraft && git pull && npm ci --ignore-scripts && npm run sameland && npm run build && pm2 restart lorcraft
+git status -sb && git log --oneline -1           # "## main...origin/main", nothing "behind", and the newest version on GitHub
+curl -s localhost:3004/api/health; echo          # {"ok":true}
+cp designs/{long-house,square-house,churchwithbell,well,maya-pyramid,ship,treasure,egyptian-tomb-2,biggercastle,smith,farmer,hunter,builder,wheatfarm,carrotfarm,potatofarm}.json data/designs/     # the newest designs: a world gets its houses at its first start, and never again
+```
+
+(`deploy-games.sh` does the first line too, but not the rest.) Play on it for a few minutes. Only then the real world:
 
 ```sh
 pm2 delete lorcraft                              # saves and stops. Not `pm2 stop`: pm2 remembers `--test` and would start with it again
@@ -65,13 +81,15 @@ sed -i '/^LORCRAFT_WORLD=/d' .env                 # no name: the server draws a 
 ls data/designs                                  # long-house, square-house, churchwithbell, well, maya-pyramid, ship, treasure, egyptian-tomb-2, biggercastle, the stalls smith, farmer, hunter and builder, and the fields wheatfarm, carrotfarm and potatofarm must be there; the log warns if one is missing
 pm2 start node --name lorcraft --kill-timeout 10000 -- --env-file-if-exists=.env server/main.ts      # without --test
 pm2 save                                         # or a reboot brings back the old command with --test
-pm2 logs lorcraft --lines 20                     # a NEW invite code and "a world with a secret name"; no "TEST COMMANDS ON"
+pm2 logs lorcraft --lines 20                     # a NEW invite code and "a world with a secret name"; no "TEST COMMANDS ON", no WARNING. Ctrl+C ends it
+npm run sameland                                 # "The land is the same"
+scripts/backup.sh                                # "backup OK": the kept world has its first copy away from the server
 ```
 
 The first start takes some seconds longer than others: the server makes some hundred pieces of the land and keeps their fingerprints, and from then on the land is checked
-at every deploy and every start. When it runs, `npm run sameland` must say "The land is the same". A world started with `--test` has no fingerprints.
+at every deploy and every start. A world started with `--test` has no fingerprints.
 
-Everybody makes a new account; the owner first. The world's name and its houses are fixed at that first start: later changes to a design don't touch it.
+Everybody makes a new account; the owner first. **Nightly copies from before that day, and the one of that night, are of the test world.** The last line above replaces the one of that night. The world's name and its houses are fixed at that first start: later changes to a design don't touch it.
 
 ## A new test world on the live server
 
@@ -110,7 +128,7 @@ Only when the server was started with `--test`, and only for the admin, in the c
 
 ## Backups and going back
 
-By hand, any time: `scripts/backup.sh`, or only here: `node --env-file-if-exists=.env tools/backup.ts ~/backups`.
+A backup by hand, any time: `scripts/backup.sh`, or only here: `node --env-file-if-exists=.env tools/backup.ts ~/backups`.
 
 ```sh
 ls data/online/backups ~/backups                 # hourly ones; nightly ones (or: rclone ls b2:lorcraft-backups/)
@@ -118,9 +136,34 @@ pm2 stop lorcraft
 mkdir -p data/broken && mv data/online/lorcraft.db* data/broken/          # all three files; never delete them right away
 cp ~/backups/lorcraft-backup-DATE/lorcraft.db data/online/lorcraft.db       # or one from data/online/backups/
 pm2 start lorcraft
+curl -s localhost:3004/api/health; echo          # {"ok":true}; then `npm run sameland`, and look at the world yourself
 ```
 
-Everything since that copy is lost, for everybody. From B2: `rclone copy b2:lorcraft-backups/lorcraft-backup-DATE ~/backups/lorcraft-backup-DATE`.
+Everything since that copy is lost, for everybody. From B2: `rclone copy b2:lorcraft-backups/lorcraft-backup-DATE ~/backups/lorcraft-backup-DATE`. The designs are in the nightly copies too, in `designs/`;
+they go to `data/designs/`, and only if those are lost. `.env` is in no backup; the secret name of the world is, inside `lorcraft.db`.
+
+### Trying a restore
+
+A backup nobody has restored is only a hope. This starts a copy from B2 beside the running game, on another port that only the server itself reaches, and touches nothing of the real one. It needs
+about 250 MB of memory for a few minutes (`free -m`, "available").
+
+```sh
+cd ~/lorcraft && rclone lsf b2:lorcraft-backups/                                       # which ones are there
+rclone copy b2:lorcraft-backups/lorcraft-backup-DATE ~/trial
+PORT=3014 LORCRAFT_DATA=$HOME/trial LORCRAFT_DESIGNS=$HOME/trial/designs node --env-file-if-exists=.env server/main.ts      # keep it running
+```
+
+In a second terminal, as `lorcraft`:
+
+```sh
+cd ~/lorcraft && curl -s localhost:3014/api/health; echo                                # {"ok":true}
+LORCRAFT_DATA=$HOME/trial npm run sameland                                             # "The land is the same"
+node -e "const {DatabaseSync}=require('node:sqlite');for(const f of process.argv.slice(1)){const d=new DatabaseSync(f,{readOnly:true});console.log(f,...['players','sections','things'].map(t=>t+' '+d.prepare('SELECT count(*) n FROM '+t).get().n))}" ~/trial/lorcraft.db data/online/lorcraft.db
+```
+
+The last line shows both worlds: as many players, and about as many changed sections and things as a day ago. Then Ctrl+C in the first terminal and `rm -r ~/trial` (it has everybody's accounts in it).
+
+Tried on 2 January 2027 on the VM, with a copy of a test world made by `tools/backup.ts`: it came back whole. **Not yet tried:** a copy from B2, on the server.
 
 ## Monitoring
 
@@ -137,6 +180,8 @@ the game itself has been failing for 20 seconds. Otherwise 503, with the reason 
 
 - Better Stack monitor alert: the game, Caddy or the machine is down, or one of these. Start with `pm2 list` and `pm2 logs lorcraft --lines 100`.
 - Heartbeat alert: the nightly backup failed or didn't run; see `~/backups/backup.log`.
+
+**Memory:** `pm2 list` showed about 256 MB on 2 January 2027, steady for a day. If it keeps growing in the real world, look for the cause.
 
 While nobody plays there is nothing to save, so a broken save only shows once somebody does.
 
