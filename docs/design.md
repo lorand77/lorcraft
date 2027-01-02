@@ -461,6 +461,21 @@ the rock, where it would look like iron ore.
 - Like Minecraft's spyglass in the hand; that one needs an amethyst and shows nothing beyond the usual view distance.
 - Simplified: people and animals further than about 70 blocks are not drawn, so it shows land and buildings only. It is there only in survival.
 
+## Counting what everybody does (the owner, 2027-01-02)
+
+The server counts from the first day of the real world, because what isn't counted is lost for good. **Nobody sees any of it yet**: the page for each player and the achievements
+come after 3 January (TODO.md, 68). It is in `server/deeds.ts`, in the table `deeds` of the database: player, what, how much, and when for the first time.
+
+- **Counted:** time, distance (on foot, swimming, by horse, boat and minecart), deaths by cause, coins earned and spent; and each kind separately: blocks dug and placed, ores won, ripe crops,
+  things made, mended, melted, roasted and eaten, goods sold and bought, improvements at the smith, animals, villagers and players killed, animals tamed, bred and shorn, vault chests opened, nights slept through.
+- **Only the first time:** every thing somebody has had, every climate they have been in, and every single structure they stood in, with its place: village, ghost town, castle, lost city, tomb, mine, crater, geode, shipwreck.
+  A buried treasure counts when its chest is opened.
+- **Time** stands still for whoever has done nothing for five minutes. Distance is along the ground, not up and down.
+- **Saved together with the bags**, so a crash or a full disk neither loses nor doubles anything.
+- **The words are stored** (`dug:iron_ore`, `died:lava`): never change one, only add. Totals are not stored: they are the sum of a kind.
+- Simplified: what somebody digs, puts down and digs again counts each time (iron ore too, as it drops itself); what is broken by fire, TNT, water or falling sand counts for nobody; who lit a fire gets no
+  kill for a player or an animal that burns in it (for a villager they do); fossils and spider nests are not "found", but fossil bone, cobwebs and spiders are counted.
+
 ## Banning, and the code for joining (the owner, 2027-01-01)
 
 In the settings, "Players", only for whoever runs the server: the code with "Copy" and "New code", and everybody who has an account, with "Ban" (a second tap confirms) or "Let back in".

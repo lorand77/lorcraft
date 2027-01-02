@@ -344,7 +344,7 @@ export class Animals {
     if (!this.towards(a, k, g.x, g.y, g.z, a.flee > 0 ? k.run : k.walk, 7, dt)) a.goal = this.choose(a, k, 6);
   }
   // ---------- herds of your own ----------
-  /** Who fed the parents of the young ones that were just born: they learn something (survival.ts). */ readonly born: number[] = [];
+  /** Who fed the parents of the young ones that were just born: they learn something (survival.ts). */ readonly born: { by: number; kind: number }[] = [];
   isYoung(a: Animal): boolean { return a.young > this.time; }
   /** Somebody gives it something to eat. 'eaten', or why it doesn't want it. */
   feed(a: Animal, item: string, by = 0): 'eaten' | 'wrong' | 'full' | 'crowd' {
@@ -367,7 +367,7 @@ export class Animals {
       a.love -= dt; if (a.love <= 0) a.seen++; let o: Animal | null = null, far = 9;
       for (const q of this.all.values()) { const d = Math.hypot(q.x - a.x, q.z - a.z); if (q !== a && q.kind === a.kind && q.love > 0 && Math.abs(q.y - a.y) < 2 && d < far) { o = q; far = d; } }
       if (o && far < k.half * 2 + .4) {
-        const y = this.add(a.kind, (a.x + o.x) / 2, Math.max(a.y, o.y), (a.z + o.z) / 2); y.young = this.time + GROW; if (a.tack && o.tack) y.tack = foalOf(a.tack, o.tack, Math.random); this.born.push(a.by || o.by);
+        const y = this.add(a.kind, (a.x + o.x) / 2, Math.max(a.y, o.y), (a.z + o.z) / 2); y.young = this.time + GROW; if (a.tack && o.tack) y.tack = foalOf(a.tack, o.tack, Math.random); this.born.push({ by: a.by || o.by, kind: a.kind });
         for (const q of [a, o]) { q.love = 0; q.rest = this.time + PAUSE; q.seen++; q.saved = false; } return true;
       }
       if (o) { this.follow(a, k, o.x, o.z, 0, 1.6, dt); return true; }

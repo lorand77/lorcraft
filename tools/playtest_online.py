@@ -227,6 +227,7 @@ def main(play=play, title="o", mode="build", flags=()):
             except OSError:
                 time.sleep(.1)
 
+    start_server.data = tmp / "data"                 # for tests that look into the database
     problems = []
 
     def watch(page):

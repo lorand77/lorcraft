@@ -33,7 +33,7 @@ export class Horses {
   leave(id: number): void { const a = this.of(id); if (a) { a.rider = 0; a.wait = 4; a.walking = false; a.seen++; a.saved = false; } }
   /** Does it let them stay? */
   private decide(a: Animal, b: Body): void {
-    const t = a.tack!; if (Math.random() * 100 < t.trust) { t.tame = true; a.glad = 4; this.changed(a); this.l.say(b, 'It trusts you now! With a saddle on its back it goes where you want. The farmers sell saddles.'); return; }
+    const t = a.tack!; if (Math.random() * 100 < t.trust) { t.tame = true; a.glad = 4; this.changed(a); this.l.deeds.add(b.id, 'tamed', ANIMALS[a.kind].name.toLowerCase()); this.l.say(b, 'It trusts you now! With a saddle on its back it goes where you want. The farmers sell saddles.'); return; }
     t.trust = Math.min(100, t.trust + TRY); this.changed(a); this.leave(b.id); a.flee = 2; this.l.host.tell({ t: 'neigh', at: [a.x, a.y, a.z] });
     this.l.say(b, 'It threw you off, but it trusts you a little more now. Try again, or give it an apple or a carrot.');
   }

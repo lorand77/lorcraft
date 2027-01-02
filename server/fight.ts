@@ -75,9 +75,9 @@ export class Fight {
     if (broke) this.l.say(b, `Your ${name} broke`, true); if (axe) b.down = now + DOWN;
     this.l.bagTo(b); this.l.host.tell(axe ? { t: 'blocked', id: b.id, down: DOWN } : { t: 'blocked', id: b.id }); return true;
   }
-  private harm(b: Body, n: number, why: string, x: number, z: number, hard: number, axe = false): void {
+  private harm(b: Body, n: number, why: string, x: number, z: number, hard: number, axe = false, /** Which player did it (0: none). */ by = 0): void {
     if (this.blocked(b, n, x, z, axe)) { this.push(b, x, z, hard * .35); return; }
-    this.push(b, x, z, hard); this.l.host.tell({ t: 'struck', id: b.id }); this.l.strike(b, n, why); }
+    this.push(b, x, z, hard); this.l.host.tell({ t: 'struck', id: b.id }); this.l.strike(b, n, why, by); }
 
   /** An animal bit somebody. */
   bitten(who: number, a: Animal): void { const b = this.l.bodies.get(who), f = ANIMALS[a.kind].fierce; if (b && f && b.safe < seconds()) this.harm(b, f.bite, f.did, a.x, a.z, f.push); }
@@ -101,7 +101,7 @@ export class Fight {
   private sweep(b: Body, held: Slot, p: Place, eye: readonly number[], x: number, y: number, z: number, beast: number, man: number, reach: number): void {
     const close = (u: number, v: number, w: number): boolean => Math.hypot(u - x, w - z) <= SWEEP.near && Math.abs(v - y) <= SWEEP.tall && Math.hypot(u - p[0], v - p[1], w - p[2]) <= reach && this.clear(eye, [u, v + .6, w]);
     for (const a of [...this.l.animals.all.values()]) if (a.id !== beast && a.rider !== b.id && close(a.x, a.y, a.z)) this.hurtAnimal(a, p[0], p[2], SWEEP.hurt, b.id, 1, levelOf(held, 'loot'));
-    if (man) for (const o of [...this.l.bodies.values()]) { const q = o === b || o.id === man || o.me.dead ? null : this.l.host.place(o.id); if (q && close(q[0], q[1], q[2]) && !this.banned(b, o, p, q)) this.harm(o, toPeople(SWEEP.hurt), `was killed by ${b.name}`, p[0], p[2], 4); }
+    if (man) for (const o of [...this.l.bodies.values()]) { const q = o === b || o.id === man || o.me.dead ? null : this.l.host.place(o.id); if (q && close(q[0], q[1], q[2]) && !this.banned(b, o, p, q)) this.harm(o, toPeople(SWEEP.hurt), `was killed by ${b.name}`, p[0], p[2], 4, false, b.id); }
   }
   hit(b: Body, m: Extract<ToServer, { t: 'hit' }>, slot: number): void {
     const p = this.l.host.place(b.id), now = seconds(), held = b.bag.s[slot], eye = p && [p[0], p[1] + 1.5, p[2]]; if (!p || !eye || now - b.hits < restOf(held) - .12) return; const far = reachOf(held) + ROOM;
@@ -115,7 +115,7 @@ export class Fight {
       const o = this.l.bodies.get(m.id), q = o && this.l.host.place(o.id); if (!o || !q || o === b || o.me.dead || !isWeapon(held) || Math.hypot(q[0] - p[0], q[1] - p[1], q[2] - p[2]) > far) return;
       if (!this.clear(eye, [q[0], q[1] + 1, q[2]]) && !this.clear(eye, [q[0], q[1] + 1.6, q[2]])) return;
       const no = this.banned(b, o, p, q); if (no) { b.hits = now + 1; this.l.say(b, no); return; }
-      done = true; run(q[0], q[1], q[2]); this.harm(o, toPeople(hurt + more), `was killed by ${b.name}`, p[0], p[2], (hard ? 11 : 7) + SMITH.push * push, itemOf(held![0])?.tool?.kind === 'axe');
+      done = true; run(q[0], q[1], q[2]); this.harm(o, toPeople(hurt + more), `was killed by ${b.name}`, p[0], p[2], (hard ? 11 : 7) + SMITH.push * push, itemOf(held![0])?.tool?.kind === 'axe', b.id);
     }
     if (!done) return;
     const wide = sword && !jump && m.what !== 'folk' && standsOn(this.l.world, p[0], p[1], p[2]); if (jump || wide) this.l.host.tell({ t: 'blow', id: b.id, how: jump ? 'jump' : 'sweep', at: [at[0], at[1] + (m.what === 'animal' ? .6 : 1.2), at[2]] });
@@ -123,13 +123,13 @@ export class Fight {
     b.hits = now; b.safe = 0;                                                 // whoever fights is not under protection any more
     if (held && itemOf(held[0])?.tool) { if (b.bag.wear(slot)) this.l.say(b, `Your ${labelOf(held).toLowerCase()} broke`); this.l.bagTo(b); }
   }
-  private hurtAnimal(a: Animal, x: number, z: number, n: number, by: number, steps = 1, loot = 0): void { if (!this.l.animals.hit(a, x, z, n, by, steps)) return; this.left(a, loot); const b = this.l.bodies.get(by); if (b && !this.l.animals.isYoung(a)) this.l.earn(b, beastGives(a.kind, Math.random)); }
+  private hurtAnimal(a: Animal, x: number, z: number, n: number, by: number, steps = 1, loot = 0): void { if (!this.l.animals.hit(a, x, z, n, by, steps)) return; this.l.deeds.add(by, 'killed', ANIMALS[a.kind].name.toLowerCase()); this.left(a, loot); const b = this.l.bodies.get(by); if (b && !this.l.animals.isYoung(a)) this.l.earn(b, beastGives(a.kind, Math.random)); }
   /** TNT goes off: everybody near it is hurt and thrown back, less with every step and behind every wall. by: who lit it (0: nobody). */
   bang(x: number, y: number, z: number, by: number): void {
     const b = this.l.bodies.get(by), mine = b && this.l.host.place(by), hurt = (u: number, v: number, w: number, tall: number): number => bangs(Math.hypot(u - x, v + tall / 2 - y, w - z) / (POWER * 2), [.1, .5, .95].filter(q => this.clear([x, y, z], [u, v + tall * q, w])).length / 3);
     for (const o of [...this.l.bodies.values()]) {
       const p = this.l.host.place(o.id), n = p && !o.me.dead ? hurt(p[0], p[1], p[2], 1.8) : 0; if (!p || !n || o.safe > seconds() || (b && mine && o !== b && this.banned(b, o, mine, p))) continue;
-      this.harm(o, n, b && o !== b ? `was blown up by ${b.name}` : 'was blown up', x, z, Math.min(14, 3 + n * .5));
+      this.harm(o, n, b && o !== b ? `was blown up by ${b.name}` : 'was blown up', x, z, Math.min(14, 3 + n * .5), false, b && o !== b ? b.id : 0);
     }
     for (const a of [...this.l.animals.all.values()]) { const n = hurt(a.x, a.y, a.z, .9); if (n) this.hurtAnimal(a, x, z, n, by, 3); }
     if (b) for (const v of this.near([x, y, z])) { const n = hurt(v.x, v.y, v.z, 1.8); if (n) this.hurtFolk(b, v, n); }
@@ -139,12 +139,12 @@ export class Fight {
     if (!this.l.animals.isYoung(a)) for (const s of animalDrops(a.kind, Math.random, loot)) if (!(a.bare && s[0] === 'white_cloth')) this.l.drop(a.x + (Math.random() - .5) * .6, a.y + 0.3, a.z + (Math.random() - .5) * .6, s, 0, 0.4);
   }
   private hurtFolk(b: Body, v: Villager, n: number): void {
-    const died = this.wound(v, n, `was killed by ${b.name}`); this.blame(b, v, died); this.cry(v);
+    const died = this.wound(v, n, `was killed by ${b.name}`); if (died) this.l.deeds.add(b.id, 'killed', 'villager'); this.blame(b, v, died); this.cry(v);
   }
   /** Fire hurts a villager. by: who lit it (0: nobody). true: dead. */
   scorch(v: Villager, n: number, by: number): boolean {
     const was = this.wounds.get(`${v.home}/${v.n}`); if (was) was.at = Math.max(was.at, this.l.time - 1.5);                               // nobody heals while they burn
-    const died = this.wound(v, was ? n + (this.l.time - was.at) / 5 : n, 'burned to death'), b = this.l.bodies.get(by); if (died && b) this.blame(b, v, true); this.cry(v); return died;
+    const died = this.wound(v, was ? n + (this.l.time - was.at) / 5 : n, 'burned to death'), b = this.l.bodies.get(by); if (died) this.l.deeds.add(by, 'killed', 'villager'); if (died && b) this.blame(b, v, true); this.cry(v); return died;
   }
   private cry(v: Villager): void { this.l.host.tell({ t: 'folk', gone: this.gone, hit: `${v.home}/${v.n}` }); }
   private wound(v: Villager, n: number, how: string): boolean {
@@ -199,7 +199,7 @@ export class Fight {
         const p = this.l.host.place(o.id); if (!p || o.id === a.by || o.me.dead || !inside(q, p[0], p[1] + (this.l.horses.of(o.id) ? SEAT : 0), p[2], .3, 1.8)) continue;
         if (!a.by) { stop(q, false); if (o.safe < seconds()) this.harm(o, toPeople(a.hurt), 'was shot by a trap', ...from, 4); return; }
         stop(q, false); const no = by ? this.banned(by, o, this.l.host.place(by.id) ?? p, p) : 'gone'; if (no) { if (by) this.l.say(by, no); return; }
-        by!.safe = 0; this.harm(o, toPeople(a.hurt + a.more), `was ${a.spear ? 'speared' : 'shot'} by ${by!.name}`, ...from, 4 + SMITH.push * a.push); return;
+        by!.safe = 0; this.harm(o, toPeople(a.hurt + a.more), `was ${a.spear ? 'speared' : 'shot'} by ${by!.name}`, ...from, 4 + SMITH.push * a.push, false, a.by); return;
       }
     }
     a.t += dt; if (a.t > 8) stop(arrowAt(a.f, a.t), false);

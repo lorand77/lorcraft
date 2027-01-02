@@ -1,6 +1,7 @@
 """Milestone 4 in real (headless) browsers: survival with a PC and a phone on the real server. Pictures shots/s-*.png.
 Run: npm run playtest:survival. Temporary data only; uses the server's test commands (--test).
 """
+import sqlite3
 import time
 
 from playtest_online import Fingers, SETTLED, SHOTS, URL, check, main, tools
@@ -167,6 +168,14 @@ def play(browser, start_server, invite, watch):
             pass
         pc.wait_for_timeout(100)
     check("after a restart the bag is still there", ok and count(pg, "stone_pickaxe") == before == 1)
+
+    # what both did is counted (server/deeds.ts); nobody sees it yet
+    db = sqlite3.connect(f"file:{start_server.data / 'lorcraft.db'}?mode=ro", uri=True); did = {1: {}, 2: {}}
+    for who, what, n in db.execute("SELECT player, what, n FROM deeds"):
+        did[who][what] = n
+    db.close(); print("Ann:", did[1]); print("Bob:", did[2]); start = lambda who, kind: sum(1 for k in did[who] if k.startswith(kind))
+    check("the server counted what Ann did", did[1].get("time", 0) > 20 and did[1].get("went:foot", 0) > 1 and did[1].get("made:stone_pickaxe") == 1 and start(1, "dug:") and start(1, "placed:") and start(1, "found:village:") == 1 and start(1, "been:"), did[1])
+    check("and what Bob did", did[2].get("time", 0) > 20 and start(2, "dug:") and start(2, "found:village:") == 1, did[2])
 
 
 main(play, "s", "survival", ("--test",))

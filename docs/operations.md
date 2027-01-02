@@ -147,5 +147,6 @@ While nobody plays there is nothing to save, so a broken save only shows once so
 | The page doesn't open | `pm2 list`, `pm2 logs lorcraft`, `systemctl is-active caddy` |
 | Holes or cracks in the land that others don't see | A browser and the server make different land: old page open? Reload. Else the generator changed: go back to the last version |
 | Somebody destroyed something | The table `log` in `lorcraft.db` has who changed which block, when |
+| What has somebody done so far? | The table `deeds` in `lorcraft.db` (`server/deeds.ts`); no page shows it yet |
 | A phone is slow | Settings: "Low". Less far to see and fewer pixels |
 | "The server put you back: that was too far, too fast" | A bad connection, or somebody cheating |

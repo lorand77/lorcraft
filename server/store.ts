@@ -39,7 +39,8 @@ export class Store {
       CREATE TABLE IF NOT EXISTS things (x INTEGER, y INTEGER, z INTEGER, data TEXT NOT NULL, PRIMARY KEY (x, y, z)) STRICT;
       CREATE TABLE IF NOT EXISTS animals (id INTEGER PRIMARY KEY, kind INTEGER NOT NULL, x REAL NOT NULL, y REAL NOT NULL, z REAL NOT NULL, hp INTEGER NOT NULL) STRICT;
       CREATE TABLE IF NOT EXISTS herds (gx INTEGER, gz INTEGER, time REAL NOT NULL, PRIMARY KEY (gx, gz)) STRICT;
-      CREATE TABLE IF NOT EXISTS chat (time INTEGER NOT NULL, name TEXT NOT NULL, text TEXT NOT NULL) STRICT;`);
+      CREATE TABLE IF NOT EXISTS chat (time INTEGER NOT NULL, name TEXT NOT NULL, text TEXT NOT NULL) STRICT;
+      CREATE TABLE IF NOT EXISTS deeds (player INTEGER, what TEXT, n REAL NOT NULL, first INTEGER NOT NULL, PRIMARY KEY (player, what)) STRICT;`);      // since 2 January 2027 (server/deeds.ts)
     if (!this.all<{ name: string }>('PRAGMA table_info(players)').some(c => c.name === 'life')) this.db.exec('ALTER TABLE players ADD COLUMN life TEXT');
     if (!this.all<{ name: string }>('PRAGMA table_info(players)').some(c => c.name === 'look')) this.db.exec('ALTER TABLE players ADD COLUMN look TEXT');      // since 30 December 2026
     if (!this.all<{ name: string }>('PRAGMA table_info(players)').some(c => c.name === 'banned')) this.db.exec('ALTER TABLE players ADD COLUMN banned INTEGER NOT NULL DEFAULT 0');      // since 1 January 2027

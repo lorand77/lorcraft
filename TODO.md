@@ -1,6 +1,6 @@
 # TODO
 
-Fixes and wishes, numbered for good. Finishing one deletes it in the same commit; a new one takes the next free number (68).
+Fixes and wishes, numbered for good. Finishing one deletes it in the same commit; a new one takes the next free number (69).
 The milestones are in [docs/plan.md](docs/plan.md). **world** = changes the land, so it must be done by 2 January 2027 (the real world begins on the 3rd) or never.
 
 ## Before the real world
@@ -76,3 +76,5 @@ From the owner's testing on 27 December.
 64. Simplified in the animals of caves and the sea (1 January): no fishing rod; fish and silk can't be sold (the stalls are full); all fish taste the same; spiders notice you through rock; sharks are not in rivers, and go after nobody but players;
     none of these animals drops into traps or takes a rope. Sparks and smoke from fire are only seen within about 12 blocks. Not tried on a real phone yet, above all how fast the moving flames are when a wood burns.
 67. Simplified in villagers and fire (1 January): they only run from fire and lava, not from wolves or from somebody who hits them; they don't jump into water; nobody is blamed for lava poured on them; their flames are flying pieces. Other players still can't see when somebody burns.
+68. **A page for each player, and achievements** (the owner, 2 January): after the 3rd. The counting is there since 2 January (docs/design.md, "Counting what everybody does"). Recommended: everybody sees everybody, with a list of who has
+    the most; about 30 achievements in groups, with a message to everybody. To decide: which ones, and whether they give anything.

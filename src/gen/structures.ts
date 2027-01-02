@@ -96,6 +96,11 @@ function tunnels(s: Site): Tunnel[] {
   mines.set(s.seed, list);
   return list;
 }
+/** Does somebody stand in this mine, in its hall or in one of its tunnels? */
+export function inMine(s: Site, x: number, y: number, z: number): boolean {
+  const a = Math.floor(x) - s.x, c = Math.floor(z) - s.z; if (y < s.y - 1 || y > s.y + 4) return false; if (Math.abs(a) <= 4 && Math.abs(c) <= 4) return true;
+  return tunnels(s).some(t => { const along = (a - t.x) * DX[t.way] + (c - t.z) * DZ[t.way], side = (a - t.x) * DZ[t.way] - (c - t.z) * DX[t.way]; return along >= 0 && along <= t.n && Math.abs(side) <= 1; });
+}
 export function drawMine(p: Pen, s: Site, ground: number): void {
   if (!reaches(p, s.x - 58, s.z - 58, s.x + 58, s.z + 58)) return;
   const rnd = (x: number, y: number, z: number, n: number): number => chanceAt(s.seed + n, x, y, z);

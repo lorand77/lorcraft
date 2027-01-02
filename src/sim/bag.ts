@@ -34,6 +34,8 @@ export class Bag {
   get oven(): boolean { return this.crate?.length === OVEN_SIZE; }
   /** At a workbench: all 9 places of the grid. */
   wide = false;
+  /** What the last move made in the grid, and whether that was mending two worn ones (for counting, server/deeds.ts). */
+  made: { id: string; n: number; mended: boolean }[] = [];
 
   static from(v: unknown): Bag { const b = new Bag(); if (Array.isArray(v)) for (let i = 0; i < SIZE; i++) b.s[i] = cleanStack(v[i]); return b; }
   get(i: number): Slot { const k = i - CRATE, n = this.crate?.length ?? 0; return k < 0 ? this.s[i] : (k < n ? this.crate?.[k] : this.second?.[k - n]) ?? null; }
@@ -94,7 +96,7 @@ export class Bag {
 
   /** Does a move. Returns what falls on the ground. */
   do(o: Op): Stack[] {
-    const out: Stack[] = [], hand = this.s[HAND];
+    const out: Stack[] = [], hand = this.s[HAND]; this.made = [];
     if (o[0] === 'click') {
       const i = o[1], q = this.get(i); if (!this.usable(i) || !fits(i, hand)) return out;
       if (hand && this.oven && i >= CRATE && !ovenTakes(i - CRATE, hand[0])) {            // only to take more of what is ready
@@ -138,7 +140,7 @@ export class Bag {
         const r = this.result, h = this.s[HAND]; if (!r) break;
         if (o[1] || (h && (!same(h, r) || h[1] + r[1] > maxOf(r)))) { const before = this.s.map(q => q && [...q] as Stack); if (this.add(r)) { this.s = before; break; } }
         else this.set(HAND, h ? [h[0], h[1] + r[1]] : r);
-        for (let i = GRID; i < HAND; i++) this.take(i);
+        this.made.push({ id: r[0], n: r[1], mended: this.s.some((q, i) => i >= GRID && i < HAND && q?.[0] === r[0]) }); for (let i = GRID; i < HAND; i++) this.take(i);
       }
     } else if (o[0] === 'lay') this.lay(o[1]);
     else if (o[0] === 'throw') {
