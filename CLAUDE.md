@@ -161,7 +161,7 @@ src/net/      protocol.ts (every message, both sides), net.ts (the browser's sid
 server/       main.ts, server.ts (pages, accounts, designs), live.ts (who is where, who changes what), survival.ts (bags, health, crates, night...), fight.ts (who may hurt whom, arrows, angry villages), folk.ts (villagers who run from a fire), carts.ts (minecarts, who sits in them), horses.ts (horses, saddles, ropes), boats.ts (boats, who sits in them), traps.ts (plates, slits, floors that break, pedestals), animals.ts (herds, breeding, wolves, bears, boars), world.ts, deeds.ts (counts what each player does, for later), store.ts (SQLite, backups), sameLand.ts (fingerprints of the land, so that it never changes), health.ts (what `/api/health` checks), accounts.ts, trial.ts (a design tried out in a throwaway world: "Try it" in the designer)
 src/worker.ts makes columns and faces beside the game   src/stream.ts  loads and forgets columns around the player, and the strip the telescope sees
 src/survival.ts  survival in the browser: digging, building, bag, animals, villagers (only online)
-src/game.ts   the frame loop, the designer, autosave   src/store.ts  talks to the design store or the server
+src/game.ts   the frame loop, the designer, autosave   src/pace.ts  how often it draws   src/store.ts  talks to the design store or the server
 tools/        designStore.ts (saving and "Try it", inside Vite's servers), playtest*.py, makePlaceholders.ts, backup.ts, and the measuring tools above
 scripts/      backup.sh      docs/  design, plan, setup, operations, recipes      prototype/  the texture samples the owner chose from
 designs/      the owner's saved designs      data/  worlds (git-ignored)      shots/  pictures of the play tests (git-ignored)

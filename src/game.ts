@@ -19,6 +19,7 @@ import { RIDER_EYE, SEAT } from './sim/horse.ts';
 import { BOAT } from './sim/boat.ts';
 import { DT, Player, TUNE, type Intent } from './sim/player.ts';
 import { isPhone, keepSettings, loadSettings, type Settings } from './settings.ts';
+import { Pace } from './pace.ts';
 import * as store from './store.ts';
 import { Pool, Stream } from './stream.ts';
 import { Life, REACH as REACH_LIFE } from './survival.ts';
@@ -161,7 +162,7 @@ export class Game {
       }
     } else { lightFlatWorld(this.world); while (this.view.update(1000)) { /* build every section before the first picture */ } }
     this.last = performance.now();
-    const loop = (t: number): void => { try { this.frame(t); } catch (e) { this.fail(e); return; } requestAnimationFrame(loop); };
+    const pace = new Pace(), loop = (t: number): void => { try { if (pace.due(t, this.settings.fps)) this.frame(t); } catch (e) { this.fail(e); return; } requestAnimationFrame(loop); };
     requestAnimationFrame(loop);
   }
   /** Trying out a saved design in a world of its own. */ private readonly trial: { name: string; free: boolean } | null;

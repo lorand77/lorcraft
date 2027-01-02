@@ -452,6 +452,13 @@ the rock, where it would look like iron ore.
   fall, stop on blocks and shrink away. Never more than 260 at once, none beyond 28 blocks, so phones keep up.
 - Others see the pieces of a broken block, not the cracks before (that would need messages all the time). Pieces are only for show: nothing is sent or saved.
 
+## How often it draws, and the sun (the owner, 2027-01-02)
+
+- **At most 60 pictures a second** (`src/pace.ts`), also on faster screens: that saves battery and heat. Settings, Graphics: 60 (at first), 30 or no limit. The game itself always counts 60 steps a second, so nothing
+  gets slower or faster. On a 144 Hz screen 60 doesn't divide evenly, so the pictures come a little unevenly there; "No limit" is even.
+- **The sun, the moon and their light glide** at every picture. Until then they jumped by half a degree, every two seconds by day.
+- **The shadows still move in those steps** (`cast` in `src/render/sky.ts`), because each step draws them all again. Offered and left out: steps four times smaller, and blending from one step to the next.
+
 ## Telescope (the owner, 2026-12-30)
 
 - Two copper ingots and two glass. Hold the right button, or on the phone a finger, and look through it: six times closer, in a round picture, and it turns six times slower.

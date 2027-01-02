@@ -5,7 +5,7 @@ import { fileName, type DesignInfo } from '../store.ts';
 import type { Clothes } from '../sim/clothes.ts';
 import { playersPanel } from './players.ts';
 import { wardrobe } from './wardrobe.ts';
-import { PRESETS, presetOf, type Preset, type Settings } from '../settings.ts';
+import { PACES, PRESETS, presetOf, type Preset, type Settings } from '../settings.ts';
 import { CHOICES, type WorldRules } from '../net/protocol.ts';
 import { nameOf, type Slot } from '../sim/items.ts';
 import { showSlot } from './bagWindow.ts';
@@ -146,6 +146,7 @@ export class Ui {
       return el('label', { className: 'set check' }, i, ` ${label}`);
     };
     const presets = (Object.keys(PRESETS) as Preset[]).map(k => { const b = el('button', { textContent: k[0].toUpperCase() + k.slice(1), onclick: () => { Object.assign(s, PRESETS[k]); changed(); } }); redraw.push(() => b.classList.toggle('main', presetOf(s) === k)); return b; });
+    const paces = PACES.map(n => { const b = el('button', { textContent: n ? `${n}` : 'No limit', onclick: () => { s.fps = n; changed(); } }); redraw.push(() => b.classList.toggle('main', s.fps === n)); return b; });
     // the rules of the world: whoever runs the server chooses, the others only read them
     const world: HTMLElement[] = [], mine: HTMLElement[] = [], r = this.a.rules, said: Record<string, Record<string, [string, string]>> = {
       pvp: { '': ['Fighting between players', ''], on: ['Everywhere', 'Players can hurt each other everywhere.'], villages: ['Not in villages', 'Players can hurt each other, but not in villages.'], off: ['Nowhere', 'Players can\'t hurt each other.'] },
@@ -166,8 +167,8 @@ export class Ui {
     const crowd = this.a.runs ? playersPanel() : null; if (crowd) this.onSettings = crowd.show;
     const times = (v: number): string => `${Math.round(v * 100)} %`;
     const e = el('div', { className: 'screen', id: 'settings' }, el('div', { className: 'panel' }, el('h2', { textContent: 'Settings' }),
-      el('h3', { textContent: 'Graphics' }), el('div', { className: 'row' }, ...presets), slider('View distance', 'far', 4, 20, 1, v => `${v * 16} blocks`), slider('Sharpness', 'sharp', .5, 3, .25, times), check('Sun shadows', 'shadows'),
-      el('p', { textContent: 'If the game stutters or the phone gets hot, choose Low.' }),
+      el('h3', { textContent: 'Graphics' }), el('div', { className: 'row' }, ...presets), slider('View distance', 'far', 4, 20, 1, v => `${v * 16} blocks`), slider('Sharpness', 'sharp', .5, 3, .25, times), check('Sun shadows', 'shadows'), el('div', { className: 'row rule', id: 'fps' }, el('span', { textContent: 'Pictures a second' }), ...paces),
+      el('p', { textContent: 'If the game stutters or the phone gets hot, choose Low. 30 pictures a second save battery.' }),
       el('h3', { textContent: 'Sound' }), slider('Volume', 'volume', 0, 1, .05, times),
       el('h3', { textContent: 'Controls' }), slider('Mouse speed', 'mouse', .2, 3, .1, times), slider('Finger speed', 'touch', .2, 3, .1, times), check('Phone: jump up blocks by itself', 'hop'), ...(this.a.survival ? [] : [check('Phone: a tap places, holding breaks', 'tapPlaces')]),
       ...(closet ? [el('h3', { textContent: 'Your clothes' }), closet.root, el('p', { textContent: 'The others see them at once. Your name in the chat gets the colour of your shirt.' })] : []),

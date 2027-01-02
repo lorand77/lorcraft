@@ -147,6 +147,12 @@ def play(browser, start_server, invite, watch):
         prun(f"game.life.n++; game.net.say({{t: 'touch', n: game.life.n, x: {grave[0]}, y: {grave[1]}, z: {grave[2]}, slot: 0}})"); pc.wait_for_timeout(400)
     check("the grave gives everything back", bool(m) and count(pg, "stone_pickaxe") == 1, text)
 
+    # the sun glides, and at most 60 or 30 pictures a second
+    say("/time day"); pc.wait_for_timeout(300); q = pg("(async () => { const s = new Set(), c = new Set(); let n = 0; const t = performance.now(); while (performance.now() - t < 1000) { await new Promise(requestAnimationFrame); s.add(game.renderer.light.sun[0]); c.add(game.renderer.light.cast[0]); n++; } return [n, s.size, c.size]; })()")
+    check("the sun moves at every picture, its shadows in steps", q[1] > q[0] * .8 and q[2] <= 2, q)
+    speed = lambda run, get, page, n: (run(f"game.settings.fps = {n}"), page.wait_for_timeout(1300), round(get("game.fps")))[2]; rates = [speed(hrun, hg, ph, n) for n in (30, 60)]; check("30 pictures a second, and 60", 27 <= rates[0] <= 32 and rates[1] > 40 and rates[1] <= 64, rates)
+    say("/time night"); prun("game.life.setClock(game.life.clock - 75); game.controls.yaw = -Math.PI / 2; game.controls.pitch = -.05"); pc.wait_for_timeout(500); shot(pc, "20-evening"); say("/time day")
+
     # falling
     prun("game.player.teleport(game.player.x, game.player.y + 9, game.player.z)"); pc.wait_for_timeout(1500); check("falling hurts", pg("game.life.me.hp") < 20, pg("game.life.me.hp"))
 

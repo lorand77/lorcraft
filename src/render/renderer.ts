@@ -487,10 +487,10 @@ export class Renderer {
 
   /** The sun's picture is only taken again when you walked on, something changed, or the sun moved a little (every two seconds or so). */
   private castShadows(cam: Camera, world: WorldView): void {
-    const at = [cam.x, cam.y, cam.z].map(v => Math.round(v / 12) * 12), now = performance.now(), place = at.join(), key = `${place}|${world.version}|${this.light.sun[0]}`;
+    const at = [cam.x, cam.y, cam.z].map(v => Math.round(v / 12) * 12), now = performance.now(), place = at.join(), key = `${place}|${world.version}|${this.light.cast[0]}`;
     if (key === this.sunDrawn || (this.sunDrawn.startsWith(`${place}|`) && now - this.sunWhen < 120)) return;       // while land is loading: 8 times a second
     this.sunDrawn = key; this.sunWhen = now; this.sunAt = at;
-    const gl = this.gl, [sx, sy, sz] = this.light.sun, l = Math.hypot(sx, sz), rx = sz / l, rz = -sx / l, k = 1 / SUN_REACH, deep = 1 / 220;
+    const gl = this.gl, [sx, sy, sz] = this.light.cast, l = Math.hypot(sx, sz), rx = sz / l, rz = -sx / l, k = 1 / SUN_REACH, deep = 1 / 220;
     // right = (rx, 0, rz); up = sun x right
     const upx = sy * rz, upy = sz * rx - sx * rz, upz = -sy * rx;
     this.sunMatrix = new Float32Array([rx * k, upx * k, -sx * deep, 0, 0, upy * k, -sy * deep, 0, rz * k, upz * k, -sz * deep, 0, 0, 0, 0, 1]);
