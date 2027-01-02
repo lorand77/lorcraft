@@ -49,7 +49,7 @@ Nothing new is needed. How they were set up is in LorSpeed's `docs/setup.md` ("S
 As in LorSpeed. npm only installs versions published **at least 7 days ago** (`min-release-age=7` in `.npmrc`), and nobody works around that: no
 `--min-release-age=0`, no `--before`, no `min-release-age-exclude`, no `npm_config_*` overrides, no git addresses or tarballs.
 
-- **Every new package needs the owner's yes first.** Approved and installed: `ws` 8.23.2 (the game server's live connection); only for
+- **Every new package needs the owner's yes first.** Approved and installed: `ws` 8.23.4 (the game server's live connection); only for
   development `typescript` 7.0.2, `vite` 8.4.2, `@types/node` 24.19.5.
 - Exact versions, `package-lock.json` belongs in the repo, install scripts are off.
 - Adding one: `socket npm install --save-exact NAME@VERSION` (Claude's shell has no Socket alias, so with `socket` in front).
